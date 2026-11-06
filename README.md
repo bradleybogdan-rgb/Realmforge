@@ -1,25 +1,26 @@
 # Realmforge
 
-Minecraft **1.21.1 NeoForge** mod, formerly known as **Banner Claims**.
+**Realmforge** is the new name for the Banner Claims Minecraft **1.21.1 / NeoForge** mod.
 
-**Migration status (November 6, 2026): Initial GitHub source upload is still pending.** This is a bootstrap page for the private repository; the full source has been prepared in the companion `Realmforge_NeoForge_1.21.1_Full_Source.zip` file supplied in the ChatGPT conversation.
+## Baseline source import — pending
 
-The renamed source was prepared from the November 3, 2026 `BannerClaims_Territory_and_Fortifications_Preview_Source.zip` cumulative preview. Full Gradle compilation and in-game testing have not been verified.
+The selected baseline is `Realmforge_NeoForge_1.21.1_Clean_With_1000_Cycle_Analysis.zip` (620 files, ZIP SHA-256 `ea5416f67f51a7fc3a2c309234d7849d83b536682efc8ac4ddc446bd2a99ff1f`).
 
-## Compatibility
+**This repository does not yet contain the full source tree.** The analysis and version records have been committed, but the connected GitHub interface could not import the entire local ZIP archive and its 106 binary Minecraft structure templates. See [BASELINE_STATUS.md](BASELINE_STATUS.md).
 
-The in-game display name and JAR basename are now **Realmforge**. The internal NeoForge mod ID remains `bannerclaim`, preserving existing Minecraft world registry identifiers, assets, data, and command names. Do not change the internal ID to `realmforge` without an explicit save migration.
-
-## Initial upload
-
-Download and extract the prepared ZIP on your Windows machine, open PowerShell at the extracted project root, and run:
+To finish: extract the ZIP from the ChatGPT conversation on Windows with Git installed; then from the extracted project root run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\upload_to_github.ps1
 ```
 
-This requires [Git for Windows](https://git-scm.com/downloads/win) and GitHub authentication. The script clones this repository, imports the source, commits, and pushes to `main`; it does not store GitHub credentials.
+That script clones this repository, imports all project files, commits and pushes them to `main`.
 
-After migration, the repository should contain `src/main/java`, `src/main/resources`, `build.gradle`, `gradle.properties`, and `REALMFORGE_MIGRATION.md`.
+## Analysis preserved on GitHub
 
-Future source updates can be committed through the connected GitHub integration when requested. Local file changes require committing and pushing from Git or GitHub Desktop; there is no automatic background synchronization.
+- [1,000-cycle battlefield deep dive](docs/simulations/2026-11-04_1000_cycles/Battlefield_Deep_Dive_1000_Cycles.md)
+- [Findings and implementation status](docs/simulations/2026-11-04_1000_cycles/IMPLEMENTATION_STATUS.md)
+
+The source is the November 3, 2026 territory-and-fortifications preview; the simulation was analyzed afterward. **The suggested simulation fixes have not been verified as implemented.**
+
+The visible mod name is **Realmforge**, but the internal NeoForge mod ID remains `bannerclaim` to protect saved-game compatibility. A full build/in-game check has not been verified after the rename.
