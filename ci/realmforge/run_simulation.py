@@ -65,7 +65,8 @@ def run(cycles, timeout):
     result={
         "kind":"real_neoforge_realmforge_strategic_cycle_simulation",
         "started_utc":now,
-        "git_sha":os.environ.get("GITHUB_SHA","local_unverified"),
+        "git_sha":os.environ.get("REALMFORGE_TARGET_SHA",os.environ.get("GITHUB_SHA","local_unverified")),
+        "harness_sha":os.environ.get("GITHUB_SHA","local_unverified"),
         "requested_cycles":cycles,
         "expected_kingdoms":8,
         "seed":424242,
