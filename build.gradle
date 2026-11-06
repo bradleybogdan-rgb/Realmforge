@@ -541,3 +541,24 @@ tasks.register('auditPhase164Infrastructure', JavaExec) {
     mainClass = 'com.bannerclaim.Phase164InfrastructureAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditPhase164Infrastructure') }
+
+// Stabilization release: economic solvency, no-churn, staging and grievance safeguards.
+tasks.register('compileRealmforgeStabilizationAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/KingdomBudgetPolicy.java',
+        'src/main/java/com/bannerclaim/InfrastructureAdaptationMath.java',
+        'src/main/java/com/bannerclaim/HoldingInfrastructure.java',
+        'src/main/java/com/bannerclaim/ProductiveFrontierMath.java',
+        'src/audit/java/com/bannerclaim/RealmforgeStabilizationAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('stabilization-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditRealmforgeStabilization', JavaExec) {
+    group = 'verification'
+    description = 'Checks sustainable bootstrap, replacement, garrison hysteresis, staged expansion and war grievances.'
+    dependsOn tasks.named('compileRealmforgeStabilizationAudit')
+    classpath = files(layout.buildDirectory.dir('stabilization-audit-classes'))
+    mainClass = 'com.bannerclaim.RealmforgeStabilizationAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditRealmforgeStabilization') }

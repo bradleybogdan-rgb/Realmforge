@@ -1059,6 +1059,29 @@ public class ClaimEvents {
         return true;
     }
 
+    /** Recovery-only contraction of the *same* NPC-owned saved claim. The banner,
+     * ownership, buildings, and historical identity remain unchanged; blocks are
+     * never deleted or loaded. Caller must first enforce military/garrison safety.
+     * Player-owned and admin claims cannot be affected by this operation. */
+    static boolean shrinkNpcHolding(MinecraftServer server,String dimension,int x,int z,
+                                    String kingdom,String holding,int expectedSize,int nextSize){
+        if(nextSize<3||nextSize>=expectedSize||expectedSize>12)return false;
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null)return false;
+        ClaimData data=data(level);
+        for(Claim claim:data.claims)if(!claim.adminPoi
+                &&claim.dimension.equals(dimension)&&claim.x==x&&claim.z==z
+                &&claim.owner.equals(npcOwnerId(kingdom))&&claim.name.equals(holding)
+                &&claim.sizeChunks==expectedSize){
+            claim.sizeChunks=nextSize;
+            data.setDirty();
+            return true;
+        }
+        return false;
+    }
+
     private static boolean canResizeHolding(ServerLevel level,Claim target,int nextSize){
         if(nextSize<=target.sizeChunks||nextSize>12)return false;
         int minX=(target.x>>4)-nextSize/2,maxX=minX+nextSize-1;

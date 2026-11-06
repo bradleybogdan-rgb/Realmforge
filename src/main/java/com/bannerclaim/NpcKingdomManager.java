@@ -226,7 +226,7 @@ public final class NpcKingdomManager {
             movePatrols(server,s);
             PatrolManager.refreshBattlefieldsForSimulation(server);
             reorganizeRegiments(server,s);
-            if(job.virtualTick%1200==0)consolidateHoldings(server,s);
+            if(job.virtualTick%1200==0){consolidateHoldings(server,s);reinforceNearbyRegiments(server,s);}
             KingdomSimulationDebugger.measure("VIRTUAL_MOVEMENT",System.nanoTime()-movementStart);
             KingdomSimulationDebugger.observe(server,s,"FAST_FORWARD_MOVEMENT");
             long due=nextEconomicCycleAt(server,s);
@@ -279,6 +279,8 @@ public final class NpcKingdomManager {
 
     static class Territory {
         String name, dimension; int x,y,z,reserve=0,active=0,capacity=100,garrisonLevel=1,garrisonSoldiers=10; int sizeChunks=3; boolean claimed=false, pending=false; int garrisonPolicyTarget=-1;
+        long lastGarrisonDownsizeTick=Long.MIN_VALUE/2,lastInfrastructureDemolitionTick=Long.MIN_VALUE/2;
+        String lastInfrastructureDemolishedCategory="";
         // Saved separately from the virtual claim: actual tower blocks exist only in loaded terrain.
         boolean towerPlaced=false; int towerBaseY=0, towerBuildRevision=0; String towerTemplate="";
         // Immutable original founder, independent of present owner and renamed banners.
@@ -293,6 +295,9 @@ public final class NpcKingdomManager {
         void reconcileGarrisonRoster(){MilitaryGarrisonRoster.reconcile(garrisonRoster,garrisonSoldiers);}
         Territory(String n,String d,int a,int b){name=n;dimension=d;x=a;z=b;}
         CompoundTag save(){reconcileGarrisonRoster();CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("dimension",dimension);t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);t.putInt("sizeChunks",sizeChunks);t.putString("npcSiegeAttacker",npcSiegeAttacker);t.putInt("npcSiegeProgress",npcSiegeProgress);t.putBoolean("claimed",claimed);t.putBoolean("pending",pending);t.putInt("reserve",reserve);t.putInt("active",active);t.putInt("capacity",capacity);t.putInt("garrisonLevel",garrisonLevel);t.putInt("garrisonSoldiers",garrisonSoldiers);t.putInt("garrisonPolicyTarget",garrisonPolicyTarget);
+            t.putLong("lastGarrisonDownsizeTick",lastGarrisonDownsizeTick);
+            t.putLong("lastInfrastructureDemolitionTick",lastInfrastructureDemolitionTick);
+            t.putString("lastInfrastructureDemolishedCategory",lastInfrastructureDemolishedCategory);
             t.put("garrisonRoster",MilitaryGarrisonRoster.saveBare(garrisonRoster));
             t.putLong("recentlyCapturedAt",recentlyCapturedAt);t.putLong("recentlyFoundedAt",recentlyFoundedAt);
             t.putString("infrastructure164",infrastructure.serialize());t.putString("founderId",founderId);t.putString("founderName",founderName);t.putBoolean("founderInferred",founderInferred);
@@ -300,6 +305,9 @@ public final class NpcKingdomManager {
             if(towerPlaced){t.put("towerSnapshot",towerSnapshot);t.put("towerSupports",towerSupports);}
             return t;}
         static Territory load(CompoundTag t){Territory v=new Territory(t.getString("name"),t.getString("dimension"),t.getInt("x"),t.getInt("z"));v.y=t.getInt("y");v.npcSiegeAttacker=t.getString("npcSiegeAttacker");v.npcSiegeProgress=Math.max(0,t.getInt("npcSiegeProgress"));v.sizeChunks=t.contains("sizeChunks")?Math.max(3,Math.min(12,t.getInt("sizeChunks"))):3;v.claimed=t.getBoolean("claimed");v.pending=t.getBoolean("pending");v.reserve=t.getInt("reserve");v.active=t.getInt("active");v.capacity=t.getInt("capacity");v.garrisonLevel=t.contains("garrisonLevel")?t.getInt("garrisonLevel"):1;v.garrisonSoldiers=t.contains("garrisonSoldiers")?t.getInt("garrisonSoldiers"):10;v.garrisonPolicyTarget=t.contains("garrisonPolicyTarget")?Math.max(-1,t.getInt("garrisonPolicyTarget")):-1;
+            v.lastGarrisonDownsizeTick=t.contains("lastGarrisonDownsizeTick")?t.getLong("lastGarrisonDownsizeTick"):Long.MIN_VALUE/2;
+            v.lastInfrastructureDemolitionTick=t.contains("lastInfrastructureDemolitionTick")?t.getLong("lastInfrastructureDemolitionTick"):Long.MIN_VALUE/2;
+            v.lastInfrastructureDemolishedCategory=t.getString("lastInfrastructureDemolishedCategory");
             v.recentlyCapturedAt=t.contains("recentlyCapturedAt")?t.getLong("recentlyCapturedAt"):-1;
             v.recentlyFoundedAt=t.contains("recentlyFoundedAt")?t.getLong("recentlyFoundedAt"):-1;
             if(t.contains("garrisonRoster",Tag.TAG_LIST))v.garrisonRoster.addAll(
@@ -825,7 +833,7 @@ public final class NpcKingdomManager {
     }
 
     private static int companyRoll(Kingdom k,boolean attacking){return mod(k,"company")+mod(k,attacking?"attack":"defense");}
-    static int npcCompanyBonus(Kingdom k,NpcPatrol p){return p.veterans.level+companyRoll(k,"OFFENSIVE".equals(p.order)||"OPPORTUNITY".equals(p.order));}
+    static int npcCompanyBonus(Kingdom k,NpcPatrol p){return p.veterans.commandLevel()+companyRoll(k,"OFFENSIVE".equals(p.order)||"OPPORTUNITY".equals(p.order));}
     static int npcGarrisonBonus(Kingdom k){return mod(k,"garrison");}
     private static StrategicDoctrine doctrine(Kingdom kingdom){
         int risk=pref(kingdom,"risk"),retreat=pref(kingdom,"retreat"),opp=pref(kingdom,"opportunity"),commit=pref(kingdom,"commit");
@@ -986,7 +994,9 @@ public final class NpcKingdomManager {
             int peacetimeTarget=peaceful+(!k.opportunityTarget.isBlank()?1:0);
             if("MILITARY_PREPARATION".equals(k.strategicFocus))peacetimeTarget=Math.max(peacetimeTarget,peaceful+3);
             if("FRONTIER_SECURITY".equals(k.strategicFocus))peacetimeTarget=Math.max(peacetimeTarget,peaceful+2);
-            return Math.min(cap,Math.max(1,percent(peacetimeTarget,pref(k,"army"))));
+            return StrategicCoherenceMath.stableFieldTarget(
+                Math.min(cap,Math.max(1,percent(peacetimeTarget,pref(k,"army")))),
+                k,simulationNow(server),false,k.treasury,cap);
         }
         int hostile=hostileMobileStrength(server,s,k);
         int own=mobileStrength(k);
@@ -1014,7 +1024,9 @@ public final class NpcKingdomManager {
             "peacefulTarget",peaceful,"defensiveShortfallSoldiers",defensiveShortfall,
             "committedCompanies",committed,"operationalDemand",operational,
             "desiredCompanies",strategicTarget);
-        return affordableWarCompanyTarget(server,s,k,strategicTarget);
+        return StrategicCoherenceMath.stableFieldTarget(
+            affordableWarCompanyTarget(server,s,k,strategicTarget),
+            k,simulationNow(server),true,k.treasury,cap);
     }
 
     /** Recruitment reflects a portfolio of viable objectives, rather than
@@ -2938,7 +2950,7 @@ public final class NpcKingdomManager {
     private static void consolidateHoldings(MinecraftServer server,State s){
         long now=simulationNow(server);
         for(Kingdom k:s.kingdoms.values())for(Territory home:k.territories){
-            if(!home.claimed||home.pending||home.npcSiegeProgress>0
+            if(!home.claimed||home.npcSiegeProgress>0
                 ||!canRecruitAt(server,s,k,home))continue;
             int capacity=Math.max(0,garrisonCapacity(home));
             if(home.garrisonSoldiers>=capacity)continue;
@@ -2993,6 +3005,62 @@ public final class NpcKingdomManager {
             }
         }
     }
+    /** Idle, co-located NPC regiments can consolidate genuine survivors before
+     * buying replacements. Same soldier IDs, customized specs and veterancy;
+     * no remote teleport, new troops, active battle edits or endangered donors. */
+    private static void reinforceNearbyRegiments(MinecraftServer server,State s){
+        for(Kingdom k:s.kingdoms.values()){
+            int moved=0;
+            for(NpcPatrol need:k.patrols){
+                int target=RegimentTypes.plannedCount(need.composition);
+                if(need.strength<1||need.strength>=Math.max(2,target/2)||!idleForRosterTransfer(server,s,need))continue;
+                for(NpcPatrol donor:k.patrols){
+                    if(donor==need||!idleForRosterTransfer(server,s,donor)
+                        ||!donor.dimension.equals(need.dimension)
+                        ||distSq(donor.x,donor.z,need.x,need.z)>32L*32L)continue;
+                    int amount=Math.min(Math.min(target-need.strength,3),
+                        Math.max(0,donor.strength-Math.max(6,RegimentTypes.plannedCount(donor.composition)/2)));
+                    if(amount<=0)continue;
+                    donor.reconcileSoldierIds();need.reconcileSoldierIds();
+                    int transferred=0;
+                    for(int n=0;n<amount;n++){
+                        int from=-1;
+                        for(int i=donor.roster.size()-1;i>=0;i--)if(i!=donor.veterans.heroSlot){from=i;break;}
+                        if(from<0)break;
+                        // Older NPC rosters may predate individual edit specs.
+                        while(need.unitSpecs.size()<need.roster.size())
+                            need.unitSpecs.add(new FactionBlueprints.UnitSpec(
+                                need.roster.get(need.unitSpecs.size())));
+                        String unit=donor.roster.remove(from);
+                        FactionBlueprints.UnitSpec spec=from<donor.unitSpecs.size()
+                            ?donor.unitSpecs.remove(from):new FactionBlueprints.UnitSpec(unit);
+                        need.roster.add(unit);need.unitSpecs.add(spec);
+                        need.soldierIds.add(donor.soldierIds.remove(from));
+                        need.soldierVeteranLevels.add(donor.soldierVeteranLevels.remove(from));
+                        need.soldierVeteranExperience.add(donor.soldierVeteranExperience.remove(from));
+                        if(donor.veterans.heroSlot>from)donor.veterans.heroSlot--;
+                        transferred++;
+                    }
+                    donor.strength=donor.roster.size();need.strength=need.roster.size();
+                    if(transferred>0){
+                        moved+=transferred;s.setDirty();
+                        record(k,"MILITARY REGIMENT REBALANCE: "+transferred+" surviving soldiers "+
+                            donor.id+" -> "+need.id+"; individual roster preserved");
+                    }
+                    if(moved>=6||need.strength>=target/2)break;
+                }
+                if(moved>=6)break;
+            }
+        }
+    }
+    private static boolean idleForRosterTransfer(MinecraftServer server,State s,NpcPatrol p){
+        return !p.deployed&&!p.reliefSortie&&!p.battlefieldRetreating&&p.disorganizedStacks==0
+            &&p.objectiveKey.isBlank()&&p.strength>0
+            &&("TERRITORY".equals(p.order)||"HOLD".equals(p.order))
+            &&distSq(p.x,p.z,p.targetX,p.targetZ)<=16L*16L
+            &&!engaged(server,s,p);
+    }
+
     /** Virtual movement plus safe return of borrowed garrison soldiers. */
     private static void movePatrols(MinecraftServer server,State s){
         boolean changed=false;
@@ -3522,6 +3590,7 @@ public final class NpcKingdomManager {
                 "npc:"+losingKingdom.name.toLowerCase(java.util.Locale.ROOT));
         if(slot>=0&&slot<p.roster.size()){
             if(slot!=p.veterans.heroSlot)p.veterans.fallenItem=p.roster.get(slot);
+            heroCasualty(level.getServer(),p,slot);
             p.veterans.lostSlot(slot,false);p.roster.set(slot,"");
         }
         p.strength=(int)p.roster.stream().filter(x->!x.isEmpty()).count();
@@ -3590,6 +3659,62 @@ public final class NpcKingdomManager {
         State s=state(src.getServer());s.skirmishes=mode.equalsIgnoreCase("on");s.setDirty();
         return reply(src,"NPC/player virtual skirmishes "+(s.skirmishes?"ON":"OFF"));
     }
+    /** Do not lose named hero identity during compact or physical NPC losses. */
+    private static void heroCasualty(MinecraftServer server,NpcPatrol patrol,int slot){
+        if(slot<0||slot>=patrol.roster.size()||!patrol.veterans.heroAlive()
+            ||patrol.veterans.heroSlot!=slot)return;
+        State state=state(server);
+        Kingdom owner=owner(state,patrol);
+        if(owner==null)return;
+        patrol.reconcileSoldierIds();
+        FactionBlueprints.UnitSpec spec=slot<patrol.unitSpecs.size()
+            ?patrol.unitSpecs.get(slot):null;
+        if(spec==null)spec=new FactionBlueprints.UnitSpec(patrol.roster.get(slot));
+        HeroRecovery.fall(server,patrol.veterans,slot,owner.kingdomId,owner.name,
+            patrol.dimension,patrol.x,patrol.z,spec,patrol.soldierIds.get(slot),null);
+    }
+
+    /** A recovered NPC hero returns as a one-soldier virtual company at the
+     * closest peaceful owned holding, without minting replacement troops. */
+    static boolean returnHero(MinecraftServer server,CompoundTag entry){
+        String ownerName=entry.getString("npc");
+        State state=state(server);
+        Kingdom kingdom=state.kingdoms.get(ownerName.toLowerCase(java.util.Locale.ROOT));
+        if(kingdom==null||!entry.hasUUID("owner")
+            ||!kingdom.kingdomId.equals(entry.getUUID("owner")))return false;
+        if(kingdom.patrols.size()>=companyCap(kingdom))return false;
+        Territory destination=null;int home=-1;long shortest=Long.MAX_VALUE;
+        for(int i=0;i<kingdom.territories.size();i++){
+            Territory hold=kingdom.territories.get(i);
+            if(!hold.claimed||!hold.dimension.equals(entry.getString("dimension"))
+                ||!hold.npcSiegeAttacker.isEmpty()||hold.active>=localDeploymentCap(hold))continue;
+            long dx=(long)hold.x-entry.getInt("x"),dz=(long)hold.z-entry.getInt("z");
+            long distance=dx*dx+dz*dz;
+            if(distance<shortest){destination=hold;home=i;shortest=distance;}
+        }
+        if(destination==null)return false;
+        RegimentVeterancy hero=RegimentVeterancy.load(entry.getCompound("hero"));
+        FactionBlueprints.UnitSpec spec;
+        try{spec=FactionBlueprints.GSON.fromJson(entry.getString("spec"),FactionBlueprints.UnitSpec.class);}
+        catch(RuntimeException malformed){spec=null;}
+        if(spec==null||spec.item==null||spec.item.isBlank())
+            spec=new FactionBlueprints.UnitSpec("hundred_years_war:scroll_warrior");
+        NpcPatrol returned=new NpcPatrol(kingdom.name+" Returned "+(++kingdom.patrolSerial),
+            destination,home,"LINE");
+        returned.roster.add(spec.item);
+        returned.soldierIds.add(entry.getUUID("soldier"));
+        returned.unitSpecs.add(spec.copy());
+        returned.veterans=hero;hero.heroSlot=0;hero.rebuilding=true;
+        returned.strength=1;returned.formation="square";
+        returned.soldierVeteranLevels.add(hero.level);
+        returned.soldierVeteranExperience.add(hero.experience);
+        kingdom.patrols.add(returned);destination.active++;
+        chooseTarget(kingdom,returned);
+        record(kingdom,"MILITARY HERO RECOVERED: "+hero.heroName+
+            " returned to "+destination.name+" after injury");
+        state.setDirty();return true;
+    }
+
     /** Return a snapshot to avoid modifying kingdom state while iterating player companies. */
     static List<NpcPatrol> nearbyEnemyPatrols(MinecraftServer server,String dimension,int x,int z,int radius){
         List<NpcPatrol> found=new ArrayList<>();
@@ -3606,6 +3731,7 @@ public final class NpcKingdomManager {
         if(patrol.roster.isEmpty()||patrol.deployed)return false;
         int deadSlot=server.overworld().random.nextInt(patrol.roster.size());
         if(deadSlot!=patrol.veterans.heroSlot)patrol.veterans.fallenItem=patrol.roster.get(deadSlot);
+        heroCasualty(server,patrol,deadSlot);
         patrol.veterans.lostSlot(deadSlot,true);
         patrol.roster.remove(deadSlot);if(deadSlot<patrol.soldierIds.size())patrol.soldierIds.remove(deadSlot);
         if(deadSlot<patrol.unitSpecs.size())patrol.unitSpecs.remove(deadSlot);
@@ -3644,6 +3770,10 @@ public final class NpcKingdomManager {
                 int needed=Math.max(0,Math.min(garrisonCapacity(t),t.garrisonPolicyTarget)-t.garrisonSoldiers);
                 boolean imminent=holdingThreat(server,state,k,t).imminent();
                 int localPrice=HoldingInfrastructure.discounted(price,t.infrastructure.effect("recruitDiscount"));
+                int netBefore=holdingIncome(k)+activeTradeIncome(state,k)-netEconomicUpkeep(k)
+                    -foreignUpkeep(state,k)-edictUpkeep(k);
+                if(!KingdomBudgetPolicy.garrisonRehire(simulationNow(server),
+                    t.lastGarrisonDownsizeTick,netBefore,k.treasury,reserve,imminent))continue;
                 int allowance=NpcKingdomStability.garrisonPurchaseAllowance(k.treasury,reserve,
                     holdingIncome(k)+activeTradeIncome(state,k),netEconomicUpkeep(k)+
                     foreignUpkeep(state,k)+edictUpkeep(k),localPrice,imminent,needed);
@@ -3954,7 +4084,8 @@ public final class NpcKingdomManager {
     }
 
     static class Kingdom {
-        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
+        final CompoundTag analyticsTotals=new CompoundTag();
+        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
         int lastWearinessChange=0; String lastWearinessEvent="No weariness events recorded";
         AdminSnapshotPayload.CycleTrends cycleTrends=AdminSnapshotPayload.CycleTrends.unavailable();
         // Baseline taken at the end of the previous assessment. Comparing to it
@@ -3982,6 +4113,7 @@ public final class NpcKingdomManager {
         String campaignAnalysis="Awaiting positional assessment",economicDirective="Maintain sustainable forces";
         String opportunityTarget="";int opportunityStrength=0;
         long demobilizationCooldownUntil=0L;
+        long lastInsolvencyNoticeAt=Long.MIN_VALUE/2;
         long lastWarObservedTick=Long.MIN_VALUE/2;
         long lastDistressNewsDay=-1000L;
         long maneuverUntil=0L;
@@ -3994,7 +4126,7 @@ public final class NpcKingdomManager {
             secondaryType=KingdomIdentity.randomId(KingdomIdentity.SECONDARY);
             personality=KingdomIdentity.randomId(KingdomIdentity.PERSONALITY);
         }
-        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
+        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
             ListTag policies=new ListTag();
             edicts.forEach((policy,commitment)->policies.add(commitment.save(policy)));
             t.put("edicts",policies);t.putLong("edictReviewTick",edictReviewTick);
@@ -4039,13 +4171,13 @@ public final class NpcKingdomManager {
             ListTag objectives=new ListTag();for(CampaignObjective o:campaignObjectives.values())objectives.add(o.save());t.put("campaignObjectives",objectives);
             t.putString("developmentAssessment",developmentAssessment);
             t.putString("localOpportunityAssessment",localOpportunityAssessment);
-            t.putString("battleAssessment",battleAssessment);t.putString("campaignAnalysis",campaignAnalysis);t.putString("economicDirective",economicDirective);t.putString("opportunityTarget",opportunityTarget);t.putInt("opportunityStrength",opportunityStrength);t.putLong("demobilizationCooldownUntil",demobilizationCooldownUntil);t.putLong("lastWarObservedTick",lastWarObservedTick);t.putLong("lastDistressNewsDay",lastDistressNewsDay);t.putLong("maneuverUntil",maneuverUntil);
+            t.putString("battleAssessment",battleAssessment);t.putString("campaignAnalysis",campaignAnalysis);t.putString("economicDirective",economicDirective);t.putString("opportunityTarget",opportunityTarget);t.putInt("opportunityStrength",opportunityStrength);t.putLong("demobilizationCooldownUntil",demobilizationCooldownUntil);t.putLong("lastInsolvencyNoticeAt",lastInsolvencyNoticeAt);t.putLong("lastWarObservedTick",lastWarObservedTick);t.putLong("lastDistressNewsDay",lastDistressNewsDay);t.putLong("maneuverUntil",maneuverUntil);
             t.putLong("postureLockUntil",postureLockUntil);t.putLong("campaignLockUntil",campaignLockUntil);
             return t;}
         static Kingdom load(CompoundTag t){Kingdom k=new Kingdom(t.getString("name"));k.culture=t.getString("culture");k.primaryType=t.getString("primaryType");k.secondaryType=t.getString("secondaryType");k.personality=t.getString("personality");if(t.hasUUID("kingdomId"))k.kingdomId=t.getUUID("kingdomId");if(k.primaryType.isBlank())k.primaryType=KingdomIdentity.defaultId(KingdomIdentity.PRIMARY,k.kingdomId,0x1A32);
             if(k.secondaryType.isBlank())k.secondaryType=KingdomIdentity.defaultId(KingdomIdentity.SECONDARY,k.kingdomId,0x4B51);
             if(k.personality.isBlank())k.personality=KingdomIdentity.defaultId(KingdomIdentity.PERSONALITY,k.kingdomId,0xB1C2);
-            k.treasury=t.getInt("treasury");k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
+            k.treasury=t.getInt("treasury");k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
             k.edictReviewTick=t.contains("edictReviewTick")?t.getLong("edictReviewTick"):-36000L;
             k.edictChangeTick=t.contains("edictChangeTick")?t.getLong("edictChangeTick"):-36000L;
             k.edictAssessment=t.getString("edictAssessment");
@@ -4116,7 +4248,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             for(Tag entry:t.getList("campaignObjectives",Tag.TAG_COMPOUND)){CampaignObjective o=CampaignObjective.load((CompoundTag)entry);if(!o.key.isBlank())k.campaignObjectives.put(o.key,o);}
             if(t.contains("developmentAssessment"))k.developmentAssessment=t.getString("developmentAssessment");
             if(t.contains("localOpportunityAssessment"))k.localOpportunityAssessment=t.getString("localOpportunityAssessment");
-            if(t.contains("battleAssessment"))k.battleAssessment=t.getString("battleAssessment");if(t.contains("campaignAnalysis"))k.campaignAnalysis=t.getString("campaignAnalysis");if(t.contains("economicDirective"))k.economicDirective=t.getString("economicDirective");k.opportunityTarget=t.getString("opportunityTarget");k.opportunityStrength=t.getInt("opportunityStrength");k.demobilizationCooldownUntil=t.getLong("demobilizationCooldownUntil");k.lastWarObservedTick=t.contains("lastWarObservedTick")?t.getLong("lastWarObservedTick"):Long.MIN_VALUE/2;k.lastDistressNewsDay=t.contains("lastDistressNewsDay")?t.getLong("lastDistressNewsDay"):-1000L;k.maneuverUntil=t.getLong("maneuverUntil");
+            if(t.contains("battleAssessment"))k.battleAssessment=t.getString("battleAssessment");if(t.contains("campaignAnalysis"))k.campaignAnalysis=t.getString("campaignAnalysis");if(t.contains("economicDirective"))k.economicDirective=t.getString("economicDirective");k.opportunityTarget=t.getString("opportunityTarget");k.opportunityStrength=t.getInt("opportunityStrength");k.demobilizationCooldownUntil=t.getLong("demobilizationCooldownUntil");k.lastInsolvencyNoticeAt=t.contains("lastInsolvencyNoticeAt")?t.getLong("lastInsolvencyNoticeAt"):Long.MIN_VALUE/2;k.lastWarObservedTick=t.contains("lastWarObservedTick")?t.getLong("lastWarObservedTick"):Long.MIN_VALUE/2;k.lastDistressNewsDay=t.contains("lastDistressNewsDay")?t.getLong("lastDistressNewsDay"):-1000L;k.maneuverUntil=t.getLong("maneuverUntil");
             k.postureLockUntil=t.getLong("postureLockUntil");k.campaignLockUntil=t.getLong("campaignLockUntil");return k;}
     }
     private static ListTag saveLines(List<String> lines){
@@ -5012,6 +5144,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         k.decisionHistory.add(message);
         while(k.decisionHistory.size()>30)k.decisionHistory.remove(0);
         k.eventSerial++;
+        KingdomAnalytics.note(k,message);
         categorize(k,"#"+k.eventSerial+"  "+message,message);
         k.nextDecision=message;
     }
@@ -5021,14 +5154,12 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         return capacity;
     }
     private static int expansionCost(Kingdom k){return cost(30+2*k.territories.size(),k,"expansion");}
-    /** Evaluate a *marginal holding*, not the availability of a 30-minute purchase slot.
-     * Existing holdings yield 20 base emeralds but their shared upkeep term is
-     * quadratic in holding count. The former fallback bought growth regardless
-     * of whether the next holding could carry its own maintenance. A holding
-     * that loses money may still be worthwhile when it provides genuinely
-     * required military deployment capacity and the economy can sustain it.
-     * This only evaluates the project; site and actual claim creation retain
-     * their existing validation and cost checks. */
+    /** Forecast the value of an EMPTY frontier holding separately from the
+     * value of developing its three new infrastructure slots. Construction itself
+     * still pays the normal price, claims no free revenue, and builds no farms.
+     * A bankrolled productive plan uses two actual Tier II charters: Tenant Farms
+     * and Municipal Bazaar, with their complete recurring maintenance and growth
+     * costs. No territorial growth is justified by imaginary passive chunk income. */
     private record ExpansionInvestment(boolean worthwhile,String reason,
                                        int marginalIncome,int marginalUpkeep,
                                        int remainingGrowthCost,int expectedPaybackCycles){}
@@ -5037,67 +5168,94 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int count=k.territories.size();
         if(count==0||count>=32)
             return new ExpansionInvestment(false,"no valid expansion capacity",0,0,0,-1);
-        int marginalIncome=0; // Newly founded holdings have no productive infrastructure.
-        // The same holding-related term as grossUpkeep, without modifying state.
-        int oldTerm=Math.max(0,(count-1)*3);
-        int nextTerm=count*3;
-        int upkeepDelta=Math.max(0,percent(nextTerm,mod(k,"upkeep"))-
+        int oldTerm=Math.max(0,(count-1)*3),nextTerm=count*3;
+        int extraHoldingUpkeep=Math.max(0,percent(nextTerm,mod(k,"upkeep"))-
             percent(oldTerm,mod(k,"upkeep")));
-        int growthShortfall=Math.max(0,expansionCost(k)-k.growthProgress);
-        int remainingCost=100; // growth accrues naturally; emeralds only fund construction
-        int development=0,claimed=0;
+        int claimed=0,development=0;
         for(Territory hold:k.territories)if(hold.claimed){claimed++;development+=Math.max(0,hold.sizeChunks-3);}
-        int incomeBefore=holdingIncome(k),adminDelta=NpcKingdomStability.administration(
-            claimed+1,development,incomeBefore+marginalIncome)-administrativeUpkeep(k);
-        upkeepDelta+=Math.max(0,adminDelta);
-        int netGain=marginalIncome-upkeepDelta;
-        int growthWait=growthWaitCycles(k,growthShortfall);
-        int payback=netGain>0?growthWait+(remainingCost+netGain-1)/netGain:-1;
-        int income=holdingIncome(k)+activeTradeIncome(state,k);
-        int operatingNet=income-netEconomicUpkeep(k)-foreignUpkeep(state,k)-edictUpkeep(k);
+        int currentIncome=holdingIncome(k);
+        int immediateAdministration=HoldingInfrastructure.administration(
+            NpcKingdomStability.administration(claimed+1,development,currentIncome),
+            infrastructureEffect(k,"adminPercent"));
+        // The founding detachment of ten soldiers has real upkeep after completion.
+        int foundingGarrisonUpkeep=Math.max(1,percent(10,mod(k,"upkeep"))/10);
+        int immediateUpkeep=extraHoldingUpkeep+foundingGarrisonUpkeep+
+            Math.max(0,immediateAdministration-administrativeUpkeep(k));
+        int immediateNet=-immediateUpkeep;
+        int operatingNet=currentIncome+activeTradeIncome(state,k)-netEconomicUpkeep(k)-
+            foreignUpkeep(state,k)-edictUpkeep(k);
         int slots=Math.max(0,companyCap(k)-activeCompanies(k));
-        int wanted=desiredCompanies(server,state,k,atWar);
         boolean militaryCapacityNeeded=slots<2&&(
-            wanted>activeCompanies(k)||atWar||
+            desiredCompanies(server,state,k,atWar)>activeCompanies(k)||atWar||
             "MILITARY_PREPARATION".equals(k.strategicFocus)||
             "FRONTIER_SECURITY".equals(k.strategicFocus));
-        boolean financiallyAffordable=k.treasury>=reserve+remainingCost &&
-            (operatingNet>=0 || k.treasury>=reserve+remainingCost+Math.abs(operatingNet)*4);
-        // For ordinary economic expansion, future income must repay the actual
-        // project and its recurring holding upkeep in a finite horizon.
-        boolean productive=netGain>0&&payback<=Math.max(60,Math.min(180,60+count*6));
-        // A military-capacity investment may run a modest deficit, but a
-        // bankrupt kingdom cannot buy speculative recruitment capacity.
+        int foundationPrice=100;
+        boolean solvent=operatingNet>=0||k.treasury>=reserve+foundationPrice+
+            Math.max(0,-operatingNet)*4;
+        boolean baseFunded=solvent&&k.treasury>=reserve+foundationPrice;
         boolean capacityCase=militaryCapacityNeeded&&operatingNet>=0&&
-            netGain>=-Math.max(3,income/20)&&k.treasury>=reserve+remainingCost+200;
-        // Territory can be strategically valuable without an immediate cash
-        // return. Expansion-oriented kingdoms may fund that opportunity when
-        // existing operating surplus can absorb its marginal carrying cost.
-        boolean expansionDrive="TERRITORIAL_EXPANSION".equals(k.strategicFocus);
-        boolean strategicCase=expansionDrive&&operatingNet>=Math.max(0,-netGain)&&
-            k.treasury>=reserve+remainingCost+Math.max(250,income/2);
-        boolean worthwhile=financiallyAffordable&&(productive||capacityCase||strategicCase)&&
-            (!atWar||operatingNet>=0||k.treasury>=reserve+remainingCost+500);
-        String reason=worthwhile?(productive?"positive long-run margin":
-                capacityCase?"needed deployment capacity":"territorial ambition funded from sustainable surplus"):
-            !financiallyAffordable?"project financing or upkeep runway insufficient":
-            netGain<=0&&!capacityCase&&!strategicCase?"new holding raises upkeep more than income":
-            !productive&&!capacityCase&&!strategicCase?"project payback exceeds size-adjusted investment horizon":
+            immediateNet>=-Math.max(3,currentIncome/20)&&
+            k.treasury>=reserve+foundationPrice+200;
+        boolean strategicCase="TERRITORIAL_EXPANSION".equals(k.strategicFocus)&&
+            operatingNet>=-immediateNet&&
+            k.treasury>=reserve+foundationPrice+Math.max(250,currentIncome/2);
+
+        // A normal economic kingdom can expand to create *future* productive
+        // capacity, but only if it can pay for the infrastructure, not merely
+        // the initial empty outpost. Both buildings fit inside three slots.
+        HoldingInfrastructure.Building farms=new HoldingInfrastructure.Building(
+            HoldingInfrastructure.Category.FARMS,2,"tenants");
+        HoldingInfrastructure.Building market=new HoldingInfrastructure.Building(
+            HoldingInfrastructure.Category.MARKET,2,"bazaar");
+        int futureRawIncome=HoldingInfrastructure.effect(farms,"income")+
+            HoldingInfrastructure.effect(market,"income");
+        int futureIncome=percent(rawHoldingIncome(k)+futureRawIncome,mod(k,"income"))*
+            (edict(k,NpcEdicts.Policy.MARTIAL_LAW)?85:100)/100-currentIncome;
+        int futureHoldingIncome=currentIncome+futureIncome;
+        int futureAdministration=HoldingInfrastructure.administration(
+            NpcKingdomStability.administration(claimed+1,development,futureHoldingIncome),
+            infrastructureEffect(k,"adminPercent"));
+        int futureUpkeep=extraHoldingUpkeep+foundingGarrisonUpkeep+
+            HoldingInfrastructure.maintenance(farms)+HoldingInfrastructure.maintenance(market)+
+            futureAdministration-administrativeUpkeep(k);
+        int futureNet=futureIncome-futureUpkeep;
+        int businessPrice=2*(200+680);
+        int totalProjectCost=foundationPrice+businessPrice;
+        int futureGrowthNeeded=expansionCost(k)+2*(5+12);
+        int growthWait=growthWaitCycles(k,Math.max(0,futureGrowthNeeded-k.growthProgress));
+        int payback=ProductiveFrontierMath.paybackCycles(totalProjectCost,futureNet,growthWait);
+        // Governing additional holdings has nonlinear administrative cost;
+        // allow a longer but still finite return for a well-capitalized realm.
+        int acceptablePayback=Math.min(320,180+60*Math.max(0,count-1));
+        int openingPhase=foundationPrice+200; // paid first Tier-I business; no phantom charter
+        boolean productive=baseFunded&&ProductiveFrontierMath.stagedJustified(k.treasury,reserve,
+            openingPhase,immediateUpkeep,operatingNet,futureNet,payback,acceptablePayback);
+        boolean worthwhile=baseFunded&&(productive||capacityCase||strategicCase)&&
+            (!atWar||operatingNet>=0||k.treasury>=reserve+foundationPrice+500);
+        String reason=worthwhile?
+            productive?"staged productive frontier: founding and first business affordable; full plan net +"+
+                futureNet+"/cycle, payback "+payback+" cycles":
+            capacityCase?"needed deployment capacity":"territorial ambition funded from sustainable surplus":
+            !baseFunded?"project financing or upkeep runway insufficient":
+            futureNet<=0&&!capacityCase&&!strategicCase?
+                "productive frontier would not cover its projected infrastructure and holding upkeep":
+            !productive&&!capacityCase&&!strategicCase?
+                "frontier needs "+openingPhase+" emeralds for founding and first farm, " +
+                "six cycles of immediate upkeep, and a realistic full-project payback":
             "wartime liquidity preference";
-        return new ExpansionInvestment(worthwhile,reason,marginalIncome,upkeepDelta,
-            remainingCost,payback);
+        return new ExpansionInvestment(worthwhile,reason,
+            futureIncome,futureUpkeep,openingPhase,payback);
     }
 
     /** Territorial confinement creates an economic incentive for conquest. Never loads chunks. */
     private static void evaluateExpansionPressure(MinecraftServer server,Kingdom k){
         if(k.territories.isEmpty()||!k.ai)return;
         // Only mark confinement after repeated failed searches, not a single unlucky attempt.
-        boolean broke=k.treasury<100;
-        if(k.blockedExpansionCycles<3&&!broke){
+        if(k.blockedExpansionCycles<3){
             if(k.expansionPressure>0)k.expansionPressure=Math.max(0,k.expansionPressure-5);
             return;
         }
-        k.expansionPressure=Math.min(100,k.expansionPressure+(broke?10:15));
+        k.expansionPressure=Math.min(100,k.expansionPressure+15);
         State s=state(server);
         // A war-weary kingdom must recover before deliberately provoking a new war.
         // A kingdom already at war must concentrate on that war, not provoke another.
@@ -5146,6 +5304,15 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             k.blockedExpansionCycles<3){
             record(k,"POLITICS ECONOMIC CHOICE: retain profitable trade with "+weakest.name+
                 " rather than provoke a territorial war");s.setDirty();return;
+        }
+        // Mere poverty, or hypothetical border pressure without a field army,
+        // cannot inflict automatic diplomatic hostility on another kingdom.
+        int net=holdingIncome(k)+activeTradeIncome(s,k)-netEconomicUpkeep(k)
+            -foreignUpkeep(s,k)-edictUpkeep(k);
+        if(!KingdomBudgetPolicy.territorialGrievance(k.blockedExpansionCycles,
+                companies,net,k.treasury,true)){
+            record(k,"STRATEGY Frontier search blocked; rebuilding a financed field army before any territorial grievance against "+weakest.name);
+            s.setDirty();return;
         }
         // Increase hostility gradually; this uses the same diplomatic store as the war AI.
         String key=weakest.name.toLowerCase(Locale.ROOT);
@@ -5246,9 +5413,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         TradeRoute partner=s.tradeRoutes.get(tradeKey(attacker,defender));
         int tradePenalty=partner==null?0:(int)Math.ceil(
             (partner.lastProfit*2.0+18.0)*Math.max(0,100+pref(attacker,"trade_bias"))/100.0);
-        int defenderNet=holdingIncome(defender)+activeTradeIncome(s,defender)-upkeep(defender);
+        int defenderNet=holdingIncome(defender)+activeTradeIncome(s,defender)
+            -netEconomicUpkeep(defender)-foreignUpkeep(s,defender)-edictUpkeep(defender);
         int enemyEconomicWeakness=(defenderNet<0?8:0)+
-            (defender.treasury<Math.max(150,upkeep(defender)*2)?4:0);
+            (defender.treasury<Math.max(150,netEconomicUpkeep(defender)*2)?4:0);
         // Home-front vulnerability is shared by all possible targets: calculate
         // it once per pair, rather than rescanning every company per holding.
         int homeRisk=0;
@@ -5720,18 +5888,25 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(proposed==null)continue;
             int aScore=KingdomPersonality163.treatyScore(a.personality,threat,neighbour,rel,mobileStrength(b));
             int bScore=KingdomPersonality163.treatyScore(b.personality,threat,neighbour,rel,mobileStrength(a));
-            int minimum=proposed==TreatyKind.DEFENSIVE_ALLIANCE?80:38;
             int aAlliances=defensiveTreatyCount(s,a,now),bAlliances=defensiveTreatyCount(s,b,now);
-            boolean allianceCapacity=proposed!=TreatyKind.DEFENSIVE_ALLIANCE||
-                aAlliances<KingdomPersonality163.treatyLimit(a.personality)&&
+            boolean allianceCapacity=aAlliances<KingdomPersonality163.treatyLimit(a.personality)&&
                 bAlliances<KingdomPersonality163.treatyLimit(b.personality);
+            // The 1.6 coherence rule can downgrade an unaffordable / unapproved
+            // defensive treaty into an independently eligible peace pact rather
+            // than discarding negotiations altogether. It never skips the later
+            // real treasury, reserve or diplomatic eligibility checks.
+            proposed=StrategicCoherenceMath.chooseEligibleTreaty(proposed,aScore,bScore,
+                allianceCapacity,rel,favor,neighbour,trading,threat,borderRisk,profitableTrade);
+            if(proposed==null)continue;
+            int minimum=StrategicCoherenceMath.treatyScoreRequired(proposed);
+            boolean treatyCapacity=StrategicCoherenceMath.treatyCapacitySatisfied(proposed,allianceCapacity);
             KingdomSimulationDebugger.decision(server,"FORMAL_TREATY_CANDIDATE",a,
                 "target",b.name,"kind",proposed.name(),"relations",rel,"sharedThreat",threat,
                 "borderRisk",borderRisk,"trade",trading,"aScore",aScore,"bScore",bScore,
                 "requiredScore",minimum,"aAlliances",aAlliances,"bAlliances",bAlliances,
-                "allianceCapacity",allianceCapacity,"aPersonality",a.personality,
+                "allianceCapacity",treatyCapacity,"aPersonality",a.personality,
                 "bPersonality",b.personality);
-            if(!allianceCapacity||aScore<minimum||bScore<minimum)continue;
+            if(!treatyCapacity||aScore<minimum||bScore<minimum)continue;
             // The anticipated mutual defensive benefit or trade protection must exceed costs.
             if(a.treasury<foreignReserve(a)+proposed.setup+proposed.upkeep||
                 b.treasury<foreignReserve(b)+proposed.setup+proposed.upkeep)continue;
@@ -6401,7 +6576,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int projectedGain=0;
                 if(route==null&&relations < -10&&reachableKingdoms(owner,target,4096)){
                     int projectedBase=Math.min(30,Math.max(5,Math.min(holdingIncome(owner),holdingIncome(target))/12));
-                    projectedGain=Math.max(0,tradeProfit(owner,target.name,projectedBase)-10);
+                    projectedGain=TradeRouteEconomics.net(tradeProfit(owner,target.name,projectedBase));
                 }
                 // Outreach matters if it protects a profitable partner, permits an
                 // actual trade route, or may support a genuine defensive coalition.
@@ -6683,8 +6858,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             boolean sabotaged=state.disruptedTradeUntil.getOrDefault(routeKey,0L)>now;
             boolean refused=state.tradeRefusalUntil.getOrDefault(foreignKey(a,b),0L)>now||
                 state.tradeRefusalUntil.getOrDefault(foreignKey(b,a),0L)>now;
+            // Cash ≥150 is an ENTRY condition, not a reason to tear down an
+            // already paid, profitable route when a kingdom makes an investment.
             boolean willing=tradeReach&&!war&&!refused&&!embargoed(state,a,b)&&old>=-40
-                &&a.treasury>=150&&b.treasury>=150
+                &&(route!=null||(a.treasury>=150&&b.treasury>=150))
                 &&holdingIncome(a)>0&&holdingIncome(b)>0;
             if(route!=null&&!willing){
                 state.tradeRoutes.remove(routeKey);
@@ -6706,15 +6883,29 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int projectedBase=Math.min(30,Math.max(5,Math.min(holdingIncome(a),holdingIncome(b))/12));
                 int projectedA=tradeProfit(a,b.name,projectedBase);
                 int projectedB=tradeProfit(b,a.name,projectedBase);
+                // Forecast the same tariff transfers that settlement applies.
+                ForeignCommitment setupTariffA=foreign(state,a,b),setupTariffB=foreign(state,b,a);
+                if(setupTariffA!=null&&setupTariffA.action==ForeignAction.TARIFF){
+                    int duty=ForeignPolicyMath.tariffTransfer(projectedB);
+                    projectedB-=duty;projectedA+=duty;
+                }
+                if(setupTariffB!=null&&setupTariffB.action==ForeignAction.TARIFF){
+                    int duty=ForeignPolicyMath.tariffTransfer(projectedA);
+                    projectedA-=duty;projectedB+=duty;
+                }
                 int reserveA=Math.max(350,upkeep(a)*2+350),reserveB=Math.max(350,upkeep(b)*2+350);
-                // Setup is a genuine investment. Do not buy routes whose recurring revenue
-                // cannot cover the 10 emerald/kingdom maintenance charge.
-                if((projectedA-10)*10>100&&(projectedB-10)*10>100&&a.treasury>=reserveA+100&&b.treasury>=reserveB+100){
+                // The setup still costs 100 each. A small lawful route is
+                // viable if its *net* revenue pays for setup within 60 cycles.
+                int maintenanceA=TradeRouteEconomics.maintenance(projectedA);
+                int maintenanceB=TradeRouteEconomics.maintenance(projectedB);
+                if(TradeRouteEconomics.justifiesSetup(projectedA,100,60)
+                    &&TradeRouteEconomics.justifiesSetup(projectedB,100,60)
+                    &&a.treasury>=reserveA+100&&b.treasury>=reserveB+100){
                 a.treasury=KingdomSimulationDebugger.emeraldChange(a,(a.treasury - (100)),"NpcKingdomManager.java:6578");b.treasury=KingdomSimulationDebugger.emeraldChange(b,(b.treasury - (100)),"NpcKingdomManager.java:6578");
                 route=new TradeRoute(a.name.toLowerCase(Locale.ROOT),b.name.toLowerCase(Locale.ROOT));
                 state.tradeRoutes.put(routeKey,route);
-                record(a,"ECONOMY TRADE SETUP: -100 emeralds with "+b.name+"; 10 emerald upkeep per cycle");
-                record(b,"ECONOMY TRADE SETUP: -100 emeralds with "+a.name+"; 10 emerald upkeep per cycle");
+                record(a,"ECONOMY TRADE SETUP: -100 emeralds with "+b.name+"; " +maintenanceA+" emerald upkeep per cycle");
+                record(b,"ECONOMY TRADE SETUP: -100 emeralds with "+a.name+"; " +maintenanceB+" emerald upkeep per cycle");
                 record(a,"POLITICS TRADE AGREEMENT: opened virtual route with "+b.name+"; mutual economic interest");
                 record(b,"POLITICS TRADE AGREEMENT: opened virtual route with "+a.name+"; mutual economic interest");
                 if(!a.territories.isEmpty()){
@@ -6744,13 +6935,15 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     profitA-=duty;profitB+=duty;}
                 route.lastProfit=profit;
                 // Existing routes predating paid diplomacy pay upkeep but no retroactive setup.
-                if(a.treasury<10||b.treasury<10||profitA<=10||profitB<=10){
+                int upkeepA=TradeRouteEconomics.maintenance(profitA);
+                int upkeepB=TradeRouteEconomics.maintenance(profitB);
+                if(a.treasury<upkeepA||b.treasury<upkeepB||profitA<=upkeepA||profitB<=upkeepB){
                     state.tradeRoutes.remove(routeKey);
                     record(a,"ECONOMY TRADE CLOSED with "+b.name+": upkeep exceeds route viability");
                     record(b,"ECONOMY TRADE CLOSED with "+a.name+": upkeep exceeds route viability");
                     state.setDirty();
                 }else{
-                profitA-=10;profitB-=10;
+                profitA-=upkeepA;profitB-=upkeepB;
                 a.treasury=KingdomSimulationDebugger.emeraldChange(a,(Math.min(1000000,a.treasury+profitA)),"NpcKingdomManager.java:6614");
                 b.treasury=KingdomSimulationDebugger.emeraldChange(b,(Math.min(1000000,b.treasury+profitB)),"NpcKingdomManager.java:6615");
                 if(route.cycles%3==0&&old+delta<60){
@@ -6899,18 +7092,181 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     }
 
 
+    /** Never remove physical fortification support or delete occupied garrison capacity.
+     * All checks precede the atomic replacement/demolition. */
+    private static boolean safeInfrastructureRemoval(Territory t,HoldingInfrastructure.Building old){
+        if(old==null)return false;
+        if(old.category()==HoldingInfrastructure.Category.FORT
+            &&t.sizeChunks>3)return false;
+        return garrisonCapacity(t)-HoldingInfrastructure.effect(old,"garrisonCapacity")>=t.garrisonSoldiers;
+    }
+    /** A rebuild is safe if the replacement preserves current occupied soldier
+     * capacity and the existing real-claim physical footprint. */
+    private static boolean safeInfrastructureReplacement(Territory t,
+            HoldingInfrastructure.Building old,HoldingInfrastructure.Building next){
+        if(old==null||next==null)return false;
+        int fort=old.category()==HoldingInfrastructure.Category.FORT
+            ?(next.category()==HoldingInfrastructure.Category.FORT?next.tier():0)
+            :t.infrastructure.level(HoldingInfrastructure.Category.FORT);
+        if(t.sizeChunks>3+3*fort)return false;
+        return garrisonCapacity(t)-HoldingInfrastructure.effect(old,"garrisonCapacity")
+            +HoldingInfrastructure.effect(next,"garrisonCapacity")>=t.garrisonSoldiers;
+    }
+    /** Emergency infrastructure pruning costs nothing, grants no refund, and
+     * saves only genuine recurring maintenance. Run before the zero-cash
+     * insolvency exit so obsolete level III sites can stop the deficit.
+     * At most one demolition per kingdom and economic cycle. */
+    private static boolean trimUnsustainableInfrastructure(MinecraftServer server,State state,
+            Kingdom k,boolean atWar,int trueIncome){
+        int shortfall=netEconomicUpkeep(k)+foreignUpkeep(state,k)+edictUpkeep(k)-trueIncome;
+        if(shortfall<=0)return false;
+        Territory target=null;HoldingInfrastructure.Building scrap=null;
+        HoldingInfrastructure.Building downgrade=null;
+        int saving=0,contractTo=0;
+        for(Territory t:k.territories)if(t.claimed&&t.npcSiegeAttacker.isEmpty()
+                &&canRecruitAt(server,state,k,t)){
+            boolean imminent=holdingThreat(server,state,k,t).imminent();
+            for(HoldingInfrastructure.Building b:t.infrastructure.buildings()){
+                // Keep true imminent defenses, but not a permanent, unaffordable
+                // citadel just because a distant war is technically ongoing.
+                if(imminent&&(b.category()==HoldingInfrastructure.Category.FORT
+                        ||b.category()==HoldingInfrastructure.Category.BARRACKS))continue;
+                if(safeInfrastructureRemoval(t,b)){
+                    // The projected function returns new net minus old net.
+                    int delta=projectedInfrastructureNet(state,k,t,b,null);
+                    if(InfrastructureAdaptationMath.shouldEmergencyDemolish(delta,shortfall,b.tier())
+                        &&delta>saving){target=t;scrap=b;downgrade=null;saving=delta;contractTo=0;}
+                }
+                if(b.category()!=HoldingInfrastructure.Category.FORT||imminent)continue;
+                int newTier=b.tier()-1;
+                HoldingInfrastructure.Building reduced=newTier==0?null:
+                    new HoldingInfrastructure.Building(b.category(),newTier,
+                        newTier==1?"":b.charter());
+                int capacity=garrisonCapacity(t)-HoldingInfrastructure.effect(b,"garrisonCapacity")
+                    +(reduced==null?0:HoldingInfrastructure.effect(reduced,"garrisonCapacity"));
+                if(capacity<t.garrisonSoldiers)continue;
+                int delta=projectedInfrastructureNet(state,k,t,b,reduced);
+                if(InfrastructureAdaptationMath.shouldEmergencyDemolish(delta,shortfall,b.tier())
+                    &&delta>saving){target=t;scrap=b;downgrade=reduced;saving=delta;
+                        contractTo=Math.min(t.sizeChunks,3+3*newTier);}
+            }
+        }
+        if(target==null)return false;
+        int beforeSize=target.sizeChunks;
+        if(scrap.category()==HoldingInfrastructure.Category.FORT && contractTo>0
+                &&contractTo<beforeSize){
+            if(!ClaimEvents.shrinkNpcHolding(server,target.dimension,target.x,target.z,
+                    k.name,target.name,beforeSize,contractTo)){
+                KingdomSimulationDebugger.decision(server,"INFRASTRUCTURE_FORT_SHRINK_REJECTED",k,
+                    "holding",target.name,"oldFootprint",beforeSize,"requested",contractTo);
+                return false; // Keep the building until its physical claim is safe to shrink.
+            }
+            target.sizeChunks=contractTo;
+        }
+        if(downgrade!=null){
+            target.infrastructure.restore(scrap.category(),downgrade.tier(),downgrade.charter());
+        }else{
+            target.infrastructure.apply(target.sizeChunks,scrap.category(),"demolish","");
+        }
+        target.lastInfrastructureDemolitionTick=simulationNow(server);
+        target.lastInfrastructureDemolishedCategory=scrap.category().name();
+        record(k,"ECONOMY INFRASTRUCTURE RESTRUCTURE: "+
+            (downgrade==null?"removed ":"downgraded ")+scrap.title()+
+            " at "+target.name+"; saved at least "+saving+" net emeralds/cycle; no refund"+
+            (contractTo<beforeSize&&contractTo>0?"; claim footprint "+beforeSize+" -> "+contractTo:""));
+        KingdomSimulationDebugger.decision(server,"INFRASTRUCTURE_EMERGENCY_REDUCTION",k,
+            "holding",target.name,"category",scrap.category().name(),"netSavings",saving,
+            "shortfall",shortfall,"fortDowngrade",downgrade!=null,
+            "oldFootprint",beforeSize,"newFootprint",target.sizeChunks,"noRefund",true);
+        state.setDirty();return true;
+    }
+
+    /** Evaluate actual recurring sovereign budget effects without mutating a
+     * holding: production, administration, guard upkeep and building maintenance.
+     * World/claim upgrades still use their existing safety and funding checks. */
+    private static int projectedInfrastructureNet(State state,Kingdom k,Territory t,
+            HoldingInfrastructure.Building before,HoldingInfrastructure.Building after){
+        int oldIncome=holdingIncome(k);
+        int oldEffect=before==null?0:HoldingInfrastructure.effect(before,"income");
+        int newEffect=after==null?0:HoldingInfrastructure.effect(after,"income");
+        int futureIncome=percent(Math.max(0,rawHoldingIncome(k)+newEffect-oldEffect),
+            mod(k,"income"))*(edict(k,NpcEdicts.Policy.MARTIAL_LAW)?85:100)/100
+            +(k.territories.isEmpty()?0:6);
+        int count=0,development=0;
+        for(Territory home:k.territories)if(home.claimed){
+            count++;development+=Math.max(0,home.sizeChunks-3);
+        }
+        int newAdminPercent=infrastructureEffect(k,"adminPercent")+
+            (after==null?0:HoldingInfrastructure.effect(after,"adminPercent"))-
+            (before==null?0:HoldingInfrastructure.effect(before,"adminPercent"));
+        int futureAdmin=HoldingInfrastructure.administration(
+            NpcKingdomStability.administration(count,development,futureIncome),newAdminPercent);
+        int oldGuardDiscount=t.infrastructure.effect("garrisonUpkeepDiscount");
+        int futureGuardDiscount=oldGuardDiscount+
+            (after==null?0:HoldingInfrastructure.effect(after,"garrisonUpkeepDiscount"))-
+            (before==null?0:HoldingInfrastructure.effect(before,"garrisonUpkeepDiscount"));
+        int oldEquivalent=InfrastructureBalanceProjection.effectiveGarrison(
+            t.garrisonSoldiers,oldGuardDiscount);
+        int futureEquivalent=InfrastructureBalanceProjection.effectiveGarrison(
+            t.garrisonSoldiers,futureGuardDiscount);
+        int oldMaintenance=before==null?0:HoldingInfrastructure.maintenance(before);
+        int newMaintenance=after==null?0:HoldingInfrastructure.maintenance(after);
+        return InfrastructureBalanceProjection.marginalNet(oldIncome,futureIncome,
+            administrativeUpkeep(k),futureAdmin,oldEquivalent,futureEquivalent,
+            newMaintenance-oldMaintenance,mod(k,"upkeep"))
+            +projectedTradeDelta(state,k,t,before,after,futureIncome);
+    }
+
+    /** Reprice only existing, real, un-disrupted trade routes under the proposed
+     * infrastructure change. The same trade percent (kingdom's best local bonus),
+     * tariff and maintenance formula is used by settlement. No phantom new routes. */
+    private static int projectedTradeDelta(State s,Kingdom k,Territory holding,
+            HoldingInfrastructure.Building before,HoldingInfrastructure.Building after,
+            int futureHoldingIncome){
+        int best=0;
+        for(Territory t:k.territories)if(t.claimed){
+            int bonus=t.infrastructure.effect("tradePercent");
+            if(t==holding)bonus+=(after==null?0:HoldingInfrastructure.effect(after,"tradePercent"))
+                -(before==null?0:HoldingInfrastructure.effect(before,"tradePercent"));
+            best=Math.max(best,bonus);
+        }
+        int projected=0;
+        for(TradeRoute r:s.tradeRoutes.values()){
+            if(!r.first.equalsIgnoreCase(k.name)&&!r.second.equalsIgnoreCase(k.name))continue;
+            if(s.disruptedTradeUntil.containsKey(r.first+"|"+r.second)
+                ||s.disruptedTradeUntil.containsKey(r.second+"|"+r.first))continue;
+            Kingdom partner=s.kingdoms.get((r.first.equalsIgnoreCase(k.name)?r.second:r.first).toLowerCase(Locale.ROOT));
+            if(partner==null||futureHoldingIncome<=0)continue;
+            int previousBase=Math.min(30,Math.max(5,Math.min(holdingIncome(k),holdingIncome(partner))/12));
+            int futureBase=Math.min(30,Math.max(5,Math.min(futureHoldingIncome,holdingIncome(partner))/12));
+            int grossBase=Math.max(0,r.lastProfit+futureBase-previousBase);
+            int ours=percent(grossBase,mod(k,"trade"));
+            ours=ours*(100+Math.min(150,best))/100;
+            if(compactPartner(k,partner.name))ours=ours*125/100;
+            int theirs=tradeProfit(partner,k.name,grossBase);
+            ForeignCommitment tariff=foreign(s,k,partner),foreignTariff=foreign(s,partner,k);
+            if(tariff!=null&&tariff.action==ForeignAction.TARIFF)ours+=ForeignPolicyMath.tariffTransfer(theirs);
+            if(foreignTariff!=null&&foreignTariff.action==ForeignAction.TARIFF)
+                ours-=ForeignPolicyMath.tariffTransfer(ours);
+            projected+=TradeRouteEconomics.net(ours);
+        }
+        return projected-activeTradeIncome(s,k);
+    }
+
     /** Infrastructure competes with other investments each economic cycle. Every
      * candidate is a real affordable build/charter/tier transition; personalities
      * change the VALUE of a capability, never secretly supply free resources. */
     private static void reviewInfrastructure(MinecraftServer server,State s,Kingdom k,
-                                             int cashReserve,boolean threatened){
+                                             int cashReserve,boolean threatened,boolean recovery){
         record Candidate(Territory hold,HoldingInfrastructure.Category category,String action,
-                         String charter,double value,String motivation){}
+                         String charter,double value,String motivation,
+                         HoldingInfrastructure.Category remove,int protectedCash){}
         Candidate best=null;
         int considered=0,rejected=0;
         int income=holdingIncome(k)+activeTradeIncome(s,k);
         int net=income-netEconomicUpkeep(k)-foreignUpkeep(s,k)-edictUpkeep(k);
-        for(Territory t:k.territories)if(t.claimed&&!t.pending&&t.npcSiegeAttacker.isEmpty()){
+        for(Territory t:k.territories)if(KingdomBootstrapPolicy.canDevelopVirtualHolding(
+                t.claimed,t.pending,!t.npcSiegeAttacker.isEmpty())){
             for(HoldingInfrastructure.Category category:HoldingInfrastructure.Category.values()){
                 var current=t.infrastructure.get(category);
                 String action=current==null?"build":current.tier()==1?"specialize":current.tier()==2?"upgrade":"";
@@ -6920,8 +7276,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     considered++;
                     String fail=t.infrastructure.rejection(t.sizeChunks,category,action,charter);
                     var price=t.infrastructure.price(category,action);
-                    if(!fail.isEmpty()||k.growthProgress<price.growth()||
-                        k.treasury<cashReserve+price.emeralds()) {rejected++;continue;}
+                    if(!fail.isEmpty()||k.growthProgress<price.growth()) {rejected++;continue;}
                     HoldingInfrastructure.Building before=current;
                     HoldingInfrastructure.Building after=new HoldingInfrastructure.Building(category,
                         before==null?1:before.tier()+1,before==null?"":before.tier()==1?charter:before.charter());
@@ -6932,25 +7287,172 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     int troops=HoldingInfrastructure.effect(after,"deployment")-(before==null?0:HoldingInfrastructure.effect(before,"deployment"));
                     double econValue=revenue+growth/160.0+(trade*activeTradePartners(s,k)*0.42);
                     int maint=HoldingInfrastructure.maintenance(after)-(before==null?0:HoldingInfrastructure.maintenance(before));
-                    int netRevenue=revenue-maint;
-                    if(net<-15&&!threatened&&netRevenue<=0){rejected++;continue;}
-                    double value=econValue-maint+fort*(threatened?17:4)+troops*(threatened?17:8)
+                    int netRevenue=projectedInfrastructureNet(s,k,t,before,after);
+                    if((net<-15||recovery)&&!threatened&&netRevenue<=0){rejected++;continue;}
+                    int protectedCash=EconomicRecoveryPolicy.investmentReserve(cashReserve,
+                        recovery,netRevenue,price.emeralds(),
+                        revenue>0&&(category==HoldingInfrastructure.Category.FARMS
+                            ||category==HoldingInfrastructure.Category.MARKET
+                            ||category==HoldingInfrastructure.Category.WORKSHOP
+                            ||category==HoldingInfrastructure.Category.ADMIN));
+                    if(!KingdomBudgetPolicy.rebuildAllowed(simulationNow(server),
+                        t.lastInfrastructureDemolitionTick,t.lastInfrastructureDemolishedCategory,category.name())
+                        ||!KingdomBudgetPolicy.invest(threatened,net,netRevenue,
+                            k.treasury,price.emeralds(),protectedCash)){rejected++;continue;}
+                    if(k.treasury<protectedCash+price.emeralds()){rejected++;continue;}
+                    double value=econValue-maint+(netRevenue-(revenue-maint))
+                        +fort*(threatened?17:4)+troops*(threatened?17:8)
                         +KingdomInfrastructurePersonality.weight(k.personality,k.primaryType,k.secondaryType,category,charter,threatened)
                         -price.emeralds()/Math.max(30.0,Math.min(100.0,25.0+Math.max(0,k.treasury)/150.0));
                     if(income==0&&netRevenue>0)value+=15;
+                    // A long-stalled kingdom must recognize a genuine cheap
+                    // productive starter as preferable to permanent inactivity.
+                    if(recovery&&netRevenue>0&&price.emeralds()==200)
+                        value+=Math.min(15,8+2*netRevenue);
                     if(current!=null)value+=4.0; // existing investment continuity
                     if(best==null||value>best.value())best=new Candidate(t,category,action,charter,value,
-                        "netIncomeDelta="+(revenue-maint)+", growthMilli="+growth+", trade="+trade+
-                        ", fort="+fort+", deployment="+troops+", personality="+k.personality);
+                        "netIncomeDelta="+netRevenue+", growthMilli="+growth+", trade="+trade+
+                        ", fort="+fort+", deployment="+troops+", personality="+k.personality,null,protectedCash);
+                }
+            }
+            // A fully developed hold is not condemned to its first three choices.
+            // Assess the complete opportunity cost of removing a saved building;
+            // never count the old building's effects as if they survive replacement.
+            if(t.infrastructure.remainingSlots(t.sizeChunks)==0){
+                for(HoldingInfrastructure.Building obsolete:t.infrastructure.buildings()){
+                    for(HoldingInfrastructure.Category next:HoldingInfrastructure.Category.values()){
+                        if(t.infrastructure.get(next)!=null)continue;
+                        considered++;
+                        HoldingInfrastructure.Building built=new HoldingInfrastructure.Building(next,1,"");
+                        if(!safeInfrastructureReplacement(t,obsolete,built)){rejected++;continue;}
+                        int free=t.infrastructure.slotsUsed()-obsolete.slots()+built.slots();
+                        var price=t.infrastructure.price(next,"build");
+                        if(free>t.infrastructure.slotsAvailable(t.sizeChunks)
+                            ||k.growthProgress<price.growth()){
+                            rejected++;continue;
+                        }
+                        int revenue=HoldingInfrastructure.effect(built,"income")-HoldingInfrastructure.effect(obsolete,"income");
+                        int growth=HoldingInfrastructure.effect(built,"growthMilli")-HoldingInfrastructure.effect(obsolete,"growthMilli");
+                        int trade=HoldingInfrastructure.effect(built,"tradePercent")-HoldingInfrastructure.effect(obsolete,"tradePercent");
+                        int fort=HoldingInfrastructure.effect(built,"fortification")-HoldingInfrastructure.effect(obsolete,"fortification");
+                        int troops=HoldingInfrastructure.effect(built,"deployment")-HoldingInfrastructure.effect(obsolete,"deployment");
+                        int maintenance=HoldingInfrastructure.maintenance(built)-HoldingInfrastructure.maintenance(obsolete);
+                        int deltaNet=projectedInfrastructureNet(s,k,t,obsolete,built);
+                        if(recovery&&!threatened&&deltaNet<=0){rejected++;continue;}
+                        int protectedCash=EconomicRecoveryPolicy.investmentReserve(cashReserve,
+                            recovery,deltaNet,price.emeralds(),revenue>0);
+                        if(!KingdomBudgetPolicy.rebuildAllowed(simulationNow(server),
+                            t.lastInfrastructureDemolitionTick,t.lastInfrastructureDemolishedCategory,next.name())
+                            ||!KingdomBudgetPolicy.replace(threatened,net,deltaNet,
+                                k.treasury,price.emeralds(),protectedCash)){rejected++;continue;}
+                        if(k.treasury<protectedCash+price.emeralds()){rejected++;continue;}
+                        double preference=KingdomInfrastructurePersonality.weight(k.personality,k.primaryType,k.secondaryType,next,"",threatened)
+                            -KingdomInfrastructurePersonality.weight(k.personality,k.primaryType,k.secondaryType,obsolete.category(),obsolete.charter(),threatened);
+                        double value=InfrastructureAdaptationMath.replacementScore(net,deltaNet,growth,trade,
+                            activeTradePartners(s,k),fort,troops,preference,threatened,price.emeralds());
+                        if(best==null||value>best.value())best=new Candidate(t,next,"replace","",value,
+                            "remove="+obsolete.title()+", netIncomeDelta="+deltaNet+
+                            ", growthMilli="+growth+", trade="+trade+
+                            ", fort="+fort+", deployment="+troops+
+                            ", personalityDelta="+preference,obsolete.category(),protectedCash);
+                    }
+                    // An obsolete charter is another deadlock: a Tier II/III
+                    // specialized building cannot use the normal upgrade path to
+                    // change purpose. A recharter fully repays the Tier I and II
+                    // costs and forfeits any old Tier III investment.
+                    if(obsolete.tier()>=2)for(String charter:obsolete.category().branchIds){
+                        if(charter.equals(obsolete.charter()))continue;
+                        considered++;
+                        HoldingInfrastructure.Building built=new HoldingInfrastructure.Building(
+                            obsolete.category(),2,charter);
+                        int used=t.infrastructure.slotsUsed()-obsolete.slots()+built.slots();
+                        int funds=t.infrastructure.price(obsolete.category(),"build").emeralds()
+                            +t.infrastructure.price(obsolete.category(),"specialize").emeralds();
+                        int growthCost=t.infrastructure.price(obsolete.category(),"build").growth()
+                            +t.infrastructure.price(obsolete.category(),"specialize").growth();
+                        if(used>t.infrastructure.slotsAvailable(t.sizeChunks)
+                            ||!safeInfrastructureReplacement(t,obsolete,built)
+                            ||k.growthProgress<growthCost){
+                            rejected++;continue;
+                        }
+                        int revenue=HoldingInfrastructure.effect(built,"income")-HoldingInfrastructure.effect(obsolete,"income");
+                        int growth=HoldingInfrastructure.effect(built,"growthMilli")-HoldingInfrastructure.effect(obsolete,"growthMilli");
+                        int trade=HoldingInfrastructure.effect(built,"tradePercent")-HoldingInfrastructure.effect(obsolete,"tradePercent");
+                        int fort=HoldingInfrastructure.effect(built,"fortification")-HoldingInfrastructure.effect(obsolete,"fortification");
+                        int troops=HoldingInfrastructure.effect(built,"deployment")-HoldingInfrastructure.effect(obsolete,"deployment");
+                        int deltaNet=projectedInfrastructureNet(s,k,t,obsolete,built);
+                        if(recovery&&!threatened&&deltaNet<=0){rejected++;continue;}
+                        int protectedCash=EconomicRecoveryPolicy.investmentReserve(cashReserve,
+                            recovery,deltaNet,funds,revenue>0);
+                        if(!KingdomBudgetPolicy.replace(threatened,net,deltaNet,
+                            k.treasury,funds,protectedCash)
+                            ||k.treasury<protectedCash+funds){rejected++;continue;}
+                        double preference=KingdomInfrastructurePersonality.weight(k.personality,k.primaryType,k.secondaryType,
+                                obsolete.category(),charter,threatened)
+                            -KingdomInfrastructurePersonality.weight(k.personality,k.primaryType,k.secondaryType,
+                                obsolete.category(),obsolete.charter(),threatened);
+                        double value=InfrastructureAdaptationMath.replacementScore(net,deltaNet,growth,trade,
+                            activeTradePartners(s,k),fort,troops,preference,threatened,funds);
+                        if(best==null||value>best.value())best=new Candidate(t,obsolete.category(),"recharter",
+                            charter,value,"rebuild "+obsolete.title()+" as "+built.title()+
+                            ", netIncomeDelta="+deltaNet+", personalityDelta="+preference,obsolete.category(),protectedCash);
+                    }
                 }
             }
         }
         if(best!=null&&best.value()>-2.0){
-            HoldingInfrastructure.Price price=best.hold().infrastructure.price(best.category(),best.action());
+            HoldingInfrastructure.Price price=best.action().equals("recharter")
+                ?new HoldingInfrastructure.Price(
+                    best.hold().infrastructure.price(best.category(),"build").emeralds()
+                        +best.hold().infrastructure.price(best.category(),"specialize").emeralds(),
+                    best.hold().infrastructure.price(best.category(),"build").growth()
+                        +best.hold().infrastructure.price(best.category(),"specialize").growth())
+                :best.hold().infrastructure.price(best.category(),
+                    best.remove()==null?best.action():"build");
             // Recheck after every other economic purchase and at execution.
-            if(k.treasury>=cashReserve+price.emeralds()&&k.growthProgress>=price.growth()
-                &&best.hold().infrastructure.rejection(best.hold().sizeChunks,best.category(),best.action(),best.charter()).isEmpty()){
-                best.hold().infrastructure.apply(best.hold().sizeChunks,best.category(),best.action(),best.charter());
+            int liveNet=holdingIncome(k)+activeTradeIncome(s,k)-netEconomicUpkeep(k)
+                -foreignUpkeep(s,k)-edictUpkeep(k);
+            HoldingInfrastructure.Building oldBuilding=best.remove()==null
+                ?best.hold().infrastructure.get(best.category())
+                :best.hold().infrastructure.get(best.remove());
+            // An upgrade must retain its installed charter, not the empty
+            // candidate field used for Level III upgrade selections.
+            String nextCharter=oldBuilding!=null&&best.remove()==null
+                &&oldBuilding.tier()>=2?oldBuilding.charter():best.charter();
+            HoldingInfrastructure.Building newBuilding=new HoldingInfrastructure.Building(
+                best.category(),best.action().equals("recharter")?2:
+                oldBuilding!=null&&best.remove()==null?Math.min(3,oldBuilding.tier()+1):1,nextCharter);
+            int liveDelta=projectedInfrastructureNet(s,k,best.hold(),oldBuilding,newBuilding);
+            if(KingdomBudgetPolicy.invest(threatened,liveNet,liveDelta,
+                    k.treasury,price.emeralds(),best.protectedCash())
+                &&k.treasury>=best.protectedCash()+price.emeralds()&&k.growthProgress>=price.growth()
+                &&(best.remove()!=null
+                    ?best.hold().infrastructure.get(best.remove())!=null
+                        &&(best.action().equals("recharter")
+                            ?best.hold().infrastructure.get(best.remove()).tier()>=2
+                                &&best.category().accepts(best.charter())
+                                &&!best.hold().infrastructure.get(best.remove()).charter().equals(best.charter())
+                            :best.hold().infrastructure.get(best.category())==null)
+                        &&safeInfrastructureReplacement(best.hold(),
+                            best.hold().infrastructure.get(best.remove()),
+                            new HoldingInfrastructure.Building(best.category(),
+                                best.action().equals("recharter")?2:1,best.charter()))
+                        &&best.hold().infrastructure.slotsUsed()
+                            -best.hold().infrastructure.get(best.remove()).slots()
+                            +(best.action().equals("recharter")
+                                ?new HoldingInfrastructure.Building(best.category(),2,best.charter()).slots():1)
+                            <=best.hold().infrastructure.slotsAvailable(best.hold().sizeChunks)
+                    :best.hold().infrastructure.rejection(best.hold().sizeChunks,
+                        best.category(),best.action(),best.charter()).isEmpty())){
+                if(best.remove()!=null){
+                    best.hold().lastInfrastructureDemolitionTick=simulationNow(server);
+                    best.hold().lastInfrastructureDemolishedCategory=best.remove().name();
+                    best.hold().infrastructure.apply(best.hold().sizeChunks,best.remove(),"demolish","");
+                    best.hold().infrastructure.apply(best.hold().sizeChunks,best.category(),"build","");
+                    if(best.action().equals("recharter"))
+                        best.hold().infrastructure.apply(best.hold().sizeChunks,
+                            best.category(),"specialize",best.charter());
+                }else best.hold().infrastructure.apply(best.hold().sizeChunks,best.category(),best.action(),best.charter());
                 k.treasury=KingdomSimulationDebugger.emeraldChange(k,k.treasury-price.emeralds(),"PHASE16_4_INFRASTRUCTURE");
                 k.growthProgress-=price.growth();
                 record(k,"ECONOMY INFRASTRUCTURE: "+best.hold().name+" "+best.action()+" "+
@@ -6959,7 +7461,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     "; "+best.motivation());
                 KingdomSimulationDebugger.decision(server,"INFRASTRUCTURE_INVESTMENT",k,
                     "holding",best.hold().name,"category",best.category().name(),"charter",best.charter(),
-                    "action",best.action(),"score",best.value(),"spent",price.emeralds(),
+                    "action",best.action(),"demolished",best.remove()==null?"NONE":best.remove().name(),
+                    "score",best.value(),"spent",price.emeralds(),
                     "reason",best.motivation(),"candidates",considered,"rejected",rejected);
                 s.setDirty();
             }
@@ -6974,7 +7477,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         if(k.treasury<cashReserve+GreatWorks164.COST||k.growthProgress<GreatWorks164.GROWTH)return;
         Territory candidate=null;double best=-1.0;
         for(Territory t:k.territories){
-            if(!t.claimed||t.pending||!t.npcSiegeAttacker.isEmpty())continue;
+            if(!KingdomBootstrapPolicy.canDevelopVirtualHolding(
+                    t.claimed,t.pending,!t.npcSiegeAttacker.isEmpty()))continue;
             if(!GreatWorks164.rejection(server,GreatWorks164.CRUCIBLE,t.dimension,t.x,t.z,
                     t.sizeChunks,t.infrastructure).isEmpty())continue;
             int threat=holdingThreat(server,s,k,t).attackers();
@@ -7026,14 +7530,18 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     }
 
     private static int activeTradePartners(State s,Kingdom k){
-        int n=0;for(TradeRoute r:s.tradeRoutes.values())if(r.first.equalsIgnoreCase(k.name)||r.second.equalsIgnoreCase(k.name))n++;
+        int n=0;for(TradeRoute r:s.tradeRoutes.values())
+            if((r.first.equalsIgnoreCase(k.name)||r.second.equalsIgnoreCase(k.name))
+                &&!s.disruptedTradeUntil.containsKey(r.first+"|"+r.second)
+                &&!s.disruptedTradeUntil.containsKey(r.second+"|"+r.first))n++;
         return n;
     }
 
     private static int rawHoldingIncome(Kingdom k){
         int total=0;
         for(Territory t:k.territories){
-            if(t.claimed&&!t.pending)total+=t.infrastructure.effect("income");
+            if(KingdomBootstrapPolicy.canDevelopVirtualHolding(t.claimed,t.pending,false))
+                total+=t.infrastructure.effect("income");
         }
         return total;
     }
@@ -7067,12 +7575,15 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     }
     private static int netEconomicUpkeep(Kingdom k){return upkeep(k)+administrativeUpkeep(k)+infrastructureUpkeep(k);}
     private static int holdingIncome(Kingdom k){
-        return percent(rawHoldingIncome(k),mod(k,"income"))*(edict(k,NpcEdicts.Policy.MARTIAL_LAW)?85:100)/100;
+        // A single real capital represents unavoidable civilian production and taxes.
+        // This is NOT a blanket guarantee to pay for any size army or Fortress.
+        return percent(rawHoldingIncome(k),mod(k,"income"))*(edict(k,NpcEdicts.Policy.MARTIAL_LAW)?85:100)/100
+            +(k.territories.isEmpty()?0:6);
     }
     // Read-only snapshots for the village Chronicle. Use the SAME economic
     // calculations as the Admin panel, never a separate approximate formula.
     static int chronicleHoldingIncome(Kingdom k) { return holdingIncome(k); }
-    static int chronicleUpkeep(Kingdom k) { return upkeep(k); }
+    static int chronicleUpkeep(Kingdom k) { return netEconomicUpkeep(k); }
     static int chronicleTradeIncome(State s, Kingdom k) {
         return activeTradeIncome(s,k);
     }
@@ -7100,7 +7611,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int deficit=Math.max(0,expenses-currentIncome);
         DevelopmentChoice best=null;
         for(Territory t:k.territories){
-            if(!t.claimed||t.pending||t.sizeChunks>=HoldingInfrastructure.maxFootprint(t.infrastructure))continue;
+            if(!KingdomBootstrapPolicy.canDevelopVirtualHolding(t.claimed,t.pending,false)
+                ||t.sizeChunks>=HoldingInfrastructure.maxFootprint(t.infrastructure))continue;
             int next=t.sizeChunks+1,price=cost(holdingUpgradePrice(next),k,"upgrade");
             int threat=incomingStrength(server,state,k,t);
             int immediate=committedEnemyStrength(server,state,k,t);
@@ -7219,7 +7731,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int strategicValue=Math.max(0,t.infrastructure.effect("income"))/12
             +Math.max(0,t.infrastructure.effect("tradePercent"))/20
             +Math.max(0,t.infrastructure.effect("deployment"));
-        return Math.min(capacity,desired+Math.min(10,strategicValue));
+        return StrategicCoherenceMath.stableGarrisonTarget(
+            Math.min(capacity,desired+Math.min(10,strategicValue)),
+            t,simulationNow(server),atWar||threat.imminent(),strained,
+            threat.attackers(),capacity);
     }
     /** Do not erase or teleport physical guards in front of nearby players.
      * The existing twelve-chunk hostile blockade also protects both ends of
@@ -7287,6 +7802,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             int loss=Math.min(limit-cut,t.garrisonSoldiers-Math.max(0,t.garrisonPolicyTarget));
             for(int n=0;n<loss;n++)t.garrisonRoster.remove(t.garrisonRoster.size()-1);
             t.garrisonSoldiers=t.garrisonRoster.size();cut+=loss;
+            t.lastGarrisonDownsizeTick=simulationNow(server);
             record(k,"ECONOMY GARRISON DOWNSIZING: "+t.name+" dismissed "+loss+
                 " excess soldiers; target "+t.garrisonPolicyTarget+" / capacity "+garrisonCapacity(t)+
                 "; "+(strained?"projected financial stress":"strategic rear allocation"));
@@ -7336,7 +7852,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(p.home>=0&&p.home<k.territories.size())k.territories.get(p.home).active=Math.max(0,k.territories.get(p.home).active-1);
             record(k,"ECONOMY Bankruptcy: disbanded "+p.id+" ("+p.strength+" troops)");
         }
-        record(k,"ECONOMY Bankruptcy demobilization; projected income "+income+", upkeep "+upkeep(k));
+        k.demobilizationCooldownUntil=Math.max(k.demobilizationCooldownUntil,
+            simulationNow(server)+72000L);
+        record(k,"ECONOMY Bankruptcy demobilization; projected income "+income+
+            ", upkeep "+upkeep(k)+"; recruitment cooldown engaged");
         st.setDirty();
     }
     /** Peaceful economies and lopsided wars can shed costly rear companies.
@@ -7352,6 +7871,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         // financial insolvency remains handled by the separate bankruptcy path.
         if(!war&&!GrandStrategyPlanning.peacetimeStandDownAllowed(now,k.lastWarObservedTick))return "";
         int target=desiredCompanies(server,s,k,war);
+        boolean recovery=!war&&k.economicStagnationCycles>=EconomicRecoveryPolicy.STALLED_CYCLES
+            &&holdingIncome(k)+activeTradeIncome(s,k)<=netEconomicUpkeep(k)+foreignUpkeep(s,k)+edictUpkeep(k)
+            &&k.treasury<520&&activeCompanies(k)>0;
+        if(recovery)target=Math.min(target,Math.max(0,activeCompanies(k)-1));
         int own=mobileStrength(k),enemy=hostileMobileStrength(server,s,k);
         int income=holdingIncome(k)+activeTradeIncome(s,k),cost=netEconomicUpkeep(k)+foreignUpkeep(s,k)+edictUpkeep(k);
         boolean needSavings=cost>income*doctrine(k).upkeepComfortFraction
@@ -7365,7 +7888,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         // rear companies can still be shed to restore solvency.
         if(war&&!k.campaignObjectives.isEmpty()&&!financialEmergency)return "";
         if(activeCompanies(k)<=target||(!needSavings&&war))return "";
-        if(!war&&!k.opportunityTarget.isBlank()&&activeCompanies(k)<=target+2
+        if(!war&&!recovery&&!k.opportunityTarget.isBlank()&&activeCompanies(k)<=target+2
             &&k.treasury>=400){
             record(k,"ECONOMY CAMPAIGN OPTION: retain surplus mobile regiments rather than refund them; "+
                 k.opportunityTarget+" presents a potential offensive opportunity");
@@ -7396,7 +7919,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         k.treasury=KingdomSimulationDebugger.emeraldChange(k,(Math.min(1000000,k.treasury+refund)),"NpcKingdomManager.java:7125");
         k.demobilizationCooldownUntil=now+72000L;
         String reason=war?"enemy mobile forces are weaker and no campaign needs the reserve":
-            "rear regiment exceeds the lean peacetime requirement";
+            recovery?"prolonged peaceful break-even economy needs productive investment capital":
+                "rear regiment exceeds the lean peacetime requirement";
         record(k,"ECONOMY DEMOBILIZATION: "+id+" ("+soldiers+" soldiers), refunded "+
             refund+" emeralds; "+reason+"; upkeep now "+upkeep(k)+"/"+income);
         record(k,"MILITARY RESERVE REDUCTION: "+id+" stood down at "+home.name+
@@ -7483,6 +8007,14 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 +Math.max(6,4+k.patrols.size()/10);
             int deficit=Math.max(0,projectedUpkeep-income);
             int runway=atWar?2:4;
+            // Ordinary peace-time recruitment must not spend the last money that
+            // could establish a productive economy. An actually threatened realm
+            // continues to use wartime recruitment above and siege emergency rules.
+            if(!atWar&&!KingdomBootstrapPolicy.canRecruitInPeace(income,
+                netEconomicUpkeep(k)+edictUpkeep(k)+foreignUpkeep(s,k),
+                projectedUpkeep,k.treasury-price,reserve)){
+                blocker="no sustainable peacetime regiment budget; develop economy first";break;
+            }
             if(k.treasury-price<reserve+deficit*runway){
                 blocker="insufficient upkeep runway ("+runway+" cycles)";break;
             }
@@ -7542,7 +8074,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static String simulateDecision(MinecraftServer server,Kingdom k,boolean allowGrowth){
         State state=state(server);
         recoverPeacetimeWeariness(server,state,k);
-        int holdings=k.territories.size(),income=holdingIncome(k),expenses=netEconomicUpkeep(k);
+        int holdings=k.territories.size(),income=holdingIncome(k),baseExpenses=netEconomicUpkeep(k);
+        int expenses=baseExpenses;
         var unique=GreatWorks164.get(server,GreatWorks164.CRUCIBLE);
         if(unique!=null&&("npc:"+k.name.toLowerCase(java.util.Locale.ROOT)).equals(
             ClaimEvents.holdingRealmAt(server,unique.dimension(),unique.x(),unique.z())))
@@ -7552,7 +8085,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         // and the demobilization budget, not as a duplicate treasury debit.
         k.treasury=KingdomSimulationDebugger.emeraldChange(k,(Math.max(0,Math.min(1000000,k.treasury+income-expenses))),"NpcKingdomManager.java:7275");
         int trueIncome=income+activeTradeIncome(state,k);
-        int otherObligations=administrativeUpkeep(k)+foreignUpkeep(state,k)+edictUpkeep(k);
+        int otherObligations=administrativeUpkeep(k)+infrastructureUpkeep(k)+foreignUpkeep(state,k)+edictUpkeep(k)
+            +(unique!=null&&("npc:"+k.name.toLowerCase(java.util.Locale.ROOT)).equals(
+                ClaimEvents.holdingRealmAt(server,unique.dimension(),unique.x(),unique.z()))
+                ?GreatWorks164.UPKEEP:0);
         boolean atWar=false,underAttack=false;
         int strongestThreat=0;
         for(Kingdom other:state.kingdoms.values())if(other!=k&&enemies(server,k,other))atWar=true;
@@ -7563,13 +8099,19 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         }
         int forecastExpenses=expenses+foreignUpkeep(state,k)+edictUpkeep(k);
         boolean strained=NpcKingdomStability.financialStress(trueIncome,forecastExpenses,k.treasury);
-        int garrisonCuts=rebalanceGarrisons(server,state,k,atWar,strained);
-        forecastExpenses=netEconomicUpkeep(k)+(expenses-netEconomicUpkeep(k))+
+        int garrisonCuts=rebalanceGarrisons(server,state,k,atWar,strained||
+            (!atWar&&!underAttack&&k.economicStagnationCycles>=EconomicRecoveryPolicy.STALLED_CYCLES));
+        forecastExpenses=netEconomicUpkeep(k)+(expenses-baseExpenses)+
             foreignUpkeep(state,k)+edictUpkeep(k);
         if(k.treasury==0&&forecastExpenses>trueIncome){
+            trimUnsustainableInfrastructure(server,state,k,atWar,trueIncome);
             demobilize(server,k,Math.max(0,trueIncome-otherObligations));
             if(netEconomicUpkeep(k)+foreignUpkeep(state,k)+edictUpkeep(k)>trueIncome){
-                record(k,"ECONOMY Insolvent: expenses exceed income after proactive reductions; no recruitment");
+                long now=simulationNow(server);
+                if(now>=k.lastInsolvencyNoticeAt+12L*36000L){
+                    record(k,"ECONOMY Insolvent: expenses exceed income after proactive reductions; no recruitment");
+                    k.lastInsolvencyNoticeAt=now;
+                }
                 state.setDirty();return "Insolvent; demobilizing";
             }
             record(k,"ECONOMY Solvency restored; recruitment deferred this cycle");
@@ -7580,6 +8122,22 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         reserve+=Math.min(450,Math.max(0,forecastExpenses-trueIncome)*3);
         if(activeCompanies(k)<Math.min(2,Math.max(1,desiredCompanies(server,state,k,atWar)))
             &&!underAttack)reserve+=100;
+        k.economicStagnationCycles=EconomicRecoveryPolicy.nextStalledCycles(
+            k.economicStagnationCycles,!atWar&&!underAttack,
+            trueIncome-forecastExpenses,k.treasury,reserve);
+        boolean recovery=EconomicRecoveryPolicy.recoveryActive(k.economicStagnationCycles,
+            !atWar&&!underAttack,trueIncome-forecastExpenses,k.treasury,reserve);
+        // A costly tier-II/III project can otherwise lock a realm in a permanently
+        // balanced economy. One protected, no-refund austerity decision per cycle.
+        if(recovery&&trimUnsustainableInfrastructure(server,state,k,false,trueIncome)){
+            forecastExpenses=netEconomicUpkeep(k)+(expenses-baseExpenses)+
+                foreignUpkeep(state,k)+edictUpkeep(k);
+        }
+        KingdomSimulationDebugger.decision(server,"ECONOMIC_STAGNATION_RECOVERY",k,
+            "consecutiveCycles",k.economicStagnationCycles,"active",recovery,
+            "netIncome",trueIncome-forecastExpenses,"treasury",k.treasury,
+            "ordinaryReserve",reserve,"productiveBuildCost",200,
+            "recoveryReserve",EconomicRecoveryPolicy.PRODUCTIVE_RESERVE);
         KingdomSimulationDebugger.decision(server,"KINGDOM_FINANCIAL_PLAN",k,
             "income",trueIncome,"recurringExpenses",forecastExpenses,
             "net",trueIncome-forecastExpenses,"treasury",k.treasury,
@@ -7594,9 +8152,11 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             String mobilization=mobilizeToStrategy(server,state,k,true,reserve);
             if(!mobilization.isEmpty()){decision+=mobilization+"; ";acted=true;}
         }
-        applyEdictInvestments(server,state,k,reserve);
-        if(allowGrowth)reviewInfrastructure(server,state,k,reserve,underAttack||atWar);
-        if(allowGrowth)considerPestilentCrucible(server,state,k,reserve);
+        if(!recovery)applyEdictInvestments(server,state,k,reserve);
+        // War status alone is not an imminent physical threat: normal funding
+        // tests continue to apply to offensive or speculative Barracks spending.
+        if(allowGrowth)reviewInfrastructure(server,state,k,reserve,underAttack,recovery);
+        if(allowGrowth&&!recovery)considerPestilentCrucible(server,state,k,reserve);
         int soldierPrice=cost(SOLDIER_COST,k,"recruit");
         int replacementPrice=edict(k,NpcEdicts.Policy.EMERGENCY_REINFORCEMENT)?(soldierPrice*125+99)/100:soldierPrice;
 
@@ -7615,6 +8175,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         for(NpcPatrol p:damagedCompanies){
             int net=trueIncome-(netEconomicUpkeep(k)+foreignUpkeep(state,k)+edictUpkeep(k));
             int protectedCash=reserve+Math.max(0,-net)*4;
+            // Do not refill peaceful regiments with the treasury needed for
+            // the first genuinely productive infrastructure investment.
+            if(!atWar&&!underAttack&&net<=0)
+                protectedCash=Math.max(protectedCash,reserve+200);
             int count=Math.min(RegimentTypes.plannedCount(p.composition)-p.strength,
                 Math.min(10,Math.max(0,(k.treasury-protectedCash)/replacementPrice)));
             if(net<0&&k.treasury<protectedCash+Math.max(200,-net*6))count=0;
@@ -7668,7 +8232,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         // Military mobilization is not mutually exclusive with replenishment.
         // Recruit to the AI's desired force in this same 30-minute cycle,
         // bounded by each holding's 3..12 deployment slots, security and money.
-        if(allowGrowth&&!atWar){
+        if(allowGrowth&&!atWar&&!recovery){
             String mobilization=mobilizeToStrategy(server,state,k,false,reserve);
             if(!mobilization.isEmpty()){decision+=mobilization+"; ";acted=true;}
         }
@@ -7693,6 +8257,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             boolean imminent=holdingThreat(server,state,k,t).imminent();
             int needed=Math.max(0,Math.min(garrisonCapacity(t),t.garrisonPolicyTarget)-t.garrisonSoldiers);
             int localPrice=HoldingInfrastructure.discounted(soldierPrice,t.infrastructure.effect("recruitDiscount"));
+            int netBefore=holdingIncome(k)+activeTradeIncome(state,k)-netEconomicUpkeep(k)
+                -foreignUpkeep(state,k)-edictUpkeep(k);
+            if(!KingdomBudgetPolicy.garrisonRehire(simulationNow(server),
+                t.lastGarrisonDownsizeTick,netBefore,k.treasury,reserve,imminent))continue;
             int allowance=NpcKingdomStability.garrisonPurchaseAllowance(k.treasury,reserve,
                 holdingIncome(k)+activeTradeIncome(state,k),netEconomicUpkeep(k)+
                 foreignUpkeep(state,k)+edictUpkeep(k),localPrice,imminent,needed);
@@ -7741,7 +8309,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 "currentHoldings",holdings,"growthProgress",k.growthProgress,
                 "growthRequired",expansionCost(k),"remainingProjectEmeralds",
                     expansion==null?0:expansion.remainingGrowthCost(),
-                "incomeAdded",expansion==null?0:expansion.marginalIncome(),
+                "incomeAddedImmediately",0,
+                "plannedTierTwoBusinessIncome",expansion==null?0:expansion.marginalIncome(),
                 "upkeepAdded",expansion==null?0:expansion.marginalUpkeep(),
                 "paybackEconomicCycles",expansion==null?-1:expansion.expectedPaybackCycles(),
                 "treasury",k.treasury,"reserveFloor",reserve);
@@ -7874,11 +8443,13 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         lines.add("@PROGRESS|Expansion growth|"+k.growthProgress+"|"+Math.max(1,expansionCost(k))+
             "|Growth points accumulated toward the next holding. " +
             (k.cycleTrends.available()?"Actual last-cycle change "+signed(k.cycleTrends.growth())+".":"No completed-cycle trend yet."));
-        int tradeIncome=0;
+        int tradeIncome=activeTradeIncome(s,k);
         for(TradeRoute r:s.tradeRoutes.values())if(r.first.equalsIgnoreCase(k.name)||r.second.equalsIgnoreCase(k.name)){
-            tradeIncome+=percent(r.lastProfit,mod(k,"trade"));
-            lines.add("TRADE ROUTE: "+(r.first.equalsIgnoreCase(k.name)?r.second:r.first)+
-                " | gross +"+percent(r.lastProfit,mod(k,"trade"))+" emeralds / 30 min | 10 emerald upkeep / cycle | "+r.cycles+" cycles active");
+            String partner=r.first.equalsIgnoreCase(k.name)?r.second:r.first;
+            int gross=tradeProfit(k,partner,r.lastProfit);
+            lines.add("TRADE ROUTE: "+partner+" | indicative +"+gross+
+                " gross / 30 min, "+TradeRouteEconomics.maintenance(gross)+
+                " upkeep; forecast includes tariffs and temporary disruption | "+r.cycles+" cycles active");
         }
         long ticksToEconomy=untilEconomicCycle(server,s);
         lines.add("NEXT ECONOMIC CYCLE: in "+duration(ticksToEconomy)+
@@ -8227,8 +8798,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 boolean losingSide=k.warWeariness>=65+pref(k,"peace")&&own*3<enemy*2
                     ||other.warWeariness>=65+pref(other,"peace")&&enemy*3<own*2;
                 boolean eligible=(stalemate&&bothTired)||desperate||(losingSide&&fatigue>=75);
-                int netA=holdingIncome(k)+activeTradeIncome(s,k)-upkeep(k);
-                int netB=holdingIncome(other)+activeTradeIncome(s,other)-upkeep(other);
+                int netA=holdingIncome(k)+activeTradeIncome(s,k)
+                    -netEconomicUpkeep(k)-foreignUpkeep(s,k)-edictUpkeep(k);
+                int netB=holdingIncome(other)+activeTradeIncome(s,other)
+                    -netEconomicUpkeep(other)-foreignUpkeep(s,other)-edictUpkeep(other);
                 boolean strained=netA<0||netB<0||k.treasury<200||other.treasury<200;
                 int deadlock=k.peaceProgress.getOrDefault(other.name.toLowerCase(Locale.ROOT),0);
                 int requiredCycles=deadlockPeaceCycles(k,other,strained);
@@ -8372,7 +8945,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 ForeignCommitment ownTariff=foreign(s,k,other),theirTariff=foreign(s,other,k);
                 if(ownTariff!=null&&ownTariff.action==ForeignAction.TARIFF){int duty=ForeignPolicyMath.tariffTransfer(theirs);ours+=duty;theirs-=duty;}
                 if(theirTariff!=null&&theirTariff.action==ForeignAction.TARIFF)ours-=ForeignPolicyMath.tariffTransfer(ours);
-                total+=Math.max(0,ours-10);
+                total+=TradeRouteEconomics.net(ours);
             }
         return total;
     }
@@ -8384,7 +8957,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             int soldiers=0,garrison=0;for(NpcPatrol pat:k.patrols)soldiers+=pat.strength;
             for(Territory t:k.territories)garrison+=t.garrisonSoldiers;
             int count=k.patrols.size(),holdings=k.territories.size();
-            int upkeep=upkeep(k)+foreignUpkeep(state(server),k)+edictUpkeep(k);
+            int upkeep=netEconomicUpkeep(k)+foreignUpkeep(state(server),k)+edictUpkeep(k);
             int netIncome=income+activeTradeIncome(state(server),k)-upkeep;
             List<AdminSnapshotPayload.RelationView> relations=new ArrayList<>();
             for(Kingdom other:state(server).kingdoms.values())if(other!=k){
@@ -8922,7 +9495,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static AdminSnapshotPayload.CycleTrends cycleMeasurements(State s,Kingdom k){
         int garrison=0;
         for(Territory t:k.territories)garrison+=t.garrisonSoldiers;
-        int income=holdingIncome(k),expenses=upkeep(k)+edictUpkeep(k);
+        int income=holdingIncome(k),expenses=netEconomicUpkeep(k)+edictUpkeep(k);
         return new AdminSnapshotPayload.CycleTrends(true,k.treasury,k.growthProgress,income,
             expenses+foreignUpkeep(s,k),income+activeTradeIncome(s,k)-expenses-foreignUpkeep(s,k),k.patrols.size(),garrison,
             k.territories.size(),k.warWeariness);
@@ -8946,6 +9519,29 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         if(missing<=0)return 0;
         return (int)Math.min(100000,Math.ceil((missing-k.growthMilli/1000.0)/
             Math.max(0.001,naturalGrowthPerCycle(k))));
+    }
+    /** Compact source-backed rows for the 1.6 analytics lineage. Ownership is
+     * virtual, so unfinished tower placement does not erase claimed holdings. */
+    static List<Map<String,Object>> analyticsRows(MinecraftServer server){
+        State state=state(server);
+        List<Map<String,Object>> result=new ArrayList<>();
+        for(Kingdom k:state.kingdoms.values()){
+            Map<String,Object> row=new LinkedHashMap<>();
+            row.put("kingdom",k.name);row.put("treasury",k.treasury);
+            row.put("income",holdingIncome(k)+activeTradeIncome(state,k));
+            row.put("recurringExpenses",netEconomicUpkeep(k)+foreignUpkeep(state,k)+edictUpkeep(k));
+            row.put("growth",k.growthProgress);row.put("holdings",(int)k.territories.stream().filter(t->t.claimed).count());
+            row.put("unfinishedTowers",(int)k.territories.stream().filter(t->t.claimed&&t.pending).count());
+            row.put("fieldRegiments",activeCompanies(k));row.put("soldiers",mobileStrength(k));
+            row.put("garrisonSoldiers",k.territories.stream().mapToInt(t->t.garrisonSoldiers).sum());
+            row.put("infrastructure",k.territories.stream().filter(t->t.claimed)
+                .mapToInt(t->t.infrastructure.buildings().size()).sum());
+            Map<String,Integer> events=new LinkedHashMap<>();
+            for(String key:k.analyticsTotals.getAllKeys())events.put(key,k.analyticsTotals.getInt(key));
+            row.put("events",events);
+            result.add(row);
+        }
+        return result;
     }
     private static void runEconomicCycle(MinecraftServer server){
         State s=state(server);
@@ -9007,6 +9603,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
 
         }
         long snapshotStart=System.nanoTime();
+        HeroRecovery.tick(server);
+        KingdomAnalytics.sample(server);
         KingdomSimulationDebugger.snapshot(server,s,"STRATEGIC_CYCLE");
         KingdomSimulationDebugger.measure("ECONOMIC_DEBUGGER_SNAPSHOT",System.nanoTime()-snapshotStart);
         s.setDirty();
@@ -9062,6 +9660,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         if(server.getTickCount()%1200==0){strategicOrders(server,s);resolveWarfare(server,s);
             PatrolManager.assessBattlefieldMorale(server);
             consolidateHoldings(server,s);
+            reinforceNearbyRegiments(server,s);
             KingdomSimulationDebugger.observe(server,s,"MILITARY");}
         if(server.getTickCount()%200==0){movePatrols(server,s);reorganizeRegiments(server,s);
             KingdomSimulationDebugger.observe(server,s,"MOVEMENT");}

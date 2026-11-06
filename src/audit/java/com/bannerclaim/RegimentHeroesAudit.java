@@ -28,8 +28,10 @@ public final class RegimentHeroesAudit {
         });
         v=new RegimentVeterancy();require(v.award(10000,zero,3,"feudal_monarchy"),"Hero did not emerge on successful chance");
         String name=v.heroName;int before=calls.get();v.award(10000,zero,3,"feudal_monarchy");
-        require(v.heroName.equals(name)&&calls.get()==before&&v.heroGrowth==1,"Regiment rerolled its hero or missed doubling growth");
-        v=RegimentVeterancy.load(v.save());require(v.heroAlive()&&v.heroSlot==3&&v.level==2,"Hero identity lost on reload");
+        require(v.heroName.equals(name)&&v.heroGrowth==1&&v.heroLevel==2&&calls.get()>before,
+            "Hero identity or independent level advancement was not preserved");
+        v=RegimentVeterancy.load(v.save());require(v.heroAlive()&&v.heroSlot==3&&v.level==2
+            &&v.heroLevel==2&&v.heroGrowth==1&&v.heroName.equals(name),"Hero identity or progression lost on reload");
         v.lostSlot(1,true);require(v.heroSlot==2,"Compaction shifted hero identity incorrectly");
         v.lostSlot(2,false);v.award(10000,zero,1,"feudal_monarchy");require(!v.heroAlive()&&v.heroName.equals(name),"Fallen hero resurrected into a replacement");
         v.award(1000000,random,1,"theocracy");require(v.level==10&&v.experience==0,"Level cap failed");

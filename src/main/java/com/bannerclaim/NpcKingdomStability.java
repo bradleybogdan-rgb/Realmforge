@@ -59,7 +59,9 @@ final class NpcKingdomStability {
             int recurringExpenses, int unitPrice, boolean imminent, int availableNeed) {
         if (unitPrice <= 0 || availableNeed <= 0) return 0;
         int net = income - recurringExpenses;
-        if (net <= 0 && !imminent) return 0;
+        // Peaceful recruitment must be payable from the recurring surplus,
+        // not by slowly emptying the productive-investment reserve.
+        if (net < unitPrice && !imminent) return 0;
         int runwayReserve = Math.max(0, -net) * (imminent ? 3 : 6);
         int protectedCash = Math.max(reserve, Math.min(1500, recurringExpenses * (imminent ? 1 : 2)));
         int cash = Math.max(0, treasury - protectedCash - runwayReserve);

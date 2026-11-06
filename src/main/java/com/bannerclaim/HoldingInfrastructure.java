@@ -169,8 +169,8 @@ public final class HoldingInfrastructure {
      * doubles only charter benefits, not the basic building's contribution. */
     public static int effect(Building b,String key){
         int base=switch(b.category){
-            case FARMS -> choose(key,"income",5,"growthMilli",750);
-            case MARKET -> choose(key,"income",5,"tradePercent",3);
+            case FARMS -> choose(key,"income",10,"growthMilli",750);
+            case MARKET -> choose(key,"income",10,"tradePercent",3);
             case WORKSHOP -> choose(key,"recruitDiscount",3,"artilleryDiscount",2);
             case BARRACKS -> choose(key,"deployment",1,"garrisonCapacity",0);
             case FORT -> choose(key,"fortification",1,"garrisonCapacity",0);
