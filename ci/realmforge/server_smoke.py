@@ -3,7 +3,6 @@
 This is NOT a strategic-cycle simulator and does not claim to benchmark multicore.
 """
 import argparse
-import hashlib
 import json
 import os
 import platform
@@ -19,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "ci-results"
 OUT.mkdir(parents=True, exist_ok=True)
-BOOT_PATTERN = re.compile(r"Done \\([0-9.,]+s\\)! For help, type", re.IGNORECASE)
+BOOT_PATTERN = re.compile(r"Done \([0-9.,]+s\)! For help, type", re.IGNORECASE)
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
