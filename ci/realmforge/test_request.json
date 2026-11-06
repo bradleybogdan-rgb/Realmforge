@@ -1,7 +1,7 @@
 {
   "source_sha": "335888f75adc9fc47e13f5771ce15b756abc5fd2",
-  "cycles": 20,
+  "cycles": 300,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Verify compilation and real Minecraft scenario using November 6 1.6.2 full source with candidate 1.6.3 recovery-A policy"
+  "purpose": "longer actual NPC recovery baseline after 1.6.3 recovery-A compile and 20-cycle pass"
 }
