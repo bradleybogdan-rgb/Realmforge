@@ -1188,6 +1188,34 @@ public class ClaimEvents {
         if(changed)d.setDirty();
     }
 
+    /** Strictly scoped, no-refund removal of a bankrupt NPC's remote claim.
+     * A historical physical tower is deliberately left untouched: no chunks
+     * load and no player blocks are erased. Actual claim deletion is atomic.
+     */
+    static boolean relinquishNpcHoldingForRecovery(MinecraftServer server,String dimension,int x,int z,
+            String kingdom,String holding,int expectedSize){
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null)return false;
+        ClaimData d=data(level);Claim target=null;
+        for(Claim claim:d.claims)if(!claim.adminPoi&&claim.dimension.equals(dimension)
+                &&claim.x==x&&claim.z==z&&claim.owner.equals(npcOwnerId(kingdom))
+                &&claim.name.equals(holding)&&claim.sizeChunks==expectedSize){
+            target=claim;break;
+        }
+        if(target==null)return false;
+        // Protect all other present claims, including player and admin claims,
+        // inside the footprint that would become unclaimed.
+        int minX=minChunkX(target),maxX=maxChunkX(target);
+        int minZ=minChunkZ(target),maxZ=maxChunkZ(target);
+        for(Claim other:d.claims)if(other!=target&&other.dimension.equals(dimension)
+                &&minX<=maxChunkX(other)&&maxX>=minChunkX(other)
+                &&minZ<=maxChunkZ(other)&&maxZ>=minChunkZ(other))return false;
+        if(!d.claims.remove(target))return false;
+        d.setDirty();return true;
+    }
+
     /** Remove only the exact NPC-owned Holding at its saved banner core. Never remove a player's claim. */
     static String removeNpcHolding(ServerLevel level, BlockPos pos, String kingdomName) {
         if (!level.hasChunkAt(pos)) return "Holding chunk is not loaded; visit the Holding and retry";

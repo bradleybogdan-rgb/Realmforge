@@ -4085,7 +4085,7 @@ public final class NpcKingdomManager {
 
     static class Kingdom {
         final CompoundTag analyticsTotals=new CompoundTag();
-        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
+        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
         int lastWearinessChange=0; String lastWearinessEvent="No weariness events recorded";
         AdminSnapshotPayload.CycleTrends cycleTrends=AdminSnapshotPayload.CycleTrends.unavailable();
         // Baseline taken at the end of the previous assessment. Comparing to it
@@ -4126,7 +4126,7 @@ public final class NpcKingdomManager {
             secondaryType=KingdomIdentity.randomId(KingdomIdentity.SECONDARY);
             personality=KingdomIdentity.randomId(KingdomIdentity.PERSONALITY);
         }
-        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
+        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
             ListTag policies=new ListTag();
             edicts.forEach((policy,commitment)->policies.add(commitment.save(policy)));
             t.put("edicts",policies);t.putLong("edictReviewTick",edictReviewTick);
@@ -4177,7 +4177,7 @@ public final class NpcKingdomManager {
         static Kingdom load(CompoundTag t){Kingdom k=new Kingdom(t.getString("name"));k.culture=t.getString("culture");k.primaryType=t.getString("primaryType");k.secondaryType=t.getString("secondaryType");k.personality=t.getString("personality");if(t.hasUUID("kingdomId"))k.kingdomId=t.getUUID("kingdomId");if(k.primaryType.isBlank())k.primaryType=KingdomIdentity.defaultId(KingdomIdentity.PRIMARY,k.kingdomId,0x1A32);
             if(k.secondaryType.isBlank())k.secondaryType=KingdomIdentity.defaultId(KingdomIdentity.SECONDARY,k.kingdomId,0x4B51);
             if(k.personality.isBlank())k.personality=KingdomIdentity.defaultId(KingdomIdentity.PERSONALITY,k.kingdomId,0xB1C2);
-            k.treasury=t.getInt("treasury");k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
+            k.treasury=t.getInt("treasury");k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));k.financialDistressCycles=Math.max(0,Math.min(24,t.getInt("financialDistressCycles")));k.lastVoluntaryContractionAt=t.contains("lastVoluntaryContractionAt")?t.getLong("lastVoluntaryContractionAt"):-1;if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
             k.edictReviewTick=t.contains("edictReviewTick")?t.getLong("edictReviewTick"):-36000L;
             k.edictChangeTick=t.contains("edictChangeTick")?t.getLong("edictChangeTick"):-36000L;
             k.edictAssessment=t.getString("edictAssessment");
@@ -7181,6 +7181,65 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         state.setDirty();return true;
     }
 
+    /** Deliberately conservative final escape for a financially inert NPC realm.
+     * No forced conquest or player claim removal. A passive non-capital outpost can
+     * be relinquished only after 24 *safe* cycles of a non-improving budget.
+     * This is a real saved-claim transaction, not a free treasury rescue.
+     * The abandoned structure remains untouched so player-built blocks are safe.
+     */
+    private static boolean relinquishInsolventOutpost(MinecraftServer server,State state,Kingdom k){
+        long now=simulationNow(server);
+        if(k.territories.size()<2||k.financialDistressCycles<24
+                ||(k.lastVoluntaryContractionAt>=0&&now-k.lastVoluntaryContractionAt<72L*36000L))
+            return false;
+        int oldNet=holdingIncome(k)+activeTradeIncome(state,k)-netEconomicUpkeep(k)
+            -foreignUpkeep(state,k)-edictUpkeep(k);
+        Territory best=null;int bestIndex=-1,bestImprovement=0;
+        for(int i=1;i<k.territories.size();i++){
+            Territory t=k.territories.get(i);
+            if(!t.claimed||t.pending||!t.npcSiegeAttacker.isEmpty()||t.active>0
+                    ||t.garrisonSoldiers>0
+                    ||holdingThreat(server,state,k,t).imminent())continue;
+            boolean occupied=false;
+            for(NpcPatrol p:k.patrols)if(p.home==i||p.dimension.equals(t.dimension)
+                    &&distSq(p.x,p.z,t.x,t.z)<256L*256L){occupied=true;break;}
+            if(occupied)continue;
+            for(ServerPlayer player:server.getPlayerList().getPlayers())
+                if(player.level().dimension().location().toString().equals(t.dimension)
+                    &&distSq(player.blockPosition().getX(),player.blockPosition().getZ(),t.x,t.z)<256L*256L){occupied=true;break;}
+            if(occupied)continue;
+            // Snapshot-only, bounded counterfactual. Always restore the live
+            // territory list before attempting any world/claim mutation.
+            int newNet;
+            k.territories.remove(i);
+            try{newNet=holdingIncome(k)+activeTradeIncome(state,k)-netEconomicUpkeep(k)
+                    -foreignUpkeep(state,k)-edictUpkeep(k);}
+            finally{k.territories.add(i,t);}
+            int improvement=newNet-oldNet;
+            if(improvement>bestImprovement){best=t;bestIndex=i;bestImprovement=improvement;}
+        }
+        if(best==null)return false;
+        if(!ClaimEvents.relinquishNpcHoldingForRecovery(server,best.dimension,best.x,best.z,
+                k.name,best.name,best.sizeChunks)){
+            KingdomSimulationDebugger.decision(server,"RECOVERY_CONTRACTION_BLOCKED",k,
+                "holding",best.name,"reason","Claim/player ownership or saved size conflict");
+            return false;
+        }
+        k.territories.remove(bestIndex);
+        for(NpcPatrol p:k.patrols)if(p.home>bestIndex)p.home--;
+        // Do not erase the physical tower, terrain, inventories, or player-built
+        // blocks. No attached NPC troops or garrisons may be stranded here.
+        k.lastVoluntaryContractionAt=now;
+        k.financialDistressCycles=0;
+        record(k,"ECONOMY LAST-RESORT RETREAT: relinquished undefended "+best.name+
+            "; recurring sovereign balance improves +"+bestImprovement+
+            " emeralds/cycle; original structures left as neutral ruins");
+        KingdomSimulationDebugger.decision(server,"RECOVERY_VOLUNTARY_CONTRACTION",k,
+            "holding",best.name,"improvement",bestImprovement,"remainingHoldings",k.territories.size(),
+            "physicalStructuresPreserved",true,"capitalPreserved",true);
+        invalidateGeopoliticalGeometry();state.setDirty();return true;
+    }
+
     /** Evaluate actual recurring sovereign budget effects without mutating a
      * holding: production, administration, guard upkeep and building maintenance.
      * World/claim upgrades still use their existing safety and funding checks. */
@@ -8103,6 +8162,18 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             (!atWar&&!underAttack&&k.economicStagnationCycles>=EconomicRecoveryPolicy.STALLED_CYCLES));
         forecastExpenses=netEconomicUpkeep(k)+(expenses-baseExpenses)+
             foreignUpkeep(state,k)+edictUpkeep(k);
+        // Check this before the insolvency early-return: a kingdom must be
+        // allowed to use its *last* safe recovery option rather than freeze.
+        boolean safeDistress=!atWar&&!underAttack&&k.territories.size()>1
+            &&k.treasury<200&&forecastExpenses>=trueIncome;
+        k.financialDistressCycles=safeDistress
+            ?Math.min(24,k.financialDistressCycles+1):0;
+        if(safeDistress&&k.financialDistressCycles>=24
+                &&relinquishInsolventOutpost(server,state,k)){
+            trueIncome=holdingIncome(k)+activeTradeIncome(state,k);
+            forecastExpenses=netEconomicUpkeep(k)+(expenses-baseExpenses)+
+                foreignUpkeep(state,k)+edictUpkeep(k);
+        }
         if(k.treasury==0&&forecastExpenses>trueIncome){
             trimUnsustainableInfrastructure(server,state,k,atWar,trueIncome);
             demobilize(server,k,Math.max(0,trueIncome-otherObligations));
@@ -8287,7 +8358,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         boolean stable=!edict(k,NpcEdicts.Policy.RECONSTRUCTION)&&
             !edict(k,NpcEdicts.Policy.GARRISON_ROTATION)&&
             !edict(k,NpcEdicts.Policy.PAID_DEMOBILIZATION)&&
-            !underAttack&&!k.grandPosture.equals("MILITARY BUILDUP")&&
+            !underAttack&&(k.lastVoluntaryContractionAt<0||
+                simulationNow(server)-k.lastVoluntaryContractionAt>=72L*36000L)&&
+            !k.grandPosture.equals("MILITARY BUILDUP")&&
             !k.grandPosture.equals("STRATEGIC RECOVERY")&&
             (!atWar||(k.warWeariness<12&&k.treasury>=350&&strongestThreat==0));
         ExpansionInvestment expansion=allowGrowth?
