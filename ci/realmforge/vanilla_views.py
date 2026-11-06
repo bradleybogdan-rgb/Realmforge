@@ -123,8 +123,8 @@ def capture(label):
     if size < 20000:
         raise ValueError("Unexpectedly small screenshot " + str(size))
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    record["screenshots"][label] = {"file": str(target.relative_to(ROOT)),
-                                     "sha256": digest, "bytes": size}
+    record["screenshots"][label].update({"file": str(target.relative_to(ROOT)),
+                                     "sha256": digest, "bytes": size})
     note(label + ": captured real vanilla F2 screenshot (" + str(size) + " bytes)")
 
 def main():
@@ -166,7 +166,7 @@ def main():
         if not game_windows:
             raise RuntimeError("No Minecraft client window found in Xvfb")
         window_id = game_windows[-1]
-        run_cmd(["xdotool", "windowactivate", "--sync", window_id])
+        run_cmd(["xdotool", "windowfocus", "--sync", window_id])
         time.sleep(3)
         run_cmd(["xdotool", "mousemove", "--window", window_id, "640", "360"])
         run_cmd(["xdotool", "click", "--window", window_id, "1"])
