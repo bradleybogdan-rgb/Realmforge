@@ -1,0 +1,142 @@
+name: Realmforge - Remote NeoForge Smoke Lab
+
+on:
+  # This isolated test branch is explicitly owned by the simulation lab.
+  # Changes to the main development branch cannot trigger this job.
+  push:
+    branches:
+      - testing/remote-sim-lab
+    paths:
+      - '.github/workflows/realmforge-smoke.yml'
+      - 'ci/realmforge/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: realmforge-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  headless-smoke:
+    name: Build and boot real NeoForge server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+
+    steps:
+      - name: Check out exact branch revision
+        uses: actions/checkout@v4
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify smoke-test helper
+        run: |
+          python3 -m py_compile ci/realmforge/server_smoke.py
+          python3 ci/realmforge/server_smoke.py --help
+
+      - name: Prepare isolated flat test world
+        run: |
+          mkdir -p ci-results run
+          # Required for running a Minecraft test server. Used only in CI's
+          # disposable world; never published into the source repository.
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'PROPERTIES'
+          level-name=realmforge-ci-flat
+          level-type=minecraft:flat
+          level-seed=424242
+          online-mode=false
+          server-ip=127.0.0.1
+          server-port=25565
+          view-distance=3
+          simulation-distance=3
+          spawn-protection=0
+          max-players=1
+          enable-rcon=false
+          enable-command-block=false
+          difficulty=peaceful
+          motd=Realmforge CI isolated test
+          PROPERTIES
+          java -version
+          echo "runner_cpu_count=$(nproc)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compile and audit Realmforge source
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace build 2>&1 | tee ci-results/gradle-build.log
+
+      - name: Inspect built mod JAR
+        run: |
+          shopt -s nullglob
+          jars=(build/libs/realmforge*.jar)
+          if (("${#jars[@]}" == 0)); then
+            echo "ERROR: no realmforge build artifact produced."
+            exit 1
+          fi
+          sha256sum "${jars[@]}" | tee ci-results/built-jars.sha256
+          unzip -l "${jars[0]}" | grep -E 'META-INF/neoforge.mods.toml|META-INF/mods.toml|com/bannerclaim/' | head -n 12 || true
+
+      - name: Launch and cleanly stop actual NeoForge server
+        run: |
+          python3 ci/realmforge/server_smoke.py --timeout 600 --shutdown-grace 75
+
+      - name: Write test-run manifest
+        if: always()
+        env:
+          JOB_OUTCOME: ${{ job.status }}
+        run: |
+          mkdir -p ci-results
+          python3 - <<'PY'
+          import glob, hashlib, json, os, platform
+          from datetime import datetime, timezone
+          from pathlib import Path
+          source = Path('gradle.properties').read_text(encoding='utf-8')
+          props = {}
+          for line in source.splitlines():
+              if '=' in line and not line.lstrip().startswith('#'):
+                  k, v = line.split('=', 1)
+                  props[k.strip()] = v.strip()
+          files = {}
+          for path in sorted(glob.glob('build/libs/realmforge*.jar')):
+              content = Path(path).read_bytes()
+              files[path] = {'sha256': hashlib.sha256(content).hexdigest(), 'bytes': len(content)}
+          d = {
+            'kind': 'realmforge_ci_smoke_manifest',
+            'recorded_utc': datetime.now(timezone.utc).isoformat(),
+            'commit_sha': os.getenv('GITHUB_SHA'),
+            'ref': os.getenv('GITHUB_REF'),
+            'run_id': os.getenv('GITHUB_RUN_ID'),
+            'run_attempt': os.getenv('GITHUB_RUN_ATTEMPT'),
+            'job_outcome': os.getenv('JOB_OUTCOME'),
+            'runner_os': platform.platform(),
+            'logical_cpu_count': os.cpu_count(),
+            'mod_id': props.get('mod_id'),
+            'mod_version': props.get('mod_version'),
+            'minecraft_version': props.get('minecraft_version'),
+            'neoforge_version': props.get('neo_version'),
+            'built_jars': files,
+            'strategic_cycles_executed': 0,
+            'multicore_benchmark_executed': False,
+          }
+          Path('ci-results/manifest.json').write_text(json.dumps(d, indent=2) + '\n', encoding='utf-8')
+          print(json.dumps(d, indent=2))
+          PY
+
+      - name: Upload logs and machine-readable smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realmforge-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ci-results/
+            run/logs/latest.log
+            run/crash-reports/
+          retention-days: 30
+          if-no-files-found: warn
