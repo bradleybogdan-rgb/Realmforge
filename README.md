@@ -33,15 +33,11 @@ The visible name is **Realmforge**, but the **internal mod ID is still `bannercl
 
 `gradlew.bat build` compiles the mod and runs checks configured by the Gradle build. Some standalone testing utilities under `tools/` and `verification/` are run manually. Complete in-world behavior and compatibility require testing with the installed modpack.
 
-## GitHub migration
+## GitHub source baseline
 
-This ZIP is ready to import into the private [Realmforge repository](https://github.com/bradleybogdan-rgb/Realmforge). After extracting the ZIP on Windows (with Git for Windows installed and GitHub authentication configured), run:
+The complete cleaned source and 1,000-cycle analysis have been imported to this private [Realmforge repository](https://github.com/bradleybogdan-rgb/Realmforge) on `main`. Two regiment tactical test stubs omitted by a broad ignore rule were restored, and that rule was corrected.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\upload_to_github.ps1
-```
-
-The script clones the current repository, imports these files, commits, and pushes to `main`. Once source is on GitHub, future updates made via the GitHub connection can be committed on request. Local changes must still be committed and pushed; no background autosync is enabled.
+See [BASELINE_STATUS.md](BASELINE_STATUS.md) for the exact source snapshot, upload verification, and outstanding build/testing caveats. Future updates can be committed during development sessions; changes in local working copies still require a Git commit and push. No background auto-sync is enabled.
 
 ## Historical development notes
 
