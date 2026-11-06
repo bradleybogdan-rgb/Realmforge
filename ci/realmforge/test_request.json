@@ -1,7 +1,7 @@
 {
   "source_sha": "f413e768aeb687d4984e3e6e1a3833575e612769",
-  "cycles": 100,
-  "seed": 424242,
+  "cycles": 1000,
+  "seed": 901191,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "test compile and real production-AI behavior of conservative last-resort noncapital contraction variant B"
+  "purpose": "1000-cycle real NeoForge strategic persistence regression on 1.6.3 recovery-B, nonbaseline seed, no source modification"
 }
