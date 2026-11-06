@@ -1,0 +1,95 @@
+name: Realmforge - 20-Cycle Real Minecraft Simulation
+
+on:
+  push:
+    branches:
+      - testing/remote-sim-lab
+    paths:
+      - '.github/workflows/realmforge-20-cycle.yml'
+      - 'ci/realmforge/run_simulation.py'
+      - 'src/main/java/com/bannerclaim/NpcKingdomManager.java'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: realmforge-20-cycle-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  strategic-simulation:
+    name: Eight kingdoms / 20 real strategic cycles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@v4
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate simulation helper syntax
+        run: |
+          python3 -m py_compile ci/realmforge/server_smoke.py ci/realmforge/run_simulation.py
+          python3 ci/realmforge/run_simulation.py --help
+
+      - name: Build Realmforge and run all bundled audits
+        run: |
+          set -o pipefail
+          mkdir -p ci-results/strategic-simulation
+          bash ./gradlew --no-daemon --stacktrace build 2>&1 | tee ci-results/strategic-simulation/gradle-build.log
+
+      - name: Record built mod identity
+        run: |
+          shopt -s nullglob
+          jars=(build/libs/realmforge*.jar)
+          if (("${#jars[@]}" == 0)); then
+            echo "No Realmforge JAR produced"
+            exit 1
+          fi
+          sha256sum "${jars[@]}" | tee ci-results/strategic-simulation/built-jars.sha256
+
+      - name: Run 20 real Minecraft strategic cycles
+        run: python3 ci/realmforge/run_simulation.py --cycles 20 --timeout 900
+
+      - name: Summarize verified result
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          f=Path('ci-results/strategic-simulation/test-result.json')
+          with Path(__import__('os').environ['GITHUB_STEP_SUMMARY']).open('a') as out:
+              out.write('# Realmforge real Minecraft 20-cycle test\n\n')
+              if f.is_file():
+                  d=json.loads(f.read_text(encoding='utf-8'))
+                  out.write(f"**Result:** {d.get('status')}\n\n")
+                  out.write(f"**Commit:** `{d.get('git_sha')}`\n\n")
+                  out.write(f"**Server ready:** {d.get('server_ready')}\n\n")
+                  out.write(f"**Eight kingdoms:** {d.get('quickstart_verified')}\n\n")
+                  out.write(f"**Real simulation report:** {d.get('simulation_report_verified')}\n\n")
+                  out.write(f"**Clean shutdown:** {d.get('clean_shutdown')}\n\n")
+                  if 'error' in d:
+                      out.write(f"**Failure detail:** {d['error']}\n\n")
+              else:
+                  out.write('No simulation report: build or setup failed before simulation.\n')
+          PY
+
+      - name: Preserve full kingdom reports, event timeline, snapshots and server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realmforge-real-simulation-${{ github.run_id }}
+          path: |
+            ci-results/strategic-simulation/
+            run/logs/latest.log
+            run/crash-reports/
+          retention-days: 30
+          if-no-files-found: warn
