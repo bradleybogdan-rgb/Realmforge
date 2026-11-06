@@ -1,0 +1,57 @@
+name: Vanilla Minecraft 1.21.1 - Four Spawn Views
+
+on:
+  push:
+    branches:
+      - testing/remote-sim-lab
+    paths:
+      - '.github/workflows/vanilla-view-capture.yml'
+      - 'ci/realmforge/vanilla_views.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: realmforge-vanilla-view-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  vanilla-four-directions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install software OpenGL and virtual display dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xdotool mesa-utils libgl1-mesa-dri libglx-mesa0 libasound2t64 libxrandr2 libxinerama1 libxcursor1 libxi6 libxext6
+          python3 -m pip install --user portablemc
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          java -version
+          Xvfb :92 -screen 0 1280x720x24 +extension GLX +render -noreset &
+          sleep 2
+          DISPLAY=:92 LIBGL_ALWAYS_SOFTWARE=1 glxinfo -B || true
+          kill %1 || true
+      - name: Verify capture script
+        run: python3 -m py_compile ci/realmforge/vanilla_views.py
+      - name: Launch completely vanilla world and capture in-game screenshots
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MESA_GL_VERSION_OVERRIDE: '4.5'
+        run: |
+          export VANILLA_TEST_RCON_PASS="$(openssl rand -hex 24)"
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' python3 ci/realmforge/vanilla_views.py
+      - name: Upload original Minecraft screenshots and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanilla-1.21.1-spawn-views-${{ github.run_id }}
+          path: ci-results/vanilla-views/
+          retention-days: 14
+          if-no-files-found: warn
