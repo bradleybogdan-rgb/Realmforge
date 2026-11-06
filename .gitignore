@@ -12,13 +12,13 @@ out/
 .classpath
 .project
 
-# Local Minecraft run directories
+# Local Minecraft run directories (root only: do not ignore Java packages such as net/minecraft/world/)
 run/
 run-data/
 logs/
 crash-reports/
-world/
-worlds/
+/world/
+/worlds/
 saves/
 
 # OS
