@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {"item": "minecraft:book"},
+    {"item": "minecraft:emerald"}
+  ],
+  "result": {"id": "bannerclaim:claim_ledger", "count": 1}
+}

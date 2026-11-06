@@ -1,0 +1,46 @@
+package com.bannerclaim;
+
+public final class NpcKingdomStabilityAudit {
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+    public static void main(String[] args) {
+        check(NpcKingdomStability.administration(1, 0, 80) == 0, "founding administration");
+        check(NpcKingdomStability.administration(10, 50, 577) <= 346, "mature realm cap");
+        check(NpcKingdomStability.administration(10, 50, 577) > 0, "administration still meaningful");
+        check(NpcKingdomStability.developmentNetGain(100, 135, 5, 12, 13) <= 35,
+            "net development must include added administration");
+        check(NpcKingdomStability.financialStress(100, 140, 130), "budget forecast triggers early");
+        check(!NpcKingdomStability.financialStress(200, 90, 1000), "solvent realm not strained");
+        check(NpcKingdomStability.garrisonTarget(50, false, false, false, false,
+            0, 0, true, false) == 0, "remote rear demobilizes during crisis");
+        check(NpcKingdomStability.garrisonTarget(50, true, false, false, false,
+            0, 0, true, false) >= 7, "capital remains protected");
+        check(NpcKingdomStability.garrisonTarget(50, false, true, true, false,
+            25, 0, true, true) >= 15, "actual threat overrides ordinary cuts");
+        check(NpcKingdomStability.garrisonTarget(10, false, true, true, false,
+            100, 0, false, true) == 10, "target never exceeds true tier");
+        check(NpcKingdomStability.garrisonPurchaseAllowance(1000, 100, 100, 200,
+            5, false, 30) == 0, "deficit cannot refill peaceful garrison");
+        check(NpcKingdomStability.garrisonPurchaseAllowance(1000, 100, 200, 100,
+            5, false, 30) <= 6, "bounded purchases");
+        check(NpcKingdomStability.garrisonPurchaseAllowance(100, 100, 200, 100,
+            5, false, 30) == 0, "treasury floor protected");
+        check(NpcKingdomStability.warReadinessBlocked(100, 1000, 60, 20, -40, false),
+            "fatigue peace is not immediately reversible");
+        check(!NpcKingdomStability.warReadinessBlocked(1100, 1000, 60, 20, -40, false),
+            "recovery eventually ends");
+        check(!NpcKingdomStability.warReadinessBlocked(100, 1000, 20, 900, 20, true),
+            "real funded homeland emergency exception");
+        check(NpcKingdomStability.occupationBlocksSiege(101, 100, 30, 20),
+            "organized defenders control recent capture");
+        check(!NpcKingdomStability.occupationBlocksSiege(101, 100, 3, 20),
+            "weak occupation not invulnerable");
+        check(!NpcKingdomStability.occupationBlocksSiege(36101, 100, 30, 20),
+            "occupation protection expires");
+        check(!NpcKingdomStability.canResumeTerritory(1, false), "disorganized withdrawal ownership");
+        check(!NpcKingdomStability.canResumeTerritory(0, true), "retreat ownership");
+        check(NpcKingdomStability.canResumeTerritory(0, false), "recovered regiment resumes");
+        System.out.println("Phase 16.2 stability audit passed: proactive economics, strategic garrisons, treasury protection, peace and retreat invariants");
+    }
+}

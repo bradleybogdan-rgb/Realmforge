@@ -1,0 +1,139 @@
+{
+  "variants": {
+    "facing=north,part=top_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_0"
+    },
+    "facing=north,part=top_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_1"
+    },
+    "facing=north,part=top_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_2"
+    },
+    "facing=north,part=middle_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_3"
+    },
+    "facing=north,part=middle_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_4"
+    },
+    "facing=north,part=middle_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_5"
+    },
+    "facing=north,part=bottom_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_6"
+    },
+    "facing=north,part=bottom_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_7"
+    },
+    "facing=north,part=bottom_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_8"
+    },
+    "facing=east,part=top_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_0",
+      "y": 90
+    },
+    "facing=east,part=top_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_1",
+      "y": 90
+    },
+    "facing=east,part=top_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_2",
+      "y": 90
+    },
+    "facing=east,part=middle_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_3",
+      "y": 90
+    },
+    "facing=east,part=middle_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_4",
+      "y": 90
+    },
+    "facing=east,part=middle_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_5",
+      "y": 90
+    },
+    "facing=east,part=bottom_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_6",
+      "y": 90
+    },
+    "facing=east,part=bottom_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_7",
+      "y": 90
+    },
+    "facing=east,part=bottom_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_8",
+      "y": 90
+    },
+    "facing=south,part=top_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_0",
+      "y": 180
+    },
+    "facing=south,part=top_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_1",
+      "y": 180
+    },
+    "facing=south,part=top_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_2",
+      "y": 180
+    },
+    "facing=south,part=middle_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_3",
+      "y": 180
+    },
+    "facing=south,part=middle_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_4",
+      "y": 180
+    },
+    "facing=south,part=middle_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_5",
+      "y": 180
+    },
+    "facing=south,part=bottom_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_6",
+      "y": 180
+    },
+    "facing=south,part=bottom_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_7",
+      "y": 180
+    },
+    "facing=south,part=bottom_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_8",
+      "y": 180
+    },
+    "facing=west,part=top_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_0",
+      "y": 270
+    },
+    "facing=west,part=top_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_1",
+      "y": 270
+    },
+    "facing=west,part=top_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_2",
+      "y": 270
+    },
+    "facing=west,part=middle_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_3",
+      "y": 270
+    },
+    "facing=west,part=middle_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_4",
+      "y": 270
+    },
+    "facing=west,part=middle_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_5",
+      "y": 270
+    },
+    "facing=west,part=bottom_left": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_6",
+      "y": 270
+    },
+    "facing=west,part=bottom_center": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_7",
+      "y": 270
+    },
+    "facing=west,part=bottom_right": {
+      "model": "bannerclaim:block/imported_w6_quest_board/part_8",
+      "y": 270
+    }
+  }
+}

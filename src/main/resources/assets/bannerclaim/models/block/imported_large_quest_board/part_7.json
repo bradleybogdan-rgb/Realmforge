@@ -1,0 +1,92 @@
+{
+ "parent": "block/block",
+ "textures": {
+  "notes": "bannerclaim:block/quest_board_notes",
+  "bits": "bannerclaim:block/quest_board_bits",
+  "iron": "bannerclaim:block/quest_board_iron"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    14
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      5.3333,
+      10.6667,
+      10.6667,
+      16.0
+     ],
+     "texture": "#back"
+    },
+    "down": {
+     "texture": "#wood"
+    },
+    "south": {
+     "texture": "#wood",
+     "cullface": "south"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    13.5
+   ],
+   "to": [
+    16,
+    16,
+    13.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      5.3333,
+      10.6667,
+      10.6667,
+      16.0
+     ],
+     "texture": "#notes"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    10
+   ],
+   "to": [
+    16,
+    4,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      5.3333,
+      14.6667,
+      10.6667,
+      16.0
+     ],
+     "texture": "#back"
+    },
+    "up": {
+     "texture": "#wood"
+    },
+    "down": {
+     "texture": "#wood"
+    }
+   }
+  }
+ ]
+}

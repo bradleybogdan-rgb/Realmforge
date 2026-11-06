@@ -1,0 +1,35 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.bannerclaim.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ContainerConductMixin",
+    "EnvironmentalBlockMixin",
+    "EnvironmentalUseMixin",
+    "EnvironmentalExplosionMixin",
+    "EnvironmentalFireMixin",
+    "EnvironmentalProjectileMixin",
+    "EnvironmentalFlowMixin",
+    "EnvironmentalLavaMixin",
+    "EnvironmentalTntMixin",
+    "EnvironmentalAttackMixin",
+    "EnvironmentalIgnitionMixin",
+    "EnvironmentalLightningMixin",
+    "HeroAttributeRangeMixin",
+    "MobGoalSelectorAccessor",
+    "RegimentFriendlyPushMixin"
+  ],
+  "client": [
+    "WorldMapNoPauseMixin",
+    "EmbeddedLedgerNoPauseMixin",
+    "HywSelectionBoxInvoker",
+    "HywMobF4SelectionMixin",
+    "HywMobF4CommandsMixin",
+    "HywMobF4KeyboardMixin",
+    "HywMobF4ActionListMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

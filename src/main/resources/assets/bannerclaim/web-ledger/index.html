@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Banner Claims · Kingdom Ledger</title>
+  <link rel="stylesheet" href="ledger.css">
+  <script src="ledger.js" defer></script>
+</head>
+<body>
+  <div class="ledger-app" id="ledger-app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">♜</div>
+        <div><span class="overline">BANNER CLAIMS · THE ROYAL ARCHIVES</span><h1>Kingdom Ledger</h1></div>
+      </div>
+      <div class="header-actions">
+        <span class="world-pill" id="world-pill">Connecting to your kingdom…</span>
+        <button class="icon-button" id="refresh" title="Refresh live data" aria-label="Refresh">↻</button>
+        <button class="icon-button" id="settings" title="Display settings" aria-label="Settings">⚙</button>
+        <button class="button outline compact" id="native">Native Ledger</button>
+      </div>
+    </header>
+    <nav class="tabs" id="tabs" aria-label="Ledger pages">
+      <button class="tab selected" data-tab="lands">Lands</button>
+      <button class="tab" data-tab="resources">Resources</button>
+      <button class="tab" data-tab="mykingdom">My Kingdom</button>
+      <button class="tab" data-tab="politics">Politics</button>
+      <button class="tab" data-tab="war">War Council</button>
+      <button class="tab" data-tab="admin" id="admin-tab" hidden>Administration</button>
+      <button class="tab" data-tab="chronicle">Chronicle</button>
+    </nav>
+    <main class="paper" id="paper" tabindex="-1">
+      <div class="paper-header"><div><div class="overline ink-muted" id="eyebrow">THE KINGDOM'S DOMAIN</div><h2 id="page-title">Lands &amp; Territories</h2><p id="page-description">Browse your holdings and manage your borders.</p></div><div class="seal" aria-hidden="true">✥</div></div>
+      <div class="paper-rule"></div>
+      <div id="page-content" class="page-content" aria-live="polite"><div class="empty">Connecting to Minecraft…</div></div>
+      <div class="paper-foot"><span id="page-foot-left">BANNER CLAIMS · ROYAL RECORDS</span><span id="page-foot-right">Secure local session</span></div>
+    </main>
+    <footer class="bottom"><span>EXPEDITION RECORDS · PRIVATE TO YOUR WORLD</span><span id="status" role="status">Connecting…</span></footer>
+  </div>
+  <dialog id="display-dialog"><form method="dialog" class="dialog-content"><div class="dialog-head"><h3>Ledger Appearance</h3><button class="icon-button" aria-label="Close">×</button></div><p>These settings only change how the embedded Ledger looks on your computer.</p><label>Interface scale <input type="range" min="50" max="400" step="10" value="100" id="scale"><output id="scale-value">100%</output></label><label><input type="checkbox" id="compact-mode"> Compact content spacing</label><label><input type="checkbox" id="high-contrast"> High-contrast parchment</label><button class="button" value="close">Done</button></form></dialog>
+</body>
+</html>

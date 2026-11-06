@@ -1,0 +1,17 @@
+{
+  "itemGroup.bannerclaim": "Realmforge",
+  "block.bannerclaim.example_block": "Example Block",
+  "item.bannerclaim.example_item": "Example Item",
+  "bannerclaim.configuration.title": "Realmforge Configs",
+  "bannerclaim.configuration.section.bannerclaim.common.toml": "Realmforge Configs",
+  "bannerclaim.configuration.section.bannerclaim.common.toml.title": "Realmforge Configs",
+  "bannerclaim.configuration.items": "Item List",
+  "bannerclaim.configuration.logDirtBlock": "Log Dirt Block",
+  "bannerclaim.configuration.magicNumberIntroduction": "Magic Number Text",
+  "bannerclaim.configuration.magicNumber": "Magic Number",
+  "item.bannerclaim.claim_ledger": "Kingdom Ledger",
+  "block.bannerclaim.notice_board": "Village Noticeboard",
+  "item.bannerclaim.notice_board": "Village Noticeboard",
+  "itemGroup.bannerclaim.banner_claims": "Realmforge",
+  "item.bannerclaim.mob_contract": "Mob Contract"
+}

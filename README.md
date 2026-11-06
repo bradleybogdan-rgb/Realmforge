@@ -1,26 +1,52 @@
 # Realmforge
 
-**Realmforge** is the new name for the Banner Claims Minecraft **1.21.1 / NeoForge** mod.
+**Realmforge** (formerly **Banner Claims**) is a Minecraft **1.21.1 / NeoForge** source project for kingdom management, political territories, military regiments, villages and holdings.
 
-## Baseline source import — pending
+This repository is a **source preview**, not a proven binary release. Its source snapshot is the November 3, 2026 territory-and-fortifications preview. It has not been verified by a full NeoForge compilation or in-game test during the rebrand/cleanup.
 
-The selected baseline is `Realmforge_NeoForge_1.21.1_Clean_With_1000_Cycle_Analysis.zip` (620 files, ZIP SHA-256 `ea5416f67f51a7fc3a2c309234d7849d83b536682efc8ac4ddc446bd2a99ff1f`).
+## Quick start
 
-**This repository does not yet contain the full source tree.** The analysis and version records have been committed, but the connected GitHub interface could not import the entire local ZIP archive and its 106 binary Minecraft structure templates. See [BASELINE_STATUS.md](BASELINE_STATUS.md).
+Install **Java 21** and build from this directory:
 
-To finish: extract the ZIP from the ChatGPT conversation on Windows with Git installed; then from the extracted project root run:
+```powershell
+.\gradlew.bat clean build
+```
+
+The generated mod JAR will be in `build/libs/` and use the **realmforge** filename. Keep **only one** Realmforge / old Banner Claims mod JAR in the Minecraft `mods` folder. Back up world saves before testing an updated mod.
+
+## Technical identity and save compatibility
+
+The visible name is **Realmforge**, but the **internal mod ID is still `bannerclaim`**. That includes the registry namespace, Java package (`com.bannerclaim`), commands, and saved-data identifiers. This is deliberate: globally replacing these names would risk breaking existing world saves. See [REALMFORGE_MIGRATION.md](REALMFORGE_MIGRATION.md) for details.
+
+## Source tree
+
+- `src/main/java/`: mod/gameplay/client code and optional integration hooks.
+- `src/main/resources/`: resource packs, structure templates, textures and metadata.
+- `src/main/templates/`: generated NeoForge metadata template.
+- `src/audit/`: standalone Java audits invoked by Gradle `check` tasks.
+- `tools/` and `verification/`: engineering and regression tools. Do not delete them assuming they are runtime dead code.
+- `gradle/`, `gradlew`, `gradlew.bat`: the required Gradle wrapper and build tooling.
+- `docs/CURRENT_SOURCE_STATUS.md`: status, limitations and scope of the source snapshot.
+- `docs/CLEANUP_REPORT.md`: audit of exclusions made to this archive.
+
+## Automated checks
+
+`gradlew.bat build` compiles the mod and runs checks configured by the Gradle build. Some standalone testing utilities under `tools/` and `verification/` are run manually. Complete in-world behavior and compatibility require testing with the installed modpack.
+
+## GitHub migration
+
+This ZIP is ready to import into the private [Realmforge repository](https://github.com/bradleybogdan-rgb/Realmforge). After extracting the ZIP on Windows (with Git for Windows installed and GitHub authentication configured), run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\upload_to_github.ps1
 ```
 
-That script clones this repository, imports all project files, commits and pushes them to `main`.
+The script clones the current repository, imports these files, commits, and pushes to `main`. Once source is on GitHub, future updates made via the GitHub connection can be committed on request. Local changes must still be committed and pushed; no background autosync is enabled.
 
-## Analysis preserved on GitHub
+## Historical development notes
 
-- [1,000-cycle battlefield deep dive](docs/simulations/2026-11-04_1000_cycles/Battlefield_Deep_Dive_1000_Cycles.md)
-- [Findings and implementation status](docs/simulations/2026-11-04_1000_cycles/IMPLEMENTATION_STATUS.md)
+This cleaned release excludes older phase-by-phase notes, outdated Windows build launchers, and an experiment record. Those are preserved in the **separate** `Realmforge_Legacy_Development_Docs_Archive.zip`, not deleted from the original source snapshot. All original Java files, game resources, audits and tests are retained.
 
-The source is the November 3, 2026 territory-and-fortifications preview; the simulation was analyzed afterward. **The suggested simulation fixes have not been verified as implemented.**
+## 1,000-cycle battlefield simulation follow-up
 
-The visible mod name is **Realmforge**, but the internal NeoForge mod ID remains `bannerclaim` to protect saved-game compatibility. A full build/in-game check has not been verified after the rename.
+The later November 4 strategic simulation was reviewed **after** this source snapshot was created. Its analysis, implementation-status notes, and tactical screenshots are preserved in [`docs/simulations/2026-11-04_1000_cycles/`](docs/simulations/2026-11-04_1000_cycles/). **This is documentary evidence only:** the simulation-derived gameplay fixes are not verified as applied to this November 3 codebase. Do not treat this package as the most up-to-date patched build without comparing the user's working source.

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banner Claims • Faction Workshop</title><link rel="stylesheet" href="/style.css"></head>
+<body><div class="app"><header><div class="crest">⚑</div><div><div class="eyebrow">Banner Claims · experimental · NeoForge 21.1.248</div><h1>Faction Workshop</h1><p>Design real units using Minecraft’s native model renderer without changing the simulation rules.</p></div></header>
+<div class="notice">LOCAL ADMIN TOOL · Design kingdoms, companies and HYW soldiers before recruiting them; only existing Banner Claims cultures, types, personalities and available recruitment items are supported. This fork is not the Armed Mobs Warfare web application.</div>
+<div id="status" role="status"></div>
+<div class="toolbar"><label>Kingdom <select id="kingdom"></select></label><button id="refresh" class="secondary">Refresh from world</button><span id="worldInfo"></span></div>
+<nav class="tabs"><button class="tab active" data-tab="studio">Kingdom blueprint studio</button><button class="tab" data-tab="identity">Kingdom identity</button><button class="tab" data-tab="companies">Field companies</button><button class="tab" data-tab="templates">Legacy recruitment presets</button><button class="tab" data-tab="create">Quick-create (legacy)</button></nav>
+<main id="view"></main>
+<footer>Only the selected Minecraft world's saved kingdom data is changed. Existing battles, territory control, treasury, and diplomatic relationships remain managed by Banner Claims. Back up the world before testing.</footer></div><script src="/app.js" defer></script></body></html>

@@ -1,0 +1,106 @@
+:root{color-scheme:dark;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;background:#101419;color:#ebefe6;font-size:15px}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#1b2b28,#101419 55%);min-height:100vh}.app{max-width:1100px;margin:auto;padding:34px 24px}header{display:flex;align-items:center;gap:22px;margin-bottom:24px}.crest{font-size:53px;background:#263d35;border:1px solid #48765e;padding:4px 19px;border-radius:12px;color:#d5c58b}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:11px;color:#95bc9c}h1{margin:3px 0;font-family:Georgia,serif;letter-spacing:.02em;font-size:40px}h2{font-family:Georgia,serif;font-size:25px;font-weight:500;margin:0 0 8px}h3{font-size:17px;font-weight:600}p{color:#b4bcb5;margin:8px 0 16px;line-height:1.55}.notice{padding:12px 16px;color:#c9d3bd;border:1px solid #536045;border-radius:8px;background:#292c21;font-size:12px;line-height:1.5}.toolbar{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin:22px 0}.toolbar label{flex:1;min-width:240px}.toolbar select{width:100%}#worldInfo{font-size:12px;color:#9caa9e}select,input{width:100%;background:#171e23;color:#f2f5ed;border:1px solid #566259;border-radius:7px;padding:10px;font:inherit;min-height:42px}select:disabled{opacity:.5}label{font-size:13px;color:#c1d2c4;display:block;margin:10px 0}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0 20px}.tab{background:transparent;color:#b4c4b6;border:1px solid #3b4b46}.tab.active{background:#355e48;border-color:#82b18f;color:white}button{background:#639472;border:1px solid #639472;color:#0e1811;font-weight:700;cursor:pointer;border-radius:7px;padding:10px 15px;font:inherit;font-weight:600}button:hover{filter:brightness(1.13)}button:disabled{cursor:not-allowed;opacity:.5}button.secondary{background:#242d2e;border-color:#485c51;color:#d6dfd1}.panel{background:#1b2426;border:1px solid #344540;border-radius:10px;padding:22px;margin:12px 0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 22px}.hint{font-size:12px;color:#9ba99d}.foot{display:flex;gap:10px;align-items:center;margin-top:20px;flex-wrap:wrap}.facts{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 22px}.fact{border:1px solid #385248;border-radius:6px;padding:6px 11px;background:#1e302d;color:#b8dac5;font-size:12px}.unitgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 15px}.unit{display:flex;align-items:center;gap:9px}.unit span{color:#9ab59e;font-size:12px;min-width:26px}.unit select{font-size:12px;padding:8px;min-height:38px}.unit select:disabled{background:#2d3232}.empty{text-align:center;padding:45px 12px;color:#95a69b}.warn{border:1px solid #745d36;border-radius:8px;padding:12px;background:#302719;color:#dbcba3;font-size:13px}.rules{font-family:monospace;font-size:11px;color:#a6c3a8;display:block;margin-top:6px;word-break:break-word}#status{margin-top:12px;min-height:0}#status:not(:empty){padding:13px;border:1px solid #456f56;background:#1e3928;border-radius:8px;color:#d4f1dc}#status.error{border-color:#9c554b;background:#472827;color:#ffdbd2}footer{font-size:12px;color:#81968c;border-top:1px solid #2d3c37;padding-top:17px;line-height:1.6;margin-top:40px}@media(max-width:600px){.app{padding:20px 14px}header{gap:10px}h1{font-size:30px}.crest{font-size:30px}.panel{padding:14px}.tabs button{flex:1}}
+
+/* Blueprint studio */
+.design-list{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.design-list button{font-size:13px;max-width:330px;text-align:left}
+.design-list button.selected,.roster-card.selected{border-color:#c6c693;background:#385743;color:#f2f3ce}
+.design-detail{margin-top:20px;border-top:1px solid #526157;padding-top:17px}
+.roster-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0 24px}
+.roster-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;min-height:90px;background:#222d30;border:1px solid #445951;color:#dce9da;padding:11px}
+.roster-card span{font-size:12px;font-weight:normal;text-transform:capitalize;overflow-wrap:anywhere}
+.roster-card small{color:#b1bfb3;font-weight:normal;font-size:11px}
+.unit-header{border-top:1px solid #4a5851;padding-top:13px}
+.is-siege{opacity:.6} .foot>select,.foot>input{flex:1;min-width:180px}
+
+
+.unit-designer-layout{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:18px;align-items:start;margin-top:8px}
+.unit-fields{margin:0}
+.preview-panel{background:#182126;border:1px solid #32423d;border-radius:10px;padding:14px;position:sticky;top:16px}
+.preview-panel h3{margin:0 0 6px}
+.preview-stage{display:flex;justify-content:center;align-items:center;border:1px solid #31413d;border-radius:10px;background:linear-gradient(180deg,#223038,#141c21);padding:8px;min-height:440px}
+.preview-canvas{width:100%;max-width:340px;height:auto;display:block;cursor:grab;user-select:none;touch-action:none;border-radius:8px}
+.preview-canvas.dragging{cursor:grabbing}
+.preview-summary{display:flex;flex-direction:column;gap:4px;margin-top:12px;padding:11px;border:1px solid #334640;border-radius:8px;background:#121a1d;color:#cdd8d0}
+.preview-summary strong{font-size:15px;color:#eef5ef}
+.preview-summary span{font-size:12px;color:#aab7af}
+@media(max-width:920px){.unit-designer-layout{grid-template-columns:1fr}.preview-panel{position:static}}
+
+/* Native client-rendered models; no mock meshes or browser-forced attachments. */
+.unit-designer-layout{display:grid;grid-template-columns:minmax(350px,600px) minmax(280px,1fr);gap:22px;align-items:start;margin-top:12px}
+.unit-fields{margin:0}
+.preview-panel{padding:16px;border:1px solid #475d51;border-radius:12px;background:#152124;position:sticky;top:12px}
+.preview-panel h3{margin:0 0 7px}
+.preview-stage.native-stage{position:relative;display:flex;justify-content:center;align-items:center;
+ min-height:600px;max-height:690px;overflow:hidden;cursor:grab;touch-action:none;user-select:none;
+ border:1px solid #41564d;border-radius:9px;background:#13202a}
+.native-stage:active{cursor:grabbing}
+.native-preview-image{width:100%;height:100%;max-height:660px;object-fit:contain;pointer-events:none}
+.native-preview-message{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+ padding:28px;text-align:center;background:#13202ad8;color:#d5d9cc;white-space:pre-wrap;overflow-wrap:anywhere}
+.native-preview-message[hidden]{display:none}
+.native-preview-caption{overflow-wrap:anywhere}
+@media(max-width:980px){.unit-designer-layout{grid-template-columns:1fr}.preview-panel{position:static}.preview-stage.native-stage{min-height:490px}}
+
+/* Browser rotates captured Minecraft geometry; no replacement unit meshes. */
+.native-mesh-canvas{display:block;width:100%;height:660px;touch-action:none;cursor:grab}
+.native-stage:active .native-mesh-canvas{cursor:grabbing}
+.native-preview-message{pointer-events:none}
+@media(max-width:980px){.native-mesh-canvas{height:510px}}
+
+/* Embedded Ledger integration: harmonize the existing workshop with the royal palette. */
+:root{background:#17292c;color:#f0e2c6}
+body{background:linear-gradient(135deg,#192b2e,#132326 70%)}
+.app{max-width:1300px;padding:24px 20px}
+.crest{background:#294745;color:#d7ba80;border-color:#7c805b}
+.eyebrow{color:#d1b27c}
+h1,h2{color:#f0dfbd}
+.panel{background:#203337;border-color:#557269}
+.tab.active{background:#a47c45;border-color:#d5b27a;color:#fff8e8}
+button{background:#315a54;color:#f8ecd7;border-color:#527d70;border-radius:5px}
+button:hover{background:#416e63}
+button.secondary{background:#2a4545;border-color:#648477;color:#f4e8d2}
+select,input{background:#142528;border-color:#53726a;color:#f4e7ce}
+.preview-panel,.native-stage{border-color:#7c815f}
+
+/* When embedded in the Administration tab, use one unified Ledger header. */
+body.embedded .app{max-width:none;padding:13px 16px 18px}
+body.embedded .app>header{display:none}
+body.embedded .app>.notice{display:none}
+body.embedded .app>footer{display:none}
+body.embedded .toolbar{margin:5px 0 15px}
+body.embedded .panel{margin:8px 0 14px}
+body.embedded .tabs{margin:10px 0 14px}
+
+/* Player doctrine view: no NPC administration, only the shared ten-slot workshop. */
+body.player-doctrine .app{padding:8px 10px 24px;max-width:none}
+body.player-doctrine .panel{background:#e8d8b9;color:#392b20;border:1px solid #b99b6c}
+body.player-doctrine .panel h2,body.player-doctrine .panel h3{color:#553d24}
+body.player-doctrine .panel .hint{color:#786047}
+body.player-doctrine .panel label{color:#513e2a}
+body.player-doctrine .panel select,body.player-doctrine .panel input{background:#f8ebd4;color:#392b20;border:1px solid #b99b6c}
+body.player-doctrine .panel button{background:#315a54;color:#f7ead0;border-color:#4c746b}
+body.player-doctrine .panel .roster-card.selected{background:#9b7848;color:#fff2d9}
+body.player-doctrine .preview-panel{background:#203337;color:#f0dfbd}
+
+.doctrine-confirm-shade{position:fixed;inset:0;background:#101b1bd9;z-index:9999;display:grid;place-items:center}
+.doctrine-confirm-dialog{background:#e8d8b9;color:#47311f;padding:24px;border:2px solid #9b7848;border-radius:8px;max-width:400px}
+.doctrine-confirm-dialog button{margin:8px 8px 0 0}
+
+/* EXP248.15: dedicated, full-page Company Outfit rather than a nested WebView. */
+body.player-doctrine{background:radial-gradient(ellipse at top,#382c24 0%,#1c2424 76%);}
+body.player-doctrine .app{max-width:1440px;margin:auto;padding:24px clamp(16px,4vw,60px) 48px;}
+body.player-doctrine .app>header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-bottom:1px solid #b79b69;padding-bottom:15px;}
+body.player-doctrine header h1{color:#eddfc3;font-size:clamp(26px,3vw,42px)}
+body.player-doctrine header p{color:#c3b798}
+body.player-doctrine header .crest{background:#654d35;border-color:#aa8754}
+body.player-doctrine .app>.notice{display:none}
+body.player-doctrine .app>footer{display:none}
+body.player-doctrine .outfit-back{margin-left:auto;white-space:nowrap;border-color:#ae9169;color:#f2e0c2}
+body.player-doctrine .panel{padding:clamp(14px,2.5vw,32px);box-shadow:0 12px 30px #080b0b35;border-radius:5px}
+body.player-doctrine .roster-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+body.player-doctrine .roster-card{min-width:0}
+@media(max-width:760px){body.player-doctrine .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Keep a fifty-soldier doctrine editable without pushing equipment controls off-screen. */
+body.player-doctrine .roster-grid{max-height:460px;overflow-y:auto;scrollbar-gutter:stable;padding:4px}
+body.player-doctrine .roster-card{min-height:70px}

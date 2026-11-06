@@ -1,0 +1,121 @@
+package com.bannerclaim;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Iterator;
+
+/**
+ * Shared, bounded arc-length history for a regiment's traveling centerline.
+ * Soldiers follow parallel lanes along this history rather than chasing
+ * positions obtained by rotating a rigid rectangle around the current anchor.
+ *
+ * Pure geometry: terrain collision and pathfinding are handled by BannerAI.
+ */
+final class RegimentTravelCorridor {
+    record Point(double x, double z) {}
+    record Pose(double x, double z, double forwardX, double forwardZ) {}
+
+    private final Deque<Point> history = new ArrayDeque<>(); // newest first
+    private static final int MAX_POINTS = 2600;
+    private static final double MAX_LENGTH = 520.0;
+    private double length;
+
+    void reset(double x, double z, double forwardX, double forwardZ) {
+        history.clear();
+        length = 0;
+        double norm = Math.max(1.0e-6, Math.hypot(forwardX, forwardZ));
+        forwardX /= norm;
+        forwardZ /= norm;
+        // Seed the path behind the regiment so back ranks have targets before
+        // the first few blocks of travel. This is not entity teleportation.
+        for (int i = 0; i <= 130; i++) {
+            history.addLast(new Point(x - forwardX * i * 4.0, z - forwardZ * i * 4.0));
+        }
+        length = 520.0;
+    }
+
+    void record(double x, double z) {
+        if (history.isEmpty()) { reset(x, z, 0, 1); return; }
+        Point newest = history.peekFirst();
+        double ds = Math.hypot(x - newest.x, z - newest.z);
+        if (ds < 0.04) return;
+        // A discontinuous external relocation resets the route, rather than
+        // manufacturing an enormous segment through intervening geometry.
+        if (ds > 6) {
+            Pose direction = behind(0.25);
+            reset(x, z, direction.forwardX, direction.forwardZ);
+            return;
+        }
+        history.addFirst(new Point(x, z));
+        length += ds;
+        while (history.size() > MAX_POINTS || length > MAX_LENGTH + 0.1) {
+            Point removed = history.removeLast();
+            Point prior = history.peekLast();
+            if (prior != null) length -= Math.hypot(removed.x - prior.x, removed.z - prior.z);
+        }
+    }
+
+    /** Interpolate an arc-length position; no individual Minecraft route search. */
+    private Point positionBehind(double distance) {
+        if(history.isEmpty())return new Point(0,0);
+        Iterator<Point> it=history.iterator();
+        Point near=it.next();
+        double remaining=Math.max(0,distance);
+        while(it.hasNext()){
+            Point far=it.next();
+            double span=Math.hypot(near.x-far.x,near.z-far.z);
+            if(span>1.0e-7){
+                if(remaining<=span){
+                    double t=remaining/span;
+                    return new Point(near.x+(far.x-near.x)*t,
+                                     near.z+(far.z-near.z)*t);
+                }
+                remaining-=span;
+            }
+            near=far;
+        }
+        return near;
+    }
+
+    Pose behind(double distance) {
+        Point position=positionBehind(distance);
+        // Derive the lane direction over two blocks of travel. Taking the
+        // derivative over an interval eliminates sharp sideways slot jumps at
+        // an A* waypoint corner without smoothing across a solid wall.
+        Point ahead=positionBehind(Math.max(0,distance-.8));
+        Point back=positionBehind(distance+.8);
+        double dx=ahead.x-back.x,dz=ahead.z-back.z;
+        double length=Math.hypot(dx,dz);
+        if(length<1.0e-6) return new Pose(position.x,position.z,0,1);
+        return new Pose(position.x,position.z,dx/length,dz/length);
+    }
+
+    /** Nearest progress behind the leading anchor, in path arc-length.
+     * Sample sparsely for bounded cost; an exact estimate is unnecessary for
+     * smooth catch-up and costs less than independent mob navigation.
+     */
+    double nearestDistanceBehind(double x,double z,double searchLimit){
+        Iterator<Point> it=history.iterator();
+        if(!it.hasNext())return 0;
+        Point prev=it.next();double traveled=0,bestAlong=0,best=Double.POSITIVE_INFINITY;
+        int count=0;
+        while(it.hasNext() && traveled<searchLimit){
+            Point next=it.next();
+            double dx=next.x-prev.x,dz=next.z-prev.z;
+            double ds=Math.hypot(dx,dz);
+            if(ds>1.0e-6){
+                double u=Math.max(0,Math.min(1,((x-prev.x)*dx+(z-prev.z)*dz)/(ds*ds)));
+                double px=prev.x+dx*u,pz=prev.z+dz*u;
+                double d2=(x-px)*(x-px)+(z-pz)*(z-pz);
+                if(d2<best){best=d2;bestAlong=traveled+u*ds;}
+            }
+            traveled+=ds;prev=next;
+            // Record points are spaced ~0.2 blocks; 240 steps covers a few
+            // dozen blocks, keeping the query strictly bounded.
+            if(++count>=240)break;
+        }
+        return bestAlong;
+    }
+
+    int recordedPoints() { return history.size(); }
+}
