@@ -91,7 +91,7 @@ public final class NpcKingdomManager {
     static void clearSession() {
         KingdomSimulationDebugger.reset();
         invalidateGeopoliticalGeometry();
-        fastForward=null;
+        fastForward=null;ciLastOutcome="NONE";ciLastCompletedCycles=0;
         enabled=true;adminViewers.clear();adminSnapshotHashes.clear();
         ConstructionCrew.clearSession();
         COMBAT_ROUNDS.clear();ORDERS_RECHECK.clear();ACTIVE_ENTITIES.clear();
@@ -104,6 +104,9 @@ public final class NpcKingdomManager {
     // Target: 1 real second per virtual strategy cycle; bounded by a server-tick work budget.
     private static final int REAL_TICKS_PER_CYCLE=20;
     private static FastForward fastForward;
+    // CI test outcome only; the real strategy model and tick engine are unchanged.
+    private static String ciLastOutcome="NONE";
+    private static long ciLastCompletedCycles=0;
     private static final class FastForward {
         final long startedAtRealTick, initialVirtualTick, endingVirtualTick;
         final int cycles;
@@ -174,6 +177,7 @@ public final class NpcKingdomManager {
         if(!KingdomSimulationDebugger.active())return recorderStart;
         nextEconomicCycleAt(server,s); // use the same schedule as normal and manual cycles
         fastForward=new FastForward(server.getTickCount(),simulationNow(server),cycles);
+        ciLastOutcome="RUNNING";ciLastCompletedCycles=0;
         // Explicit accelerated runs simulate exactly N complete economic cycles,
         // regardless of how close normal play was to its next cycle boundary.
         // Construction timestamps are NOT rebased: they remain absolute virtual
@@ -194,6 +198,8 @@ public final class NpcKingdomManager {
         state.virtualTimeOffset=job.virtualTick-server.overworld().getGameTime();
         state.setDirty();
         fastForward=null;
+        ciLastOutcome=completed?"COMPLETED":"CANCELED";
+        ciLastCompletedCycles=(job.virtualTick-job.initialVirtualTick)/36000L;
         KingdomSimulationDebugger.endRun(server,state,completed?"COMPLETED":"CANCELED",
             (job.virtualTick-job.initialVirtualTick)/36000L,job.completedMovementSteps);
         refreshHoldingMaps(server); // no stale 0% sites or unclaimed map markers after completion
@@ -4503,14 +4509,17 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         return false;
     }
     static int quickstart(CommandSourceStack src){
-        MinecraftServer server=src.getServer();State s=state(server);
-        ServerLevel world=server.overworld();
         if(!(src.getEntity() instanceof ServerPlayer admin))
             throw new IllegalArgumentException("Quickstart must be run by an in-game admin so the 8000-block radius can be centred on their position");
-        if(admin.serverLevel()!=world)
+        if(admin.serverLevel()!=src.getServer().overworld())
             throw new IllegalArgumentException("Run Quickstart in the Overworld; outposts are placed around your current Overworld position");
-        final int centerX=admin.blockPosition().getX();
-        final int centerZ=admin.blockPosition().getZ();
+        return quickstartAt(src,admin.blockPosition().getX(),admin.blockPosition().getZ());
+    }
+    // Only reachable through the explicit CI-only command registered when the
+    // CI environment flag is present. The normal player Quickstart is untouched.
+    private static int quickstartAt(CommandSourceStack src,int centerX,int centerZ){
+        MinecraftServer server=src.getServer();State s=state(server);
+        ServerLevel world=server.overworld();
         String dimension=world.dimension().location().toString();
         if(s.kingdoms.size()>CULTURES.length)
             throw new IllegalArgumentException("More than eight NPC kingdoms already exist");
@@ -8917,6 +8926,30 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
       root.then(Commands.literal("enable").executes(c->{enabled=true;return reply(c.getSource(),"NPC simulation enabled");}));
       root.then(Commands.literal("disable").executes(c->{enabled=false;return reply(c.getSource(),"NPC simulation paused (data retained)");}));
       root.then(Commands.literal("status").executes(c->reply(c.getSource(),"NPC simulation: "+(enabled?"enabled":"paused")+"; kingdoms: "+state(c.getSource().getServer()).kingdoms.size())));
+      // Expose the existing implementation to an isolated test runner only.
+      // No production-facing command is registered without this environment flag.
+      if("true".equalsIgnoreCase(System.getenv("REALMFORGE_CI_TESTMODE"))){
+          root.then(Commands.literal("ci")
+              .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
+                  quickstartAt(c.getSource(),0,0))))
+              .then(Commands.literal("start").then(Commands.argument("cycles",IntegerArgumentType.integer(1,1000))
+                  .executes(c->safe(c.getSource(),()->{
+                      int count=state(c.getSource().getServer()).kingdoms.size();
+                      if(count!=8)throw new IllegalArgumentException("CI test requires eight initialized kingdoms, found "+count);
+                      String message=startFastForward(c.getSource().getServer(),num(c,"cycles"));
+                      if(!message.startsWith("Fast-forward started:"))throw new IllegalArgumentException(message);
+                      return reply(c.getSource(),message);
+                  }))))
+              .then(Commands.literal("status").executes(c->{
+                  FastForward f=fastForward;
+                  long completed=f==null?ciLastCompletedCycles:
+                      (f.virtualTick-f.initialVirtualTick)/36000L;
+                  return reply(c.getSource(),"CI_SIM status="+(f==null?ciLastOutcome:"RUNNING")+
+                      " completedCycles="+completed+" requestedCycles="+(f==null?0:f.cycles)+
+                      " kingdoms="+state(c.getSource().getServer()).kingdoms.size()+
+                      " virtualTick="+simulationNow(c.getSource().getServer()));
+              })));
+      }
       e.getDispatcher().register(root);
     }
     private static AdminSnapshotPayload.CycleTrends cycleMeasurements(State s,Kingdom k){
