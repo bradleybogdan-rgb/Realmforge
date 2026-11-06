@@ -1,0 +1,42 @@
+# Java / Gradle caches and build output
+.gradle/
+build/
+out/
+*.class
+
+# IDE and machine-local configuration
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Local Minecraft run directories
+run/
+run-data/
+logs/
+crash-reports/
+world/
+worlds/
+saves/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup and transient artifacts
+*.tmp
+*.bak
+*.log
+
+# Publication artifacts and IDE backups
+*.zip
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+repo/
+*.orig
+*.rej
+*.swp
+*.hprof
+src/generated/resources/.cache/
