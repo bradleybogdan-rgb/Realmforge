@@ -36,14 +36,14 @@ def log(*args):
 def write_report(data):
     (OUT / "test-result.json").write_text(json.dumps(data, indent=2, sort_keys=True)+"\n", encoding="utf-8")
 
-def setup_world(password):
+def setup_world(password, seed):
     run = ROOT / "run"
     run.mkdir(exist_ok=True)
     (run / "eula.txt").write_text("eula=true\n", encoding="utf-8")
     (run / "server.properties").write_text(
         "level-name=realmforge-ci-flat\n"
         "level-type=minecraft:flat\n"
-        "level-seed=424242\n"
+        "level-seed="+str(seed)+"\n"
         "online-mode=false\n"
         "server-ip=127.0.0.1\n"
         "server-port=25565\n"
@@ -58,7 +58,7 @@ def setup_world(password):
         "rcon.password="+password+"\n",
         encoding="utf-8")
 
-def run(cycles, timeout):
+def run(cycles, timeout, seed):
     started=time.monotonic()
     now=utc()
     password=secrets.token_urlsafe(32)
@@ -69,7 +69,7 @@ def run(cycles, timeout):
         "harness_sha":os.environ.get("GITHUB_SHA","local_unverified"),
         "requested_cycles":cycles,
         "expected_kingdoms":8,
-        "seed":424242,
+        "seed":seed,
         "mc_version":"1.21.1",
         "logical_cpu_count":os.cpu_count(),
         "os":platform.platform(),
@@ -81,7 +81,7 @@ def run(cycles, timeout):
         "status":"NOT_STARTED",
         "note":"Real mod code executes on the NeoForge dedicated server. This does not test multicore speedup."
     }
-    setup_world(password)
+    setup_world(password, seed)
     ready=threading.Event()
     lines=[]
     env={**os.environ,"REALMFORGE_CI_TESTMODE":"true"}
@@ -226,7 +226,8 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--cycles",type=int,default=20)
     p.add_argument("--timeout",type=int,default=900)
+    p.add_argument("--seed",type=int,default=424242)
     args=p.parse_args()
     if not (1<=args.cycles<=1000):
         p.error("--cycles must be in 1..1000")
-    sys.exit(run(args.cycles,args.timeout))
+    sys.exit(run(args.cycles,args.timeout,args.seed))
