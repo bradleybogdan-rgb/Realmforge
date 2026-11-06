@@ -1,9 +1,9 @@
-name: Realmforge Lab - Test Pinned Development Commit
+name: Realmforge Lab - Production AI Recovery Fixtures
 
 on:
   push:
     branches:
-      - testing/remote-sim-lab
+      - testing/recovery-fixtures
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
@@ -37,14 +37,17 @@ jobs:
           sha=request.get('source_sha','')
           cycles=request.get('cycles')
           seed=request.get('seed',424242)
+          scenario=request.get('scenario','eight_kingdom_quickstart_flat_world')
           if not re.fullmatch(r'[0-9a-f]{40}',sha):
               raise SystemExit('Request source_sha must be an exact 40-digit Git SHA')
           if type(cycles) is not int or not 1 <= cycles <= 1000:
               raise SystemExit('Request cycles must be an integer from 1 to 1000')
           if type(seed) is not int or not -9223372036854775808 <= seed <= 9223372036854775807:
               raise SystemExit('Request seed must be a signed 64-bit integer')
+          if scenario not in ('eight_kingdom_quickstart_flat_world','recovery_stress'):
+              raise SystemExit('Unrecognized scripted simulation scenario')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
-              out.write(f'sha={sha}\ncycles={cycles}\nseed={seed}\n')
+              out.write(f'sha={sha}\ncycles={cycles}\nseed={seed}\nscenario={scenario}\n')
           print('Pinned source SHA:',sha,'requested strategic cycles:',cycles)
           PY
 
@@ -104,7 +107,7 @@ jobs:
         env:
           REALMFORGE_TARGET_SHA: ${{ steps.request.outputs.sha }}
         run: |
-          python3 ci/realmforge/run_simulation.py --cycles ${{ steps.request.outputs.cycles }} --timeout 1800 --seed ${{ steps.request.outputs.seed }}
+          python3 ci/realmforge/run_simulation.py --cycles ${{ steps.request.outputs.cycles }} --timeout 1800 --seed ${{ steps.request.outputs.seed }} --scenario ${{ steps.request.outputs.scenario }}
 
       - name: Write summary
         if: always()

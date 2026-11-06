@@ -58,7 +58,7 @@ def setup_world(password, seed):
         "rcon.password="+password+"\n",
         encoding="utf-8")
 
-def run(cycles, timeout, seed):
+def run(cycles, timeout, seed, scenario):
     started=time.monotonic()
     now=utc()
     password=secrets.token_urlsafe(32)
@@ -70,6 +70,7 @@ def run(cycles, timeout, seed):
         "requested_cycles":cycles,
         "expected_kingdoms":8,
         "seed":seed,
+        "scenario":scenario,
         "mc_version":"1.21.1",
         "logical_cpu_count":os.cpu_count(),
         "os":platform.platform(),
@@ -128,6 +129,13 @@ def run(cycles, timeout, seed):
         if "kingdoms: 8" not in status:
             raise AssertionError("World did not report 8 kingdoms: "+status)
         result["quickstart_verified"]=True
+        if scenario == "recovery_stress":
+            stress=rcon_command(password,"npckingdom ci stress")
+            result["recovery_setup_response"]=stress
+            if "Recovery fixtures armed:" not in stress:
+                raise AssertionError("Real CI recovery fixture did not initialize: "+stress)
+            result["recovery_fixture_verified"]=True
+            log("Recovery fixtures initialized:",stress[:240])
         response=rcon_command(password,f"npckingdom ci start {cycles}")
         result["start_response"]=response
         log("Simulation start:",response[:200])
@@ -227,7 +235,8 @@ if __name__=="__main__":
     p.add_argument("--cycles",type=int,default=20)
     p.add_argument("--timeout",type=int,default=900)
     p.add_argument("--seed",type=int,default=424242)
+    p.add_argument("--scenario",choices=["eight_kingdom_quickstart_flat_world","recovery_stress"],default="eight_kingdom_quickstart_flat_world")
     args=p.parse_args()
     if not (1<=args.cycles<=1000):
         p.error("--cycles must be in 1..1000")
-    sys.exit(run(args.cycles,args.timeout,args.seed))
+    sys.exit(run(args.cycles,args.timeout,args.seed,args.scenario))
