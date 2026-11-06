@@ -8,7 +8,7 @@ on:
       - testing/remote-sim-lab
     paths:
       - '.github/workflows/realmforge-smoke.yml'
-      - 'ci/realmforge/**'
+      - 'ci/realmforge/server_smoke.py'
   workflow_dispatch:
 
 permissions:
