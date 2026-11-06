@@ -10,16 +10,16 @@
 
 ## Import status
 
-**PARTIAL / NOT SOURCE-COMPLETE** as of November 6, 2026. The GitHub integration has committed the baseline tracking information and 1,000-cycle analysis text, **not the mod's entire Java/asset tree or bundled tactical screenshots**. A source import is still required. Do not use this repository as a buildable baseline yet.
+**SOURCE IMPORTED — verified November 6, 2026.** The initial source was pushed to the `main` branch in commit [`0966e51`](https://github.com/bradleybogdan-rgb/Realmforge/commit/0966e510f7e8eb2eb2bc3b9ce1ef3c26115924ae). After auditing the complete Git tree against the baseline archive, two small regiment testing stubs inadvertently excluded by a `world/` ignore rule were restored, and the ignore rule was corrected.
 
-## Complete the import (Windows)
+The repository now contains the complete imported source inventory: `src/main/java`, `src/main/resources`, `src/audit`, `gradle`, `tools`, `verification`, the full simulation analysis and tactical screenshots. This is a **source baseline**, not yet a verified build.
 
-Download and extract the ZIP linked in the ChatGPT conversation and run from the extracted source root:
+## Version boundary and validation
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\upload_to_github.ps1
-```
+The included source predates the 1,000-cycle simulation. Its later findings are **analysis and proposed work, not verified implemented gameplay fixes**. Consult `docs/simulations/2026-11-04_1000_cycles/IMPLEMENTATION_STATUS.md`.
 
-The script requires Git for Windows and an authenticated GitHub session. It clones this private repository, copies all source files, commits and pushes them. It preserves pre-existing repository files not in the ZIP. After a successful push, check for `src/main/java`, `src/main/resources`, and `build.gradle` and update this status to **SOURCE IMPORTED**.
+A full NeoForge compilation, Minecraft runtime test, and comparison against any newer local working branch remain outstanding.
 
-Do not mistake the preserved simulation analysis for verified post-simulation gameplay fixes. Full NeoForge compilation and in-game validation remain unverified.
+## Future changes
+
+Use the GitHub repository as the starting point for future Realmforge revisions. Commit and push updates explicitly; local folders do not automatically sync with GitHub.
