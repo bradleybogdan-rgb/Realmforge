@@ -38,3 +38,15 @@ Virtual movement 365.4 ms; economic cycle 403.8 ms; economic-debugger snapshot 1
 - The selected `main` revision is still the previously imported older November 3 source snapshot, not a verified copy of the latest working build from the separate development conversation.
 - To test future development commits, update `ci/realmforge/test_request.json` on `testing/remote-sim-lab` with the exact desired source SHA and cycle count. That triggers a run against that revision, without changing gameplay source in `main`.
 - This proves the remote server can run real strategy logic. It does **not** yet constitute a 1,000-cycle regression, deterministic repeated-seed parity test, or a multicore benchmark.
+
+## Source-provenance fix confirmed by independent rerun
+
+[Run 42309227517](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42309227517) also **PASSED**. I downloaded its artifact and verified the following exact fields in `test-result.json` against `source-commit.txt` and `PERFORMANCE_REPORT.json`:
+
+- **Gameplay source commit:** `16eaa11f39c536c02d7da3680b4febf2c3b222df` (matches `source-commit.txt`).
+- **Testing harness revision:** `2a8074d02ab537e0e8f8183e2749245f14168ead`.
+- **Completed strategic cycles:** 20/20; **virtual movement:** 3,600 steps; **final kingdoms:** 8; **full snapshots:** 23.
+- **Accelerated gameplay duration:** 19.966 seconds; **server shutdown:** clean, exit 0.
+- **Artifact:** [`realmforge-pinned-commit-simulation-42309227517`](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42309227517/artifacts/13547578104).
+
+This corrects the earlier ambiguous `git_sha` reporting. Both source and CI harness revisions are now explicit in verified results. This does **not** demonstrate a multicore speedup or represent the most recent separate-chat build.
