@@ -1,9 +1,12 @@
 {
   "source_sha": "b4e3673d38da11d1901bf7e05c306b911588b65e",
-  "cycles": 32,
+  "cycles": 80,
   "seed": 20261107,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
+  "scenario_file": "ci/realmforge/scenarios/zero_cash_productive_12.json",
   "deterministic_start": true,
-  "purpose": "Real NeoForge 32-cycle forced-live-political-pressure test: one saved subject has credible army but no buyout money, another has actual treasury for negotiated release. Require inspected rebellion and peaceful-release events, saved independence and no phantom treasury."
+  "purpose": "Control: zero-treasury kingdoms with preexisting productive 12-hold infrastructure. Inspect whether real passive surplus recovers emeralds, to contrast 160-cycle 32-hold bare insolvency. No phantom money.",
+  "assertions": {
+    "min_initial_holdings": 96
+  }
 }
