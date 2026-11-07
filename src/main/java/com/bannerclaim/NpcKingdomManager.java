@@ -5601,6 +5601,16 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
 
     private static BorderWarReadiness borderWarReadiness(MinecraftServer server,State s,
                                                          Kingdom attacker,Kingdom defender,int relations){
+        ForeignRecon current=s.foreignRecon.get(foreignKey(attacker,defender));
+        boolean informed=current!=null&&current.until>simulationNow(server);
+        return borderWarReadiness(server,s,attacker,defender,relations,informed);
+    }
+    /** Counterfactual evaluation for paid intelligence: the SAME war planner
+     * decides if information would make a permitted opening feasible. No
+     * mutation, forged recon report, or money changes during evaluation. */
+    private static BorderWarReadiness borderWarReadiness(MinecraftServer server,State s,
+                                                         Kingdom attacker,Kingdom defender,
+                                                         int relations,boolean informed){
         int normalThreshold=Math.max(-80,Math.min(-45,
             -60-pref(attacker,"risk")/2-pref(attacker,"opportunity")/3));
         int force=mobileStrength(attacker),enemyForce=mobileStrength(defender);
@@ -5638,8 +5648,6 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int recurringNet=holdingIncome(attacker)+activeTradeIncome(s,attacker)-
             netEconomicUpkeep(attacker)-foreignUpkeep(s,attacker)-edictUpkeep(attacker);
         int treasuryFloor=Math.max(250,Math.min(700,netEconomicUpkeep(attacker)+edictUpkeep(attacker)));
-        ForeignRecon recon=s.foreignRecon.get(foreignKey(attacker,defender));
-        boolean informed=recon!=null&&recon.until>simulationNow(server);
         boolean localReady=opportunity!=null&&opportunity.freeAttackers()>=opportunity.required()
             &&opportunity.score()>=minimumOpportunityScore(attacker)-(informed?8:0);
         boolean ambitions=localReady&&(homeland||
@@ -5707,6 +5715,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             "reservedFieldStrength",reserve,"nearestBorderDistance",distance,"truceTicks",truce,
             "recoveryRemainingTicks",Math.max(0L,recoveryUntil-simulationNow(server)),
             "recurringNet",recurringNet,"capitalThreatException",homelandDanger,
+            "informedReconAssumption",informed,
             "localTarget",opportunity==null?"NONE":opportunity.holding().name,
             "localScore",opportunity==null?null:opportunity.score(),
             "localRequired",opportunity==null?null:opportunity.required(),
@@ -6510,7 +6519,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 // simply consumes the surplus needed for farms and new holdings.
                 // A live war retains the normal intelligence option.
                 if(!war){
-                    BorderWarReadiness readiness=borderWarReadiness(server,s,owner,target,relations);
+                    // Ask the live planner whether buying the report WOULD unlock
+                    // an actionable campaign. Don't require a campaign to be
+                    // ready before the report that might enable it exists.
+                    BorderWarReadiness readiness=borderWarReadiness(server,s,owner,target,relations,true);
                     if(!readiness.ready()){
                         KingdomSimulationDebugger.decision(server,"FOREIGN_RECON_FINANCIAL_REJECTION",owner,
                             "target",target.name,"reason",readiness.reason(),
