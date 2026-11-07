@@ -1,11 +1,9 @@
 {
-  "source_sha": "e3c824a1e6c8244e3540425475552b6b8c836b61",
-  "cycles": 35,
-  "seed": 20261107,
-  "scenario": "eight_kingdom_quickstart_flat_world_custom",
+  "source_sha": "9ddac4ff27cd1d39b95451b1ab68fca5de6640a8",
+  "cycles": 300,
+  "seed": 20261121,
   "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
-  "deterministic_start": true,
-  "purpose": "Real NeoForge independent feudal autonomy/rebellion decisions on generic mob-diplomacy gameplay source. Two scripted subject states undergo genuine production AI release and rebellion on an isolated world: require both real applied outcomes, intact kingdom UUID graph, no minted tribute, unchanged capital identity. Covers production transaction paths; separately launched physical-mob fixture checks dynamic combat relation on graph teardown.",
+  "purpose": "300-cycle real NeoForge 1.21.1 long-run feasibility: production rebellious subject and negotiated-release subject, persistent saved kingdom identities, post-rebellion peace/wars, later subjugation, conserved treasury/tribute, one-hop graph stability. No physical battle test.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 7,
@@ -16,5 +14,7 @@
     "max_metrics": {
       "feudal_integrity_warnings": 0
     }
-  }
+  },
+  "scenario": "eight_kingdom_quickstart_flat_world_custom",
+  "deterministic_start": true
 }
