@@ -18,6 +18,7 @@ def summarize(events, report=None):
     wars, peaces, captures = {}, {}, {}
     builds, infrastructure, recruits, disbands = {}, {}, {}, {}
     recon_purchases, recon_value_rejections = {}, set()
+    submissions, razes, tribute = {}, {}, {}
     occupation_protection = {}
     first, last, holds = {}, {}, {}
     for line in events:
@@ -25,6 +26,19 @@ def summarize(events, report=None):
             continue
         event=json.loads(line)
         kind=event.get("type")
+        if kind=="DECISION_EVALUATION":
+            phase=event.get("phase")
+            seq=event.get("seq")
+            if phase=="VASSALIZATION_APPLIED":
+                submissions.setdefault(seq if seq is not None else (event.get("kingdom"),event.get("subject"),event.get("npcVirtualTime")), {
+                    "cycle":event.get("cycle"),"liege":event.get("kingdom"),
+                    "subject":event.get("subject"),"capitalTransferred":event.get("capitalTransferred")})
+            elif phase=="CONQUEST_OUTCOME_APPLIED" and event.get("outcome")=="RAZE":
+                razes.setdefault(seq if seq is not None else (event.get("kingdom"),event.get("hold"),event.get("npcVirtualTime")),{
+                    "cycle":event.get("cycle"),"attacker":event.get("kingdom"),
+                    "defender":event.get("defender"),"holding":event.get("hold")})
+            elif phase=="VASSAL_TRIBUTE_SETTLEMENT":
+                tribute.setdefault(seq if seq is not None else (event.get("kingdom"),event.get("npcVirtualTime")),event)
         if kind=="DECISION_EVALUATION" and event.get("phase")=="FOREIGN_RECON_VALUE_REJECTION":
             recon_value_rejections.add((event.get("kingdom"),event.get("target"),
                                         event.get("npcVirtualTime")))
@@ -171,7 +185,13 @@ def summarize(events, report=None):
         "source":"production KingdomSimulationDebugger EVENT_TIMELINE.jsonl",
         "metrics":{
             "war_declarations":len(wars),"strategic_peaces":len(peaces),
-            "conquests":len(captures),"hold_construction_completions":len(builds),
+            "conquests":len(captures),
+            "capital_vassalizations":len(submissions),
+            "razed_holdings":len(razes),
+            "tribute_settlement_reviews":len(tribute),
+            "tribute_emeralds_paid":sum(int(e.get("paid",0)) for e in tribute.values()),
+            "tribute_emeralds_unpaid":sum(int(e.get("unpaid",0)) for e in tribute.values()),
+            "hold_construction_completions":len(builds),
             "infrastructure_investments":len(infrastructure),
             "mobilizations":len(recruits),"demobilizations":len(disbands),
             "paid_foreign_reconnaissance_actions":len(recon_purchases),
