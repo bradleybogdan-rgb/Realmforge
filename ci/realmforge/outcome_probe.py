@@ -108,18 +108,27 @@ def summarize(events, report=None):
     # reconquest may succeed on the next cycle. Require a repeated pattern
     # (three declarations), six complete subsequent cycles and no intervening
     # or shortly-following conquest before flagging probable churn.
-    repeats=Counter((tuple(x["pair"]),x["attacker"],x["objective"]) for x in suspect)
+    # Count only successive, completed *repeat* attempts. A 2nd war is not
+    # evidence of a loop; wait for the 3rd attempt and observe its aftermath.
+    # A real conquest resets the streak even when the political border remains.
+    captured_by_pair=defaultdict(list)
+    for event in captures.values():
+        pair=tuple(sorted((event["old_owner"].lower(),event["new_owner"].lower())))
+        captured_by_pair[pair].append(event["cycle"])
+    repeats=Counter()
+    for item in sorted(suspect,key=lambda x:x["redeclaration_cycle"]):
+        pair=tuple(item["pair"])
+        epoch=max((c for c in captured_by_pair[pair] if c < item["peace_cycle"]),default=-1)
+        key=(pair,item["attacker"],item["objective"],epoch)
+        repeats[key]+=1
+        item["same_target_redeclarations_without_capture"]=repeats[key]
     completed=(int(report.get("completedCycles",0))
                if isinstance(report,dict) else 0)
     if completed==0:
         completed=max((int(e.get("cycle",0)) for e in
             list(wars.values())+list(peaces.values())+list(captures.values())),default=0)
-    captured_by_pair=defaultdict(list)
-    for event in captures.values():
-        pair=tuple(sorted((event["old_owner"].lower(),event["new_owner"].lower())))
-        captured_by_pair[pair].append(event["cycle"])
     suspect=[item for item in suspect
-        if repeats[(tuple(item["pair"]),item["attacker"],item["objective"])]>=2
+        if item["same_target_redeclarations_without_capture"]>=2
         and completed>=item["redeclaration_cycle"]+6
         and not any(cycle>=item["peace_cycle"]
             for cycle in captured_by_pair[tuple(item["pair"])] )]
