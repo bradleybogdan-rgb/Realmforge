@@ -10,6 +10,11 @@ public final class VassalagePolicy {
     public static final int BASE_TRIBUTE_PERCENT = 15;
     public static final int MIN_TREASURY_RESERVE = 150;
     public static final long TRIBUTE_CYCLE_TICKS = 36000L;
+    /** Real recognition is not a one-cycle revolving door: a paid or legally
+     * recognized independence settlement grants a 12-cycle bilateral truce.
+     * This does not forbid other kingdoms' legitimate wars, create free cash,
+     * or guarantee that the independent realm can survive after the truce. */
+    public static final int RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES = 12;
 
     /** Final capitals can be targeted only while a real war is active, by
      * an independent invader, against a still-independent last-hold kingdom. */
