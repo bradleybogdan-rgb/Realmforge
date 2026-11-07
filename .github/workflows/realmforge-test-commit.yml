@@ -3,7 +3,7 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/realmforge-seeded-comparison-v1
+      - testing/realmforge-pair-smoke-c02-713317
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
