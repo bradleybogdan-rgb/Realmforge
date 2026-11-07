@@ -1,21 +1,17 @@
 {
   "source_sha": "494f6df5ab0f806bec733dc6df9bc4a4046b70b8",
-  "cycles": 65,
-  "seed": 20261129,
+  "cycles": 12,
+  "seed": 20261203,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/feudal_protection_both_directions.json",
+  "scenario_file": "ci/realmforge/scenarios/feudal_sibling_war_no_liege_intervention.json",
   "deterministic_start": true,
-  "purpose": "65-cycle real NeoForge integrated feudal regression after corrected war-initiator identity and guard against sibling-vassal internal protection. Validate both directions join foreign wars, persisted feudal graph and treasury integrity; inspect no impossible same-liege protection calls.",
+  "purpose": "On live NeoForge, two direct subjects of Khazrad wage an internal war. The shared overlord must not attempt to declare war on its subject or drag a sibling into another sibling's conflict. Require zero feudal protection calls, valid saved UUID graph and no ledger discrepancies.",
   "assertions": {
     "min_initial_holdings": 8,
-    "min_initial_companies": 12,
-    "min_phases": {
-      "VASSAL_PROTECTION_CALL": 1,
-      "VASSAL_SUBJECT_DEFENSE_CALL": 1
-    },
-    "min_joined_wars": {
-      "VASSAL_PROTECTION_CALL": 1,
-      "VASSAL_SUBJECT_DEFENSE_CALL": 1
+    "min_initial_companies": 6,
+    "max_phases": {
+      "VASSAL_PROTECTION_CALL": 0,
+      "VASSAL_SUBJECT_DEFENSE_CALL": 0
     },
     "max_metrics": {
       "feudal_integrity_warnings": 0
