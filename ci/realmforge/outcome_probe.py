@@ -170,6 +170,41 @@ def summarize(events, report=None):
         and completed>=item["redeclaration_cycle"]+6
         and not any(cycle>=item["peace_cycle"]
             for cycle in captured_by_pair[tuple(item["pair"])] )]
+    # Feudal integrity checks use only recorded applied events, never predicted
+    # policy. Pre-existing subjects can have tribute without a submission event
+    # in this recording, so their absence is not treated as an error.
+    feudal_warnings=[]
+    known_lieges={}
+    for item in sorted(submissions.values(),key=lambda row:row["cycle"] if row["cycle"] is not None else -1):
+        subject=item["subject"]
+        liege=item["liege"]
+        if not subject or not liege:
+            feudal_warnings.append({"kind":"missing_identity","submission":item})
+        elif subject==liege:
+            feudal_warnings.append({"kind":"self_vassalization","submission":item})
+        if item["capitalTransferred"] is not False:
+            feudal_warnings.append({"kind":"capital_not_preserved","submission":item})
+        if subject in known_lieges:
+            feudal_warnings.append({"kind":"repeat_submission","submission":item,
+                "previous_liege":known_lieges[subject]})
+        known_lieges[subject]=liege
+    for item in tribute.values():
+        subject=item.get("kingdom")
+        liege=item.get("overlord")
+        paid=int(item.get("paid",0))
+        if subject==liege or paid<0 or int(item.get("unpaid",0))<0:
+            feudal_warnings.append({"kind":"invalid_tribute","cycle":item.get("npcVirtualTime"),
+                "subject":subject,"liege":liege,"paid":paid})
+        for prefix,expected in (("subject",-paid),("overlord",paid)):
+            before=item.get(prefix+"TreasuryBefore")
+            after=item.get(prefix+"TreasuryAfter")
+            if before is not None and after is not None and int(after)-int(before)!=expected:
+                feudal_warnings.append({"kind":"tribute_balance_mismatch",
+                    "cycle":item.get("npcVirtualTime"),"subject":subject,"liege":liege,
+                    "side":prefix,"expected_delta":expected,"actual_delta":int(after)-int(before)})
+        if subject in known_lieges and liege!=known_lieges[subject]:
+            feudal_warnings.append({"kind":"tribute_wrong_liege",
+                "subject":subject,"recorded_liege":liege,"expected_liege":known_lieges[subject]})
     kingdoms={}
     for name in sorted(set(first)|set(last)):
         a=first.get(name,{})
@@ -187,6 +222,7 @@ def summarize(events, report=None):
             "war_declarations":len(wars),"strategic_peaces":len(peaces),
             "conquests":len(captures),
             "capital_vassalizations":len(submissions),
+            "feudal_integrity_warnings":len(feudal_warnings),
             "razed_holdings":len(razes),
             "tribute_settlement_reviews":len(tribute),
             "tribute_emeralds_paid":sum(int(e.get("paid",0)) for e in tribute.values()),
@@ -201,6 +237,8 @@ def summarize(events, report=None):
             "occupation_garrison_target_soldier_delta":sum(
                 row["targetIncrease"] for row in occupation_protection.values()),
             "suspected_same_target_war_churn":len(suspect)},
+        "feudal_integrity_warnings":feudal_warnings[:100],
+        "feudal_integrity_scope":"Recorded submission and tribute event consistency; does not independently prove saved-NBT subject graph or protect-war behavior.",
         "foreign_reconnaissance_examples":list(recon_purchases.values())[:20],
         "occupation_protection_examples":list(occupation_protection.values())[:30],
         "suspected_war_churn_evidence":suspect[:40],
