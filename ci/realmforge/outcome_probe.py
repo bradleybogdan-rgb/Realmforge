@@ -42,7 +42,7 @@ def summarize(events, report=None):
         tick=int(event.get("npcVirtualTime",0))
         cycle=tick//36000
         if entry.startswith("FOREIGN RECONNAISSANCE of "):
-            amount=re.search(r"paid (\\d+) emeralds",entry)
+            amount=re.search(r"paid (\d+) emeralds",entry)
             target=re.search(r"^FOREIGN RECONNAISSANCE of (.*?): paid",entry)
             if amount is not None:
                 recon_purchases.setdefault((owner,tick,entry),{
