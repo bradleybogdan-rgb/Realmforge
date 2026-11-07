@@ -7860,9 +7860,25 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int strategicValue=Math.max(0,t.infrastructure.effect("income"))/12
             +Math.max(0,t.infrastructure.effect("tradePercent"))/20
             +Math.max(0,t.infrastructure.effect("deployment"));
+        int baseTarget=Math.min(capacity,desired+Math.min(10,strategicValue));
+        int protectedTarget=NpcKingdomStability.protectRecentOccupationGarrison(
+            baseTarget,capacity,t.garrisonSoldiers,occupation,atWar,strained);
+        if(protectedTarget>baseTarget)
+            KingdomSimulationDebugger.decision(server,"RECENT_OCCUPATION_GARRISON_PROTECTED",k,
+                "hold",t.name,"baseTarget",baseTarget,"protectedTarget",protectedTarget,
+                "stationedRealSoldiers",t.garrisonSoldiers,"financialStress",strained,
+                "atWar",atWar,"recentlyCaptured",occupation,
+                "reason","preserve actual victorious roster during active wartime occupation");
+        // Generic wartime hysteresis must not turn three cycles of paid
+        // occupation security into a permanent rear garrison. After that
+        // existing window, allow the normal multi-review reductions only if no
+        // enemy is actually attacking or approaching the holding.
+        boolean hasBeenCaptured=t.recentlyCapturedAt>=0
+            &&simulationNow(server)>=t.recentlyCapturedAt;
+        boolean keepHysteresis=NpcKingdomStability.occupationGarrisonHysteresisThreatened(
+            atWar,hasBeenCaptured,occupation,strained,threat.attackers(),threat.imminent());
         return StrategicCoherenceMath.stableGarrisonTarget(
-            Math.min(capacity,desired+Math.min(10,strategicValue)),
-            t,simulationNow(server),atWar||threat.imminent(),strained,
+            protectedTarget,t,simulationNow(server),keepHysteresis,strained,
             threat.attackers(),capacity);
     }
     /** Do not erase or teleport physical guards in front of nearby players.
