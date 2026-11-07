@@ -1,9 +1,9 @@
 {
-  "source_sha": "8d657c20043dcb505d9936fe0d5a15c641d49ecf",
+  "source_sha": "eb116d0f19d676a6db15b957b31b043310431562",
   "cycles": 20,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/vassalage_existing_subject.json",
   "deterministic_start": true,
-  "purpose": "Stage2 V3 canonical siege gate in shared campaign selector plus no offensive liege intent, strongly hostile direct vassal, real payback from true treasury, 20 genuine NeoForge cycles."
+  "purpose": "Stage2 V4 post-audit political/overlord regression: validate enemy objective gates, build, and actual 20-cycle real Minecraft subject relations."
 }
