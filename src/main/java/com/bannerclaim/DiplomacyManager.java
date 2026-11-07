@@ -346,6 +346,16 @@ public final class DiplomacyManager {
         syncHywRelations(server,first,second,n);
     }
     /** A company owner can be a player UUID or the deterministic NPC holding owner. */
+    /** Resolve an explicitly tagged kingdom UUID for any custom mob, even
+     * without a player owner or a HYW-specific commander class. */
+    static String playerKingdomForId(MinecraftServer server,UUID kingdomId){
+        if(kingdomId==null)return "";
+        for(var entry:state(server).kingdomIds.entrySet())
+            if(kingdomId.equals(entry.getValue())
+                &&server.getScoreboard().getPlayerTeam(entry.getKey())!=null)
+                return entry.getKey();
+        return "";
+    }
     public static String kingdomForOwner(MinecraftServer server,UUID owner){
         if(owner==null)return "";
         String playerTeam=team(server,owner);
@@ -520,8 +530,16 @@ public final class DiplomacyManager {
         Entity attacker=event.getSource().getEntity();
         if(attacker==null && event.getSource().getDirectEntity()!=null)attacker=event.getSource().getDirectEntity();
         if(attacker==null || event.getEntity().level().isClientSide())return;
-        UUID a=owner(attacker), b=owner(event.getEntity());
-        if(a!=null && b!=null && !a.equals(b) && !relation(event.getEntity().getServer(),a,b).equals("HOSTILE"))event.setCanceled(true);
+        MinecraftServer server=event.getEntity().getServer();
+        // A single kingdom-level rule covers ANY registered mob type:
+        // enlisted monsters, native HYW soldiers, NPC garrisons, custom
+        // kingdom-ID-tagged entities, tames, summoned followers and projectiles
+        // whose source resolves to an owner. Only actual declared enemies can
+        // harm a different kingdom's members; neutral and allied are protected.
+        if(server!=null && KingdomMobAllegiance.affiliated(server,attacker)
+            && KingdomMobAllegiance.affiliated(server,event.getEntity())
+            && !KingdomMobAllegiance.hostile(server,attacker,event.getEntity()))
+            event.setCanceled(true);
     }
     @SubscribeEvent public void onCommands(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("kingdomrelation").requires(source->source.hasPermission(2))
