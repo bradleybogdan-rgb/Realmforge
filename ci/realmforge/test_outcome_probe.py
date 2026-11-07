@@ -81,6 +81,35 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertEqual(metrics["tribute_emeralds_paid"],2)
         self.assertEqual(metrics["tribute_emeralds_unpaid"],0)
 
+    def test_feudal_integrity_accepts_balanced_real_settlements(self):
+        events=[
+            {"type":"DECISION_EVALUATION","phase":"VASSALIZATION_APPLIED",
+             "seq":1,"cycle":3,"kingdom":"Eastfold","subject":"Khazrad",
+             "capitalTransferred":False},
+            {"type":"DECISION_EVALUATION","phase":"VASSAL_TRIBUTE_SETTLEMENT",
+             "seq":2,"kingdom":"Khazrad","overlord":"Eastfold","paid":2,"unpaid":0,
+             "subjectTreasuryBefore":200,"subjectTreasuryAfter":198,
+             "overlordTreasuryBefore":300,"overlordTreasuryAfter":302}]
+        result=summarize([json.dumps(e)+"\\n" for e in events],{"completedCycles":4})
+        self.assertEqual(result["metrics"]["feudal_integrity_warnings"],0)
+
+    def test_feudal_integrity_flags_duplicate_submission_and_minted_tribute(self):
+        events=[
+            {"type":"DECISION_EVALUATION","phase":"VASSALIZATION_APPLIED",
+             "seq":1,"cycle":3,"kingdom":"Eastfold","subject":"Khazrad",
+             "capitalTransferred":False},
+            {"type":"DECISION_EVALUATION","phase":"VASSALIZATION_APPLIED",
+             "seq":2,"cycle":4,"kingdom":"Saharim","subject":"Khazrad",
+             "capitalTransferred":True},
+            {"type":"DECISION_EVALUATION","phase":"VASSAL_TRIBUTE_SETTLEMENT",
+             "seq":3,"kingdom":"Khazrad","overlord":"Eastfold","paid":5,"unpaid":0,
+             "subjectTreasuryBefore":200,"subjectTreasuryAfter":200,
+             "overlordTreasuryBefore":300,"overlordTreasuryAfter":305}]
+        result=summarize([json.dumps(e)+"\\n" for e in events],{"completedCycles":5})
+        kinds={e["kind"] for e in result["feudal_integrity_warnings"]}
+        self.assertTrue({"repeat_submission","capital_not_preserved",
+                         "tribute_balance_mismatch","tribute_wrong_liege"}<=kinds)
+
     def test_insufficient_followup_does_not_claim_deadlock(self):
         sample=[war(10),peace(15),war(21),peace(25),war(32)]
         self.assertEqual(score(sample,33),0)
