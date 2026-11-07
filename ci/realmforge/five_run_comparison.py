@@ -84,7 +84,10 @@ def verify_run(label: str, artifact: Path) -> dict:
             result["issues"].append(message)
 
     result["runner_status"] = manifest.get("status")
-    result["completed_cycles"] = manifest.get("completed_cycles")
+    reported_cycles = manifest.get("completed_cycles")
+    if reported_cycles is None:
+        reported_cycles = (manifest.get("mod_performance_report") or {}).get("completedCycles")
+    result["completed_cycles"] = reported_cycles
     result["source_sha"] = manifest.get("git_sha")
     result["harness_sha"] = manifest.get("harness_sha")
     result["fingerprint"] = start.get("sha256")
@@ -92,7 +95,7 @@ def verify_run(label: str, artifact: Path) -> dict:
     check(manifest.get("git_sha") == sha, "gameplay source SHA mismatched")
     check(manifest.get("seed") == seed, "world seed mismatched")
     check(manifest.get("requested_cycles") == CYCLES, "requested cycles mismatched")
-    check(manifest.get("completed_cycles") == CYCLES, "runner did not finish 360 cycles")
+    check(reported_cycles == CYCLES, "runner did not finish 360 cycles")
     for key in ("server_ready", "quickstart_verified", "simulation_report_verified", "clean_shutdown"):
         check(manifest.get(key) is True, f"runner did not verify {key}")
     check(manifest.get("final_kingdoms") == 8, "missing a final kingdom")
