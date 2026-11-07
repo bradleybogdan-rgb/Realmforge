@@ -1,8 +1,9 @@
 {
   "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 360,
+  "cycles": 80,
   "seed": 713317,
-  "scenario": "eight_kingdom_quickstart_flat_world",
+  "scenario": "eight_kingdom_quickstart_flat_world_custom",
+  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
   "deterministic_start": true,
-  "purpose": "Conquest phase1 v5: 3 outcomes only (ANNEX/SACK/RAZE), real treasury/market premium, holding-wide sacking recovery, distance and reinforcement response forecasts, withdrawal and peace risk, real military capacity denial, physical NPC siege parity. Full 360-cycle real NeoForge run."
+  "purpose": "Real-server scenario lab smoke: deliberately stage two-on-one war, three neighbouring realms, garrison and troop imbalances, custom claims, currency and diplomacy; verify requested conditions before 80 real strategic cycles."
 }
