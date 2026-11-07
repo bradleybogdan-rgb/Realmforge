@@ -404,6 +404,7 @@ public final class LedgerWebBridge {
         state.add("diplomacy", GSON.toJsonTree(DiplomacyManager.snapshotForWeb(player)));
         state.add("companies", PatrolManager.webCompanies(player));
         state.add("construction", PlayerHoldingConstruction.forWeb(player));
+        state.add("pendingConquest",GSON.toJsonTree(ClaimEvents.pendingConquestForWeb(player)));
         state.add("worldStandings164",GSON.toJsonTree(NpcKingdomManager.publicStandings(player.server)));
         state.add("infrastructureCatalog",GSON.toJsonTree(HoldingInfrastructure.catalog()));
         var great=GreatWorks164.get(player.server,GreatWorks164.CRUCIBLE);
@@ -548,6 +549,8 @@ public final class LedgerWebBridge {
         if(operation.equals("troop_transfer"))
             throw new IllegalArgumentException("Regiment scroll inventories are retired; use Regiment Outfit and doctrine recruitment");
         switch (operation) {
+            case "conquest" -> player.sendSystemMessage(Component.literal(
+                    ClaimEvents.resolvePendingPlayerConquest(player,string(data,"choice",8))));
             case "collect" -> ClaimEvents.collectLedgerForWeb(player,
                     new LedgerCollectPayload(dimension, x, y, z));
             case "travel" -> ClaimEvents.travelFromLedger(player,
