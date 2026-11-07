@@ -57,6 +57,14 @@ public final class NpcKingdomStabilityAudit {
             "Different target prevented by unrelated historic failure");
         check(NpcKingdomStability.repeatWarOpeningAllowed(true,true,0,0,-20,-20),
             "Real new homeland incursion incorrectly prevented defense");
+        check(!NpcKingdomStability.reconPurchaseChangesWarReadiness(false,false),
+            "Unavailable peacetime campaigns cannot justify paid scouting");
+        check(!NpcKingdomStability.reconPurchaseChangesWarReadiness(true,true),
+            "Already viable campaigns do not justify paid scouting");
+        check(NpcKingdomStability.reconPurchaseChangesWarReadiness(false,true),
+            "Scouting that actually unlocks an attack remains available");
+        check(!NpcKingdomStability.reconPurchaseChangesWarReadiness(true,false),
+            "An intelligence report cannot justify making a viable attack impossible");
         System.out.println("Phase 16.2 stability audit passed: proactive economics, strategic garrisons, failed-war hysteresis and emergency exceptions");
     }
 }
