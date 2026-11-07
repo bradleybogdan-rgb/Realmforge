@@ -196,11 +196,17 @@ def apply(request, password):
             if state[key]!=expected_value:
                 raise AssertionError(f"{name} {key} {state[key]} != requested {expected_value}")
         actual[name]=state
-    payload={"schema_version":1,"scenario":spec.get("name",source.stem),
-             "scenario_file":filename,"source_sha":request["source_sha"],
-             "world_seed":request["seed"],"steps":steps,"observed_state":actual}
+    # The scenario's identity MUST be source-independent so a fixed fixture
+    # can be compared across gameplay revisions. Preserve a separate execution
+    # hash incorporating the pinned source and actual observed starting state.
+    plan={"schema_version":1,"scenario":spec.get("name",source.stem),
+          "scenario_file":filename,"world_seed":request["seed"],"steps":steps}
+    plan_digest=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":"))
+                               .encode()).hexdigest()
+    payload={**plan,"source_sha":request["source_sha"],"observed_state":actual,
+             "scenario_sha256":plan_digest}
     canonical=json.dumps(payload,sort_keys=True,separators=(",",":"))
-    payload["scenario_sha256"]=hashlib.sha256(canonical.encode()).hexdigest()
+    payload["execution_sha256"]=hashlib.sha256(canonical.encode()).hexdigest()
     REPORT.parent.mkdir(parents=True,exist_ok=True)
     REPORT.write_text(json.dumps(payload,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(f"[REALMFORGE-SCENARIO] VERIFIED {len(steps)} real mod commands, "
