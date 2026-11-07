@@ -2,94 +2,103 @@ package com.bannerclaim;
 
 import java.util.List;
 
-/** Deterministic strategic-choice scenarios; no Minecraft runtime dependency. */
+/** Independent pure-Java regression audit for real siege-choice policy. */
 public final class ConquestOutcomePolicyAudit {
     private static int assertions;
-    private static void check(boolean condition, String detail) {
+    private static void check(boolean condition,String why){
         assertions++;
-        if (!condition) throw new AssertionError(detail);
+        if(!condition)throw new AssertionError(why);
     }
-    private static ConquestOutcomePolicy.Outcome choice(ConquestOutcomePolicy.Facts f) {
-        List<ConquestOutcomePolicy.Ranked> rankings=ConquestOutcomePolicy.rank(f);
-        check(!rankings.isEmpty(), "Every real victory must have an achievable resolution");
-        check(rankings.stream().anyMatch(r -> r.outcome()==ConquestOutcomePolicy.Outcome.ANNEX),
-            "Safe annexation fallback missing");
-        return rankings.get(0).outcome();
+    private static ConquestOutcomePolicy.Outcome choose(ConquestOutcomePolicy.Facts f){
+        List<ConquestOutcomePolicy.Ranked> options=ConquestOutcomePolicy.rank(f);
+        check(options.size()>=2,"Real victory must have multiple feasible options");
+        check(options.stream().anyMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.ANNEX),
+            "Actual ownership transfer must remain a possible choice");
+        check(options.stream().noneMatch(r->r.outcome()==null),
+            "Unknown outcomes must never be suggested");
+        return options.get(0).outcome();
     }
     public static void main(String[] args) {
-        var annex=new ConquestOutcomePolicy.Facts(15,30,1000,500,20,200,900,
-            0,30,45,30,0,false,false,0,0,0,true,0);
-        check(choice(annex)==ConquestOutcomePolicy.Outcome.ANNEX,
-            "Solvent nearby profitable conquest should annex");
-        var raid=new ConquestOutcomePolicy.Facts(-15,-15,120,5000,30,800,5100,
-            20,15,25,40,320,false,false,0,20,0,true,0);
-        check(choice(raid)==ConquestOutcomePolicy.Outcome.SACK,
-            "Poor overextended challenger should seize real loot rather than expand");
-        var raze=new ConquestOutcomePolicy.Facts(-25,20,1500,0,0,1800,6000,
-            0,20,20,100,0,false,false,10,0,0,true,0);
-        check(choice(raze)==ConquestOutcomePolicy.Outcome.RAZE,
-            "Outmatched challenger should deny a major productive enemy position");
-        var liberate=new ConquestOutcomePolicy.Facts(-5,10,1000,0,0,0,4500,
-            0,20,50,25,0,false,true,0,0,0,true,0);
-        check(choice(liberate)==ConquestOutcomePolicy.Outcome.LIBERATE,
-            "Restoring an allied founding realm can outrank unsupported annexation");
-        check(ConquestOutcomePolicy.rank(new ConquestOutcomePolicy.Facts(
-            -5,10,1000,0,0,0,4500,0,20,50,25,0,false,false,0,0,0,false,0))
-                .stream().noneMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.LIBERATE ||
-                    r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
-            "Unachievable choices must never be returned");
-        check(ConquestOutcomePolicy.sackLoot(0,60,3,50)==0,
-            "No free money from a bankrupt enemy");
-        check(ConquestOutcomePolicy.sackLoot(10000,0,0,0)==0,
-            "Repeated sack of a stripped hold must not farm national treasury");
-        check(ConquestOutcomePolicy.sackLoot(10000,0,3,0)==0,
-            "Military buildings without productive local income are not a treasury ATM");
-        check(ConquestOutcomePolicy.sackLoot(10000,10,2,0)>0,
-            "Legitimate productive holding may still pay for a real raid");
-        check(ConquestOutcomePolicy.rank(new ConquestOutcomePolicy.Facts(
-            -30,-20,100,10000,0,0,5000,0,10,10,100,0,false,false,
-            0,0,0,true,0)).stream().anyMatch(r->
-                r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
-            "A weaker kingdom must be able to deny an enemy's empty strategic base");
-        check(ConquestOutcomePolicy.sackLoot(100,60,3,500)<=100,
-            "Loot may never exceed victim's actual treasury");
-        check(ConquestOutcomePolicy.sackLoot(800,10,2,0)<=200,
-            "Local raid may not drain unlimited national treasury");
-        check(ConquestOutcomePolicy.sackLoot(800,10,2,-80)>=0,
-            "Low-loot cultural modifiers cannot make negative wealth transfers");
+        var hold=new ConquestOutcomePolicy.Facts(
+            15,30,1000,20,200,900,0,30,45,30,0,
+            false,0,0,0,true,0,3,14,false,true,3,0);
+        check(choose(hold)==ConquestOutcomePolicy.Outcome.ANNEX,
+            "Solvent local conquest with surviving defense should annex");
+
+        var raid=new ConquestOutcomePolicy.Facts(
+            -15,-15,120,30,800,5100,20,15,25,40,320,
+            false,0,20,0,true,0,40,3,true,false,4,1000);
+        check(choose(raid)==ConquestOutcomePolicy.Outcome.SACK,
+            "Retreating exhausted remote force should prefer productive loot over futile annexation");
+
+        var destroy=new ConquestOutcomePolicy.Facts(
+            -25,20,1500,0,1800,6000,10,10,20,100,0,
+            false,10,0,0,true,0,90,3,true,false,8,2000);
+        check(choose(destroy)==ConquestOutcomePolicy.Outcome.RAZE,
+            "A weak attacker should deny an enemy's materially valuable military outpost");
+
+        var foothold=new ConquestOutcomePolicy.Facts(
+            -7,38,1800,25,400,5600,0,30,50,36,110,
+            false,0,12,0,true,3,10,20,false,true,4,500);
+        check(choose(foothold)==ConquestOutcomePolicy.Outcome.ANNEX,
+            "An affordable isolated forward base enabling continuing war can be strategically worthwhile");
+
+        var abandoned=new ConquestOutcomePolicy.Facts(
+            -7,38,1800,25,400,5600,35,20,50,80,110,
+            false,0,12,0,true,0,80,2,true,false,4,500);
+        check(choose(abandoned)!=ConquestOutcomePolicy.Outcome.ANNEX,
+            "Deep enemy territory with no supporting offensive and immediate counterattack must not be annexed by habit");
+
+        check(ConquestOutcomePolicy.rank(raid,false).stream()
+            .noneMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.SACK),
+            "Any kingdom's current raid recovery must block all other potential raiders");
+        check(ConquestOutcomePolicy.rank(raid,false).stream()
+            .anyMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.ANNEX),
+            "Raid recovery cannot prevent genuine annexation");
+        check(ConquestOutcomePolicy.rank(raid,false).stream()
+            .anyMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
+            "Raid recovery cannot force a land transfer instead of strategic razing");
+
+        int basic=ConquestOutcomePolicy.sackLoot(10000,40,120,3,0,0);
+        int treasuryOffice=ConquestOutcomePolicy.sackLoot(10000,40,120,3,75,0);
+        int market=ConquestOutcomePolicy.sackLoot(10000,40,120,3,25,0);
+        check(basic>0&&treasuryOffice>market&&market>basic,
+            "A genuine high-tier treasury and market should meaningfully increase spoils");
+        check(treasuryOffice<=750,
+            "One conquest should not siphon unlimited pooled national wealth");
+        check(ConquestOutcomePolicy.sackLoot(10000,0,100,3,75,0)==0,
+            "Unproductive gutted holding cannot repeatedly farm national treasury");
+        check(ConquestOutcomePolicy.sackLoot(0,40,120,3,75,0)==0,
+            "Empty victim treasury means zero minted loot");
+        check(ConquestOutcomePolicy.sackLoot(20,40,120,3,75,0)<=20,
+            "Cannot plunder more real emeralds than the victim owns");
+        check(ConquestOutcomePolicy.sackLoot(10000,20,200,2,0,0)
+            <ConquestOutcomePolicy.sackLoot(10000,20,20,2,0,0),
+            "Local share of real kingdom production must constrain national treasury plunder");
+        check(ConquestOutcomePolicy.sackLoot(10000,40,120,3,0,100)
+            >ConquestOutcomePolicy.sackLoot(10000,40,120,3,0,-50),
+            "Actual cultural loot modifiers must retain meaningful effects");
         check(ConquestOutcomePolicy.sackCooldownActive(10L*36000,9L*36000),
-            "A recently plundered hold must not be farmable immediately");
+            "Cannot sack the same hold again before six completed economic cycles");
         check(!ConquestOutcomePolicy.sackCooldownActive(16L*36000,9L*36000),
-            "After recovery a new real siege is possible");
-        check(!ConquestOutcomePolicy.sackCooldownActive(10L*36000,-1),
-            "A never-sacked hold should be available");
+            "Raid recovery expires; no permanent dead-end");
         check(!ConquestOutcomePolicy.sackCooldownActive(1,99999),
-            "Old saves or rewound clocks must not create future-based lockouts");
+            "Saved clock rewinds must not impose future-based lockouts");
         check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(12,3),
-            "Level III fort at size 12 cannot be downgraded without destroying its legal claim footprint");
+            "Sack cannot downgrade size 12 fort to an illegal footprint");
         check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(9,3),
-            "Level III fort at size 9 may be downgraded to II");
+            "Sack can downgrade level III at size 9 to legal level II");
         check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(6,1),
-            "Level I fort at size 6 cannot be removed while retaining size 6");
+            "Sack cannot demolish level I fort supporting size 6");
         check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(3,1),
-            "Level I fort at size 3 can be removed safely");
-        var opportunity=new ConquestOutcomePolicy.Facts(-7,38,1800,300,25,400,
-            5600,0,30,50,36,110,false,false,0,12,0,true,3);
-        check(choice(opportunity)==ConquestOutcomePolicy.Outcome.ANNEX,
-            "Funded distant productive forward base with new accessible targets should remain a viable annex");
-        check(ConquestOutcomePolicy.rank(raid,false).stream()
-                .noneMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.SACK),
-            "A hold in global raid recovery cannot offer sacking to a different attacker");
-        check(ConquestOutcomePolicy.rank(raid,false).stream()
-                .anyMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.ANNEX),
-            "Raid recovery must not block normal territorial conquest");
-        check(ConquestOutcomePolicy.rank(raid,false).stream()
-                .anyMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
-            "Raid recovery must not make strategic denial inaccessible");
-        var equal=ConquestOutcomePolicy.rank(annex);
-        check(equal.equals(ConquestOutcomePolicy.rank(annex)),
-            "Same state should not invent an arbitrary roll or global option quota");
-        System.out.println("Conquest outcomes audit passed: "+assertions+
-            " strategic and resource-conservation assertions");
+            "Size 3 holding has no tier-dependent fort footprint");
+        check(ConquestOutcomePolicy.rank(foothold).equals(ConquestOutcomePolicy.rank(foothold)),
+            "Same real circumstances must produce same ranked choice without quota or random roll");
+        check(ConquestOutcomePolicy.rank(raid).stream()
+            .allMatch(r->r.outcome()!=null&&r.why()!=null&&!r.why().isBlank()),
+            "All available outcomes must provide reasons for simulation analytics");
+
+        System.out.println("Conquest 3-outcome policy audit passed: "+assertions+
+            " financial, distance, siege, recovery and strategic-value assertions");
     }
 }
