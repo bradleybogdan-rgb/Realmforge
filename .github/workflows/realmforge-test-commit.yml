@@ -1,9 +1,9 @@
-name: Realmforge Conquest Phase 1 - Pinned Development Commit
+name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 
 on:
   push:
     branches:
-      - testing/realmforge-conquest-outcomes-phase1-v5-713317
+      - testing/realmforge-scenario-lab-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -47,10 +47,18 @@ jobs:
           deterministic=request.get('deterministic_start',False)
           if type(deterministic) is not bool:
               raise SystemExit('Request deterministic_start must be true or false')
+          scenario_file=request.get('scenario_file')
+          if scenario_file is not None:
+              if not isinstance(scenario_file,str) or not re.fullmatch(
+                  r'ci/realmforge/scenarios/[a-z0-9_][a-z0-9_-]*\.json',scenario_file):
+                  raise SystemExit('scenario_file must be bundled safe JSON filename')
+              if not Path('lab',scenario_file).is_file():
+                  raise SystemExit('Requested scenario JSON not found in lab')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
               out.write(f'sha={sha}\ncycles={cycles}\nseed={seed}\n')
               out.write(f'deterministic_start={str(deterministic).lower()}\n')
-          print('Pinned source SHA:',sha,'requested strategic cycles:',cycles)
+              out.write(f'custom_scenario={str(bool(scenario_file)).lower()}\n')
+          print('Pinned source SHA:',sha,'cycles:',cycles,'scenario:',scenario_file or 'original Quickstart')
           PY
 
       - name: Check out the requested exact development commit
@@ -73,9 +81,24 @@ jobs:
       - name: Add disposable RCON test controls to target working copy
         run: |
           mkdir -p target/ci/realmforge
-          cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py lab/ci/realmforge/adaptive_monitor.py lab/ci/realmforge/outcome_probe.py lab/ci/realmforge/paired_start_fingerprint.py lab/ci/realmforge/test_request.json target/ci/realmforge/
+          cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py lab/ci/realmforge/adaptive_monitor.py lab/ci/realmforge/outcome_probe.py lab/ci/realmforge/paired_start_fingerprint.py lab/ci/realmforge/scenario_lab.py lab/ci/realmforge/test_request.json target/ci/realmforge/
+          cp -R lab/ci/realmforge/scenarios target/ci/realmforge/
           python3 lab/ci/realmforge/inject_ci_commands.py target/src/main/java/com/bannerclaim/NpcKingdomManager.java
-          python3 -m py_compile target/ci/realmforge/server_smoke.py target/ci/realmforge/run_simulation.py target/ci/realmforge/adaptive_monitor.py target/ci/realmforge/outcome_probe.py target/ci/realmforge/paired_start_fingerprint.py
+          python3 -m py_compile target/ci/realmforge/server_smoke.py target/ci/realmforge/run_simulation.py target/ci/realmforge/adaptive_monitor.py target/ci/realmforge/outcome_probe.py target/ci/realmforge/paired_start_fingerprint.py target/ci/realmforge/scenario_lab.py
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from sys import path
+          path.insert(0,'target/ci/realmforge')
+          from scenario_lab import scenario_path,expand,expected_state
+          req=json.loads(Path('target/ci/realmforge/test_request.json').read_text())
+          if req.get('scenario_file'):
+              actions=expand(json.loads(scenario_path(req['scenario_file']).read_text()))
+              print('Validated scenario:',req['scenario_file'],'commands:',len(actions),
+                    'expected total holdings:',sum(expected_state(actions)[0].values()))
+          else:
+              print('Baseline mode: unmodified eight-kingdom Quickstart')
+          PY
           # Source edits above are local only to this disposable CI worker.
           (cd target && git status --short)
 
@@ -115,7 +138,7 @@ jobs:
           python3 ci/realmforge/run_simulation.py --cycles ${{ steps.request.outputs.cycles }} --timeout 1800 --seed ${{ steps.request.outputs.seed }}
 
       - name: Verify exact eight-kingdom initial-state fingerprint for matched-source tests
-        if: ${{ steps.request.outputs.deterministic_start == 'true' }}
+        if: ${{ steps.request.outputs.deterministic_start == 'true' && steps.request.outputs.custom_scenario == 'false' }}
         working-directory: target
         run: |
           python3 ci/realmforge/paired_start_fingerprint.py
@@ -137,6 +160,9 @@ jobs:
                   out.write(f"Result: **{d.get('status')}**\n\n")
                   out.write(f"Cycles: {d.get('mod_performance_report',{}).get('completedCycles','not completed')}\n\n")
                   out.write(f"Eight kingdoms: {d.get('quickstart_verified')}\n\n")
+                  if d.get('scenario_file'):
+                      out.write(f"Custom scenario: {d.get('scenario_name')}\n\n")
+                      out.write(f"Verified real fixture: {d.get('scenario_verified')} / {d.get('scenario_initial_holdings')} holdings\n\n")
                   out.write(f"Clean shutdown: {d.get('clean_shutdown')}\n\n")
                   if d.get('error'):
                       out.write(f"Error: {d['error']}\n\n")
