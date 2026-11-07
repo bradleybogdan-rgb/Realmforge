@@ -95,14 +95,34 @@ def summarize(events, report=None):
                     if (item["objective"]==earlier["objective"]
                             and (old_margin is None or new_margin is None
                                  or new_margin<old_margin+10)):
-                        suspect.append({"pair":pair,"peace_cycle":peace_cycle,
+                        suspect.append({"pair":pair,"attacker":item["attacker"],
+                            "peace_cycle":peace_cycle,
                             "redeclaration_cycle":cycle,"objective":item["objective"],
                             "local_margin_before":old_margin,
                             "local_margin_after":new_margin,
-                            "warning":"Same target, no intervening capture, no improved local siege margin; inspect field forces and battle losses before calling this a deadlock"})
+                            "warning":"Repeated no-conquest war declarations with little local opportunity improvement; inspect real campaign margin and net losses"})
                 earlier=item
                 peace_cycle=None
                 captured=False
+    # An individual redeclaration is not a failure: a legitimate ancestral
+    # reconquest may succeed on the next cycle. Require a repeated pattern
+    # (three declarations), six complete subsequent cycles and no intervening
+    # or shortly-following conquest before flagging probable churn.
+    repeats=Counter((tuple(x["pair"]),x["attacker"],x["objective"]) for x in suspect)
+    completed=(int(report.get("completedCycles",0))
+               if isinstance(report,dict) else 0)
+    if completed==0:
+        completed=max((int(e.get("cycle",0)) for e in
+            list(wars.values())+list(peaces.values())+list(captures.values())),default=0)
+    captured_by_pair=defaultdict(list)
+    for event in captures.values():
+        pair=tuple(sorted((event["old_owner"].lower(),event["new_owner"].lower())))
+        captured_by_pair[pair].append(event["cycle"])
+    suspect=[item for item in suspect
+        if repeats[(tuple(item["pair"]),item["attacker"],item["objective"])]>=2
+        and completed>=item["redeclaration_cycle"]+6
+        and not any(item["peace_cycle"]<=cycle<=item["redeclaration_cycle"]+6
+            for cycle in captured_by_pair[tuple(item["pair"])] )]
     kingdoms={}
     for name in sorted(set(first)|set(last)):
         a=first.get(name,{})
