@@ -1,9 +1,9 @@
 {
-  "source_sha": "edf0192fc1a83428aa64c9787ad8e2eb62be00e1",
+  "source_sha": "f4ba0e57a1f3f3d88b0456ef86c035772359cb76",
   "cycles": 260,
   "seed": 20261217,
   "scenario_file": "ci/realmforge/scenarios/feudal_long_mixed_260.json",
-  "purpose": "260-cycle direct A/B comparison to prior real NeoForge long-term feudal run with the exact same scenario and seed, after production negotiated independence recognizes a 12-cycle bilateral truce. Must exercise actual rebellion, paid buyout, tribute, later wars and vassalization; every real negotiated release must have recorded 12-cycle truce and the former liege cannot recapture the subject inside that interval. No physical battles.",
+  "purpose": "260-cycle real NeoForge strategic feudal long-run on updated production source, same world/seed as previous 260-cycle test. Validate 12-cycle recognition truce, actual economic buyouts, actual rebellions, one-hop lawful feudal succession when liege is conquered, no incorrect tribute recipient, intact saved capital and treasury and regiments. CI event scorecard now follows VASSAL_OVERLORD_SUCCESSION rather than treating lawful inherited subject as corrupt; synthetic audit tests must verify both valid and invalid succession. No physical combat.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 7,
