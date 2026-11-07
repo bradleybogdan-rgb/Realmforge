@@ -49,6 +49,16 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertEqual(metrics["foreign_recon_value_rejection_evaluations"],1)
         self.assertEqual(result["foreign_reconnaissance_examples"][0]["target"],"Mournhollow")
 
+    def test_real_paid_occupation_survivors_are_visible_as_target_increases(self):
+        occupation=json.dumps({"type":"DECISION_EVALUATION",
+            "phase":"RECENT_OCCUPATION_GARRISON_PROTECTED",
+            "kingdom":"Aeloria","hold":"Greenscree Fortlet","npcVirtualTime":190*36000,
+            "stationedRealSoldiers":10,"baseTarget":6,"protectedTarget":10})+"\n"
+        result=summarize([occupation,occupation],{"completedCycles":200})
+        self.assertEqual(result["metrics"]["recent_occupation_protection_reviews"],1)
+        self.assertEqual(result["metrics"]["occupation_garrison_target_soldier_delta"],4)
+        self.assertEqual(result["occupation_protection_examples"][0]["existingSoldiers"],10)
+
     def test_insufficient_followup_does_not_claim_deadlock(self):
         sample=[war(10),peace(15),war(21),peace(25),war(32)]
         self.assertEqual(score(sample,33),0)
