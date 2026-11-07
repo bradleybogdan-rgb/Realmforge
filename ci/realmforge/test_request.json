@@ -1,9 +1,9 @@
 {
   "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 80,
-  "seed": 713317,
+  "cycles": 20,
+  "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
+  "scenario_file": "ci/realmforge/scenarios/stress_32_each.json",
   "deterministic_start": true,
-  "purpose": "Real-server scenario lab smoke: deliberately stage two-on-one war, three neighbouring realms, garrison and troop imbalances, custom claims, currency and diplomacy; verify requested conditions before 80 real strategic cycles."
+  "purpose": "Real max-cap stress: eight 32-holding NPC kingdoms, 256 registered physical claims; independent stress-test short horizon 20 strategic cycles; assert server liveness, valid claims and starting treasury, no loops or crashes."
 }
