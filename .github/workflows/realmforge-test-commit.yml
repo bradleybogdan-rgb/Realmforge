@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-eight-hour-two-attackers-v1
+      - testing/realmforge-eight-hour-feudal-scorecard-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -101,6 +101,10 @@ jobs:
           PY
           # Source edits above are local only to this disposable CI worker.
           (cd target && git status --short)
+
+      - name: Unit-test real-event scorecard before expensive server run
+        working-directory: lab/ci/realmforge
+        run: python3 -m unittest -v test_outcome_probe.py
 
       - name: Install Java 21
         uses: actions/setup-java@v4
