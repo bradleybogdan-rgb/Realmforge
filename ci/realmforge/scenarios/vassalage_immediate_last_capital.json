@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "name": "Fast final-capital siege: one undefended, cashless kingdom near a funded attacker",
+  "template": "operations",
+  "operations": [
+    [
+      "move",
+      "Saharim",
+      20008,
+      20008
+    ],
+    [
+      "move",
+      "Khazrad",
+      20648,
+      20008
+    ],
+    [
+      "treasury",
+      "Saharim",
+      18000
+    ],
+    [
+      "growth",
+      "Saharim",
+      500
+    ],
+    [
+      "treasury",
+      "Khazrad",
+      0
+    ],
+    [
+      "growth",
+      "Khazrad",
+      0
+    ],
+    [
+      "growthmilli",
+      "Khazrad",
+      0
+    ],
+    [
+      "garrison",
+      "Khazrad",
+      0,
+      0
+    ],
+    [
+      "army",
+      "Saharim",
+      0,
+      2
+    ],
+    [
+      "relation",
+      "Saharim",
+      "Khazrad",
+      -100
+    ],
+    [
+      "war",
+      "Saharim",
+      "Khazrad"
+    ]
+  ]
+}
