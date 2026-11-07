@@ -5,5 +5,5 @@
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/vassalage_capital_protected.json",
   "deterministic_start": true,
-  "purpose": "Stage 2 control: defender owns capital and another real holding; capital must not be sieged until last-holding condition is satisfied. 65 actual NeoForge cycles, zero false vassalization, original conquest still works."
+  "purpose": "Stage 2 control retry (legal 10-soldier noncapital garrison): capital must not be attackable while defender owns a second real holding, 65 genuine NeoForge cycles, verify no false vassalization."
 }
