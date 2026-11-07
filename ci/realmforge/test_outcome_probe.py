@@ -37,6 +37,18 @@ class WarConsequenceTests(unittest.TestCase):
                 peace(35),war(42),capture(43)]
         self.assertEqual(score(sample,60),0)
 
+    def test_real_reconnaissance_spending_and_saved_money_evidence(self):
+        purchase=history(5,"Aeloria",
+            "FOREIGN RECONNAISSANCE of Mournhollow: paid 100 emeralds; observed 10 soldiers")
+        rejected=json.dumps({"type":"DECISION_EVALUATION","phase":"FOREIGN_RECON_VALUE_REJECTION",
+            "kingdom":"Aeloria","target":"Mournhollow","npcVirtualTime":6*36000})+"\\n"
+        result=summarize([purchase,purchase,rejected,rejected],{"completedCycles":10})
+        metrics=result["metrics"]
+        self.assertEqual(metrics["paid_foreign_reconnaissance_actions"],1)
+        self.assertEqual(metrics["paid_foreign_reconnaissance_emeralds"],100)
+        self.assertEqual(metrics["foreign_recon_value_rejection_evaluations"],1)
+        self.assertEqual(result["foreign_reconnaissance_examples"][0]["target"],"Mournhollow")
+
     def test_insufficient_followup_does_not_claim_deadlock(self):
         sample=[war(10),peace(15),war(21),peace(25),war(32)]
         self.assertEqual(score(sample,33),0)
