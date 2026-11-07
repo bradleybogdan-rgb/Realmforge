@@ -17,6 +17,8 @@ CAPTURE=re.compile(r"^CONQUEST Captured (.*?) from ([^;]+?)(?:;|$)")
 def summarize(events, report=None):
     wars, peaces, captures = {}, {}, {}
     builds, infrastructure, recruits, disbands = {}, {}, {}, {}
+    recon_purchases, recon_skips = {}, {}
+    expansion_rejections = Counter()
     first, last, holds = {}, {}, {}
     for line in events:
         if not line.strip():
@@ -31,12 +33,29 @@ def summarize(events, report=None):
                 last[kingdom]=state
         elif kind=="HOLD_CHANGE":
             holds[(event.get("kingdom"),event.get("holdIndex"))]=event.get("state",{})
+        if kind=="DECISION_EVALUATION":
+            if event.get("phase")=="FOREIGN_RECON_FINANCIAL_REJECTION":
+                key=(event.get("kingdom"),event.get("target"),event.get("npcVirtualTime"))
+                recon_skips.setdefault(key,{
+                    "cycle":int(event.get("npcVirtualTime",0))//36000,
+                    "kingdom":event.get("kingdom"),"target":event.get("target"),
+                    "reason":event.get("reason")})
+            elif event.get("phase")=="EXPANSION_INVESTMENT" and not event.get("worthwhile"):
+                reason=str(event.get("reason","unspecified"))
+                expansion_rejections[reason]+=1
         if kind!="HISTORY" or event.get("category")!="decisions":
             continue
         entry=event.get("entry","")
         owner=event.get("kingdom","")
         tick=int(event.get("npcVirtualTime",0))
         cycle=tick//36000
+        if entry.startswith("FOREIGN RECONNAISSANCE of "):
+            found=re.search(r"^FOREIGN RECONNAISSANCE of (.+?): paid (\d+) emeralds",entry)
+            if found:
+                recon_purchases.setdefault((owner,tick,found.group(1)),{
+                    "cycle":cycle,"kingdom":owner,"target":found.group(1),
+                    "paid_emeralds":int(found.group(2))})
+            continue
         m=WAR.match(entry)
         if m:
             attacker,defender,objective=m.groups()
@@ -121,8 +140,14 @@ def summarize(events, report=None):
             "conquests":len(captures),"hold_construction_completions":len(builds),
             "infrastructure_investments":len(infrastructure),
             "mobilizations":len(recruits),"demobilizations":len(disbands),
+            "paid_foreign_reconnaissance_actions":len(recon_purchases),
+            "paid_foreign_reconnaissance_emeralds":sum(v["paid_emeralds"] for v in recon_purchases.values()),
+            "unactionable_foreign_reconnaissance_prevented":len(recon_skips),
             "suspected_same_target_war_churn":len(suspect)},
         "suspected_war_churn_evidence":suspect[:40],
+        "foreign_reconnaissance_examples":list(recon_purchases.values())[:12],
+        "foreign_reconnaissance_prevented_examples":list(recon_skips.values())[:12],
+        "expansion_rejection_reasons":dict(expansion_rejections.most_common(12)),
         "kingdoms":kingdoms,
         "runtime":{key:report.get(key) for key in (
             "status","requestedCycles","completedCycles","cyclesPerRealSecond",
