@@ -1,9 +1,13 @@
 {
-  "source_sha": "4effb58a2236db5ea603a89495f0131e50cde546",
+  "source_sha": "eb116d0f19d676a6db15b957b31b043310431562",
   "cycles": 80,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/vassalage_immediate_last_capital.json",
   "deterministic_start": true,
-  "purpose": "Stage 2 V2 targeted last-capital conquest 80 cycles: funded invader, cashless weak adjacent capital with zero growth/garrison, legally declared war, verify one VASSALIZATION_APPLIED and that subject never lists liege as political opportunity. Exact V2 production source."
+  "purpose": "Stage2 V4 real capital submission regression, exact verified edict audit, require production VASSALIZATION_APPLIED and recurring tribute events.",
+  "min_event_counts": {
+    "VASSALIZATION_APPLIED": 1,
+    "VASSAL_TRIBUTE_SETTLEMENT": 1
+  }
 }
