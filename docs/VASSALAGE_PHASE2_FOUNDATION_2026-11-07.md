@@ -40,3 +40,28 @@ This is the first tested development increment of the vassalage phase. It is **n
 6. Only once the foundation is validated, move to loyalty, rebellion, feudal requests, and player interaction.
 
 **Acceptance rule:** simulated kingdom success/failure and distribution are not forced. We require correctness, economic conservation, sustained decision-making, plausible treaties, no holding/roster duplication, and no permanent dead-ends.
+
+## Real Minecraft verification — first foundation gate
+
+The initial production implementation at SHA `6e297c3b3bc7343363bb8b0b57341dfa4ca9c5ee` built successfully with all existing Gradle audits and the new `auditVassalagePolicy`. All accepted tests used a real Minecraft 1.21.1 NeoForge dedicated server and the same verified CI-only Scenario Lab; no gameplay-mode stubs were substituted.
+
+| Test | GitHub Actions run | Actual verified outcome |
+| --- | --- | --- |
+| Final independent capital defeated | [42365216475](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42365216475) | **PASS 130/130 cycles**, one `VASSALIZATION_APPLIED` at virtual cycle 23; Khazrad continued with its original capital, UUID, treasury, and own economy as a subordinate of Saharim. 107 settled tribute evaluations, 322 real emeralds paid, 0 unexplained treasury deltas |
+| Protected capital while multiple holdings exist | [42365666903](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42365666903) | **PASS 65/65 cycles**. Khazrad started with **two real holdings**, lost the noncapital holding in an actual annex at cycle 4, and became Saharim's vassal only **after** it had a sole capital. Two other previously independent last-capital realms were also vassalized later. All actual treasuries reconciled |
+| Positive-net, preset direct subject | [42365547575](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42365547575) | **PASS 35/35 cycles**, 34 real tribute payments totaling 186 emeralds from Khazrad to Saharim, 0 phantom balances |
+| War on a subject triggers liege defense | [42365743433](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42365743433) | **PASS 25/25 cycles**, one genuine `VASSAL_PROTECTION_CALL` where Saharim joined war on Grukmar to protect Khazrad in cycle 1, plus 39 actual tribute emeralds transferred; no minted troops or treasury errors |
+
+The failed first protected-capital CI attempt [42365363894](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42365363894) was a **fixture error**, not a gameplay test failure: it requested a 30-soldier garrison where the actual real claim allowed fewer. The test was corrected to 10 soldiers, followed by the successful full 65-cycle run. Retain this failed-attempt provenance.
+
+### V2 refinement discovered from actual snapshots
+
+The source snapshot after the first vassalization revealed that a defeated subject could later list its own overlord as an ordinary political opportunity target, even though normal war initiation was legally blocked. This was not observed to create a war, but it polluted strategic intent and could waste AI evaluations. SHA `4effb58a2236db5ea603a89495f0131e50cde546` now excludes both subject offensive opportunities and a liege's own subjects from normal offensive political consideration.
+
+A [90-cycle real-world V2 retest](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42365909294) uses the same final-capital fixture. **Do not call the V2 fix validated until the build, server trace and final saved-state `opportunityTarget` are inspected.**
+
+### Remaining Stage 2 follow-up
+
+- Repeat over multiple seeds, including insolvency, weak overlords, inheritance of prior subjects, save/reload and hostile third parties.
+- Verify ordinary legal sieges on real clients, and player/NPC feudal economic parity through a shared server-authoritative action plus intuitive native UI / Ledger surfaces.
+- Begin Stage 3 loyalty, political demands, independence negotiation, rebellion only after Stage 2 core rules are stable enough to inherit. Do not force every kingdom to acquire a vassal or pay positive tribute.
