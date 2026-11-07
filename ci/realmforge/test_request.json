@@ -1,8 +1,8 @@
 {
-  "source_sha": "30b16c93848dbe42e0c9592af275f41b30ca8ff4",
+  "source_sha": "0e1d68be93e0f254a923def006c032178511df77",
   "cycles": 360,
-  "seed": 713317,
+  "seed": 583579,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Phase 1 revision 2 full decision instrumentation (CONQUEST_OUTCOME_* at standard log level), verified real saved NPC claim before sacking, exact treasury deltas; preserve 8-kingdom matched start. 360 real NeoForge cycles."
+  "purpose": "Phase 1 v3 causal regression: previously Aeloria sacked Barrowredrock Fort 34 times (33 no building damage). No empty holding treasury loot, legal fort footprint, real claim validation, choice scores and full ledger. Seed 583579, 360 real NeoForge cycles."
 }
