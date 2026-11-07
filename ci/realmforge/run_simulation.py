@@ -164,6 +164,12 @@ def run(cycles, timeout, seed):
             if "CI_HOME_WITHDRAW PASS" not in fixture:
                 raise AssertionError("Real AI home MUSTER fixture failed: "+fixture)
             result["fixture_verified"]=True
+        response=rcon_command(password,f"npckingdom ci start {cycles}")
+        result["start_response"]=response
+        log("Simulation start:",response[:200])
+        if "Fast-forward started:" not in response:
+            raise AssertionError("Real fast-forward did not start: "+response)
+        result["fast_forward_started"]=True
         if request.get("capital_race_first"):
             first=request["capital_race_first"]
             if first not in ("Saharim","Eastfold"):
@@ -174,12 +180,6 @@ def run(cycles, timeout, seed):
                 raise AssertionError("Two-attacker capital collision invariant failed: "+verdict)
             result["capital_race_verified"]=True
             result["capital_race_response"]=verdict
-        response=rcon_command(password,f"npckingdom ci start {cycles}")
-        result["start_response"]=response
-        log("Simulation start:",response[:200])
-        if "Fast-forward started:" not in response:
-            raise AssertionError("Real fast-forward did not start: "+response)
-        result["fast_forward_started"]=True
         deadline=time.monotonic()+timeout
         polls=0
         last_status=""
