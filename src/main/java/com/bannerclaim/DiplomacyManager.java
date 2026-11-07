@@ -483,11 +483,11 @@ public final class DiplomacyManager {
         return kingdomStatus(server,a,b);
     }
     public static boolean allied(MinecraftServer server, UUID player, UUID owner) {return alliedOwners(server,player,owner);}
+    /** Actual damage may come from a recruited mob, a native HYW soldier,
+     * a tamed animal or an owned modded follower. Resolve all through the same
+     * ownership path used by real AI target acquisition. */
     private static UUID owner(Entity entity) {
-        if(entity instanceof Player p)return p.getUUID();
-        UUID recruited=MobUnitBridge.owner(entity);if(recruited!=null)return recruited;
-        if(entity instanceof OwnableEntity owned)return owned.getOwnerUUID();
-        return null;
+        return MobUnitBridge.affiliation(entity);
     }
     // Reapply saved relations after server startup / HYW data reload and when
     // kingdom membership changes. Once per minute is sufficient for recovery;
