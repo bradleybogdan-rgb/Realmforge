@@ -59,11 +59,63 @@ def main(path):
         ServerLevel world=server.overworld();
         String dimension=world.dimension().location().toString();''',
         'quickstart delegation')
+    once('    static int quickstart(CommandSourceStack src){\n',
+'''
+    // CI-only real AI fixture, never committed to the gameplay source.
+    private static int ciHomeMusterFixture(CommandSourceStack source){
+        MinecraftServer server=source.getServer();State s=state(server);
+        Kingdom k=s.kingdoms.get("saharim");
+        if(k==null||k.territories.size()!=1||!k.territories.get(0).claimed)
+            throw new IllegalArgumentException("CI fixture requires Saharim's claimed capital");
+        if(warActive(server,s,k))throw new IllegalArgumentException("CI fixture requires peace");
+        Territory home=k.territories.get(0);
+        k.patrols.clear();home.active=0;home.reserve=0;home.garrisonSoldiers=0;
+        home.garrisonRoster.clear();
+        home.infrastructure.clear();
+        home.infrastructure.restore(HoldingInfrastructure.Category.FARMS,1,"");
+        home.infrastructure.restore(HoldingInfrastructure.Category.MARKET,1,"");
+        home.infrastructure.restore(HoldingInfrastructure.Category.BARRACKS,1,"");
+        k.campaignObjectives.clear();k.campaignTarget="";k.opportunityTarget="";
+        k.strategicFocus="ECONOMIC_DEVELOPMENT";
+        for(int i=0;i<4;i++){
+            NpcPatrol p=new NpcPatrol(k.name+" CI Muster "+(i+1),home,0,composition(k));
+            generateRoster(k,p);p.strength=p.roster.size();
+            p.order="MUSTER";p.objectiveKey="";p.savedOrder="";
+            p.x=home.x;p.z=home.z;p.targetX=home.x;p.targetZ=home.z;
+            k.patrols.add(p);home.active++;
+        }
+        k.treasury=102;k.economicStagnationCycles=12;
+        k.lastWarObservedTick=simulationNow(server)-4L*36000L;
+        k.demobilizationCooldownUntil=0L;
+        int income=holdingIncome(k)+activeTradeIncome(s,k);
+        int cost=netEconomicUpkeep(k)+foreignUpkeep(s,k)+edictUpkeep(k);
+        if(activeCompanies(k)!=4||cost<income)
+            throw new IllegalStateException("Fixture invalid: companies="+activeCompanies(k)+
+                ", income="+income+", upkeep="+cost);
+        int treasuryBefore=k.treasury;
+        String decision=optimizeFieldArmy(server,s,k,false,false);
+        if(activeCompanies(k)!=3||k.treasury<=treasuryBefore||
+            !decision.contains("demobilized"))
+            throw new IllegalStateException("Safe home MUSTER not released by production AI: "+
+                decision+" remaining="+activeCompanies(k));
+        for(NpcPatrol p:k.patrols)if(!"MUSTER".equals(p.order)||p.deployed||
+                !p.objectiveKey.isBlank())throw new IllegalStateException(
+                "Fixture unexpectedly altered surviving regiments");
+        s.setDirty();
+        return reply(source,"CI_HOME_MUSTER PASS income="+income+" upkeep="+cost+
+            " before=4 after="+activeCompanies(k)+
+            " treasury="+treasuryBefore+"->"+k.treasury);
+    }
+
+    static int quickstart(CommandSourceStack src){
+''', 'CI home muster scenario')
     once('      e.getDispatcher().register(root);\n',
 '''      // The temporary CI runner sets this environment variable. Server-world
       // users on the original development commit never receive these commands.
       if("true".equalsIgnoreCase(System.getenv("REALMFORGE_CI_TESTMODE"))){
           root.then(Commands.literal("ci")
+              .then(Commands.literal("home-muster-fixture").executes(c->safe(c.getSource(),()->
+                  ciHomeMusterFixture(c.getSource()))))
               .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
                   quickstartAt(c.getSource(),0,0))))
               .then(Commands.literal("start").then(Commands.argument("cycles",IntegerArgumentType.integer(1,1000))
