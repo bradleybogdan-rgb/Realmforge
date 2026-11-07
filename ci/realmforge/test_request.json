@@ -1,8 +1,8 @@
 {
   "source_sha": "5ee1941289288d390cc2417f838074a4dc110788",
   "cycles": 360,
-  "seed": 713317,
+  "seed": 583579,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Conquest phase1 v4: regression of alternating-raider sacks and rational funded forward-base annexation; evaluate full choices in standard trace and treasury/holding deltas on actual Minecraft 1.21.1 NeoForge for 360 cycles."
+  "purpose": "Conquest phase1 v4 second independent 360-cycle seed, exact same gameplay source SHA and K3-matched deterministic start; verify global per-hold raid cooldown, forward-base choice, treasury conservation, real claim changes and AI liveness."
 }
