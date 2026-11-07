@@ -80,6 +80,18 @@ final class NpcKingdomStability {
         return true;
     }
 
+    /** A failed siege must not be relaunched simply because a short truce ended.
+     * Same-target reopening needs a genuine one-company improvement in BOTH
+     * local siege margin and wider field balance. New objectives and fresh
+     * homeland incursions remain actionable; no artificial force is granted. */
+    static boolean repeatWarOpeningAllowed(boolean sameTarget, boolean newHomelandIncursion,
+            int earlierLocalMargin, int newLocalMargin,
+            int earlierFieldMargin, int newFieldMargin) {
+        if (!sameTarget || newHomelandIncursion) return true;
+        return (long)newLocalMargin - earlierLocalMargin >= 10L
+            && (long)newFieldMargin - earlierFieldMargin >= 10L;
+    }
+
     /** Newly occupied territory is not magically invulnerable. Only organized
      * defenders actually controlling the approach interrupt renewed sieges. */
     static boolean occupationBlocksSiege(long now, long capturedAt,
