@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-eight-hour-feudal-integrity-v1
+      - testing/realmforge-eight-hour-saved-feudal-graph-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -106,6 +106,10 @@ jobs:
         working-directory: lab/ci/realmforge
         run: python3 -m unittest -v test_outcome_probe.py
 
+      - name: Unit-test saved feudal graph audit before expensive server run
+        working-directory: lab/ci/realmforge
+        run: python3 -m unittest -v test_feudal_snapshot_audit.py
+
       - name: Install Java 21
         uses: actions/setup-java@v4
         with:
@@ -140,6 +144,19 @@ jobs:
           REALMFORGE_CI_SEED: ${{ steps.request.outputs.seed }}
         run: |
           python3 ci/realmforge/run_simulation.py --cycles ${{ steps.request.outputs.cycles }} --timeout 1800 --seed ${{ steps.request.outputs.seed }}
+
+      - name: Verify real saved feudal graph after server run
+        working-directory: target
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess,sys
+          snapshots=list(Path('ci-results/strategic-simulation/realmforge-trace').glob('SNAPSHOT_*_DUMP.json'))
+          if len(snapshots)!=1:
+              raise SystemExit(f'Expected one final real DUMP snapshot, found {len(snapshots)}')
+          out=Path('ci-results/strategic-simulation/SAVED_FEUDAL_GRAPH_AUDIT.json')
+          subprocess.run([sys.executable,'../lab/ci/realmforge/feudal_snapshot_audit.py',str(snapshots[0]),'--output',str(out)],check=True)
+          PY
 
       - name: Verify exact eight-kingdom initial-state fingerprint for matched-source tests
         if: ${{ steps.request.outputs.deterministic_start == 'true' && steps.request.outputs.custom_scenario == 'false' }}
