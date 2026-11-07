@@ -1,7 +1,7 @@
 {
   "source_sha": "3a46548c570a24e893ef5410f82c261aad8e71d2",
-  "cycles": 240,
+  "cycles": 20,
   "seed": 713317,
-  "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "I2 improvement: 240 real NeoForge cycles validating counterfactual useful-intel decision plus savings; keep all real world effects and outcome scorecard"
+  "scenario": "recon_capital_only",
+  "purpose": "Forced actual production foreignOperationsCycle with one hostile capital-only pair; verify financially eligible AI refuses useless 100-emerald scouting, restores world, then 20 real economic cycles"
 }
