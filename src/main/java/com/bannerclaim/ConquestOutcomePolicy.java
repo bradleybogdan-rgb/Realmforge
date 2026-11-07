@@ -21,7 +21,7 @@ public final class ConquestOutcomePolicy {
                         int availableSackLoot, boolean occupiedAncestralHome,
                         boolean eligibleOriginalFounder, int personalityRisk,
                         int personalityOpportunity, int personalityReclaim,
-                        boolean razeClaimPermitted) {}
+                        boolean razeClaimPermitted, int improvedFrontierTargets) {}
 
     public record Ranked(Outcome outcome, int value, String why) {}
 
@@ -64,28 +64,46 @@ public final class ConquestOutcomePolicy {
      * distribution. High-risk rulers value positional opportunities differently,
      * but poverty and target vulnerability still have real causal weight.
      */
-    public static List<Ranked> rank(Facts f) {
+    public static List<Ranked> rank(Facts f) { return rank(f, true); }
+
+    /** Raid recovery is attached to the HOLD, not the most recent raider.
+     * Multiple kingdoms cannot alternate plundering to bypass the cooldown. */
+    public static List<Ranked> rank(Facts f, boolean sackAllowed) {
         int distance = Math.max(0, f.nearestFriendlyBlocks());
         boolean isolated = distance >= 2400;
         boolean underfunded = f.ownNetPerCycle() < 0 || f.ownTreasury() < 250;
         boolean rivalStrong = f.defenderFieldSoldiers() > f.ownFieldSoldiers() * 3 / 2;
         int occupationRisk = cap(f.defenderNearbySoldiers() -
             Math.max(0, f.victoriousSoldiers()), 0, 40);
-        int economicGain = cap(f.annexNetPerCycle(), -50, 40);
+        int economicGain = cap(f.annexNetPerCycle(), -25, 30);
+        int postAnnexNet=f.ownNetPerCycle()+f.annexNetPerCycle();
+        int runway=postAnnexNet>=0?1000:
+            Math.max(0,f.ownTreasury())/Math.max(1,-postAnnexNet);
+        int affordable=postAnnexNet>=0?28:runway>=24?18:
+            runway>=10?9:runway>=4?0:-25;
+        int localProduction=cap(f.localIncome()*5/4,0,35);
+        int staging=cap(f.improvedFrontierTargets(),0,3)*12;
         int risk = cap(f.personalityRisk(), -40, 40);
         int opportunism = cap(f.personalityOpportunity(), -40, 40);
         int reclaim = cap(f.personalityReclaim(), -40, 40);
 
         List<Ranked> out = new ArrayList<>();
-        int annex = 49 + economicGain * 2 + (f.occupiedAncestralHome() ? 38 + reclaim / 3 : 0)
+        // An exposed forward base is not intrinsically worthless: early
+        // conquests are *always* isolated. Value real local production, funded
+        // operating runway, and proximity it creates to remaining war targets.
+        int annex = 42 + economicGain + affordable + localProduction + staging
+            + (f.occupiedAncestralHome() ? 38 + reclaim / 3 : 0)
             + (distance <= 1536 ? 10 : 0) + opportunism / 5
             - occupationRisk - (underfunded ? 13 : 0)
-            - (rivalStrong && isolated ? 18 : 0) - (isolated ? 8 : 0);
+            - (rivalStrong && isolated ? 8 : 0);
         out.add(new Ranked(Outcome.ANNEX, annex,
-            "economic net " + f.annexNetPerCycle() + ", distance " + distance +
+            "estimated incremental net " + f.annexNetPerCycle() +
+            ", post-annex runway " + runway + " cycles, productive income " +
+            f.localIncome() + ", improved war target staging " +
+            f.improvedFrontierTargets() + ", distance " + distance +
             ", near enemy soldiers " + f.defenderNearbySoldiers()));
 
-        if (f.availableSackLoot() > 0 || f.buildingInvestment() > 0) {
+        if (sackAllowed && (f.availableSackLoot() > 0 || f.buildingInvestment() > 0)) {
             int sack = 23 + cap(f.availableSackLoot()/8,0,35)
                 + cap(f.buildingInvestment()/55,0,22)
                 + (underfunded ? 17 : 0) + (isolated ? 10 : 0)
@@ -108,9 +126,9 @@ public final class ConquestOutcomePolicy {
                 ", opponent field strength " + f.defenderFieldSoldiers()));
         }
         if (f.eligibleOriginalFounder()) {
-            int liberate = 30 + (isolated ? 9 : 0)
+            int liberate = 65 + (isolated ? 9 : 0)
                 + (underfunded ? 6 : 0) + cap(f.buildingInvestment()/80,0,15)
-                + reclaim / 4 - Math.max(0, economicGain);
+                + reclaim / 4 - Math.max(0, economicGain)*2;
             out.add(new Ranked(Outcome.LIBERATE, liberate,
                 "restore eligible original founder without annexation"));
         }
