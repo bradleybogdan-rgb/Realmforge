@@ -2520,8 +2520,9 @@ public final class NpcKingdomManager {
     }
     /**
      * An invading army may annex, extract real wealth, destroy a hostile outpost,
-     * or restore its original owner. Choices are ranked from current state, not
-     * forced by random percentages. Capitals are handled in the later vassal phase.
+     * in return for a temporary reward or strategic denial. Rank by actual
+     * wartime mobility and economic state, not outcome quotas. Capitals remain
+     * reserved for the later vassal phase.
      */
     private static ConquestOutcomePolicy.Outcome resolveConquest(MinecraftServer server,
             State s,Kingdom attacker,Kingdom defender,Territory holding,NpcPatrol victor) {
@@ -2561,34 +2562,79 @@ public final class NpcKingdomManager {
             &&p.dimension.equals(holding.dimension)
             &&distSq(p.x,p.z,holding.x,holding.z)<=192L*192L)
             nearbyVictors+=p.strength;
-        int loot=ConquestOutcomePolicy.sackLoot(defender.treasury,
-            holding.infrastructure.effect("income"),
-            holding.infrastructure.buildings().size(),mod(attacker,"loot"));
-        Kingdom founder=eligibleLiberationFounder(server,s,attacker,defender,holding);
-        // An isolated first conquest may open a real forward campaign.
-        // Count reachable hostile objectives materially closer to this site
-        // than to any existing holding; do not pretend distance alone is bad.
+        // Local productive infrastructure influences how much of the shared
+        // national treasury is exposed to an enemy raid. Economic assets, not
+        // a fabricated local treasury, determine the upper bound.
+        int localIncome=holding.infrastructure.effect("income");
+        int premium=0;
+        for(HoldingInfrastructure.Building building:holding.infrastructure.buildings()){
+            if(building.category()==HoldingInfrastructure.Category.ADMIN
+                &&building.tier()>=2&&"treasury".equals(building.charter()))
+                premium+=building.tier()==3?75:45;
+            if(building.category()==HoldingInfrastructure.Category.MARKET
+                &&building.tier()>=2)
+                premium+=building.tier()==3?40:25;
+            if(building.category()==HoldingInfrastructure.Category.FARMS
+                &&building.tier()>=2&&"tenants".equals(building.charter()))
+                premium+=building.tier()==3?25:15;
+        }
+        int loot=ConquestOutcomePolicy.sackLoot(defender.treasury,localIncome,
+            rawHoldingIncome(defender),holding.infrastructure.buildings().size(),
+            premium,mod(attacker,"loot"));
+
+        // A first conquest is naturally far from the capital. Determine if
+        // actual reinforcements can arrive before an enemy counterattack,
+        // rather than penalizing remote territory by distance alone.
+        int supportMinutes=999,enemyResponseMinutes=999;
+        int withdrawingNearby=0;
+        for(NpcPatrol p:attacker.patrols)if(p.strength>0
+            &&holding.dimension.equals(p.dimension)){
+            long d=distSq(p.x,p.z,holding.x,holding.z);
+            boolean returning="WITHDRAW".equals(p.order)||"RETURN".equals(p.order)
+                ||"REORGANIZE".equals(p.order)||p.battlefieldRetreating;
+            if(d<=512L*512L&&returning)withdrawingNearby+=p.strength;
+            if(p!=victor&&!returning&&p.disorganizedStacks==0
+                &&d>192L*192L)
+                supportMinutes=Math.min(supportMinutes,(int)Math.ceil(
+                    arrivalMinutes(p.x,p.z,holding.x,holding.z)));
+        }
+        for(NpcPatrol p:defender.patrols)if(p.strength>0
+            &&holding.dimension.equals(p.dimension))
+            enemyResponseMinutes=Math.min(enemyResponseMinutes,(int)Math.ceil(
+                arrivalMinutes(p.x,p.z,holding.x,holding.z)));
+
+        boolean recoveryPosture=!"OFFENSIVE WAR".equals(attacker.grandPosture);
+        boolean projectedWithdrawal=recoveryPosture||attacker.warWeariness>=68
+            ||withdrawingNearby>=Math.max(6,nearbyVictors/2);
+        // Count real future noncapital targets that this holding opens. An
+        // inaccessible capital is never counted as a follow-on offensive.
         int improvedFrontierTargets=0;
         for(Kingdom enemy:s.kingdoms.values())if(enemy!=attacker&&enemies(server,attacker,enemy))
-            for(Territory target:enemy.territories)if(target!=holding&&target.claimed
-                &&target.dimension.equals(holding.dimension)){
+            for(int i=1;i<enemy.territories.size();i++){
+                Territory target=enemy.territories.get(i);
+                if(target==holding||!target.claimed
+                    ||!target.dimension.equals(holding.dimension))continue;
                 long newDistance=distSq(holding.x,holding.z,target.x,target.z);
                 if(newDistance>2048L*2048L)continue;
                 long oldDistance=Long.MAX_VALUE;
                 for(Territory home:attacker.territories)if(home.claimed
                     &&home.dimension.equals(target.dimension))
                     oldDistance=Math.min(oldDistance,distSq(home.x,home.z,target.x,target.z));
-                if(oldDistance!=Long.MAX_VALUE
-                    &&Math.sqrt(oldDistance)-Math.sqrt(newDistance)>=512.0)
-                    improvedFrontierTargets++;
+                if(oldDistance!=Long.MAX_VALUE&&Math.sqrt(oldDistance)
+                    -Math.sqrt(newDistance)>=512.0)improvedFrontierTargets++;
             }
+        boolean continuingOffensive=!projectedWithdrawal
+            &&improvedFrontierTargets>0
+            &&nearbyVictors>=Math.max(5,nearbyEnemy);
         boolean sackRecovery=ConquestOutcomePolicy.sackCooldownActive(
             simulationNow(server),holding.lastSackedAt);
         var facts=new ConquestOutcomePolicy.Facts(annexNet,currentNet,attacker.treasury,
-            defender.treasury,holding.infrastructure.effect("income"),investment,
-            blocks,nearbyEnemy,nearbyVictors,attackerForce,defenderForce,loot,
-            ancestral(attacker,holding),founder!=null,pref(attacker,"risk"),
-            pref(attacker,"opportunity"),pref(attacker,"reclaim"),true,improvedFrontierTargets);
+            localIncome,investment,blocks,nearbyEnemy,nearbyVictors,attackerForce,
+            defenderForce,loot,ancestral(attacker,holding),pref(attacker,"risk"),
+            pref(attacker,"opportunity"),pref(attacker,"reclaim"),true,
+            improvedFrontierTargets,supportMinutes,enemyResponseMinutes,
+            projectedWithdrawal,continuingOffensive,localDeploymentCap(holding),
+            holding.infrastructure.effect("growthMilli"));
         var choices=ConquestOutcomePolicy.rank(facts,!sackRecovery);
         KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_EVALUATION",attacker,
             "hold",holding.name,"dimension",holding.dimension,"x",holding.x,"z",holding.z,
@@ -2598,11 +2644,16 @@ public final class NpcKingdomManager {
             "defenderTreasury",defender.treasury,"availableSackLoot",loot,
             "infrastructureInvestment",investment,"nearbyHostileSoldiers",nearbyEnemy,
             "improvedFrontierTargets",improvedFrontierTargets,"sackRecoveryActive",sackRecovery,
-            "eligibleLiberationFounder",founder==null?"NONE":founder.name,
+            "nearestFriendlySupportMinutes",supportMinutes,
+            "nearestEnemyResponseMinutes",enemyResponseMinutes,
+            "warWeariness",attacker.warWeariness,"grandPosture",attacker.grandPosture,
+            "retreatingSoldiersNearby",withdrawingNearby,
+            "projectedWithdrawal",projectedWithdrawal,"continuingOffensive",continuingOffensive,
+            "lootPremiumPercent",premium,"deniedCompanySlots",localDeploymentCap(holding),
             "choices",choices.stream().map(c->java.util.Map.of(
                 "choice",c.outcome().name(),"score",c.value(),"reason",c.why())).toList());
-        // Claim changes are transactional. If a proposed raze or liberation
-        // cannot transfer a real saved claim, the next option is tried instead.
+        // Claim changes are transactional. If a raze cannot safely delete the
+        // saved claim, the next ranked outcome is tried instead.
         for(var ranked:choices){
             int attackerTreasuryBefore=attacker.treasury;
             int defenderTreasuryBefore=defender.treasury;
@@ -2611,8 +2662,6 @@ public final class NpcKingdomManager {
                 case ANNEX -> capture(server,s,attacker,defender,holding,victor);
                 case SACK -> sackHolding(server,s,attacker,defender,holding,victor,loot);
                 case RAZE -> razeHolding(server,s,attacker,defender,holding,victor);
-                case LIBERATE -> founder!=null&&liberateHolding(server,s,attacker,defender,
-                    founder,holding,victor);
             };
             if(!success)continue;
             KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_APPLIED",attacker,
@@ -2622,36 +2671,14 @@ public final class NpcKingdomManager {
                 "attackerTreasuryDelta",attacker.treasury-attackerTreasuryBefore,
                 "defenderTreasuryDelta",defender.treasury-defenderTreasuryBefore,
                 "defenderHoldingDelta",defender.territories.size()-defenderHoldingsBefore,
-                "recipient",ranked.outcome()==ConquestOutcomePolicy.Outcome.LIBERATE&&founder!=null
-                    ?founder.name:ranked.outcome()==ConquestOutcomePolicy.Outcome.ANNEX
-                        ?attacker.name:ranked.outcome()==ConquestOutcomePolicy.Outcome.SACK
-                            ?defender.name:"NONE",
+                "recipient",ranked.outcome()==ConquestOutcomePolicy.Outcome.ANNEX
+                    ?attacker.name:ranked.outcome()==ConquestOutcomePolicy.Outcome.SACK
+                        ?defender.name:"NONE",
                 "reason",ranked.why());
             return ranked.outcome();
         }
         KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_FAILED",attacker,
             "hold",holding.name,"reason","No claim-safe victory action could be committed");
-        return null;
-    }
-
-    /** Only a genuine former founder, currently on friendly terms and still an
-     * active court, is an eligible liberation recipient. No forced territorial
-     * gift to an enemy, and no re-founding a deleted kingdom. */
-    private static Kingdom eligibleLiberationFounder(MinecraftServer server,State s,
-            Kingdom attacker,Kingdom defender,Territory holding){
-        if(holding.founderInferred
-            ||(holding.founderId.isBlank()&&holding.founderName.isBlank()))return null;
-        for(Kingdom k:s.kingdoms.values()){
-            if(k==attacker||k==defender||k.territories.isEmpty())continue;
-            if(!holding.founderId.equals(k.kingdomId.toString())
-                &&!holding.founderName.equalsIgnoreCase(k.name))continue;
-            String a="npc:"+attacker.name.toLowerCase(Locale.ROOT);
-            String b="npc:"+k.name.toLowerCase(Locale.ROOT);
-            if(DiplomacyManager.isAtWar(server,a,b))continue;
-            if(DiplomacyManager.score(server,a,b)<26
-                &&!DiplomacyManager.hasFormalAlliance(server,a,b))continue;
-            return k;
-        }
         return null;
     }
 
@@ -2678,7 +2705,7 @@ public final class NpcKingdomManager {
             String name,int holdingsBefore,boolean destroyed){
         defender.warWeariness=Math.min(100,defender.warWeariness+
             fatigue(defender,holdingLossWeariness(holdingsBefore)*(destroyed?1.0:0.25)));
-        defender.lastWearinessEvent=(destroyed?"Holding razed or liberated: ":"Holding sacked: ")+name;
+        defender.lastWearinessEvent=(destroyed?"Holding razed: ":"Holding sacked: ")+name;
         record(defender,"MILITARY "+defender.lastWearinessEvent+
             "; war weariness now "+defender.warWeariness);
     }
@@ -2765,41 +2792,6 @@ public final class NpcKingdomManager {
             "No minted loot, no automatic land ownership and no terrain edits; historical structures remain as ruins.",3);
         record(attacker,"CONQUEST RAZE "+hold.name+": destroyed enemy claim and all its invested infrastructure without annexation or free loot");
         record(defender,"MILITARY Lost "+hold.name+" to a destructive siege by "+attacker.name);
-        invalidateGeopoliticalGeometry();s.setDirty();return true;
-    }
-
-    /** Restoration transfers the actual claim directly from the loser to the
-     * original founder. The victor does not briefly own it or mint guards. */
-    private static boolean liberateHolding(MinecraftServer server,State s,Kingdom attacker,
-            Kingdom defender,Kingdom founder,Territory hold,NpcPatrol victor){
-        int index=defender.territories.indexOf(hold);
-        if(index<=0||!ClaimEvents.transferNpcHolding(server,hold.dimension,
-            hold.x,hold.y,hold.z,defender.name,founder.name,hold.name))return false;
-        int before=defender.territories.size();
-        clearOldHoldingGuards(server,defender,hold);
-        removeLostHolding(defender,hold,index);
-        founder.territories.add(hold);
-        hold.garrisonSoldiers=0;hold.garrisonRoster.clear();
-        hold.reserve=0;hold.active=0;hold.garrisonPolicyTarget=-1;
-        hold.npcSiegeAttacker="";hold.npcSiegeProgress=0;
-        hold.recentlyCapturedAt=simulationNow(server);
-        hold.lastSacker="";hold.lastSackedAt=-1;
-        ResourceLocation dim=ResourceLocation.tryParse(hold.dimension);
-        if(dim!=null){
-            ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
-            if(level!=null)NpcHoldTower.refreshBanners(level,hold,founder.name);
-        }
-        String a="npc:"+attacker.name.toLowerCase(Locale.ROOT),b="npc:"+founder.name.toLowerCase(Locale.ROOT);
-        DiplomacyManager.changeScore(server,a,b,10);
-        outcomeWeariness(server,defender,hold.name,before,true);
-        KingdomDistinctions.record(server,"npc:"+founder.name.toLowerCase(Locale.ROOT),"HOLD_GAIN");
-        KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
-        WorldChronicle.publish(server,"Conquest",attacker.name,founder.name,
-            hold.dimension,hold.x,hold.z,attacker.name+" liberates "+hold.name,
-            "The territory has been returned to its historical founding kingdom.",
-            "The original founder "+founder.name+" resumes ownership without free garrison, treasury or soldiers.",3);
-        record(attacker,"CONQUEST LIBERATE "+hold.name+" restored directly to "+founder.name);
-        record(founder,"DIPLOMACY "+attacker.name+" restored "+hold.name+" to its historic founding kingdom");
         invalidateGeopoliticalGeometry();s.setDirty();return true;
     }
 
@@ -3220,7 +3212,7 @@ public final class NpcKingdomManager {
                         &&p.dimension.equals(dimension)&&distSq(p.x,p.z,x,z)<=128L*128L){victor=p;break;}
                     if(victor==null||victor.disorganizedStacks>0||defender.territories.indexOf(holding)==0)return false;
                     if(recentOccupationControl(server,defender,holding,victor.strength))return false;
-                    return capture(server,s,attacker,defender,holding,victor);
+                    return resolveConquest(server,s,attacker,defender,holding,victor)!=null;
                 }
         return false;
     }
