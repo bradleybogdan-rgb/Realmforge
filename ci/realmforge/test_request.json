@@ -1,8 +1,8 @@
 {
   "source_sha": "de21dfc4c01cdc27e7a08714e60e1a0839b88ed8",
   "cycles": 360,
-  "seed": 713317,
+  "seed": 583579,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Phase 1 experimental conquest outcomes: exact pinned development source. Audit annex/sack/raze/liberation decisions, treasury conservation, repeat raids, king/holding viability, victory transactions, wars and no loop-ups. No forced outcome quotas; retain full 360 cycles."
+  "purpose": "Phase1 conquest outcomes 360-cycle seed 583579: same pinned source, matched start with K3 baseline 583579; assess applied options, tactical finances, liveness and loop safeguards."
 }
