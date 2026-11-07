@@ -323,6 +323,8 @@ r'''    /** Test-lab fixture operations. Only injected into the disposable CI cl
                           ciScenarioCommand(c.getSource(),str(c,"directive"))))))
               .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->
                   ciHomeWithdrawFixture(c.getSource()))))
+              .then(Commands.literal("physical-diplomacy").executes(c->safe(c.getSource(),()->
+                  CiPhysicalDiplomacyAudit.run(c.getSource()))))
               .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
                   quickstartAt(c.getSource(),0,0))))
               .then(Commands.literal("start").then(Commands.argument("cycles",IntegerArgumentType.integer(1,1000))
