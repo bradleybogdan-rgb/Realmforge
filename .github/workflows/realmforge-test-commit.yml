@@ -3,7 +3,7 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/recovery-163-f-home-muster-fixture
+      - testing/recovery-163-g-safe-return-fixture
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
@@ -103,7 +103,7 @@ jobs:
         working-directory: target
         env:
           REALMFORGE_TARGET_SHA: ${{ steps.request.outputs.sha }}
-          REALMFORGE_CI_SCENARIO: home_muster_recovery
+          REALMFORGE_CI_SCENARIO: home_withdraw_recovery
         run: |
           python3 ci/realmforge/run_simulation.py --cycles ${{ steps.request.outputs.cycles }} --timeout 1800 --seed ${{ steps.request.outputs.seed }}
 
