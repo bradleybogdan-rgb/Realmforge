@@ -582,3 +582,17 @@ tasks.register('auditConquestOutcomePolicy', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('auditConquestOutcomePolicy') }
+
+tasks.register('compileVassalagePolicyAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/VassalagePolicy.java',
+        'src/audit/java/com/bannerclaim/VassalagePolicyAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('vassalage-policy-audit-classes')
+    options.release = 21
+}
+tasks.register('auditVassalagePolicy', JavaExec) {
+    dependsOn tasks.named('compileVassalagePolicyAudit')
+    classpath = files(layout.buildDirectory.dir('vassalage-policy-audit-classes'))
+    mainClass = 'com.bannerclaim.VassalagePolicyAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditVassalagePolicy') }
