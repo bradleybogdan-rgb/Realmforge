@@ -154,6 +154,51 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertIn("tribute_wrong_liege",
             {warning["kind"] for warning in result["feudal_integrity_warnings"]})
 
+    def test_legal_inherited_liege_succession_preserves_balanced_tribute(self):
+        def event(seq,phase,**values):
+            return json.dumps(dict(type="DECISION_EVALUATION",seq=seq,phase=phase,
+                npcVirtualTime=seq*36000,**values))+"\\n"
+        sample=[
+            event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
+                  subject="Grukmar",capitalTransferred=False,cycle=1),
+            event(2,"VASSAL_TRIBUTE_SETTLEMENT",kingdom="Grukmar",
+                  overlord="Khazrad",paid=5,unpaid=0,
+                  subjectTreasuryBefore=200,subjectTreasuryAfter=195,
+                  overlordTreasuryBefore=400,overlordTreasuryAfter=405),
+            event(3,"VASSALIZATION_APPLIED",kingdom="Eastfold",
+                  subject="Khazrad",capitalTransferred=False,cycle=3),
+            event(4,"VASSAL_OVERLORD_SUCCESSION",kingdom="Grukmar",
+                  formerOverlord="Khazrad",newOverlord="Eastfold",
+                  oldLiegeId="11111111-1111-1111-1111-111111111111",
+                  newLiegeId="22222222-2222-2222-2222-222222222222",
+                  capitalTransferred=False,actualTroopsMinted=0,
+                  emeraldsTransferred=0),
+            event(5,"VASSAL_TRIBUTE_SETTLEMENT",kingdom="Grukmar",
+                  overlord="Eastfold",paid=3,unpaid=0,
+                  subjectTreasuryBefore=195,subjectTreasuryAfter=192,
+                  overlordTreasuryBefore=405,overlordTreasuryAfter=408),
+            event(6,"VASSAL_INDEPENDENCE_NEGOTIATED",kingdom="Grukmar",
+                  formerOverlord="Eastfold")]
+        result=summarize(sample,{"completedCycles":7})
+        self.assertEqual(result["metrics"]["feudal_integrity_warnings"],0)
+        self.assertEqual(result["metrics"]["capital_vassalizations"],2)
+        self.assertEqual(result["metrics"]["tribute_emeralds_paid"],8)
+
+    def test_illegal_succession_still_detected(self):
+        sample=[json.dumps(dict(type="DECISION_EVALUATION",seq=i,
+            npcVirtualTime=i*36000,**event))+"\\n" for i,event in enumerate([
+            dict(phase="VASSALIZATION_APPLIED",kingdom="Khazrad",
+                 subject="Grukmar",capitalTransferred=False),
+            dict(phase="VASSAL_OVERLORD_SUCCESSION",kingdom="Grukmar",
+                 formerOverlord="Saharim",newOverlord="Eastfold",
+                 capitalTransferred=True,actualTroopsMinted=1,
+                 emeraldsTransferred=2)
+        ],1)]
+        result=summarize(sample,{"completedCycles":3})
+        kinds={row["kind"] for row in result["feudal_integrity_warnings"]}
+        self.assertTrue({"succession_wrong_former_liege",
+            "succession_created_resources_or_transferred_capital"}<=kinds)
+
     def test_insufficient_followup_does_not_claim_deadlock(self):
         sample=[war(10),peace(15),war(21),peace(25),war(32)]
         self.assertEqual(score(sample,33),0)
