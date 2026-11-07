@@ -164,6 +164,16 @@ def run(cycles, timeout, seed):
             if "CI_HOME_WITHDRAW PASS" not in fixture:
                 raise AssertionError("Real AI home MUSTER fixture failed: "+fixture)
             result["fixture_verified"]=True
+        if request.get("physical_audit"):
+            # Real EntityType instances, loaded and tested on the NeoForge
+            # server thread, not the virtual kingdom simulation scoreboard.
+            # The CI-only fixture restores diplomacy and removes test mobs.
+            audit=rcon_command(password,"npckingdom ci physical-diplomacy")
+            log("Physical kingdom-mob audit:",audit[:850])
+            if "CI_PHYSICAL_RELATIONS PASS" not in audit:
+                raise AssertionError("Real physical mob targeting/damage audit failed: "+audit)
+            result["physical_audit_verified"]=True
+            result["physical_audit_response"]=audit
         response=rcon_command(password,f"npckingdom ci start {cycles}")
         result["start_response"]=response
         log("Simulation start:",response[:200])
