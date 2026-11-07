@@ -65,6 +65,18 @@ public final class NpcKingdomStabilityAudit {
             "Scouting that actually unlocks an attack remains available");
         check(!NpcKingdomStability.reconPurchaseChangesWarReadiness(true,false),
             "An intelligence report cannot justify making a viable attack impossible");
+        check(NpcKingdomStability.protectRecentOccupationGarrison(6,10,10,true,true,false)==10,
+            "Recent wartime holding lost ten paid survivor soldiers to a distance-only rear cut");
+        check(NpcKingdomStability.protectRecentOccupationGarrison(6,10,4,true,true,false)==6,
+            "Occupation protection must not create missing soldiers");
+        check(NpcKingdomStability.protectRecentOccupationGarrison(6,10,10,true,true,true)==6,
+            "Real financial distress must allow necessary occupation cuts");
+        check(NpcKingdomStability.protectRecentOccupationGarrison(6,10,10,true,false,false)==6,
+            "Peacetime occupation cannot trap permanently unaffordable rear garrisons");
+        check(NpcKingdomStability.protectRecentOccupationGarrison(6,10,10,false,true,false)==6,
+            "Expired occupation must return to the normal strategic garrison target");
+        check(NpcKingdomStability.protectRecentOccupationGarrison(14,10,10,true,true,false)==10,
+            "Occupation target must honor real capacity");
         System.out.println("Phase 16.2 stability audit passed: proactive economics, strategic garrisons, failed-war hysteresis and emergency exceptions");
     }
 }
