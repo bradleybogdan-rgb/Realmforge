@@ -96,3 +96,9 @@ In the intentionally disadvantaged-faction setup, **the better-funded target cou
 ### Ordinary Quickstart regression verification
 
 A separate 20-cycle run with `scenario_file` absent succeeded in the new runner. Its real saved start-state SHA-256 **exactly equals** the original paired K3 world fingerprint at the same seed (`c23877b1ebcfb3aaab44a019aae43a7c0b7129ceb03f4384fba70e80ae360e13`). The optional scenario capability therefore does **not** shift the default deterministic 8-kingdom benchmark.
+
+### Source-neutral scenario identity regression verified
+
+[GitHub Actions run 42362182458](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42362182458) **PASSED 10/10 genuine NeoForge cycles** with clean shutdown using the exact two-on-one scenario plan. Its new source-neutral **scenario plan SHA-256** (`555d515695e7644fcb0b7029ee74def9cbd19474fd57ad6ae69992f28b507ae4`) was independently recomputed from the original successful 80-cycle run's exact expanded plan and **matched perfectly**. The separate `execution_sha256` incorporates pinned gameplay source and actual inspected state, so A/B comparisons can distinguish identical fixtures from differing source outcomes.
+
+The scenario runner is therefore validated in all three layers: (a) real configuration control, (b) actual Minecraft strategic fast-forward, and (c) stable, reusable scenario identity across test runs.
