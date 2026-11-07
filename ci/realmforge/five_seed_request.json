@@ -1,0 +1,13 @@
+{
+  "source_sha": "f413e768aeb687d4984e3e6e1a3833575e612769",
+  "cycles": 1000,
+  "seeds": [
+    424242,
+    901191,
+    713317,
+    119933,
+    583579
+  ],
+  "scenario": "eight_kingdom_quickstart_flat_world",
+  "purpose": "five independent seed real NeoForge 1.6.3 recovery variant B economic deadlock and anti-oscillation regression"
+}
