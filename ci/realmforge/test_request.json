@@ -1,9 +1,19 @@
 {
   "source_sha": "b4e3673d38da11d1901bf7e05c306b911588b65e",
-  "cycles": 32,
-  "seed": 20261107,
+  "cycles": 65,
+  "seed": 20261129,
+  "scenario_file": "ci/realmforge/scenarios/feudal_protection_both_directions.json",
+  "purpose": "Test actual subject under attack with liege defender, and concurrently an overlord under attack with its subject; assert at least one real liege-to-subject protection call joined war, inspect reversed obligation (potential missing feature).",
+  "assertions": {
+    "min_initial_holdings": 8,
+    "min_initial_companies": 12,
+    "min_phases": {
+      "VASSAL_PROTECTION_CALL": 1
+    },
+    "min_joined_wars": {
+      "VASSAL_PROTECTION_CALL": 1
+    }
+  },
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
-  "deterministic_start": true,
-  "purpose": "Real NeoForge 32-cycle forced-live-political-pressure test: one saved subject has credible army but no buyout money, another has actual treasury for negotiated release. Require inspected rebellion and peaceful-release events, saved independence and no phantom treasury."
+  "deterministic_start": true
 }
