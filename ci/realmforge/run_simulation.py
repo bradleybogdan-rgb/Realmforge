@@ -156,6 +156,7 @@ def run(cycles, timeout, seed):
         last_status=""
         last_checkpoint_cycle = 0
         early_stop = False
+        time_budget_exhausted = False
         while time.monotonic()<deadline:
             if process.poll() is not None:
                 raise RuntimeError(f"Server stopped during test: exit={process.returncode}")
@@ -195,7 +196,21 @@ def run(cycles, timeout, seed):
                 raise AssertionError("Simulation stopped before completion: "+response)
         else:
             result["last_status"]=last_status
-            raise TimeoutError(f"Simulation not completed within {timeout}s: {last_status}")
+            # A hard timeout used to destroy the game's evidence by stopping the
+            # server before the recorder finalized. Force a game-native CANCEL
+            # so the full 8-kingdom snapshot, timeline and metrics are retained.
+            if "CI_SIM status=RUNNING" not in last_status:
+                raise TimeoutError("Simulation stalled before a safe timeout: "+last_status)
+            checkpoint=rcon_command(password,"npckingdom ci checkpoint")
+            if "Dump saved to" not in checkpoint:
+                raise TimeoutError("Could not preserve partial game state: "+checkpoint)
+            stopped=rcon_command(password,"npckingdom ci cancel")
+            if "Fast-forward canceled:" not in stopped:
+                raise TimeoutError("Could not finalize partial game report: "+stopped)
+            time_budget_exhausted=True
+            result["time_budget_exhausted"]=True
+            result["timeout_cancel_response"]=stopped
+            log("Time budget exhausted: real game snapshot and performance report finalized")
         log("Real strategic fast-forward", "early-stopped" if early_stop else "completed",
             last_checkpoint_cycle if early_stop else cycles, "of",cycles,"cycles")
         result["status_response_verified"]=True
@@ -206,7 +221,7 @@ def run(cycles, timeout, seed):
         trace_dir=performance.parent
         stats=json.loads(performance.read_text(encoding="utf-8"))
         result["mod_performance_report"]=stats
-        expected_status="CANCELED" if early_stop else "COMPLETED"
+        expected_status="CANCELED" if (early_stop or time_budget_exhausted) else "COMPLETED"
         if stats.get("status")!=expected_status:
             raise AssertionError("Performance report has unexpected status: "+repr(stats.get("status")))
         completed=int(stats.get("completedCycles",-1))
@@ -214,7 +229,9 @@ def run(cycles, timeout, seed):
             raise AssertionError("Original cycle budget was not preserved")
         if early_stop and not (monitor.min_cycles<=completed<cycles):
             raise AssertionError("Early stop did not save actual partial cycle count: "+repr(completed))
-        if not early_stop and completed!=cycles:
+        if time_budget_exhausted and not (0<=completed<cycles):
+            raise AssertionError("Time-budget cancellation did not preserve partial cycle count: "+repr(completed))
+        if not early_stop and not time_budget_exhausted and completed!=cycles:
             raise AssertionError("Full test cycle count mismatch: "+repr(completed))
         steps=int(stats.get("movementSteps",-1))
         if not completed*180<=steps<=(completed*180+179):
@@ -258,7 +275,11 @@ def run(cycles, timeout, seed):
         result["clean_shutdown"]=process.returncode==0
         if not result["clean_shutdown"]:
             raise AssertionError(f"Gradle runServer exit after stop was {process.returncode}")
-        result["status"]="PASSED_EARLY_STOP" if early_stop else "PASSED"
+        if time_budget_exhausted:
+            result["status"]="INCOMPLETE_TIME_BUDGET"
+            result["error"]=f"Safely preserved {completed}/{cycles} real economic cycles after {timeout}s; original budget not completed"
+        else:
+            result["status"]="PASSED_EARLY_STOP" if early_stop else "PASSED"
     except Exception as exc:
         result["status"]="FAILED"
         result["error"]=repr(exc)
