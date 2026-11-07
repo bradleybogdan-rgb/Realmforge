@@ -2761,6 +2761,16 @@ public final class NpcKingdomManager {
                         master.treasury+price,"VASSAL_RELEASE_BUYOUT_CREDIT");
                 }
                 subject.overlordId="";
+                // A real diplomatic release cannot be reversed by an instant
+                // border-war declaration after the subject pays its buyout.
+                // The former liege formally recognizes this independence for
+                // a bounded, symmetric recovery period. Claims, old opinions
+                // and the right to wage a later lawful war all survive.
+                long recognitionTruce=(long)VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES*
+                    VassalagePolicy.TRIBUTE_CYCLE_TICKS;
+                DiplomacyManager.makePeace(server,sk,mk,recognitionTruce);
+                subject.peaceUntil.put(lower(master),now+recognitionTruce);
+                master.peaceUntil.put(lower(subject),now+recognitionTruce);
                 DiplomacyManager.refreshFeudalRelations(server);
                 subject.vassalTributePercent=0;
                 subject.independencePressure=0;
@@ -2768,6 +2778,7 @@ public final class NpcKingdomManager {
                     "VASSAL_INDEPENDENCE_NEGOTIATED",subject,"formerOverlord",master.name,
                     "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
                     "buyoutDebited",price,"buyoutCredited",price,
+                    "recognitionTruceCycles",VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES,
                     "capitalTransferred",false,"reason",review.cause());
                 WorldChronicle.publish(server,"Diplomacy",subject.name,master.name,
                     subject.territories.isEmpty()?"minecraft:overworld":
@@ -2779,9 +2790,12 @@ public final class NpcKingdomManager {
                     "The kingdom preserves its holdings and forces; "+price+
                         " real emeralds were paid as compensation.",3);
                 record(subject,"FEUDAL INDEPENDENCE: negotiated release from "+
-                    master.name+" for "+price+" existing emeralds");
+                    master.name+" for "+price+" existing emeralds; bilateral recognition truce "+
+                    VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES+" cycles");
                 record(master,"FEUDAL RELEASE: "+subject.name+
-                    " recognized independent; received "+price+" emeralds");
+                    " recognized independent; received "+price+
+                    " emeralds; no reconquest war for "+
+                    VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES+" cycles");
                 state.setDirty();
             }else if(review.mayRebel()){
                 // This is an explicit revolutionary declaration, not an
