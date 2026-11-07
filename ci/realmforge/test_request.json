@@ -1,9 +1,9 @@
 {
-  "source_sha": "b4e3673d38da11d1901bf7e05c306b911588b65e",
-  "cycles": 125,
+  "source_sha": "0d7b572de15d7735cff425d3aaba633ee49937b4",
+  "cycles": 55,
   "seed": 20261107,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
+  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
   "deterministic_start": true,
-  "purpose": "Validate NPC feudal-autonomy build and 125 real NeoForge economic cycles with persistent saved UUID relationships, conserved treasury and any naturally observed loyalty or independence decisions. No forced outcomes."
+  "purpose": "Build shared player Annex/Sack/Raze server transaction code in real NeoForge, run 55-cycle concurrent NPC regression for claim registry, conquest and feudal treasury. No headless client UI parity claim."
 }
