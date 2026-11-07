@@ -190,6 +190,14 @@ jobs:
               print('CHECK metric',metric,'actual',value,'maximum',maximum)
               if value is None or value>maximum:
                   raise SystemExit(f'Metric {metric} expected <= {maximum}, got {value}')
+          if request.get('capital_race_first'):
+              test=json.loads((root/'test-result.json').read_text())
+              evidence=test.get('capital_race_response','')
+              if not test.get('capital_race_verified') or 'CI_CAPITAL_RACE PASS' not in evidence:
+                  raise SystemExit('Same-tick capital settlement audit did not pass')
+              if 'submissions=1 rejected=1' not in evidence or 'treasuryConserved=true' not in evidence:
+                  raise SystemExit('Same-tick capital audit lacked conservation or exclusivity proof')
+              print('CHECK real same-tick capital race:',evidence.strip())
           phases={}
           for row in (root/'realmforge-trace/EVENT_TIMELINE.jsonl').open():
               event=json.loads(row)
