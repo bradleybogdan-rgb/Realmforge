@@ -1,9 +1,9 @@
 {
-  "source_sha": "dc1151cd4249c63c980babc92fed090f54dd0bea",
-  "cycles": 80,
+  "source_sha": "b148ac8e6f4024043eeddc12e74fc4ae85a8e1b9",
+  "cycles": 100,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
   "deterministic_start": true,
-  "purpose": "Bankrupt and exhausted frontier attacker vs rich developed defender, Stage2 conquest and diplomacy; 80 actual Minecraft economic cycles."
+  "purpose": "100-cycle real NeoForge poor-frontier war scenario pinned to latest isolated Heraldic Pattern fix; verify actual conquest and feudal outcomes, recipe parsing success, and HYW optional relation sync warning behavior in wartime."
 }
