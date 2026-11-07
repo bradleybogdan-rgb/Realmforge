@@ -1,7 +1,7 @@
 {
-  "source_sha": "23b4fc31e086e93038187baadab4ff8cbf7dfb35",
+  "source_sha": "d7b5339a583269af03be15872051dcaf9206d29e",
   "cycles": 300,
   "seed": 901191,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experimental Variant C: stale military-feasibility evidence must not prevent peace and economic recovery; compare with B seed 901191"
+  "purpose": "Isolated 300-cycle real NeoForge B/C/D same seed posture thrashing regression; emergency entry immediate, exit posture-lock protected"
 }
