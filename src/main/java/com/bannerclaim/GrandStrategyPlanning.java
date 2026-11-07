@@ -12,6 +12,25 @@ final class GrandStrategyPlanning {
     static final int NORMAL_ADVANTAGE=65;
     static final int CRISIS_ADVANTAGE=100;
     static final long MIN_TENURE=12*REVIEW_TICKS;
+    /** Emergency defence must persist for a strategic review even when tactical
+     * threat scans flicker. This does not delay entering emergency defence. */
+    static long operationalPostureCommitTicks(String proposed,long normalTicks){
+        long base=Math.max(0L,normalTicks);
+        return isEmergencyPosture(proposed)?Math.max(base,REVIEW_TICKS):base;
+    }
+    private static boolean isEmergencyPosture(String posture){
+        return "DEFENSIVE WAR".equals(posture)||"DESPERATE DEFENSE".equals(posture);
+    }
+    /** Immediate defence from peaceful/offensive positions, immediate escalation
+     * from DEFENSIVE WAR to DESPERATE DEFENSE, but no rapid de-escalation or
+     * sideways emergency switching before the commitment expires. */
+    static boolean operationalPostureAccepted(String incumbent,String proposed,
+                                               long now,long lockUntil){
+        if(proposed.equals(incumbent)||"ASSESSING".equals(incumbent)||now>=lockUntil)return true;
+        if("DESPERATE DEFENSE".equals(proposed)
+            &&!"DESPERATE DEFENSE".equals(incumbent))return true;
+        return isEmergencyPosture(proposed)&&!isEmergencyPosture(incumbent);
+    }
     /** Mobilization is an investment. Short peace intervals do not justify
      * paying the recruitment cost again on the next declaration. */
     static boolean peacetimeStandDownAllowed(long now,long lastWarObserved){

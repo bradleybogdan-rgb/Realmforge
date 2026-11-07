@@ -1514,11 +1514,8 @@ public final class NpcKingdomManager {
             };
             reason="Peacetime operations support national ambition: "+k.longAmbition;
         }
-        boolean emergency=posture.equals("DESPERATE DEFENSE")||posture.equals("DEFENSIVE WAR");
-        // Enter immediate defence without delay, but honour the posture commitment
-        // when leaving it. Otherwise transient threat scans can repeatedly switch
-        // DEFENSIVE WAR <-> OFFENSIVE WAR within the same strategic cycle.
-        boolean accepted=emergency||k.grandPosture.equals("ASSESSING")||now>=k.postureLockUntil;
+        boolean accepted=GrandStrategyPlanning.operationalPostureAccepted(
+            k.grandPosture,posture,now,k.postureLockUntil);
         KingdomSimulationDebugger.decision(server,"OPERATIONAL_POSTURE_REVIEW",k,
             "nationalStrategy",k.longAmbition,"nationalFocus",k.strategicFocus,
             "operationalPosture",posture,"posture",posture,"reason",reason,
@@ -1529,7 +1526,8 @@ public final class NpcKingdomManager {
         if(!accepted)return;
         if(!posture.equals(k.grandPosture)){
             k.grandPosture=posture;k.grandReason=reason;
-            k.postureLockUntil=now+doctrine(k).postureCommitTicks;
+            k.postureLockUntil=now+GrandStrategyPlanning.operationalPostureCommitTicks(
+                posture,doctrine(k).postureCommitTicks);
             record(k,"MILITARY OPERATIONAL POSTURE -> "+posture+": "+reason+
                 "; national strategy remains "+k.longAmbition);
             s.setDirty();

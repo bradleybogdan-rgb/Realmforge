@@ -42,6 +42,34 @@ public final class GrandStrategyPlanningAudit {
         for(int i=1;i<7;i++)state=GrandStrategyPlanning.choose(expansion,state.challenger(),state.evidence(),
             scores(300,150,0),(20+i)*36000L,false,60);
         require(!state.changed(),"high commitment personality must require more evidence");
-        System.out.println("Grand strategy audit passed: initial selection, small score noise, sustained pivot, crisis exception and identity commitment");
+        // Real 1.6.3 server traces exposed up to six posture changes inside
+        // one strategic cycle despite the old 6,000-tick emergency lock.
+        long sixThousand=6000L;
+        long emergencyLock=GrandStrategyPlanning.operationalPostureCommitTicks(
+            "DEFENSIVE WAR",sixThousand);
+        require(emergencyLock>=GrandStrategyPlanning.REVIEW_TICKS,
+            "emergency defence must persist for a full strategic review");
+        require(GrandStrategyPlanning.operationalPostureCommitTicks(
+            "OFFENSIVE WAR",sixThousand)==sixThousand,
+            "ordinary operational postures keep existing doctrine commitment");
+        require(GrandStrategyPlanning.operationalPostureAccepted(
+            "OFFENSIVE WAR","DEFENSIVE WAR",100L,10000L),
+            "immediate home-front defence cannot be blocked by a posture lock");
+        require(GrandStrategyPlanning.operationalPostureAccepted(
+            "DEFENSIVE WAR","DESPERATE DEFENSE",200L,10000L),
+            "capital emergency must escalate immediately");
+        require(!GrandStrategyPlanning.operationalPostureAccepted(
+            "DESPERATE DEFENSE","DEFENSIVE WAR",200L,10000L),
+            "capital emergency cannot downgrade while committed");
+        require(!GrandStrategyPlanning.operationalPostureAccepted(
+            "DEFENSIVE WAR","OFFENSIVE WAR",200L,10000L),
+            "temporary threat flicker cannot undo emergency defence");
+        require(GrandStrategyPlanning.operationalPostureAccepted(
+            "DEFENSIVE WAR","OFFENSIVE WAR",10000L,10000L),
+            "normal operations must resume once emergency commitment expires");
+        require(GrandStrategyPlanning.operationalPostureAccepted(
+            "DEFENSIVE WAR","DEFENSIVE WAR",200L,10000L),
+            "incumbent emergency may refresh its explanation without switching");
+        System.out.println("Grand strategy audit passed: initial selection, score noise, sustained pivot, crisis exception, identity commitment and defensive posture hysteresis");
     }
 }
