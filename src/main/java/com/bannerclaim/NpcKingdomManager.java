@@ -697,15 +697,22 @@ public final class NpcKingdomManager {
             if(candidate.kingdomId.toString().equals(subject.overlordId))return candidate;
         return null;
     }
+    /** Effective alliance within a single one-hop feudal realm. This does not
+     * alter opinion, create a paid treaty, or outlive a lawful independence.
+     * Direct subject/liege pairs and fellow subjects share the same protection. */
+    private static boolean feudalAligned(Kingdom a,Kingdom b){
+        if(a==null||b==null||a==b)return false;
+        return a.overlordId.equals(b.kingdomId.toString())
+            ||b.overlordId.equals(a.kingdomId.toString())
+            ||(!a.overlordId.isBlank()&&a.overlordId.equals(b.overlordId));
+    }
     static boolean feudalLinked(MinecraftServer server,String first,String second){
+        if(first==null||second==null)return false;
         State s=state(server);
         String a=first.startsWith("npc:")?first.substring(4):first;
         String b=second.startsWith("npc:")?second.substring(4):second;
-        Kingdom left=s.kingdoms.get(a.toLowerCase(Locale.ROOT));
-        Kingdom right=s.kingdoms.get(b.toLowerCase(Locale.ROOT));
-        return left!=null&&right!=null
-            &&(left.overlordId.equals(right.kingdomId.toString())
-                ||right.overlordId.equals(left.kingdomId.toString()));
+        return feudalAligned(s.kingdoms.get(a.toLowerCase(Locale.ROOT)),
+            s.kingdoms.get(b.toLowerCase(Locale.ROOT)));
     }
     private static boolean finalCapitalCandidate(Kingdom attacker,Kingdom defender,
                                                   Territory holding){
@@ -725,8 +732,7 @@ public final class NpcKingdomManager {
     }
     private static boolean enemies(MinecraftServer server,Kingdom a,Kingdom b){
         if(a==null||b==null||a==b)return false;
-        if(a.overlordId.equals(b.kingdomId.toString())
-            ||b.overlordId.equals(a.kingdomId.toString()))return false;
+        if(feudalAligned(a,b))return false;
         return DiplomacyManager.isAtWar(server,
             "npc:"+a.name.toLowerCase(Locale.ROOT),"npc:"+b.name.toLowerCase(Locale.ROOT));
     }
@@ -2881,7 +2887,7 @@ public final class NpcKingdomManager {
      */
     private static ConquestOutcomePolicy.Outcome resolveConquest(MinecraftServer server,
             State s,Kingdom attacker,Kingdom defender,Territory holding,NpcPatrol victor) {
-        if(!holding.claimed)return null; // No victory rewards from stale/unregistered virtual sites.
+        if(feudalAligned(attacker,defender)||!holding.claimed)return null; // No intra-feudal conquest or stale-site rewards.
         int currentIncome=holdingIncome(attacker),currentAdmin=administrativeUpkeep(attacker);
         int raw=rawHoldingIncome(attacker)+holding.infrastructure.effect("income");
         int newIncome=percent(raw,mod(attacker,"income"))*
@@ -5285,6 +5291,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static String foreignKey(Kingdom owner,Kingdom target){return owner.name.toLowerCase(Locale.ROOT)+"|"+target.name.toLowerCase(Locale.ROOT);}
     private static ForeignCommitment foreign(State s,Kingdom owner,Kingdom target){return s.foreignPolicies.get(foreignKey(owner,target));}
     private static boolean embargoed(State s,Kingdom a,Kingdom b){
+        // Dormant pre-fealty sanctions cannot block lawful domestic trade.
+        if(feudalAligned(a,b))return false;
         ForeignCommitment ab=foreign(s,a,b),ba=foreign(s,b,a);
         return ab!=null&&ab.action==ForeignAction.EMBARGO||ba!=null&&ba.action==ForeignAction.EMBARGO;
     }
@@ -6315,7 +6323,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
      * never count as mobile troops, and reserves are discounted by arrival time. */
     private static WarOpportunity bestWarOpportunity(MinecraftServer server,State s,
                                                      Kingdom attacker,Kingdom defender){
-        if(attacker.territories.isEmpty()||defender.territories.size()<2)return null;
+        if(feudalAligned(attacker,defender)
+            ||attacker.territories.isEmpty()||defender.territories.size()<2)return null;
         boolean currentWar=enemies(server,attacker,defender);
         int ownForce=mobileStrength(attacker),warReserve=currentWar?
             reserveForOtherFronts(server,s,attacker,defender):
@@ -7249,6 +7258,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int friendship=DiplomacyManager.score(server,"npc:"+lower(requester),"npc:"+lower(helper));
                 if(!alliance)continue; // Friendly opinion alone creates no defensive military obligation.
                 for(Kingdom attacker:s.kingdoms.values())if(attacker!=requester&&attacker!=helper&&attacker.ai){
+                    // Internal feudal peers may not be targeted by a paid foreign
+                    // intervention. Check BEFORE the requester spends 300 emeralds.
+                    if(feudalAligned(helper,attacker)||feudalAligned(requester,attacker))continue;
                     String req="npc:"+lower(requester),help="npc:"+lower(helper),foe="npc:"+lower(attacker);
                     if(!DiplomacyManager.isAtWar(server,req,foe)||DiplomacyManager.isAtWar(server,help,foe)
                         ||DiplomacyManager.truceRemaining(server,help,foe)>0)continue;
@@ -7329,11 +7341,13 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(sponsor.treasury<foreignReserve(sponsor)+800)continue;
             Kingdom recipient=null,foe=null;double best=0;
             for(Kingdom rival:s.kingdoms.values())if(rival!=sponsor&&rival.ai&&!rival.territories.isEmpty()){
+                if(feudalAligned(sponsor,rival))continue; // No proxy wars against political siblings.
                 String sid="npc:"+lower(sponsor),fid="npc:"+lower(rival);
                 int hostility=DiplomacyManager.score(server,sid,fid);
                 if(hostility>-65||DiplomacyManager.hasFormalAlliance(server,sid,fid))continue;
                 for(Kingdom partner:s.kingdoms.values())if(partner!=sponsor&&partner!=rival&&partner.ai
                     &&!partner.territories.isEmpty()){
+                    if(feudalAligned(partner,rival))continue; // Never bribe a peer to attack its bloc.
                     String pid="npc:"+lower(partner);
                     int good=DiplomacyManager.score(server,sid,pid);
                     int bad=DiplomacyManager.score(server,pid,fid);
@@ -7386,6 +7400,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             int reserve=foreignReserve(owner);
             for(Kingdom target:s.kingdoms.values())if(target!=owner&&target.ai&&!target.territories.isEmpty()){
                 String key=foreignKey(owner,target),aId="npc:"+lower(owner),bId="npc:"+lower(target);
+                // No reconnaissance, unilateral trade shutdown or sabotage
+                // directed at another member of the same feudal realm.
+                if(feudalAligned(owner,target))continue;
                 int relations=DiplomacyManager.score(server,aId,bId);
                 if(now<s.foreignOperationCooldown.getOrDefault(key,0L))continue;
                 boolean war=DiplomacyManager.isAtWar(server,aId,bId);
@@ -7469,6 +7486,17 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int tradeValue=route==null?0:tradeProfit(owner,target.name,route.lastProfit);
                 int targetTrade=route==null?0:tradeProfit(target,owner.name,route.lastProfit);
                 ForeignCommitment active=s.foreignPolicies.get(key);
+                if(feudalAligned(owner,target)){
+                    // A new common liege ends paid hostile foreign policy
+                    // immediately, without refunds or artificial goodwill.
+                    if(active!=null){
+                        s.foreignPolicies.remove(key);
+                        record(owner,"FOREIGN POLICY ENDED "+active.action+" vs "+target.name+
+                            ": shared feudal realm forbids hostile internal sanctions");
+                        s.setDirty();
+                    }
+                    continue;
+                }
                 if(active!=null){
                     boolean relevant=switch(active.action){
                         case EMBARGO -> !war&&relations<=10&&active.projectedImpact>=10&&active.cycles<6;
@@ -7686,7 +7714,23 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             String ak="npc:"+a.name.toLowerCase(Locale.ROOT),bk="npc:"+b.name.toLowerCase(Locale.ROOT);
             String routeKey=tradeKey(a,b);
             int old=DiplomacyManager.score(server,ak,bk);
+            boolean bloc=feudalAligned(a,b);
             boolean war=DiplomacyManager.isAtWar(server,ak,bk);
+            if(bloc&&war){
+                // Enforce the liege's domestic peace even if this war predates
+                // submission or subject succession. Preserve old opinions and
+                // historical claims rather than forging permanent friendship.
+                DiplomacyManager.makePeace(server,ak,bk,
+                    2L*VassalagePolicy.TRIBUTE_CYCLE_TICKS);
+                KingdomSimulationDebugger.decision(server,"FEUDAL_INTERNAL_PEACE",a,
+                    "peer",b.name,"previousWar",true,"emeraldsTransferred",0);
+                record(a,"FEUDAL PEACE: hostilities with "+b.name+
+                    " ended under shared overlord; grievances retained");
+                record(b,"FEUDAL PEACE: hostilities with "+a.name+
+                    " ended under shared overlord; grievances retained");
+                state.setDirty();
+                war=false;
+            }
             boolean treaty=DiplomacyManager.hasPeaceTreaty(server,ak,bk);
             boolean nearbyHoldings=false,nearbyMilitary=false,tradeReach=false;
             final long MILITARY=512L*512L;
@@ -7793,7 +7837,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             }
             int delta=0;
             StringBuilder why=new StringBuilder("no passive goodwill");
-            if(!war&&!DiplomacyManager.hasFormalAlliance(server,ak,bk)){
+            if(!war&&!bloc&&!DiplomacyManager.hasFormalAlliance(server,ak,bk)){
                 // Formal allies do not accrue passive border/ancestral/opportunity hate.
                 // Proximity magnifies actual territorial or military competition;
                 // it does not cause inevitable hostility simply from elapsed time.
@@ -7821,12 +7865,12 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // Real trade requires two solvent, accessible, non-belligerent partners.
             // Existing routes are not magically immune to renewed hostilities.
             TradeRoute route=state.tradeRoutes.get(routeKey);
-            boolean sabotaged=state.disruptedTradeUntil.getOrDefault(routeKey,0L)>now;
-            boolean refused=state.tradeRefusalUntil.getOrDefault(foreignKey(a,b),0L)>now||
-                state.tradeRefusalUntil.getOrDefault(foreignKey(b,a),0L)>now;
+            boolean sabotaged=!bloc&&state.disruptedTradeUntil.getOrDefault(routeKey,0L)>now;
+            boolean refused=!bloc&&(state.tradeRefusalUntil.getOrDefault(foreignKey(a,b),0L)>now||
+                state.tradeRefusalUntil.getOrDefault(foreignKey(b,a),0L)>now);
             // Cash ≥150 is an ENTRY condition, not a reason to tear down an
             // already paid, profitable route when a kingdom makes an investment.
-            boolean willing=tradeReach&&!war&&!refused&&!embargoed(state,a,b)&&old>=-40
+            boolean willing=tradeReach&&!war&&!refused&&!embargoed(state,a,b)&&(bloc||old>=-40)
                 &&(route!=null||(a.treasury>=150&&b.treasury>=150))
                 &&holdingIncome(a)>0&&holdingIncome(b)>0;
             if(route!=null&&!willing){
@@ -7926,7 +7970,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // ancestral grievances must not nullify a paid diplomatic gesture.
             // An embattled realm may instead cultivate a viable, stronger partner.
             Kingdom payer=null,receiver=null;
-            if(!war&&old<0&&nearbyHoldings&&!aOpportunity&&!bOpportunity
+            if(!war&&!bloc&&old<0&&nearbyHoldings&&!aOpportunity&&!bOpportunity
                 &&aLostToB+bLostToA==0&&delta>=-3){
                 Kingdom candidate=mobileStrength(a)<mobileStrength(b)?a:b;
                 Kingdom opponent=candidate==a?b:a;
@@ -7938,7 +7982,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // Select a better ally target when a kingdom has lost its ancestral
             // holdings. Only the strongest candidate receives paid outreach this
             // cycle; ordinary reconciliation remains possible when viable.
-            if(!war&&old>=-10&&old<65&&aLostToB+bLostToA==0&&delta>=0){
+            if(!war&&!bloc&&old>=-10&&old<65&&aLostToB+bLostToA==0&&delta>=0){
                 Kingdom candidate=null,partner=null;
                 if(diplomaticRecoveryTarget(server,state,kingdoms,a)==b){candidate=a;partner=b;}
                 else if(diplomaticRecoveryTarget(server,state,kingdoms,b)==a){candidate=b;partner=a;}
@@ -8016,7 +8060,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // crosses -26 while at peace, retain a zero-length peace treaty so
             // only the readiness system can explicitly open hostilities.
             // (Applied before setScore above, see relation update block.)
-            if(!war&&DiplomacyManager.truceRemaining(server,ak,bk)==0){
+            if(!war&&!bloc&&DiplomacyManager.truceRemaining(server,ak,bk)==0){
                 BorderWarReadiness ar=borderWarReadiness(server,state,a,b,updated);
                 BorderWarReadiness br=borderWarReadiness(server,state,b,a,updated);
                 Kingdom aggressor=chooseBorderWarAggressor(a,b,ar,br);
