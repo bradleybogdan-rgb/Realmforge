@@ -55,6 +55,10 @@ class AdaptiveMonitor:
 
     def _read_history(self, event):
         entry = event.get("entry", "")
+        # Production history also emits '#74  ...' recap copies of the
+        # same event. These are NOT additional declarations or decisions.
+        if re.match(r"^#\\d+\\s+", entry):
+            return
         tick = int(event.get("npcVirtualTime", 0))
         kingdom = event.get("kingdom", "")
         if self.kind == "history_contains":
