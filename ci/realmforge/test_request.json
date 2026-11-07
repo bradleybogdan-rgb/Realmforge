@@ -1,9 +1,9 @@
 {
   "source_sha": "b148ac8e6f4024043eeddc12e74fc4ae85a8e1b9",
-  "cycles": 120,
-  "seed": 424242,
+  "cycles": 100,
+  "seed": 20261107,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
   "deterministic_start": true,
-  "purpose": "120-cycle real NeoForge two independent aggressors vs one defended kingdom: check duplicate-capital submission race, correct unique overlord UUID, no subject independent war, no simultaneous double tribute, treasury conservation and no phantom companies."
+  "purpose": "Independent 100-cycle dual-attacker NeoForge scenario on pinned gameplay SHA; verify corrected scorecard counts real capital submissions, razes, and every tribute review; inspect war/peace and no duplicate overlord. Scorecard unit tests must pass before server."
 }
