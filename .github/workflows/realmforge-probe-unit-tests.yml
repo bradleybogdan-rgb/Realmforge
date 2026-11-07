@@ -1,0 +1,28 @@
+name: Realmforge Lab - Lightweight Probe Policy Audits
+
+on:
+  push:
+    branches:
+      - testing/realmforge-director-v1
+    paths:
+      - 'ci/realmforge/adaptive_monitor.py'
+      - 'ci/realmforge/outcome_probe.py'
+      - 'ci/realmforge/test_adaptive_monitor.py'
+      - 'ci/realmforge/test_outcome_probe.py'
+      - '.github/workflows/realmforge-probe-unit-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assert-probes:
+    name: Test the Python probes without booting Minecraft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify inexpensive probe-policy regressions
+        run: |
+          python3 -m py_compile ci/realmforge/adaptive_monitor.py ci/realmforge/outcome_probe.py
+          python3 -m unittest discover -s ci/realmforge -p 'test_*.py' -v
