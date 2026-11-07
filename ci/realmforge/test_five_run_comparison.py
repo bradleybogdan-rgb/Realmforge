@@ -79,6 +79,15 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(result["status"], "UNVERIFIED")
             self.assertTrue(any("source SHA" in s for s in result["issues"]))
 
+    def test_game_native_report_can_supply_legacy_missing_manifest_cycle_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = fixture(Path(tmp) / "legacy", "c02-583579")
+            manifest_path = path / "test-result.json"
+            manifest = json.loads(manifest_path.read_text())
+            manifest.pop("completed_cycles")
+            manifest_path.write_text(json.dumps(manifest))
+            self.assertEqual(verify_run("c02-583579", path)["status"], "VERIFIED_COMPLETE")
+
     def test_artifact_zip_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = fixture(Path(tmp) / "art", "c02-583579")
