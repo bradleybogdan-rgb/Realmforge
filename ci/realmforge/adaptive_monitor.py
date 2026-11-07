@@ -16,6 +16,9 @@ class AdaptiveMonitor:
         if self.kind not in ("history_contains", "war_redeclared_after_strategic_peace", "decision_blocker_contains"):
             raise ValueError("unsupported adaptive stop condition: " + repr(self.kind))
         self.text = config.get("text", "")
+        self.phase = config.get("phase", "WAR_DECLARATION_READINESS")
+        if not isinstance(self.phase,str) or not 1 <= len(self.phase) <= 96:
+            raise ValueError("decision phase must be a nonempty name")
         if self.kind in ("history_contains", "decision_blocker_contains") and (not isinstance(self.text, str) or not 1 <= len(self.text) <= 160):
             raise ValueError("history_contains requires a nonempty text (up to 160 characters)")
         self.min_occurrences = config.get("min_occurrences", 1)
@@ -56,9 +59,9 @@ class AdaptiveMonitor:
             self.offset = stream.tell()
 
     def _read_decision(self, event):
-        if event.get("phase") != "WAR_DECLARATION_READINESS":
+        if event.get("phase") != self.phase:
             return
-        blocker = event.get("blocker", "")
+        blocker = event.get("blocker") or event.get("reason") or ""
         if isinstance(blocker, str) and self.text.lower() in blocker.lower():
             tick = int(event.get("npcVirtualTime", 0))
             kingdom = event.get("kingdom", "")
