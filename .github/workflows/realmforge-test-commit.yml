@@ -3,7 +3,7 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/realmforge-i-recon-probe
+      - testing/realmforge-i-recon-economic-240
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
