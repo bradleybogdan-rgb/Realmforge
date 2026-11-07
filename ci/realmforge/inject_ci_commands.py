@@ -147,7 +147,10 @@ def main(path):
             throw new IllegalStateException("Recon fixture setup invalid: relation="+relations+
                 " own="+strength+" enemy="+other+" reserve="+foreignReserve(owner));
         BorderWarReadiness evaluated=borderWarReadiness(server,s,owner,defender,relations,true);
-        if(evaluated.ready()||!evaluated.reason().contains("no launchable campaign"))
+        // Blocker ordering may surface relation thresholds before the
+        // no-target check. The assertion must inspect REAL launchability rather
+        // than require one incidental diagnostic string.
+        if(evaluated.ready()||launchableOpeningCampaign(server,s,owner,defender)!=null)
             throw new IllegalStateException("Capital-only objective unexpectedly launchable: "+
                 evaluated.reason());
         int before=owner.treasury;
