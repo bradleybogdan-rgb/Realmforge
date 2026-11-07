@@ -1,9 +1,9 @@
 {
   "source_sha": "6e297c3b3bc7343363bb8b0b57341dfa4ca9c5ee",
-  "cycles": 130,
-  "seed": 713317,
+  "cycles": 35,
+  "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/vassalage_last_capital.json",
+  "scenario_file": "ci/realmforge/scenarios/vassalage_existing_subject.json",
   "deterministic_start": true,
-  "purpose": "Stage 2 vassalage foundation: genuine capital-only siege, defeat preserves claimant and roster, overlord UUID, 15 percent real income surplus tribute, no feudal war loops, defensive obligations, 130 real Minecraft cycles."
+  "purpose": "Stage 2 real positive-surplus tribute: predefined one-hop vassal Khazrad to Saharim, two real stocked treasuries, productive saved capital, 35 economic cycles; prove treasury debits+credits and no minted money."
 }
