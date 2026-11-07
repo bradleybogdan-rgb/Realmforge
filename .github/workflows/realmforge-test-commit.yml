@@ -175,12 +175,29 @@ jobs:
           expected=request.get('assertions',{})
           root=Path('ci-results/strategic-simulation')
           score=json.loads((root/'OUTCOME_SCORECARD.json').read_text())
-          applied=json.loads((root/'SCENARIO_APPLIED.json').read_text())
-          actual=applied['observed_state']
-          if sum(k['holdings'] for k in actual.values())<expected.get('min_initial_holdings',0):
-              raise SystemExit('Not enough initial real holdings in scenario')
-          if sum(k['companies'] for k in actual.values())<expected.get('min_initial_companies',0):
-              raise SystemExit('Not enough initial real companies in scenario')
+          applied_file=root/'SCENARIO_APPLIED.json'
+          if applied_file.is_file():
+              applied=json.loads(applied_file.read_text())
+              actual=applied['observed_state']
+              if sum(k['holdings'] for k in actual.values())<expected.get('min_initial_holdings',0):
+                  raise SystemExit('Not enough initial real holdings in scenario')
+              if sum(k['companies'] for k in actual.values())<expected.get('min_initial_companies',0):
+                  raise SystemExit('Not enough initial real companies in scenario')
+          else:
+              # Original eight-kingdom Quickstart has no custom scenario
+              # manifest. It is still a genuine NeoForge server test.
+              result=json.loads((root/'test-result.json').read_text())
+              if request.get('scenario_file'):
+                  raise SystemExit('Custom scenario manifest missing')
+              if not result.get('quickstart_verified'):
+                  raise SystemExit('Original real Quickstart did not verify')
+              if expected.get('min_initial_holdings',0)>0 or expected.get('min_initial_companies',0)>0:
+                  raise SystemExit('Count assertions need a custom scenario manifest')
+          if request.get('physical_audit'):
+              result=json.loads((root/'test-result.json').read_text())
+              if not result.get('physical_audit_verified') or 'CI_PHYSICAL_RELATIONS PASS' not in result.get('physical_audit_response',''):
+                  raise SystemExit('Real spawned-mob targeting/damage audit did not pass')
+              print('CHECK real physical spawned-mob audit',result.get('physical_audit_response','').strip())
           for metric,minimum in expected.get('min_metrics',{}).items():
               value=score.get('metrics',{}).get(metric)
               print('CHECK metric',metric,'actual',value,'required',minimum)
