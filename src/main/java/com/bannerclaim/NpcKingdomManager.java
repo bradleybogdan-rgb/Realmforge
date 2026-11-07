@@ -4083,6 +4083,15 @@ public final class NpcKingdomManager {
         state.setDirty();
     }
 
+    /** Keep last attempted opening, so a failed siege cannot be re-declared on a timer alone. */
+    private record WarOpeningMemory(String objectiveKey,int localMargin,int fieldMargin,boolean failed) {
+        WarOpeningMemory markFailed(){return new WarOpeningMemory(objectiveKey,localMargin,fieldMargin,true);}
+        CompoundTag save(){CompoundTag n=new CompoundTag();
+            n.putString("objectiveKey",objectiveKey);n.putInt("localMargin",localMargin);
+            n.putInt("fieldMargin",fieldMargin);n.putBoolean("failed",failed);return n;}
+        static WarOpeningMemory load(CompoundTag n){return new WarOpeningMemory(
+            n.getString("objectiveKey"),n.getInt("localMargin"),n.getInt("fieldMargin"),n.getBoolean("failed"));}
+    }
     static class Kingdom {
         final CompoundTag analyticsTotals=new CompoundTag();
         String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
@@ -4094,7 +4103,7 @@ public final class NpcKingdomManager {
         String pressureTarget=""; Map<String,List<String>> companyTemplates=new LinkedHashMap<>();
         List<FactionBlueprints.CompanySpec> editorCompanyDesigns=new ArrayList<>();
         Map<String,Integer> editorDesignCycles=new LinkedHashMap<>();
-        List<NpcPatrol> patrols=new ArrayList<>(); List<ConstructionSite> constructionSites=new ArrayList<>(); Map<String,Integer> relations=new LinkedHashMap<>(); Map<String,Integer> recentRelationChanges=new LinkedHashMap<>(); List<Territory> territories=new ArrayList<>(); List<String> decisionHistory=new ArrayList<>();List<String> economyHistory=new ArrayList<>(),militaryHistory=new ArrayList<>(),politicsHistory=new ArrayList<>();int eventSerial=0;Map<String,Long> peaceUntil=new HashMap<>();Map<String,Integer> peaceProgress=new HashMap<>();String nextDecision="Awaiting assessment";String militaryPlan="Awaiting strategic assessment";
+        List<NpcPatrol> patrols=new ArrayList<>(); List<ConstructionSite> constructionSites=new ArrayList<>(); Map<String,Integer> relations=new LinkedHashMap<>(); Map<String,Integer> recentRelationChanges=new LinkedHashMap<>(); List<Territory> territories=new ArrayList<>(); List<String> decisionHistory=new ArrayList<>();List<String> economyHistory=new ArrayList<>(),militaryHistory=new ArrayList<>(),politicsHistory=new ArrayList<>();int eventSerial=0;Map<String,Long> peaceUntil=new HashMap<>();Map<String,Integer> peaceProgress=new HashMap<>();final Map<String,WarOpeningMemory> warOpeningMemory=new HashMap<>();String nextDecision="Awaiting assessment";String militaryPlan="Awaiting strategic assessment";
         String grandPosture="ASSESSING",grandReason="Awaiting assessment",campaignTarget="";
         String longAmbition="Awaiting assessment",focusCompetition="No strategic review yet";
         String strategicFocus="",nationalChallenger="",nationalStrategyReason="Not reviewed";
@@ -4154,7 +4163,10 @@ public final class NpcKingdomManager {
             t.put("editorDesignCycles",editorCycles);
             t.putInt("patrolSerial",patrolSerial);ListTag ps=new ListTag();for(NpcPatrol p:patrols)ps.add(p.save());t.put("npcPatrols",ps);CompoundTag r=new CompoundTag();relations.forEach(r::putInt);t.put("relations",r);
             CompoundTag trends=new CompoundTag();recentRelationChanges.forEach(trends::putInt);t.put("recentRelationChanges",trends);
-            ListTag l=new ListTag();for(Territory v:territories)l.add(v.save());t.put("territories",l);ListTag projects=new ListTag();for(ConstructionSite site:constructionSites)projects.add(site.save());t.put("constructionSites",projects);ListTag history=new ListTag();for(String line:decisionHistory)history.add(net.minecraft.nbt.StringTag.valueOf(line));t.put("decisionHistory",history);t.put("economyHistory",saveLines(economyHistory));t.put("militaryHistory",saveLines(militaryHistory));t.put("politicsHistory",saveLines(politicsHistory));t.putInt("eventSerial",eventSerial);CompoundTag truces=new CompoundTag();peaceUntil.forEach(truces::putLong);t.put("peaceUntil",truces);CompoundTag progress=new CompoundTag();peaceProgress.forEach(progress::putInt);t.put("peaceProgress",progress);t.putString("nextDecision",nextDecision);t.putString("militaryPlan",militaryPlan);
+            ListTag l=new ListTag();for(Territory v:territories)l.add(v.save());t.put("territories",l);ListTag projects=new ListTag();for(ConstructionSite site:constructionSites)projects.add(site.save());t.put("constructionSites",projects);ListTag history=new ListTag();for(String line:decisionHistory)history.add(net.minecraft.nbt.StringTag.valueOf(line));t.put("decisionHistory",history);t.put("economyHistory",saveLines(economyHistory));t.put("militaryHistory",saveLines(militaryHistory));t.put("politicsHistory",saveLines(politicsHistory));t.putInt("eventSerial",eventSerial);CompoundTag truces=new CompoundTag();peaceUntil.forEach(truces::putLong);t.put("peaceUntil",truces);CompoundTag progress=new CompoundTag();peaceProgress.forEach(progress::putInt);t.put("peaceProgress",progress);
+            CompoundTag openingHistory=new CompoundTag();
+            warOpeningMemory.forEach((key,value)->openingHistory.put(key,value.save()));
+            t.put("warOpeningMemory",openingHistory);t.putString("nextDecision",nextDecision);t.putString("militaryPlan",militaryPlan);
             t.putString("grandPosture",grandPosture);t.putString("grandReason",grandReason);
             t.putString("longAmbition",longAmbition);t.putString("focusCompetition",focusCompetition);
             t.putString("strategicFocus",strategicFocus);t.putString("nationalChallenger",nationalChallenger);
@@ -4220,7 +4232,11 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 loadLines(t,"economyHistory",k.economyHistory);loadLines(t,"militaryHistory",k.militaryHistory);loadLines(t,"politicsHistory",k.politicsHistory);
                 k.eventSerial=t.getInt("eventSerial");
             }else for(String old:k.decisionHistory)categorize(k,"[Earlier] "+old,old);
-            CompoundTag truces=t.getCompound("peaceUntil");for(String key:truces.getAllKeys())k.peaceUntil.put(key,truces.getLong(key));CompoundTag progress=t.getCompound("peaceProgress");for(String key:progress.getAllKeys())k.peaceProgress.put(key,progress.getInt(key));k.nextDecision=t.contains("nextDecision")?t.getString("nextDecision"):"Awaiting assessment";k.militaryPlan=t.contains("militaryPlan")?t.getString("militaryPlan"):"Awaiting strategic assessment";
+            CompoundTag truces=t.getCompound("peaceUntil");for(String key:truces.getAllKeys())k.peaceUntil.put(key,truces.getLong(key));CompoundTag progress=t.getCompound("peaceProgress");for(String key:progress.getAllKeys())k.peaceProgress.put(key,progress.getInt(key));
+            CompoundTag openingHistory=t.getCompound("warOpeningMemory");
+            for(String key:openingHistory.getAllKeys())if(openingHistory.contains(key,Tag.TAG_COMPOUND))
+                k.warOpeningMemory.put(key,WarOpeningMemory.load(openingHistory.getCompound(key)));
+            k.nextDecision=t.contains("nextDecision")?t.getString("nextDecision"):"Awaiting assessment";k.militaryPlan=t.contains("militaryPlan")?t.getString("militaryPlan"):"Awaiting strategic assessment";
             k.grandPosture=t.contains("grandPosture")?t.getString("grandPosture"):"ASSESSING";
             k.grandReason=t.getString("grandReason");k.campaignTarget=t.getString("campaignTarget");
             if(t.contains("longAmbition"))k.longAmbition=t.getString("longAmbition");
@@ -5545,7 +5561,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private record BorderWarReadiness(boolean ready,String reason,int threshold,
                                       int force,int enemyForce,int nearestHoldDistance,
                                       WarOpportunity opportunity,int fronts,int reserve,
-                                      String casusBelli){}
+                                      String casusBelli,CampaignChoice opening){}
     /** War declarations must have at least one objective that the SAME
      * campaign planner can launch. A political grievance alone never orders
      * recruitment into an unwinnable or inaccessible war. */
@@ -5669,6 +5685,14 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             launchableOpeningCampaign(server,s,attacker,defender):null;
         if(blocker==null&&opening==null)
             blocker="no launchable campaign (eligible troops, value, posture or operating costs)";
+        WarOpeningMemory failedOpening=attacker.warOpeningMemory.get(lower(defender));
+        if(blocker==null&&opening!=null&&failedOpening!=null&&failedOpening.failed()&&
+            !NpcKingdomStability.repeatWarOpeningAllowed(
+                failedOpening.objectiveKey().equals(campaignKey(opening)),homelandDanger,
+                failedOpening.localMargin(),
+                allocatableStrength(server,s,attacker,opening.holding())-campaignRequired(attacker,opening),
+                failedOpening.fieldMargin(),force-enemyForce))
+            blocker="previous no-objective campaign unchanged: need improved siege and field advantage or new target";
         String cause=localReady&&opportunity!=null?
             (opportunity.ancestralTarget()?"reclaim founding holding ":"exposed "+defender.name+" holding ")+opportunity.holding().name+
             " ("+opportunity.freeAttackers()+" free vs "+opportunity.required()+
@@ -5691,7 +5715,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             "launchableOpeningTarget",opening==null?"NONE":campaignKey(opening));
         return new BorderWarReadiness(blocker==null,blocker==null?
             (localReady?"exposed holding within reach":"ready for conventional border war"):blocker,
-            threshold,force,enemyForce,distance,opportunity,fronts,reserve,cause);
+            threshold,force,enemyForce,distance,opportunity,fronts,reserve,cause,opening);
     }
     private static Kingdom chooseBorderWarAggressor(Kingdom a,Kingdom b,
                                                      BorderWarReadiness ar,BorderWarReadiness br){
@@ -6805,6 +6829,12 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     long recovery=(strategicPeace&&!economicStrain?4L:8L)*36000L;
                     a.peaceUntil.put(b.name.toLowerCase(Locale.ROOT),now+recovery);
                     b.peaceUntil.put(a.name.toLowerCase(Locale.ROOT),now+recovery);
+                    if(strategicPeace){
+                        WarOpeningMemory aAttempt=a.warOpeningMemory.get(aKey);
+                        WarOpeningMemory bAttempt=b.warOpeningMemory.get(bKey);
+                        if(aAttempt!=null)a.warOpeningMemory.put(aKey,aAttempt.markFailed());
+                        if(bAttempt!=null)b.warOpeningMemory.put(bKey,bAttempt.markFailed());
+                    }
                     // Signing peace does not instantly erase battle losses.
                     // Remaining weariness recovers gradually during peaceful
                     // economic cycles, preserving meaningful postwar recovery.
@@ -7084,6 +7114,13 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 }
                 if(aggressor!=null&&DiplomacyManager.declareWar(server,ak,bk,false)){
                     BorderWarReadiness plan=aggressor==a?ar:br;
+                    Kingdom defender=aggressor==a?b:a;
+                    CampaignChoice selectedOpening=plan.opening();
+                    if(selectedOpening!=null)aggressor.warOpeningMemory.put(lower(defender),
+                        new WarOpeningMemory(campaignKey(selectedOpening),
+                            allocatableStrength(server,state,aggressor,selectedOpening.holding())-
+                                campaignRequired(aggressor,selectedOpening),
+                            plan.force()-plan.enemyForce(),false));
                     String cause=plan.casusBelli();
                     record(a,"POLITICS WAR DECLARED: "+aggressor.name+" attacked "+
                         (aggressor==a?b.name:a.name)+" over "+cause+
