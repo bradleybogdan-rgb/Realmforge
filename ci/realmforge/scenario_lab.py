@@ -52,9 +52,9 @@ def valid_action(op):
     if not isinstance(op,list) or len(op)<3 or any(isinstance(x,(dict,list,bool)) for x in op):
         raise ValueError(f"Operation must be simple safe token list: {op!r}")
     name=op[0]
-    if name not in FIELD_KINDS and name not in ("move","hold","infra","war","peace","relation"):
+    if name not in FIELD_KINDS and name not in ("move","hold","infra","war","peace","relation","subject"):
         raise ValueError("Unknown scenario operation "+str(name))
-    if name in ("war","peace","relation"):
+    if name in ("war","peace","relation","subject"):
         if len(op)!=(4 if name=="relation" else 3):
             raise ValueError("Bad diplomacy operation "+str(op))
         a,b=kingdom(op[1]),kingdom(op[2])
