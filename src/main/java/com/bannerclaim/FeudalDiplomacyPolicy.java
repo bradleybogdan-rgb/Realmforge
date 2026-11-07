@@ -64,7 +64,10 @@ public final class FeudalDiplomacyPolicy {
     public static Strategy strategy(Situation s,VassalagePolicy.AutonomyReview review,
             boolean petitionCoolingDown,boolean activeCounter) {
         int opportunity=rebellionOpportunity(s);
-        int threshold=36;
+        // Desperate, long-oppressed subjects may revolt at a genuinely risky
+        // moment; an ordinary dissatisfied subject demands better odds.
+        // The existing strict army/age/pressure gate still applies first.
+        int threshold=s.pressure()>=70?23:36;
         boolean ready=review.mayRebel()&&opportunity>=threshold;
         boolean mayPetition=review.mayNegotiate()&&!petitionCoolingDown;
         // An imminent revolt is not always rational when an affordable,
