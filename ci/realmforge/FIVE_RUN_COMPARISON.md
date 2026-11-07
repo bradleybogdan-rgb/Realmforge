@@ -34,3 +34,9 @@ python3 -m unittest discover -s ci/realmforge -p 'test_five_run_comparison.py' -
 Both `comparison.json` and `comparison.md` are written even if evidence is missing; the command **exits nonzero** unless all five tests and all three controlled comparisons pass their evidentiary checks. Do not report missing or invalid results as completed.
 
 This comparison counts real events, measured treasury and suspected loop events. A warning is a *triage lead*, not a gameplay regression proven by itself. Lack of war in a peaceful seed is not necessarily a bug; compare actual military and economic opportunity. Candidate superiority, player UI behavior, save/reload correctness, and a 1,000-cycle stable release are **not** established by this five-run review. Do not merge gameplay changes to `main` on these metrics alone.
+
+## Source delta that these tests isolate
+
+The pinned K3 gameplay commit is **seven commits ahead of Candidate 02**. GitHub's exact-commit comparison shows changes confined to `NpcKingdomManager.java`, `NpcKingdomStability.java`, and the stability audit. The targeted mechanic concerns recently captured holdings: real surviving garrison troops are protected during wartime occupation, while a three-cycle occupation window eventually gives way to ordinary economic garrison reviews. Actual local attackers or imminent threats still demand protection; financial strain can end the special rear-holding treatment sooner.
+
+Investigate **occupation garrison target increases, eventual downsizing after the window, soldiers actually retained, budget strain, holding retention, and repeated recruit/demobilize activity** in the original snapshots. The reported scorecard values are only initial screening metrics; a matched-seed difference in wars or conquests by itself does not prove a correct occupation mechanic. This experiment does **not** justify unrelated economy, diplomacy, or siege changes.
