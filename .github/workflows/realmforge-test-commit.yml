@@ -3,7 +3,7 @@ name: Realmforge Lab - Production AI Recovery Fixtures
 on:
   push:
     branches:
-      - testing/recovery-fixtures
+      - testing/recovery-163-fixture-v2
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
