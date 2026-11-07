@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-feudal-long-260-succession-v3
+      - testing/realmforge-feudal-bargaining-35-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -118,6 +118,15 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit-test grand feudal diplomacy math without Minecraft
+        run: |
+          mkdir -p /tmp/feudal-policy-test
+          javac -d /tmp/feudal-policy-test \
+            target/src/main/java/com/bannerclaim/VassalagePolicy.java \
+            target/src/main/java/com/bannerclaim/FeudalDiplomacyPolicy.java \
+            lab/ci/realmforge/FeudalDiplomacyPolicyTest.java
+          java -cp /tmp/feudal-policy-test com.bannerclaim.FeudalDiplomacyPolicyTest
 
       - name: Build actual selected source
         working-directory: target
