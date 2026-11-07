@@ -106,6 +106,14 @@ def main(path):
         record(ruined,"CI_RECOVERY_FIXTURE: zero treasury, 3 empty safe holdings, national holding overhead");
         record(s.kingdoms.get("ashenreach"),
             "CI_RECOVERY_FIXTURE: zero treasury, one empty capital; must save to build a profitable Farm");
+        if("true".equalsIgnoreCase(System.getenv("REALMFORGE_CI_ISOLATED_RECOVERY"))){
+            for(Kingdom other:s.kingdoms.values()){
+                if(!other.name.equalsIgnoreCase("Khazrad")
+                    &&!other.name.equalsIgnoreCase("Grukmar")
+                    &&!other.name.equalsIgnoreCase("Ashenreach"))other.ai=false;
+            }
+            record(ruined,"CI_RECOVERY_FIXTURE: other five kingdom AIs paused to isolate the safe economy");
+        }
         invalidateGeopoliticalGeometry();s.setDirty();
         return reply(src,"Recovery fixtures armed: Khazrad protected citadel, Grukmar overextended, Ashenreach empty capital");
     }
