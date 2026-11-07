@@ -3,7 +3,7 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/recovery-163-g-safe-return-fixture
+      - testing/realmforge-adaptive-stop-prototype
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
@@ -68,9 +68,9 @@ jobs:
       - name: Add disposable RCON test controls to target working copy
         run: |
           mkdir -p target/ci/realmforge
-          cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py target/ci/realmforge/
+          cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py lab/ci/realmforge/adaptive_monitor.py lab/ci/realmforge/test_request.json target/ci/realmforge/
           python3 lab/ci/realmforge/inject_ci_commands.py target/src/main/java/com/bannerclaim/NpcKingdomManager.java
-          python3 -m py_compile target/ci/realmforge/server_smoke.py target/ci/realmforge/run_simulation.py
+          python3 -m py_compile target/ci/realmforge/server_smoke.py target/ci/realmforge/run_simulation.py target/ci/realmforge/adaptive_monitor.py
           # Source edits above are local only to this disposable CI worker.
           (cd target && git status --short)
 
@@ -103,7 +103,7 @@ jobs:
         working-directory: target
         env:
           REALMFORGE_TARGET_SHA: ${{ steps.request.outputs.sha }}
-          REALMFORGE_CI_SCENARIO: home_withdraw_recovery
+          REALMFORGE_CI_SCENARIO: default
         run: |
           python3 ci/realmforge/run_simulation.py --cycles ${{ steps.request.outputs.cycles }} --timeout 1800 --seed ${{ steps.request.outputs.seed }}
 
