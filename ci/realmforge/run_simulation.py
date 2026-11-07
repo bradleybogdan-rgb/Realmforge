@@ -23,6 +23,7 @@ from pathlib import Path
 from server_smoke import BOOT_PATTERN, ROOT, rcon_command, stop_process_tree
 from adaptive_monitor import AdaptiveMonitor
 from outcome_probe import summarize as outcome_scorecard
+from scenario_lab import apply as apply_scenario
 
 OUT = ROOT / "ci-results" / "strategic-simulation"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -91,6 +92,9 @@ def run(cycles, timeout, seed):
     monitor = AdaptiveMonitor(stop_on) if stop_on else None
     result["adaptive_stop_policy"] = stop_on
     result["early_stop"] = False
+    result["scenario_file"] = request.get("scenario_file")
+    result["scenario_verified"] = False
+    result["scenario_sha256"] = None
     setup_world(password, seed)
     ready=threading.Event()
     lines=[]
@@ -138,6 +142,21 @@ def run(cycles, timeout, seed):
         if "kingdoms: 8" not in status:
             raise AssertionError("World did not report 8 kingdoms: "+status)
         result["quickstart_verified"]=True
+        # The ordinary eight-kingdom quickstart is still the default benchmark.
+        # A scenario is a separate explicit fixture applied to this *fresh*
+        # server's real authoritative claims, economies, armies and diplomacy.
+        # It is never silently injected into a benchmark run.
+        if request.get("scenario_file"):
+            configured=apply_scenario(request,password)
+            result["scenario_verified"]=True
+            result["scenario_sha256"]=configured["scenario_sha256"]
+            result["scenario_name"]=configured["scenario"]
+            result["scenario_applied_commands"]=len(configured["steps"])
+            result["scenario_initial_holdings"]=sum(
+                k["holdings"] for k in configured["observed_state"].values())
+            log("Custom scenario verified:",result["scenario_name"],
+                "holds=",result["scenario_initial_holdings"],
+                "commands=",result["scenario_applied_commands"])
         if os.environ.get("REALMFORGE_CI_SCENARIO") == "home_withdraw_recovery":
             fixture=rcon_command(password,"npckingdom ci home-withdraw-fixture")
             result["fixture_response"]=fixture
