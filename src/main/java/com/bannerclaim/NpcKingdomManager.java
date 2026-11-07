@@ -6512,23 +6512,24 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     ||!reachableKingdoms(owner,target,1536)||mobileStrength(owner)<10)continue;
                 int comparison=Math.abs(mobileStrength(owner)-mobileStrength(target));
                 if(comparison>Math.max(10,mobileStrength(owner))&&!war)continue;
-                // Recon only reduces the actual campaign evaluator's
-                // uncertainty penalty. A peacetime report with no effect on the
-                // ability to launch a permitted campaign is not worth 100 emeralds.
-                // Compare counterfactuals without creating reports or changing cash.
-                // Existing live wars retain their original reconnaissance option.
-                if(!war){
-                    BorderWarReadiness baseline=borderWarReadiness(server,s,owner,target,relations,false);
-                    BorderWarReadiness informed=borderWarReadiness(server,s,owner,target,relations,true);
-                    if(!NpcKingdomStability.reconPurchaseChangesWarReadiness(
-                            baseline.ready(),informed.ready())){
-                        KingdomSimulationDebugger.decision(server,"FOREIGN_RECON_VALUE_REJECTION",owner,
-                            "target",target.name,"reason",informed.reason(),
-                            "baselineReady",baseline.ready(),"informedReady",informed.ready(),
-                            "treasury",owner.treasury,"reserve",reserve,
-                            "cost",100,"alternative","retain real treasury for productive investment");
-                        continue;
-                    }
+                // The report only changes WAR DECLARATION readiness: the
+                // campaign executor and combat systems do not read it. Paying
+                // 100 emeralds after war begins has zero operational effect.
+                // Historical war reports were purchased repeatedly for no gain.
+                if(war)continue;
+                // At peace, purchase only if intelligence would *change* the
+                // actual permitted campaign outcome, not just decorate a ledger.
+                // Counterfactual evaluations do not change saved AI state.
+                BorderWarReadiness baseline=borderWarReadiness(server,s,owner,target,relations,false);
+                BorderWarReadiness informed=borderWarReadiness(server,s,owner,target,relations,true);
+                if(!NpcKingdomStability.reconPurchaseChangesWarReadiness(
+                        baseline.ready(),informed.ready())){
+                    KingdomSimulationDebugger.decision(server,"FOREIGN_RECON_VALUE_REJECTION",owner,
+                        "target",target.name,"reason",informed.reason(),
+                        "baselineReady",baseline.ready(),"informedReady",informed.ready(),
+                        "treasury",owner.treasury,"reserve",reserve,
+                        "cost",100,"alternative","retain real treasury for productive investment");
+                    continue;
                 }
                 owner.treasury=KingdomSimulationDebugger.emeraldChange(owner,(owner.treasury - (100)),"NpcKingdomManager.java:6172");
                 ForeignRecon report=new ForeignRecon(lower(owner),lower(target),now+6L*36000L,
