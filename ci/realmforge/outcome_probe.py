@@ -17,12 +17,16 @@ CAPTURE=re.compile(r"^CONQUEST Captured (.*?) from ([^;]+?)(?:;|$)")
 def summarize(events, report=None):
     wars, peaces, captures = {}, {}, {}
     builds, infrastructure, recruits, disbands = {}, {}, {}, {}
+    recon_purchases, recon_value_rejections = {}, set()
     first, last, holds = {}, {}, {}
     for line in events:
         if not line.strip():
             continue
         event=json.loads(line)
         kind=event.get("type")
+        if kind=="DECISION_EVALUATION" and event.get("phase")=="FOREIGN_RECON_VALUE_REJECTION":
+            recon_value_rejections.add((event.get("kingdom"),event.get("target"),
+                                        event.get("npcVirtualTime")))
         if kind=="KINGDOM_CHANGE":
             kingdom=event.get("kingdom","")
             state=event.get("state",{})
@@ -37,6 +41,15 @@ def summarize(events, report=None):
         owner=event.get("kingdom","")
         tick=int(event.get("npcVirtualTime",0))
         cycle=tick//36000
+        if entry.startswith("FOREIGN RECONNAISSANCE of "):
+            amount=re.search(r"paid (\\d+) emeralds",entry)
+            target=re.search(r"^FOREIGN RECONNAISSANCE of (.*?): paid",entry)
+            if amount is not None:
+                recon_purchases.setdefault((owner,tick,entry),{
+                    "cycle":cycle,"kingdom":owner,
+                    "target":target.group(1) if target else "",
+                    "paid_emeralds":int(amount.group(1))})
+            continue
         m=WAR.match(entry)
         if m:
             attacker,defender,objective=m.groups()
@@ -150,7 +163,11 @@ def summarize(events, report=None):
             "conquests":len(captures),"hold_construction_completions":len(builds),
             "infrastructure_investments":len(infrastructure),
             "mobilizations":len(recruits),"demobilizations":len(disbands),
+            "paid_foreign_reconnaissance_actions":len(recon_purchases),
+            "paid_foreign_reconnaissance_emeralds":sum(e["paid_emeralds"] for e in recon_purchases.values()),
+            "foreign_recon_value_rejection_evaluations":len(recon_value_rejections),
             "suspected_same_target_war_churn":len(suspect)},
+        "foreign_reconnaissance_examples":list(recon_purchases.values())[:20],
         "suspected_war_churn_evidence":suspect[:40],
         "kingdoms":kingdoms,
         "runtime":{key:report.get(key) for key in (
