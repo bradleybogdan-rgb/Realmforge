@@ -134,7 +134,7 @@ def main(path):
         staged.order="MUSTER";owner.patrols.add(staged);base.active++;
         capital.x=base.x+768;capital.z=base.z;
         owner.treasury=1200;
-        DiplomacyManager.setScore(server,aId,bId,-70);
+        DiplomacyManager.setScore(server,aId,bId,-100);
         String key=foreignKey(owner,defender);
         s.foreignRecon.remove(key);s.foreignOperationCooldown.remove(key);
         int relations=DiplomacyManager.score(server,aId,bId);
