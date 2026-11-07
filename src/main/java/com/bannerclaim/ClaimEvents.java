@@ -1249,7 +1249,7 @@ public class ClaimEvents {
         if(current==null||!pending.defenderOwner().equals(current.owner))
             return "The saved holding has changed owner; this old victory cannot be redeemed.";
         var result=NpcKingdomManager.resolvePlayerConquest(player,
-            pending.dimension(),pending.x(),pending.y(),pending.z(),mode.toUpperCase(Locale.ROOT));
+            pending.dimension(),pending.x(),pending.y(),pending.z(),mode.toUpperCase(java.util.Locale.ROOT));
         if(result.applied()){
             saved.pendingNpcConquests.remove(player.getUUID());
             saved.setDirty();
