@@ -1,0 +1,124 @@
+name: Realmforge Async Snapshot v1 - Real Server A/B
+
+on:
+  push:
+    branches:
+      - performance/async-snapshot-v1-20261107
+    paths:
+      - '.github/workflows/realmforge-async-ab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare-snapshot-modes:
+    name: ${{ matrix.label }} / 100 real strategic cycles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - label: single-thread
+            async_flag: 'false'
+          - label: async-one-worker
+            async_flag: 'true'
+    steps:
+      - name: Check out exact experimental source revision
+        uses: actions/checkout@v4
+
+      - name: Check out pinned, previously proven headless-test harness
+        uses: actions/checkout@v4
+        with:
+          ref: 14184c3a9a80ab6156426c2a75c1d320cc811ec8
+          path: _simulation_lab
+
+      - name: Inject temporary CI command adapter without committing gameplay changes
+        run: |
+          mkdir -p ci/realmforge ci-results/strategic-simulation
+          cp _simulation_lab/ci/realmforge/server_smoke.py _simulation_lab/ci/realmforge/run_simulation.py ci/realmforge/
+          python3 _simulation_lab/ci/realmforge/inject_ci_commands.py src/main/java/com/bannerclaim/NpcKingdomManager.java
+          python3 -m py_compile ci/realmforge/server_smoke.py ci/realmforge/run_simulation.py
+          git diff --stat
+          git rev-parse HEAD | tee ci-results/strategic-simulation/source-commit.txt
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build mod and run all bundled Java correctness audits
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace build 2>&1 | tee ci-results/strategic-simulation/gradle-build.log
+
+      - name: Record exact JAR hash
+        run: |
+          shopt -s nullglob
+          jars=(build/libs/realmforge*.jar)
+          test ${#jars[@]} -ge 1
+          sha256sum "${jars[@]}" | tee ci-results/strategic-simulation/built-jars.sha256
+
+      - name: Run eight kingdoms for 100 cycles on a real headless Minecraft server
+        env:
+          REALMFORGE_ASYNC_SNAPSHOT_IO: ${{ matrix.async_flag }}
+        run: python3 ci/realmforge/run_simulation.py --cycles 100 --timeout 1200
+
+      - name: Validate live game snapshot pipeline and actual background execution
+        env:
+          MODE: ${{ matrix.label }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads(Path('ci-results/strategic-simulation/test-result.json').read_text())
+          p=d.get('mod_performance_report',{})
+          io=p.get('snapshotIo',{})
+          expected='async_one_worker' if os.environ['MODE']=='async-one-worker' else 'sync_main_thread'
+          assert d['status']=='PASSED' and d['clean_shutdown'] and d['final_kingdoms']==8, d
+          assert p.get('status')=='COMPLETED' and p.get('completedCycles')==100, p
+          assert p.get('movementSteps')==18000, p
+          assert io.get('mode')==expected, (io,expected)
+          assert io.get('outstanding')==0, io
+          assert not io.get('error'), io
+          assert io.get('completed',0)>=101, io
+          if expected=='async_one_worker':
+              assert io.get('backgroundCompleted',0)>=101, io
+              assert io.get('workerCpuMs',0)>0, io
+          else:
+              assert io.get('backgroundCompleted',0)==0, io
+          result={
+              'run_source_sha':os.environ.get('GITHUB_SHA'),
+              'mode':os.environ['MODE'],
+              'result':d['status'],
+              'cycles':p['completedCycles'],
+              'movementSteps':p['movementSteps'],
+              'cyclesPerRealSecond':p.get('cyclesPerRealSecond'),
+              'wallSeconds':p.get('elapsedRealSeconds'),
+              'serverThreadCpuMs':p.get('serverThreadCpuMs'),
+              'snapshotIo':io,
+              'mainThreadEconomicDebuggerSnapshot':p.get('subsystems',{}).get('ECONOMIC_DEBUGGER_SNAPSHOT',{}),
+              'mainThreadSnapshotCapture':p.get('subsystems',{}).get('LOGGER_SNAPSHOT_CAPTURE',{}),
+              'mainThreadSnapshotSubmission':p.get('subsystems',{}).get('LOGGER_SNAPSHOT_SUBMIT',{})
+          }
+          Path('ci-results/strategic-simulation/ab-summary.json').write_text(json.dumps(result,indent=2)+'\n')
+          print(json.dumps(result,indent=2))
+          PY
+
+      - name: Save simulation trace, kingdom snapshots and profiling logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realmforge-async-v1-${{ matrix.label }}-${{ github.run_id }}
+          path: |
+            ci-results/strategic-simulation/
+            run/logs/latest.log
+            run/crash-reports/
+          retention-days: 30
+          if-no-files-found: warn
