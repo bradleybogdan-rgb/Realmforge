@@ -2591,6 +2591,14 @@ public final class NpcKingdomManager {
             other.vassalizedAt=now;
             other.lastTributeCycleAt=now;
             other.lastMilitaryObligationAt=-1;
+            // The graph changed without a separate capital siege. Emit this
+            // actual successor transaction so the chronological integrity
+            // audit does not misinterpret later legitimate tribute as theft.
+            KingdomSimulationDebugger.decision(server,"VASSAL_OVERLORD_SUCCESSION",other,
+                "formerOverlord",subject.name,"newOverlord",conqueror.name,
+                "oldLiegeId",oldId,"newLiegeId",newId,
+                "actualTroopsMinted",0,"emeraldsTransferred",0,
+                "capitalTransferred",false);
             record(other,"FEUDAL Overlord succession: "+subject.name+
                 " was defeated; now a subject of "+conqueror.name);
             inherited++;
