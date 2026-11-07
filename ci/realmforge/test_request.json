@@ -1,11 +1,11 @@
 {
-  "source_sha": "b51130afb50924d46199e43ce929be63fffa9a31",
+  "source_sha": "ce639829035cdf9deb2a102719a340de3f4c3ce9",
   "cycles": 65,
   "seed": 20261129,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/feudal_protection_both_directions.json",
   "deterministic_start": true,
-  "purpose": "Pinned real NeoForge reciprocal defensive war regression on integrated gameplay branch. Assert liege defends subject and subject defends attacked liege (no troop mint), legal saved feudal graph and conserved treasury.",
+  "purpose": "65-cycle real NeoForge integrated feudal regression after directional war-initiator fix. Require both reciprocal defensive join directions with the correct actual aggressor saved, zero feudal warnings, saved UUID graph valid and conserved treasury; independently inspect spontaneous wars for offensive support.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 12,
