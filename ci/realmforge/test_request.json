@@ -1,9 +1,9 @@
 {
-  "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 80,
-  "seed": 713317,
+  "source_sha": "6e297c3b3bc7343363bb8b0b57341dfa4ca9c5ee",
+  "cycles": 65,
+  "seed": 583579,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
+  "scenario_file": "ci/realmforge/scenarios/vassalage_capital_protected.json",
   "deterministic_start": true,
-  "purpose": "Real-server scenario lab smoke: deliberately stage two-on-one war, three neighbouring realms, garrison and troop imbalances, custom claims, currency and diplomacy; verify requested conditions before 80 real strategic cycles."
+  "purpose": "Stage 2 control: defender owns capital and another real holding; capital must not be sieged until last-holding condition is satisfied. 65 actual NeoForge cycles, zero false vassalization, original conquest still works."
 }
