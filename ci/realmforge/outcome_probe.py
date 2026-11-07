@@ -18,6 +18,7 @@ def summarize(events, report=None):
     wars, peaces, captures = {}, {}, {}
     builds, infrastructure, recruits, disbands = {}, {}, {}, {}
     recon_purchases, recon_value_rejections = {}, set()
+    occupation_protection = {}
     first, last, holds = {}, {}, {}
     for line in events:
         if not line.strip():
@@ -27,6 +28,16 @@ def summarize(events, report=None):
         if kind=="DECISION_EVALUATION" and event.get("phase")=="FOREIGN_RECON_VALUE_REJECTION":
             recon_value_rejections.add((event.get("kingdom"),event.get("target"),
                                         event.get("npcVirtualTime")))
+        if kind=="DECISION_EVALUATION" and event.get("phase")=="RECENT_OCCUPATION_GARRISON_PROTECTED":
+            target=int(event.get("protectedTarget",0))
+            baseline=int(event.get("baseTarget",0))
+            if target>baseline:
+                identity=(event.get("kingdom"),event.get("hold"),event.get("npcVirtualTime"))
+                occupation_protection.setdefault(identity,{
+                    "kingdom":event.get("kingdom"),"holding":event.get("hold"),
+                    "cycle":int(event.get("npcVirtualTime",0))//36000,
+                    "existingSoldiers":int(event.get("stationedRealSoldiers",0)),
+                    "targetIncrease":target-baseline})
         if kind=="KINGDOM_CHANGE":
             kingdom=event.get("kingdom","")
             state=event.get("state",{})
@@ -166,8 +177,12 @@ def summarize(events, report=None):
             "paid_foreign_reconnaissance_actions":len(recon_purchases),
             "paid_foreign_reconnaissance_emeralds":sum(e["paid_emeralds"] for e in recon_purchases.values()),
             "foreign_recon_value_rejection_evaluations":len(recon_value_rejections),
+            "recent_occupation_protection_reviews":len(occupation_protection),
+            "occupation_garrison_target_soldier_delta":sum(
+                row["targetIncrease"] for row in occupation_protection.values()),
             "suspected_same_target_war_churn":len(suspect)},
         "foreign_reconnaissance_examples":list(recon_purchases.values())[:20],
+        "occupation_protection_examples":list(occupation_protection.values())[:30],
         "suspected_war_churn_evidence":suspect[:40],
         "kingdoms":kingdoms,
         "runtime":{key:report.get(key) for key in (
