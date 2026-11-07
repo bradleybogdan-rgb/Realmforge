@@ -262,6 +262,9 @@ public final class DiplomacyManager {
     /** Only an explicit declaration can break a treaty; ordinary hostility does not. */
     public static boolean declareWar(MinecraftServer server,String first,String second,boolean adminOverride){
         if(first.equals(second))return false;
+        // A subject cannot declare an ordinary war on its own liege. A later
+        // independence-war transaction will have a distinct validated path.
+        if(NpcKingdomManager.feudalLinked(server,first,second))return false;
         if(!adminOverride&&(truceRemaining(server,first,second)>0
             ||hasFormalAlliance(server,first,second)||hasNonAggressionPact(server,first,second)))return false;
         boolean wasAtWar=isAtWar(server,first,second);
