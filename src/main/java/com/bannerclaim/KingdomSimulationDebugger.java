@@ -169,9 +169,19 @@ final class KingdomSimulationDebugger {
             detail.getOrDefault("dimension","")+"|"+detail.getOrDefault("x","")+"|"+detail.getOrDefault("z","");
         String cacheKey=kingdom.kingdomId+"|"+phase+"|"+subject;
         int signature=detail.hashCode();
-        if(Objects.equals(signature,decisionCache.get(cacheKey))){suppressedDecisions++;measure("LOGGER_DECISION_DEDUP",System.nanoTime()-started);return;}
-        if(decisionCache.size()>DECISION_CACHE_LIMIT)decisionCache.clear();
-        decisionCache.put(cacheKey,signature);
+        // Applied feudal outcomes and actual economic settlements are events,
+        // not repeated hypothetical evaluations. Two identical consecutive
+        // payments still happened twice and MUST each appear in the trace.
+        boolean appliedEvent=phase.equals("VASSAL_TRIBUTE_SETTLEMENT")
+            ||phase.equals("VASSAL_PROTECTION_CALL")
+            ||phase.equals("VASSALIZATION_APPLIED");
+        if(!appliedEvent&&Objects.equals(signature,decisionCache.get(cacheKey))){
+            suppressedDecisions++;measure("LOGGER_DECISION_DEDUP",System.nanoTime()-started);return;
+        }
+        if(!appliedEvent){
+            if(decisionCache.size()>DECISION_CACHE_LIMIT)decisionCache.clear();
+            decisionCache.put(cacheKey,signature);
+        }
         event(server,"DECISION_EVALUATION",detail);measure("LOGGER_DECISION_DEDUP",System.nanoTime()-started);
     }
 
