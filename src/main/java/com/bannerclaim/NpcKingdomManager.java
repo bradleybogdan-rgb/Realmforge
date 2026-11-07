@@ -2821,6 +2821,10 @@ public final class NpcKingdomManager {
             // attacked by a foreign kingdom (not a war the subject started).
             for(Kingdom threat:s.kingdoms.values())if(threat!=subject&&threat!=master) {
                 String tk="npc:"+threat.name.toLowerCase(Locale.ROOT);
+                // A liege cannot lawfully declare war against its own direct
+                // subject to protect another subject. Do not consume a retry
+                // cooldown on an impossible internal feudal intervention.
+                if(threat.overlordId.equals(master.kingdomId.toString()))continue;
                 if(!DiplomacyManager.isAtWar(server,sk,tk)
                     ||!DiplomacyManager.initiatedWar(server,tk,sk)
                     ||DiplomacyManager.isAtWar(server,mk,tk))continue;
@@ -2846,6 +2850,9 @@ public final class NpcKingdomManager {
             // apply; we never transfer or manufacture soldiers or emeralds.
             for(Kingdom threat:s.kingdoms.values())if(threat!=subject&&threat!=master) {
                 String tk="npc:"+threat.name.toLowerCase(Locale.ROOT);
+                // Avoid dragging sibling subjects into each other's wars
+                // under a shared overlord; this is not a foreign invasion.
+                if(threat.overlordId.equals(master.kingdomId.toString()))continue;
                 if(!DiplomacyManager.isAtWar(server,mk,tk)
                     ||!DiplomacyManager.initiatedWar(server,tk,mk)
                     ||DiplomacyManager.isAtWar(server,sk,tk))continue;
