@@ -62,7 +62,7 @@ def main(path):
     once('    static int quickstart(CommandSourceStack src){\n',
 '''
     // CI-only real AI fixture, never committed to the gameplay source.
-    private static int ciHomeMusterFixture(CommandSourceStack source){
+    private static int ciHomeWithdrawFixture(CommandSourceStack source){
         MinecraftServer server=source.getServer();State s=state(server);
         Kingdom k=s.kingdoms.get("saharim");
         if(k==null||k.territories.size()!=1||!k.territories.get(0).claimed)
@@ -78,9 +78,10 @@ def main(path):
         k.campaignObjectives.clear();k.campaignTarget="";k.opportunityTarget="";
         k.strategicFocus="ECONOMIC_DEVELOPMENT";
         for(int i=0;i<4;i++){
-            NpcPatrol p=new NpcPatrol(k.name+" CI Muster "+(i+1),home,0,composition(k));
+            NpcPatrol p=new NpcPatrol(k.name+" CI Withdraw "+(i+1),home,0,composition(k));
             generateRoster(k,p);p.strength=p.roster.size();
-            p.order="MUSTER";p.objectiveKey="";p.savedOrder="";
+            p.order="WITHDRAW";p.objectiveKey="";p.savedOrder="";
+            p.retreatUntil=simulationNow(server)-1L;p.disorganizedStacks=0;p.battlefieldRetreating=false;
             p.x=home.x;p.z=home.z;p.targetX=home.x;p.targetZ=home.z;
             k.patrols.add(p);home.active++;
         }
@@ -98,11 +99,11 @@ def main(path):
             !decision.contains("demobilized"))
             throw new IllegalStateException("Safe home MUSTER not released by production AI: "+
                 decision+" remaining="+activeCompanies(k));
-        for(NpcPatrol p:k.patrols)if(!"MUSTER".equals(p.order)||p.deployed||
+        for(NpcPatrol p:k.patrols)if(!"WITHDRAW".equals(p.order)||p.deployed||
                 !p.objectiveKey.isBlank())throw new IllegalStateException(
                 "Fixture unexpectedly altered surviving regiments");
         s.setDirty();
-        return reply(source,"CI_HOME_MUSTER PASS income="+income+" upkeep="+cost+
+        return reply(source,"CI_HOME_WITHDRAW PASS income="+income+" upkeep="+cost+
             " before=4 after="+activeCompanies(k)+
             " treasury="+treasuryBefore+"->"+k.treasury);
     }
@@ -114,8 +115,8 @@ def main(path):
       // users on the original development commit never receive these commands.
       if("true".equalsIgnoreCase(System.getenv("REALMFORGE_CI_TESTMODE"))){
           root.then(Commands.literal("ci")
-              .then(Commands.literal("home-muster-fixture").executes(c->safe(c.getSource(),()->
-                  ciHomeMusterFixture(c.getSource()))))
+              .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->
+                  ciHomeWithdrawFixture(c.getSource()))))
               .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
                   quickstartAt(c.getSource(),0,0))))
               .then(Commands.literal("start").then(Commands.argument("cycles",IntegerArgumentType.integer(1,1000))
