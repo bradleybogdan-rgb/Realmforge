@@ -424,13 +424,15 @@ public final class DiplomacyManager {
     public static boolean hostileOwners(MinecraftServer server,UUID first,UUID second){
         if(first==null||second==null||first.equals(second))return false;
         String a=kingdomForOwner(server,first),b=kingdomForOwner(server,second);
-        return !a.isEmpty()&&!b.isEmpty()&&!a.equals(b)&&isAtWar(server,a,b);
+        return !a.isEmpty()&&!b.isEmpty()&&!a.equals(b)
+            &&!NpcKingdomManager.feudalLinked(server,a,b)&&isAtWar(server,a,b);
     }
     public static boolean alliedOwners(MinecraftServer server,UUID first,UUID second){
         if(first==null||second==null)return false;
         if(first.equals(second))return true;
         String a=kingdomForOwner(server,first),b=kingdomForOwner(server,second);
-        return !a.isEmpty()&&a.equals(b)||(!a.isEmpty()&&!b.isEmpty()&&hasFormalAlliance(server,a,b));
+        return !a.isEmpty()&&a.equals(b)||(!a.isEmpty()&&!b.isEmpty()
+            &&(hasFormalAlliance(server,a,b)||NpcKingdomManager.feudalLinked(server,a,b)));
     }
     private static java.util.List<UUID> hywOwners(MinecraftServer server,String kingdom){
         java.util.List<UUID> result=new java.util.ArrayList<>();
@@ -448,7 +450,8 @@ public final class DiplomacyManager {
             Class<?> system=Class.forName("ydmsama.hundred_years_war.main.utils.RelationSystem");
             @SuppressWarnings({"rawtypes","unchecked"})
             Class<? extends Enum> kind=(Class<? extends Enum>)Class.forName("ydmsama.hundred_years_war.main.utils.RelationSystem$RelationType").asSubclass(Enum.class);
-            @SuppressWarnings({"rawtypes","unchecked"}) Object relation=Enum.valueOf(kind,isAtWar(server,a,b)?"HOSTILE":hasFormalAlliance(server,a,b)?"FRIENDLY":"NEUTRAL");
+            @SuppressWarnings({"rawtypes","unchecked"}) Object relation=Enum.valueOf(kind,NpcKingdomManager.feudalLinked(server,a,b)
+                ||hasFormalAlliance(server,a,b)?"FRIENDLY":isAtWar(server,a,b)?"HOSTILE":"NEUTRAL");
             var setter=system.getMethod("setRelation",UUID.class,UUID.class,kind);
             for(UUID x:hywOwners(server,a))for(UUID y:hywOwners(server,b))if(!x.equals(y)){
                 setter.invoke(null,x,y,relation);setter.invoke(null,y,x,relation);
@@ -467,7 +470,8 @@ public final class DiplomacyManager {
     public static void changeScore(MinecraftServer server,String first,String second,int delta){setScore(server,first,second,score(server,first,second)+delta);}
     public static String kingdomStatus(MinecraftServer server,String a,String b){
         int value=score(server,a,b);
-        return isAtWar(server,a,b)?"HOSTILE":hasFormalAlliance(server,a,b)?"ALLY":
+        return NpcKingdomManager.feudalLinked(server,a,b)
+            ||hasFormalAlliance(server,a,b)?"ALLY":isAtWar(server,a,b)?"HOSTILE":
             hasNonAggressionPact(server,a,b)||truceRemaining(server,a,b)>0?"PACT":"NEUTRAL";
     }
     public static String relation(MinecraftServer server, UUID first, UUID second) {
