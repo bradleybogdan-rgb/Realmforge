@@ -2525,6 +2525,7 @@ public final class NpcKingdomManager {
      */
     private static ConquestOutcomePolicy.Outcome resolveConquest(MinecraftServer server,
             State s,Kingdom attacker,Kingdom defender,Territory holding,NpcPatrol victor) {
+        if(!holding.claimed)return null; // No victory rewards from stale/unregistered virtual sites.
         int currentIncome=holdingIncome(attacker),currentAdmin=administrativeUpkeep(attacker);
         int raw=rawHoldingIncome(attacker)+holding.infrastructure.effect("income");
         int newIncome=percent(raw,mod(attacker,"income"))*
@@ -2571,7 +2572,9 @@ public final class NpcKingdomManager {
             pref(attacker,"opportunity"),pref(attacker,"reclaim"),true);
         var choices=ConquestOutcomePolicy.rank(facts);
         KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_EVALUATION",attacker,
-            "hold",holding.name,"defender",defender.name,"distanceToOtherHold",blocks,
+            "hold",holding.name,"dimension",holding.dimension,"x",holding.x,"z",holding.z,
+            "cycle",simulationNow(server)/36000L,
+            "defender",defender.name,"distanceToOtherHold",blocks,
             "annexEstimatedNetPerCycle",annexNet,"currentNetPerCycle",currentNet,
             "defenderTreasury",defender.treasury,"availableSackLoot",loot,
             "infrastructureInvestment",investment,"nearbyHostileSoldiers",nearbyEnemy,
@@ -2581,6 +2584,9 @@ public final class NpcKingdomManager {
         // Claim changes are transactional. If a proposed raze or liberation
         // cannot transfer a real saved claim, the next option is tried instead.
         for(var ranked:choices){
+            int attackerTreasuryBefore=attacker.treasury;
+            int defenderTreasuryBefore=defender.treasury;
+            int defenderHoldingsBefore=defender.territories.size();
             boolean success=switch(ranked.outcome()){
                 case ANNEX -> capture(server,s,attacker,defender,holding,victor);
                 case SACK -> sackHolding(server,s,attacker,defender,holding,victor,loot);
@@ -2590,8 +2596,12 @@ public final class NpcKingdomManager {
             };
             if(!success)continue;
             KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_APPLIED",attacker,
-                "hold",holding.name,"defender",defender.name,
+                "hold",holding.name,"dimension",holding.dimension,"x",holding.x,"z",holding.z,
+                "cycle",simulationNow(server)/36000L,"defender",defender.name,
                 "outcome",ranked.outcome().name(),"utility",ranked.value(),
+                "attackerTreasuryDelta",attacker.treasury-attackerTreasuryBefore,
+                "defenderTreasuryDelta",defender.treasury-defenderTreasuryBefore,
+                "defenderHoldingDelta",defender.territories.size()-defenderHoldingsBefore,
                 "recipient",ranked.outcome()==ConquestOutcomePolicy.Outcome.LIBERATE&&founder!=null
                     ?founder.name:ranked.outcome()==ConquestOutcomePolicy.Outcome.ANNEX
                         ?attacker.name:ranked.outcome()==ConquestOutcomePolicy.Outcome.SACK
@@ -2657,8 +2667,13 @@ public final class NpcKingdomManager {
      * One real infrastructure investment suffers direct repair/rebuild cost. */
     private static boolean sackHolding(MinecraftServer server,State s,Kingdom attacker,
             Kingdom defender,Territory hold,NpcPatrol victor,int plannedLoot){
-        if(ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),hold.lastSackedAt)
+        if(!hold.claimed || ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),hold.lastSackedAt)
             &&hold.lastSacker.equalsIgnoreCase(attacker.name))return false;
+        ResourceLocation ownerDim=ResourceLocation.tryParse(hold.dimension);
+        if(ownerDim==null)return false;
+        ServerLevel ownerLevel=server.getLevel(ResourceKey.create(Registries.DIMENSION,ownerDim));
+        if(ownerLevel==null || !ClaimEvents.npcHoldingExists(ownerLevel,
+            new BlockPos(hold.x,hold.y,hold.z),defender.name))return false;
         int available=Math.min(plannedLoot,Math.min(defender.treasury,
             Math.max(0,1000000-attacker.treasury)));
         HoldingInfrastructure.Building mostValuable=null;
@@ -2832,6 +2847,7 @@ public final class NpcKingdomManager {
         KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
         holding.garrisonSoldiers=0;holding.garrisonRoster.clear();holding.garrisonPolicyTarget=-1;
         holding.recentlyCapturedAt=simulationNow(server);
+        holding.lastSacker="";holding.lastSackedAt=-1;
         // Occupation security is a genuine transfer of surviving combatants.
         // No free garrison and no emerald reward are generated on conquest.
         int detached=occupationDetachment(server,s,attacker,holding,victors);
