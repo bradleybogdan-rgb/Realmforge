@@ -148,7 +148,8 @@ final class KingdomSimulationDebugger {
             ||phase.startsWith("NATIONAL_STRATEGY")||phase.startsWith("WAR_DECLARATION")
             ||phase.startsWith("FORMAL_TREATY")||phase.startsWith("PLAYER_ALLIANCE")||phase.startsWith("PROXY_WAR")||phase.startsWith("FOREIGN_POLICY_CANDIDATES")
             ||phase.startsWith("GARRISON_PORTFOLIO")||phase.startsWith("EXPANSION_INVESTMENT")
-            ||phase.startsWith("OCCUPATION_DETACHMENT")||phase.startsWith("PURPOSE_DRIVEN")))return;
+            ||phase.startsWith("OCCUPATION_DETACHMENT")||phase.startsWith("PURPOSE_DRIVEN")
+            ||phase.startsWith("CONQUEST_OUTCOME")))return;
         long started=System.nanoTime();
         Map<String,Object> detail=data(facts);
         detail.put("kingdom",kingdom.name);
