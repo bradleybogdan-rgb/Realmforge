@@ -1,13 +1,13 @@
 {
   "source_sha": "eb116d0f19d676a6db15b957b31b043310431562",
-  "cycles": 80,
+  "cycles": 180,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/vassalage_immediate_last_capital.json",
   "deterministic_start": true,
-  "purpose": "Stage2 V4 real capital submission regression, exact verified edict audit, require production VASSALIZATION_APPLIED and recurring tribute events.",
+  "purpose": "Stage2 V4 long horizon: persistent last-capital submission and protected economy for 180 real NeoForge cycles. Require one actual VASSALIZATION_APPLIED and at least 120 tribute reviews, no treasury mismatch.",
   "min_event_counts": {
     "VASSALIZATION_APPLIED": 1,
-    "VASSAL_TRIBUTE_SETTLEMENT": 1
+    "VASSAL_TRIBUTE_SETTLEMENT": 120
   }
 }
