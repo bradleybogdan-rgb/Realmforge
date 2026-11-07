@@ -1,9 +1,9 @@
 {
-  "source_sha": "b148ac8e6f4024043eeddc12e74fc4ae85a8e1b9",
-  "cycles": 95,
-  "seed": 20261117,
+  "source_sha": "b4e3673d38da11d1901bf7e05c306b911588b65e",
+  "cycles": 125,
+  "seed": 20261107,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
   "deterministic_start": true,
-  "purpose": "95-cycle real NeoForge independent poor-frontier seed. Assert saved final kingdom SNBT UUID graph has no self, missing or nested lieges, with standalone 5-case synthetic graph audit; compare applied event/tribute ledger integrity. Pinned gameplay SHA unchanged."
+  "purpose": "Validate NPC feudal-autonomy build and 125 real NeoForge economic cycles with persistent saved UUID relationships, conserved treasury and any naturally observed loyalty or independence decisions. No forced outcomes."
 }
