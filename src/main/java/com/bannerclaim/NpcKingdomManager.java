@@ -2582,6 +2582,9 @@ public final class NpcKingdomManager {
         subject.missedTributeCycles=0;
         subject.feudalLoyalty=60;subject.independencePressure=0;
         subject.lastTributePaid=0;subject.lastAutonomyCycleAt=now;
+        subject.lastFeudalPetitionAt=-1;subject.counterOfferedAt=-1;
+        subject.pendingIndependenceCounter=0;subject.feudalPetitionRefusals=0;
+        subject.counterOfferLiegeId="";
         // If the defeated one-hold kingdom once had subjects of its own, the
         // liege inherits those one-hop obligations. Never create nested chains.
         int inherited=0;
@@ -2755,19 +2758,130 @@ public final class NpcKingdomManager {
                 "threatened",threatened,"netSurplus",net,
                 "eligiblePetition",review.mayNegotiate(),
                 "eligibleRebellion",review.mayRebel(),"cause",review.cause());
-            if(review.mayNegotiate()){
-                int price=review.proposedBuyout();
-                // A solvent subject buys out its expected future tribute. If
-                // no affordable buyout is offered, an outmatched liege may
-                // recognize independence instead of waging a hopeless war.
+            int liegeOtherWars=0,nearbyLiegeSoldiers=0;
+            for(Kingdom rival:state.kingdoms.values())if(rival!=master&&rival!=subject){
+                if(DiplomacyManager.isAtWar(server,mk,
+                    "npc:"+rival.name.toLowerCase(Locale.ROOT)))liegeOtherWars++;
+            }
+            // Existing virtual company locations: no chunk loads, no troops
+            // materialized. Evenly matched armies are less safe to rebel if
+            // the overlord already has a field army beside the subject's seat.
+            if(!subject.territories.isEmpty()){
+                Territory seat=subject.territories.get(0);
+                for(NpcPatrol company:master.patrols)
+                    if(company.strength>0&&company.dimension.equals(seat.dimension)&&
+                        distSq(company.x,company.z,seat.x,seat.z)<=2048L*2048L)
+                        nearbyLiegeSoldiers+=company.strength;
+            }
+            var political=new FeudalDiplomacyPolicy.Situation(
+                subject.treasury,master.treasury,facts.subjectSoldiers(),
+                facts.liegeSoldiers(),nearbyLiegeSoldiers,
+                (int)subject.territories.stream().filter(t->t.claimed).count(),
+                net,subject.lastTributePaid,review.loyalty(),review.pressure(),
+                liegeOtherWars,threatened,subject.personality,subject.strategicFocus);
+            long petitionCooldown=(long)FeudalDiplomacyPolicy.PETITION_COOLDOWN_CYCLES*
+                VassalagePolicy.TRIBUTE_CYCLE_TICKS;
+            boolean petitionCooling=subject.lastFeudalPetitionAt>=0&&
+                now-subject.lastFeudalPetitionAt<petitionCooldown;
+            boolean counterActive=subject.pendingIndependenceCounter>0&&
+                subject.counterOfferLiegeId.equals(master.kingdomId.toString())&&
+                subject.counterOfferedAt>=0&&now-subject.counterOfferedAt<=
+                    (long)FeudalDiplomacyPolicy.COUNTER_VALID_CYCLES*
+                    VassalagePolicy.TRIBUTE_CYCLE_TICKS;
+            if(!counterActive&&subject.pendingIndependenceCounter>0){
+                subject.pendingIndependenceCounter=0;
+                subject.counterOfferLiegeId="";
+                subject.counterOfferedAt=-1;
+            }
+            var strategy=FeudalDiplomacyPolicy.strategy(political,review,
+                petitionCooling,counterActive);
+            KingdomSimulationDebugger.decision(server,"VASSAL_POLITICAL_STRATEGY",subject,
+                "overlord",master.name,"action",strategy.action().name(),
+                "opportunityScore",strategy.rebellionOpportunity(),
+                "opportunityThreshold",strategy.rebellionThreshold(),
+                "overlordOtherWars",liegeOtherWars,
+                "overlordNearbySoldiers",nearbyLiegeSoldiers,
+                "petitionCooldown",petitionCooling,
+                "counterPending",counterActive,
+                "nationalFocus",subject.strategicFocus,"reason",strategy.reason());
+            int negotiatedPrice=-1;
+            if(strategy.action()==FeudalDiplomacyPolicy.Action.PETITION){
+                if(counterActive){
+                    // A counteroffer is an actual saved, delayed transaction;
+                    // accepting it requires an affordable price next cycle.
+                    if(now>subject.counterOfferedAt){
+                        int counter=subject.pendingIndependenceCounter;
+                        subject.pendingIndependenceCounter=0;
+                        subject.counterOfferedAt=-1;
+                        subject.counterOfferLiegeId="";
+                        if(FeudalDiplomacyPolicy.acceptCounter(political,counter)&&
+                            master.treasury<=1_000_000-counter){
+                            negotiatedPrice=counter;
+                            KingdomSimulationDebugger.decision(server,
+                                "VASSAL_COUNTEROFFER_ACCEPTED",subject,
+                                "overlord",master.name,"acceptedPrice",counter);
+                        }else{
+                            subject.independencePressure=Math.min(100,
+                                subject.independencePressure+2);
+                            KingdomSimulationDebugger.decision(server,
+                                "VASSAL_COUNTEROFFER_DECLINED",subject,
+                                "overlord",master.name,"askedPrice",counter,
+                                "subjectAffordableLimit",FeudalDiplomacyPolicy.affordable(political));
+                        }
+                    }
+                }else if(review.mayNegotiate()&&!petitionCooling){
+                    int offer=review.proposedBuyout();
+                    var answer=FeudalDiplomacyPolicy.assessOffer(political,offer);
+                    subject.lastFeudalPetitionAt=now;
+                    KingdomSimulationDebugger.decision(server,"VASSAL_INDEPENDENCE_PETITION",
+                        subject,"overlord",master.name,"offer",offer,
+                        "answer",answer.answer().name(),"counter",answer.counterPrice(),
+                        "affordableLimit",answer.subjectAffordableLimit(),
+                        "reason",answer.reason());
+                    if(answer.answer()==FeudalDiplomacyPolicy.Answer.ACCEPT){
+                        negotiatedPrice=answer.requestedPrice();
+                    }else if(answer.answer()==FeudalDiplomacyPolicy.Answer.COUNTER){
+                        subject.pendingIndependenceCounter=answer.counterPrice();
+                        subject.counterOfferedAt=now;
+                        subject.counterOfferLiegeId=master.kingdomId.toString();
+                        KingdomSimulationDebugger.decision(server,
+                            "VASSAL_INDEPENDENCE_COUNTEROFFER",master,
+                            "subject",subject.name,"requestedPrice",offer,
+                            "counterPrice",answer.counterPrice(),
+                            "emeraldsTransferred",0);
+                        record(subject,"FEUDAL NEGOTIATION: "+master.name+
+                            " counters "+offer+" emeralds with "+answer.counterPrice()+
+                            "; no payment before acceptance");
+                    }else{
+                        subject.feudalPetitionRefusals=Math.min(10000,
+                            subject.feudalPetitionRefusals+1);
+                        subject.independencePressure=Math.min(100,
+                            subject.independencePressure+3);
+                        subject.feudalLoyalty=Math.max(0,subject.feudalLoyalty-1);
+                        KingdomSimulationDebugger.decision(server,
+                            "VASSAL_INDEPENDENCE_REFUSED",master,
+                            "subject",subject.name,"offer",offer,
+                            "refusals",subject.feudalPetitionRefusals,
+                            "emeraldsTransferred",0);
+                        record(subject,"FEUDAL PETITION REFUSED: "+master.name+
+                            " declined "+offer+" emeralds; no money changed hands");
+                    }
+                }
+            }
+            if(negotiatedPrice>=0){
+                int price=negotiatedPrice;
+                // Re-check the saved money at settlement, not at proposal.
                 if(price>0){
-                    if(subject.treasury<300+price||master.treasury>1_000_000-price)
-                        continue;
+                    if(subject.treasury<FeudalDiplomacyPolicy.SETTLEMENT_RESERVE+price
+                        ||master.treasury>1_000_000-price)continue;
                     subject.treasury=KingdomSimulationDebugger.emeraldChange(subject,
                         subject.treasury-price,"VASSAL_RELEASE_BUYOUT_DEBIT");
                     master.treasury=KingdomSimulationDebugger.emeraldChange(master,
                         master.treasury+price,"VASSAL_RELEASE_BUYOUT_CREDIT");
                 }
+                subject.pendingIndependenceCounter=0;
+                subject.counterOfferedAt=-1;
+                subject.counterOfferLiegeId="";
                 subject.overlordId="";
                 // A real diplomatic release cannot be reversed by an instant
                 // border-war declaration after the subject pays its buyout.
@@ -2805,7 +2919,10 @@ public final class NpcKingdomManager {
                     " emeralds; no reconquest war for "+
                     VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES+" cycles");
                 state.setDirty();
-            }else if(review.mayRebel()){
+            }else if(strategy.action()==FeudalDiplomacyPolicy.Action.REBEL&&review.mayRebel()){
+                subject.pendingIndependenceCounter=0;
+                subject.counterOfferedAt=-1;
+                subject.counterOfferLiegeId="";
                 // This is an explicit revolutionary declaration, not an
                 // ordinary subject war. Do not leave a broken relationship if
                 // the diplomacy transaction fails for any reason.
@@ -4998,6 +5115,11 @@ public final class NpcKingdomManager {
         int vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
         long totalTributePaid=0;
         int missedTributeCycles=0; int feudalLoyalty=60,independencePressure=0,lastTributePaid=0;
+        // Resumable diplomatic talks; one counteroffer per petition, no
+        // per-cycle spam or payout before the subject accepts actual terms.
+        long lastFeudalPetitionAt=-1,counterOfferedAt=-1;
+        int pendingIndependenceCounter=0,feudalPetitionRefusals=0;
+        String counterOfferLiegeId="";
         long lastAutonomyCycleAt=-1; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
         int lastWearinessChange=0; String lastWearinessEvent="No weariness events recorded";
         AdminSnapshotPayload.CycleTrends cycleTrends=AdminSnapshotPayload.CycleTrends.unavailable();
@@ -5049,6 +5171,11 @@ public final class NpcKingdomManager {
             t.putInt("feudalLoyalty",feudalLoyalty);
             t.putInt("independencePressure",independencePressure);
             t.putInt("lastTributePaid",lastTributePaid);
+            t.putLong("lastFeudalPetitionAt",lastFeudalPetitionAt);
+            t.putLong("counterOfferedAt",counterOfferedAt);
+            t.putInt("pendingIndependenceCounter",pendingIndependenceCounter);
+            t.putInt("feudalPetitionRefusals",feudalPetitionRefusals);
+            t.putString("counterOfferLiegeId",counterOfferLiegeId);
             t.putLong("lastAutonomyCycleAt",lastAutonomyCycleAt);
             t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
             ListTag policies=new ListTag();
@@ -5118,6 +5245,11 @@ public final class NpcKingdomManager {
                 ?Math.max(0,Math.min(100,t.getInt("feudalLoyalty"))):60;
             k.independencePressure=Math.max(0,Math.min(100,t.getInt("independencePressure")));
             k.lastTributePaid=Math.max(0,t.getInt("lastTributePaid"));
+            k.lastFeudalPetitionAt=t.contains("lastFeudalPetitionAt")?t.getLong("lastFeudalPetitionAt"):-1;
+            k.counterOfferedAt=t.contains("counterOfferedAt")?t.getLong("counterOfferedAt"):-1;
+            k.pendingIndependenceCounter=Math.max(0,Math.min(10000,t.getInt("pendingIndependenceCounter")));
+            k.feudalPetitionRefusals=Math.max(0,Math.min(10000,t.getInt("feudalPetitionRefusals")));
+            k.counterOfferLiegeId=t.getString("counterOfferLiegeId");
             k.lastAutonomyCycleAt=t.contains("lastAutonomyCycleAt")
                 ?t.getLong("lastAutonomyCycleAt"):-1;
             k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));k.financialDistressCycles=Math.max(0,Math.min(24,t.getInt("financialDistressCycles")));k.lastVoluntaryContractionAt=t.contains("lastVoluntaryContractionAt")?t.getLong("lastVoluntaryContractionAt"):-1;if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
