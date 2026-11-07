@@ -1,9 +1,13 @@
 {
   "source_sha": "b4e3673d38da11d1901bf7e05c306b911588b65e",
-  "cycles": 32,
+  "cycles": 60,
   "seed": 20261107,
+  "scenario_file": "ci/realmforge/scenarios/army_load_24_companies.json",
+  "purpose": "60-cycle funded eight-kingdom 96-hold real NeoForge large-army load test, 24 initial companies and two wars; inspect actual subsystem wall-time, decisions, mobilizations, battle results and server warnings against 2-company baseline.",
+  "assertions": {
+    "min_initial_holdings": 96,
+    "min_initial_companies": 24
+  },
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
-  "deterministic_start": true,
-  "purpose": "Real NeoForge 32-cycle forced-live-political-pressure test: one saved subject has credible army but no buyout money, another has actual treasury for negotiated release. Require inspected rebellion and peaceful-release events, saved independence and no phantom treasury."
+  "deterministic_start": true
 }
