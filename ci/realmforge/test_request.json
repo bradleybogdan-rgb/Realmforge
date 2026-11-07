@@ -1,9 +1,9 @@
 {
   "source_sha": "b148ac8e6f4024043eeddc12e74fc4ae85a8e1b9",
-  "cycles": 80,
-  "seed": 20261108,
+  "cycles": 95,
+  "seed": 20261117,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
   "deterministic_start": true,
-  "purpose": "80-cycle independent real NeoForge poor-frontier test with enhanced scorecard feudal-integrity assertions (duplicate submissions, retained capitals, balanced subject/liege treasury changes, correct overlord); scorecard unit tests precede server. Corrected newline delimiter in synthetic JSONL unit fixtures after initial pre-build unit-test failure."
+  "purpose": "95-cycle real NeoForge independent poor-frontier seed. Assert saved final kingdom SNBT UUID graph has no self, missing or nested lieges, with standalone 5-case synthetic graph audit; compare applied event/tribute ledger integrity. Pinned gameplay SHA unchanged."
 }
