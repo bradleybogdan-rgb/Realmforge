@@ -1,7 +1,7 @@
 {
-  "source_sha": "1c5fad7d2015f4e252310a997a4e4f30aa770a0a",
+  "source_sha": "b1cb8da53490f7e8afcf9a3f7d2fa046eb7a2e1b",
   "cycles": 420,
   "seed": 583579,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experimental K 420-cycle real NeoForge compare seed 583579 against unchanged candidate-02. Audit actual recorded RECENT_OCCUPATION_GARRISON_PROTECTED decisions, paid garrison transfers, conquests, construction, treasury and war loops. Full budget, no test early-stop."
+  "purpose": "K2 integrated wartime occupation stress guard: same 420-cycle seed 583579 real NeoForge, after isolated fixture confirmed true fiscal distress still cuts surplus occupation garrison; compare with candidate02 and initial K against ownership, recruitment, treasury, build completions and target-protection probes."
 }
