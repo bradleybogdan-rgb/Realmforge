@@ -114,6 +114,13 @@ r'''    /** Test-lab fixture operations. Only injected into the disposable CI cl
             return reply(source,"CI_SCENARIO_OK "+directive);
         }
         Kingdom k=kingdom(source,args[1]);
+        if("inspect".equals(action)){
+            if(args.length!=2)throw new IllegalArgumentException("inspect kingdom");
+            return reply(source,"CI_SCENARIO_INSPECT kingdom="+k.name+" holdings="+
+                k.territories.size()+" treasury="+k.treasury+" growth="+
+                k.growthProgress+" growthmilli="+k.growthMilli+
+                " weariness="+k.warWeariness+" companies="+k.patrols.size());
+        }
         if("treasury".equals(action)||"growth".equals(action)
             ||"growthmilli".equals(action)||"weariness".equals(action)){
             if(args.length!=3)throw new IllegalArgumentException(action+" kingdom amount");
