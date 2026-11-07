@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-feudal-bloc-siblings-v1
+      - testing/realmforge-feudal-bloc-siblings-v2
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -216,6 +216,16 @@ jobs:
                       if phrase in entry:
                           raise SystemExit(f'Forbidden historical hostility found: {phrase}: {entry}')
               print('CHECK no forbidden historical hostility entries')
+          forbidden_by_owner=expected.get('forbidden_history_by_kingdom',{})
+          if forbidden_by_owner:
+              for line in (root/'realmforge-trace/EVENT_TIMELINE.jsonl').open():
+                  event=json.loads(line)
+                  if event.get('type')!='HISTORY': continue
+                  owner=str(event.get('kingdom','')).lower()
+                  for phrase in forbidden_by_owner.get(owner,[]):
+                      if phrase in event.get('entry',''):
+                          raise SystemExit(f'Illegal intra-feudal hostility: {owner}: {phrase}')
+              print('CHECK no paid hostile acts directed by sibling subjects')
           print('All explicitly requested real-game assertions satisfied')
           PY
 
