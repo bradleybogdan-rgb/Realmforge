@@ -110,6 +110,65 @@ def main(path):
 
     static int quickstart(CommandSourceStack src){
 ''', 'CI home muster scenario')
+    once('    static int quickstart(CommandSourceStack src){\n',
+'''
+    // Disposable CI fixture: force a hostile, financially eligible capital-only
+    // pair and call the actual production foreignOperationsCycle once.
+    private static int ciReconCapitalOnlyFixture(CommandSourceStack source){
+        MinecraftServer server=source.getServer();State s=state(server);
+        Kingdom owner=s.kingdoms.get("greenwarden"),defender=s.kingdoms.get("saharim");
+        if(owner==null||defender==null||owner.territories.size()!=1||
+            defender.territories.size()!=1||!owner.patrols.isEmpty()||
+            !defender.patrols.isEmpty()||warActive(server,s,owner))
+            throw new IllegalArgumentException("CI recon fixture requires fresh peaceful quickstart capitals");
+        Territory base=owner.territories.get(0),capital=defender.territories.get(0);
+        int previousX=capital.x,previousZ=capital.z,previousActive=base.active;
+        int previousTreasury=owner.treasury;
+        String aId="npc:"+lower(owner),bId="npc:"+lower(defender);
+        int previousRelations=DiplomacyManager.score(server,aId,bId);
+        Map<String,ForeignRecon> reconBefore=new LinkedHashMap<>(s.foreignRecon);
+        Map<String,Long> cooldownBefore=new LinkedHashMap<>(s.foreignOperationCooldown);
+        NpcPatrol staged=new NpcPatrol("CI Recon Actual Army",base,0,composition(owner));
+        generateRoster(owner,staged);staged.strength=staged.roster.size();
+        staged.x=base.x;staged.z=base.z;staged.targetX=base.x;staged.targetZ=base.z;
+        staged.order="MUSTER";owner.patrols.add(staged);base.active++;
+        capital.x=base.x+768;capital.z=base.z;
+        owner.treasury=1200;
+        DiplomacyManager.setScore(server,aId,bId,-70);
+        String key=foreignKey(owner,defender);
+        s.foreignRecon.remove(key);s.foreignOperationCooldown.remove(key);
+        int relations=DiplomacyManager.score(server,aId,bId);
+        int strength=mobileStrength(owner),other=mobileStrength(defender);
+        boolean purchaseEligible=relations<=-25
+            &&reachableKingdoms(owner,defender,1536)&&strength>=10
+            &&Math.abs(strength-other)<=Math.max(10,strength)
+            &&owner.treasury>=foreignReserve(owner)+100;
+        if(!purchaseEligible)
+            throw new IllegalStateException("Recon fixture setup invalid: relation="+relations+
+                " own="+strength+" enemy="+other+" reserve="+foreignReserve(owner));
+        BorderWarReadiness evaluated=borderWarReadiness(server,s,owner,defender,relations,true);
+        if(evaluated.ready()||!evaluated.reason().contains("no launchable campaign"))
+            throw new IllegalStateException("Capital-only objective unexpectedly launchable: "+
+                evaluated.reason());
+        int before=owner.treasury;
+        foreignOperationsCycle(server,s); // PRODUCTION AI, no mock or test-specific reimplementation.
+        if(owner.treasury!=before||s.foreignRecon.containsKey(key))
+            throw new IllegalStateException("Paid unusable capital-only reconnaissance: "+
+                before+" -> "+owner.treasury);
+        // Restore this temporary exposure. The subsequent real economic cycles
+        // run from the original quickstart world without synthetic relocations.
+        owner.treasury=previousTreasury;owner.patrols.remove(staged);
+        base.active=previousActive;capital.x=previousX;capital.z=previousZ;
+        DiplomacyManager.setScore(server,aId,bId,previousRelations);
+        s.foreignRecon.clear();s.foreignRecon.putAll(reconBefore);
+        s.foreignOperationCooldown.clear();s.foreignOperationCooldown.putAll(cooldownBefore);
+        s.setDirty();
+        return reply(source,"CI_RECON_CAPITAL_ONLY PASS eligible=true capital_only=true"+
+            " offer=100 treasury="+before+"->"+before+" old_conquest_target=NONE");
+    }
+
+    static int quickstart(CommandSourceStack src){
+''','CI capital-only reconnaissance fixture')
     once('      e.getDispatcher().register(root);\n',
 '''      // The temporary CI runner sets this environment variable. Server-world
       // users on the original development commit never receive these commands.
@@ -117,6 +176,8 @@ def main(path):
           root.then(Commands.literal("ci")
               .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->
                   ciHomeWithdrawFixture(c.getSource()))))
+              .then(Commands.literal("recon-fixture").executes(c->safe(c.getSource(),()->
+                  ciReconCapitalOnlyFixture(c.getSource()))))
               .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
                   quickstartAt(c.getSource(),0,0))))
               .then(Commands.literal("start").then(Commands.argument("cycles",IntegerArgumentType.integer(1,1000))
