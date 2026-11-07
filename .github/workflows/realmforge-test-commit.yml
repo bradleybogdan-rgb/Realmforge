@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-feudal-bloc-treaty-gate-v1
+      - testing/realmforge-physical-allegiance-audit-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -84,6 +84,7 @@ jobs:
           cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py lab/ci/realmforge/adaptive_monitor.py lab/ci/realmforge/outcome_probe.py lab/ci/realmforge/paired_start_fingerprint.py lab/ci/realmforge/scenario_lab.py lab/ci/realmforge/test_request.json target/ci/realmforge/
           cp -R lab/ci/realmforge/scenarios target/ci/realmforge/
           python3 lab/ci/realmforge/inject_ci_commands.py target/src/main/java/com/bannerclaim/NpcKingdomManager.java
+          cp lab/ci/realmforge/CiPhysicalDiplomacyAudit.java target/src/main/java/com/bannerclaim/CiPhysicalDiplomacyAudit.java
           python3 -m py_compile target/ci/realmforge/server_smoke.py target/ci/realmforge/run_simulation.py target/ci/realmforge/adaptive_monitor.py target/ci/realmforge/outcome_probe.py target/ci/realmforge/paired_start_fingerprint.py target/ci/realmforge/scenario_lab.py
           python3 - <<'PY'
           import json
