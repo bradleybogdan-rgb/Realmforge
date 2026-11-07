@@ -83,11 +83,20 @@ def main(path):
         record(fortress,"CI_RECOVERY_FIXTURE: zero treasury, Tier III capital citadel, 12-chunk holding");
 
         Kingdom ruined=s.kingdoms.get("grukmar");Territory original=ruined.territories.get(0);
+        int[][] offsets={{2048,2048},{-2048,-2048},{2048,-2048},{-2048,2048},
+            {3072,1024},{-3072,-1024},{1024,3072},{-1024,-3072}};
         for(int i=1;i<=2;i++){
-            int x=original.x+(i==1?512:-512),z=original.z+(i==1?512:-512);
             String name="CI recovery outpost "+i;
-            if(!ClaimEvents.registerNpcHolding(server,original.dimension,x,z,ruined.name,name,3))
-                throw new IllegalArgumentException("CI fixture cannot register NPC owned outpost "+name);
+            int x=0,z=0;boolean placed=false;
+            for(int[] pair:offsets){
+                int candidateX=original.x+pair[0],candidateZ=original.z+pair[1];
+                if(ClaimEvents.registerNpcHolding(server,original.dimension,candidateX,candidateZ,
+                        ruined.name,name,3)){
+                    x=candidateX;z=candidateZ;placed=true;break;
+                }
+            }
+            if(!placed)
+                throw new IllegalArgumentException("CI fixture lacks safe legally-separated NPC outpost "+name);
             Territory extra=new Territory(name,original.dimension,x,z);
             extra.claimed=true;extra.pending=false;extra.towerPlaced=false;
             extra.garrisonSoldiers=0;extra.garrisonPolicyTarget=0;extra.reserve=0;extra.active=0;
