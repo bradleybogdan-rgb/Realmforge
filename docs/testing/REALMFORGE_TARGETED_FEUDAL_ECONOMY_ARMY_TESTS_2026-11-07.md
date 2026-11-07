@@ -1,0 +1,33 @@
+# Realmforge — Feudal, treasury and military targeted real-server tests (2026-11-07)
+
+**Scope:** Real NeoForge 1.21.1 dedicated-server strategic simulations, not Python-only model runs.
+**Gameplay source pinned in every new run:** `b4e3673d38da11d1901bf7e05c306b911588b65e`.
+**Isolation:** New `testing/realmforge-20261107-*` branches; no merge or release, stable K3 `main` untouched. The CI harness validates the exact gameplay SHA and captures actual server event timelines, performance, treasury reconciliation and saved kingdom graph.
+
+## Verified outcomes
+
+| Question | Real run | Observation |
+| --- | --- | --- |
+| Two kingdoms target the same final capital | [120-cycle contention](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42403312478) | **Passed**, four total successful capital submissions; Saharim submitted Khazrad in cycle 5, and no subject submitted twice. All capital-transfer flags false. The direct two-conqueror *same-tick* collision was **not** forced; absence of duplicate outcomes is not proof that race was exercised. Four negotiated independence events occurred later; the final saved graph had no subjects. No event-level feudal warnings or treasury reconciliation differences. |
+| Overlord protects a vassal | [65-cycle protection](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42403314748) | **Passed**, three `VASSAL_PROTECTION_CALL` events, all with `joinedWar=true`. Khazrad defended Saharim against Eastfold on the first strategic cycle. Subject UUID graph valid; no treasury reconciliation discrepancies. |
+| Vassal protects overlord | Same protection run | **Feature gap:** Grukmar initially remained in peacetime while its overlord Greenwarden was at war with Aeloria. Inspection of `NpcKingdomManager.vassalProtectionCycle` (roughly lines 2805–2838 of pinned source) confirms the implemented call goes **liege → subject** only. An obligation in the reverse direction is not currently explicitly implemented; do not confuse this with the working liege protection. |
+| Poorly developed 32-hold kingdoms recover after bankruptcy | [160-cycle bare 256-holding stress](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42403317086) | **Simulation passed, economic recovery failed**. Every one of eight 5,000-emerald treasuries reached zero by cycle 42 (first at cycle 9) and remained at zero through cycle 160. There were 12 demobilizations, one infrastructure investment, zero unexplained treasury deltas, and no recorded recovery. This artificial fixture places 32 empty holdings per kingdom; it does *not* show ordinary emerging kingdoms always fail. |
+
+The large-holding fixture is structurally unproductive: `rawHoldingIncome` counts actual infrastructure output plus six baseline civilian income, whereas `administrativeUpkeep` scales with claimed holdings. Negative net income at cycle 1 was recorded in actual kingdom decision histories. Thus this is principally a **structural-deficit and bankruptcy-behaviour risk**, not evidence of emeralds being lost or created outside the ledger.
+
+## Additional controlled runs
+
+- [60-cycle 24-company military load](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42403319764) — pending artifact inspection; 96 developed holds, two initial wars, 3 companies per capital.
+- [60-cycle 16-company matched military control](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42403598212) — pending; same gameplay SHA, seed, world layout, funding and wars as 24-company variant, but 2 companies per capital. Compare per-cycle wall time and `VIRTUAL_MOVEMENT`, `MILITARY_STRATEGIC_ORDERS`, `MILITARY_ASSIST_WITHDRAW`; interpret diverging AI decisions separately from initial troop count.
+- [80-cycle productive zero-treasury control](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42403871871) — pending; 12 pre-developed holdings per kingdom, starting treasury 0, tests whether real positive recurring output permits financial recovery, unlike 32 bare holdings.
+
+## Future experiments / design candidates (not implemented)
+
+1. Add a CI-only deterministic **two armies resolving the same capital in one virtual tick** collision fixture and verify only one lawful subject/liege outcome and no repeated treasury debit. The present probabilistic contested-capital scenario did not force such a collision.
+2. Decide whether to introduce **subject-to-liege defensive obligations**. If implemented, use existing lawful diplomacy with finite cooldowns, mutual-war and truce checks, and **zero minted soldiers, money or territorial transfers**; do not propagate offensive wars by default.
+3. Develop non-minting **bankruptcy adaptation**, e.g. safe expense reductions, realistic infrastructure-dependent recovery and controlled frontier consolidation. Validate against naturally generated overextended kingdoms rather than only CI-manufactured 32 empty claims.
+4. Keep **matched real-server military profiler pairs** to distinguish company-count cost from economic conditions and actual fighting. Avoid equating success flags or raw wall time from unmatched source SHAs with performance conclusions.
+
+**Limitations:** Headless CI does not verify client LOD, map, UI, pathfinding visuals or mouse-driven conquest. Test fixtures can be harsher or more convenient than organically developed kingdoms. All observed metrics above refer to downloaded server artifacts, not imagined game events.
+
+_This document is intentionally on a development branch; no Notion write, stable-main edit, gameplay update, deployment or release was performed._
