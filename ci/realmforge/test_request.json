@@ -1,9 +1,9 @@
 {
-  "source_sha": "0d7b572de15d7735cff425d3aaba633ee49937b4",
+  "source_sha": "bea7dc1f241e7790afa5fc13d012207edb1439f5",
   "cycles": 55,
   "seed": 20261107,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
   "deterministic_start": true,
-  "purpose": "Build shared player Annex/Sack/Raze server transaction code in real NeoForge, run 55-cycle concurrent NPC regression for claim registry, conquest and feudal treasury. No headless client UI parity claim."
+  "purpose": "Rerun 55-cycle real NeoForge player conquest parity build after fixing missing Locale qualification. Audit source and claim/feudal non-player regression; headless CI does not simulate player clicks."
 }
