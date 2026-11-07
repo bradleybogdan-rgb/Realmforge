@@ -1,9 +1,9 @@
 {
-  "source_sha": "cf8680440f52990f931b42fc56a5921e831e7ecf",
-  "cycles": 300,
+  "source_sha": "ff4abca65341d46c12e1e06e5da5f08f2e6529e5",
+  "cycles": 160,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experiment H targeted 300-cycle real server regression on failed campaign same-target reentry",
+  "purpose": "J isolated genuine NeoForge policy regression: report only worth spending 100 emeralds when peacetime information changes campaign readiness, preserve existing live-war scouting. Record real conquest and economic outcomes; watch repeat-war churn.",
   "stop_on": {
     "kind": "war_redeclared_after_strategic_peace",
     "min_occurrences": 2,
