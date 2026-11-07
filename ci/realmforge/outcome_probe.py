@@ -19,6 +19,9 @@ def summarize(events, report=None):
     builds, infrastructure, recruits, disbands = {}, {}, {}, {}
     recon_purchases, recon_value_rejections = {}, set()
     submissions, razes, tribute = {}, {}, {}
+    # Preserve actual recorder order across submissions, legal releases and tribute.
+    # Checking all tributes against the *last* liege invents false mismatches.
+    feudal_events, seen_feudal_events = [], set()
     occupation_protection = {}
     first, last, holds = {}, {}, {}
     for line in events:
@@ -29,6 +32,15 @@ def summarize(events, report=None):
         if kind=="DECISION_EVALUATION":
             phase=event.get("phase")
             seq=event.get("seq")
+            if phase in ("VASSALIZATION_APPLIED","VASSAL_TRIBUTE_SETTLEMENT",
+                         "VASSAL_INDEPENDENCE_NEGOTIATED","VASSAL_REBELLION_DECLARED"):
+                identity=(phase,seq) if seq is not None else (
+                    phase,event.get("npcVirtualTime"),event.get("kingdom"),
+                    event.get("subject"),event.get("formerOverlord"),
+                    event.get("overlord"),event.get("paid"))
+                if identity not in seen_feudal_events:
+                    seen_feudal_events.add(identity)
+                    feudal_events.append(event)
             if phase=="VASSALIZATION_APPLIED":
                 submissions.setdefault(seq if seq is not None else (event.get("kingdom"),event.get("subject"),event.get("npcVirtualTime")), {
                     "cycle":event.get("cycle"),"liege":event.get("kingdom"),
@@ -175,20 +187,40 @@ def summarize(events, report=None):
     # in this recording, so their absence is not treated as an error.
     feudal_warnings=[]
     known_lieges={}
-    for item in sorted(submissions.values(),key=lambda row:row["cycle"] if row["cycle"] is not None else -1):
-        subject=item["subject"]
-        liege=item["liege"]
-        if not subject or not liege:
-            feudal_warnings.append({"kind":"missing_identity","submission":item})
-        elif subject==liege:
-            feudal_warnings.append({"kind":"self_vassalization","submission":item})
-        if item["capitalTransferred"] is not False:
-            feudal_warnings.append({"kind":"capital_not_preserved","submission":item})
-        if subject in known_lieges:
-            feudal_warnings.append({"kind":"repeat_submission","submission":item,
-                "previous_liege":known_lieges[subject]})
-        known_lieges[subject]=liege
-    for item in tribute.values():
+    # EVENT_TIMELINE is written in applied/sequence order. Replay changes in
+    # that exact order: a lawful autonomy event ends the old obligation before
+    # the same subject can submit again to an old or a different liege.
+    for event in feudal_events:
+        phase=event.get("phase")
+        if phase in ("VASSAL_INDEPENDENCE_NEGOTIATED","VASSAL_REBELLION_DECLARED"):
+            subject=event.get("kingdom")
+            former=event.get("formerOverlord")
+            if subject in known_lieges and former and known_lieges[subject]!=former:
+                feudal_warnings.append({"kind":"release_wrong_liege",
+                    "subject":subject,"recorded_former_liege":former,
+                    "expected_liege":known_lieges[subject]})
+            known_lieges.pop(subject,None)
+            continue
+        if phase=="VASSALIZATION_APPLIED":
+            item={"cycle":event.get("cycle"),"liege":event.get("kingdom"),
+                  "subject":event.get("subject"),
+                  "capitalTransferred":event.get("capitalTransferred")}
+            subject=item["subject"]
+            liege=item["liege"]
+            if not subject or not liege:
+                feudal_warnings.append({"kind":"missing_identity","submission":item})
+            elif subject==liege:
+                feudal_warnings.append({"kind":"self_vassalization","submission":item})
+            if item["capitalTransferred"] is not False:
+                feudal_warnings.append({"kind":"capital_not_preserved","submission":item})
+            if subject in known_lieges:
+                feudal_warnings.append({"kind":"repeat_submission","submission":item,
+                    "previous_liege":known_lieges[subject]})
+            known_lieges[subject]=liege
+            continue
+        if phase!="VASSAL_TRIBUTE_SETTLEMENT":
+            continue
+        item=event
         subject=item.get("kingdom")
         liege=item.get("overlord")
         paid=int(item.get("paid",0))
