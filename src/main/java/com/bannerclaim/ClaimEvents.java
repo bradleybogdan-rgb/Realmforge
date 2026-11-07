@@ -1175,6 +1175,58 @@ public class ClaimEvents {
         return true;
     }
 
+    /** Exact NPC-to-player claim transfer after a *won* player siege.
+     * The defending NPC kingdom must then remove its saved Territory in the
+     * same server-thread transaction. No virtual troop roster is converted. */
+    static boolean transferNpcHoldingToPlayer(MinecraftServer server,String dimension,
+            int x,int y,int z,String defendingKingdom,UUID player,String infrastructure) {
+        if(!DiplomacyManager.hasKingdom(server,player))return false;
+        String playerKingdom=DiplomacyManager.kingdomForOwner(server,player);
+        if(countKingdomHoldings(server,playerKingdom)>=32)return false;
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null)return false;
+        ClaimData d=data(level);
+        Claim claim=findClaimByCore(d,dimension,x,y,z);
+        if(claim==null||claim.adminPoi||!claim.owner.equals(npcOwnerId(defendingKingdom)))
+            return false;
+        // Preserve the physical footprint and economic investments when
+        // changing the authoritative saved player-claim owner.
+        claim.infrastructure.deserialize(infrastructure,claim.sizeChunks);
+        claim.owner=player;claim.liege=null;
+        claim.garrison=false;claim.garrisonConfigured=false;
+        claim.garrisonScrolls.replaceAll(stack->ItemStack.EMPTY);
+        claim.extraUpgrades.clear();
+        claim.lastIncomeMillis=System.currentTimeMillis();
+        d.setDirty();
+        DiplomacyManager.recordBorderClaim(server,player,dimension,x,z);
+        return true;
+    }
+
+    private static Claim playerKingdomTreasuryRecipient(MinecraftServer server,UUID player,long amount){
+        String realm=DiplomacyManager.kingdomForOwner(server,player);
+        if(realm.isBlank()||!DiplomacyManager.hasKingdom(server,player)||amount<0)return null;
+        for(ServerLevel level:server.getAllLevels())
+            for(Claim claim:data(level).claims)
+                if(!claim.adminPoi&&claim.liege==null
+                    &&realm.equals(DiplomacyManager.kingdomForOwner(server,claim.owner))
+                    &&claim.balance<=Long.MAX_VALUE-amount)return claim;
+        return null;
+    }
+    static boolean canCreditPlayerKingdomHolding(MinecraftServer server,UUID player,long amount){
+        return playerKingdomTreasuryRecipient(server,player,amount)!=null;
+    }
+    /** Credit a real saved holding balance; no direct inventory / free treasury. */
+    static boolean creditPlayerKingdomHolding(MinecraftServer server,UUID player,long amount){
+        if(amount<=0)return false;
+        Claim receiver=playerKingdomTreasuryRecipient(server,player,amount);
+        if(receiver==null)return false;
+        receiver.balance+=amount;
+        data(server.overworld()).setDirty();
+        return true;
+    }
+
     /** Remove a kingdom's registered claim without forcing its chunks to load.
      * Physical blocks are handled by NpcHoldTower and its persistent cleanup queue. */
     static void unregisterNpcHolding(MinecraftServer server,String dimension,int x,int z,String kingdom){
