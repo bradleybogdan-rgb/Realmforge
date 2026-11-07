@@ -1,0 +1,22 @@
+{
+  "name": "wall_pit_approach",
+  "claim_radius": 12,
+  "cells_per_chunk": 2,
+  "max_ticks": 1400,
+  "capture_ticks": 8,
+  "engineering_budget": 80,
+  "siege_weapon_budget": 40,
+  "terrain": [
+    {"type":"wall","from":[10,33],"to":[39,33]},
+    {"type":"wall","from":[10,17],"to":[39,17]},
+    {"type":"pit","from":[20,40],"to":[29,42]},
+    {"type":"trap","from":[15,30],"to":[18,32]}
+  ],
+  "groups": [
+    {"id":"attack-heavy","side":"attacker","type":"heavy_infantry","count":120,"power":1.2,"at":[25,49]},
+    {"id":"attack-archers","side":"attacker","type":"archers","count":30,"power":0.8,"at":[31,49]},
+    {"id":"defend-wall","side":"defender","type":"archers","count":55,"power":1.0,"behavior":"hold","at":[24,32]},
+    {"id":"defend-core","side":"defender","type":"guards","count":55,"power":1.2,"behavior":"intercept","at":[25,23]},
+    {"id":"wildlife","side":"hostile","type":"zombie","count":8,"power":0.35,"behavior":"hold","at":[30,28]}
+  ]
+}
