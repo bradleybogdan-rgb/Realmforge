@@ -108,6 +108,39 @@ def main(path):
             " treasury="+treasuryBefore+"->"+k.treasury);
     }
 
+    // Disposable cross-process persistence fixture for the real Minecraft
+    // SavedData and Kingdom.save/load path. Never ships in the gameplay JAR.
+    private static int ciWarMemoryWriteFixture(CommandSourceStack source){
+        MinecraftServer server=source.getServer();State s=state(server);
+        Kingdom k=s.kingdoms.get("khazrad");
+        if(s.kingdoms.size()!=8||k==null||k.territories.size()!=1)
+            throw new IllegalStateException("Expected 8 fresh kingdom starts");
+        String opponent="aeloria";
+        if(k.warOpeningMemory.containsKey(opponent))
+            throw new IllegalStateException("Unexpected existing war-opening memory");
+        k.warOpeningMemory.put(opponent,
+            new WarOpeningMemory("test:unchanged-siege", -8, -20, true));
+        s.setDirty();
+        return reply(source,"CI_WAR_MEMORY_PREPARED PASS owner=khazrad target=aeloria"+
+            " failed=true local=-8 field=-20");
+    }
+    private static int ciWarMemoryReadFixture(CommandSourceStack source){
+        MinecraftServer server=source.getServer();State s=state(server);
+        Kingdom k=s.kingdoms.get("khazrad");
+        if(s.kingdoms.size()!=8||k==null)throw new IllegalStateException(
+            "Saved quickstart kingdoms missing after real server restart");
+        WarOpeningMemory mem=k.warOpeningMemory.get("aeloria");
+        if(mem==null||!mem.failed()||
+            !"test:unchanged-siege".equals(mem.objectiveKey())||
+            mem.localMargin()!=-8||mem.fieldMargin()!=-20)
+            throw new IllegalStateException("Saved war memory did not survive reload");
+        if(NpcKingdomStability.repeatWarOpeningAllowed(true,false,-8,-8,-20,-20)||
+            !NpcKingdomStability.repeatWarOpeningAllowed(true,false,-8,2,-20,-10))
+            throw new IllegalStateException("Reloaded memory readiness invariants failed");
+        return reply(source,"CI_WAR_MEMORY_RELOADED PASS kingdoms=8 failed=true"+
+            " local=-8 field=-20 same_target_blocked=true improved_allowed=true");
+    }
+
     static int quickstart(CommandSourceStack src){
 ''', 'CI home muster scenario')
     once('      e.getDispatcher().register(root);\n',
@@ -117,6 +150,10 @@ def main(path):
           root.then(Commands.literal("ci")
               .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->
                   ciHomeWithdrawFixture(c.getSource()))))
+              .then(Commands.literal("war-memory-write").executes(c->safe(c.getSource(),()->
+                  ciWarMemoryWriteFixture(c.getSource()))))
+              .then(Commands.literal("war-memory-read").executes(c->safe(c.getSource(),()->
+                  ciWarMemoryReadFixture(c.getSource()))))
               .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
                   quickstartAt(c.getSource(),0,0))))
               .then(Commands.literal("start").then(Commands.argument("cycles",IntegerArgumentType.integer(1,1000))
