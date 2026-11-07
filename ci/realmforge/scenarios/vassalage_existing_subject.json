@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "name": "Funded NPC subject — verify 15pct recurring surplus tribute",
+  "template": "operations",
+  "operations": [
+    [
+      "treasury",
+      "Khazrad",
+      8500
+    ],
+    [
+      "treasury",
+      "Saharim",
+      1200
+    ],
+    [
+      "infra",
+      "Khazrad",
+      0,
+      "FARMS",
+      2,
+      "tenants"
+    ],
+    [
+      "infra",
+      "Khazrad",
+      0,
+      "MARKET",
+      2,
+      "bazaar"
+    ],
+    [
+      "infra",
+      "Khazrad",
+      0,
+      "ADMIN",
+      2,
+      "treasury"
+    ],
+    [
+      "subject",
+      "Khazrad",
+      "Saharim"
+    ]
+  ]
+}
