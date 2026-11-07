@@ -1,21 +1,20 @@
 {
-  "source_sha": "6ecd154aa6cc6b05c25c14b51f64b78e10cee11b",
-  "cycles": 45,
-  "seed": 20261107,
-  "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
-  "purpose": "45-cycle real NeoForge feudal grand-diplomacy implementation test. One impoverished/armed subject must still find strategic rebellion, a prosperous subject must petition and receive real accept/counter or refusals; no emeralds on failed offers; any actual buyout conserved; 12-cycle recognition truce; legal UUID graph and no phantom capital/treasury. Disposable policy javac contracts run before building full Minecraft source.",
+  "source_sha": "eab7d0fb693d4705425d197f1a88ca566639049c",
+  "cycles": 18,
+  "seed": 20261109,
+  "scenario": "eight_kingdom_quickstart_flat_world_custom",
+  "scenario_file": "ci/realmforge/scenarios/feudal_underfunded_petition.json",
+  "deterministic_start": true,
+  "purpose": "Real NeoForge overlord refusal and no-free-money regression: heavily burdened low-liquidity Saharim petitions wealthy Khazrad for independence. Must produce rejected actual diplomatic request, retain real subject graph, transfer no emeralds on refused petition, respect four-cycle cooldown and preserve server/treasury integrity. No physical battles.",
   "assertions": {
     "min_initial_holdings": 8,
-    "min_initial_companies": 7,
+    "min_initial_companies": 2,
     "min_phases": {
-      "VASSAL_POLITICAL_STRATEGY": 1,
-      "VASSAL_REBELLION_DECLARED": 1,
-      "VASSAL_INDEPENDENCE_PETITION": 1
+      "VASSAL_INDEPENDENCE_PETITION": 1,
+      "VASSAL_INDEPENDENCE_REFUSED": 1
     },
     "max_metrics": {
       "feudal_integrity_warnings": 0
     }
-  },
-  "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "deterministic_start": true
+  }
 }
