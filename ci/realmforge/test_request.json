@@ -1,9 +1,9 @@
 {
-  "source_sha": "6e297c3b3bc7343363bb8b0b57341dfa4ca9c5ee",
-  "cycles": 130,
+  "source_sha": "4effb58a2236db5ea603a89495f0131e50cde546",
+  "cycles": 90,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/vassalage_last_capital.json",
   "deterministic_start": true,
-  "purpose": "Stage 2 vassalage foundation: genuine capital-only siege, defeat preserves claimant and roster, overlord UUID, 15 percent real income surplus tribute, no feudal war loops, defensive obligations, 130 real Minecraft cycles."
+  "purpose": "Stage 2 v2 real Minecraft 90-cycle same last-capital scenario with feudal political opportunity fix: vassal remains subject, no liege-war intent and exact real tribute, no duplication, clean shutdown."
 }
