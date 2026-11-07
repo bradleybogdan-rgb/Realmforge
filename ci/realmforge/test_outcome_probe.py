@@ -62,7 +62,7 @@ class WarConsequenceTests(unittest.TestCase):
     def test_real_feudal_events_not_misreported_as_zero_conquest(self):
         def decision(phase, seq, **facts):
             return json.dumps(dict(type="DECISION_EVALUATION",phase=phase,seq=seq,
-                npcVirtualTime=24*36000,**facts))+"\\n"
+                npcVirtualTime=24*36000,**facts))+"\n"
         events=[
             decision("CONQUEST_OUTCOME_APPLIED",1,kingdom="Eastfold",
                 defender="Khazrad",hold="Khazrad CI Hold 1",outcome="RAZE"),
