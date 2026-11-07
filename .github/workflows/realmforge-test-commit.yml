@@ -3,7 +3,7 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/recovery-163-f-posture-hysteresis
+      - testing/recovery-163-f-longrun-713317
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
