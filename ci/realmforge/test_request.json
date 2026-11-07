@@ -1,19 +1,24 @@
 {
-  "source_sha": "b4e3673d38da11d1901bf7e05c306b911588b65e",
-  "cycles": 80,
-  "seed": 20261107,
+  "source_sha": "b51130afb50924d46199e43ce929be63fffa9a31",
+  "cycles": 65,
+  "seed": 20261129,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/zero_cash_productive_12.json",
+  "scenario_file": "ci/realmforge/scenarios/feudal_protection_both_directions.json",
   "deterministic_start": true,
-  "purpose": "80-cycle identical real-NeoForge productive zero-cash scenario replay. Assert chronological feudal integrity warnings=0 even after legal independence and re-vassalization; verify actual tribute conservation and saved UUID graph. Pinned gameplay source unchanged.",
+  "purpose": "Pinned real NeoForge reciprocal defensive war regression on integrated gameplay branch. Assert liege defends subject and subject defends attacked liege (no troop mint), legal saved feudal graph and conserved treasury.",
   "assertions": {
-    "min_initial_holdings": 96,
+    "min_initial_holdings": 8,
+    "min_initial_companies": 12,
+    "min_phases": {
+      "VASSAL_PROTECTION_CALL": 1,
+      "VASSAL_SUBJECT_DEFENSE_CALL": 1
+    },
+    "min_joined_wars": {
+      "VASSAL_PROTECTION_CALL": 1,
+      "VASSAL_SUBJECT_DEFENSE_CALL": 1
+    },
     "max_metrics": {
       "feudal_integrity_warnings": 0
-    },
-    "min_metrics": {
-      "tribute_settlement_reviews": 1,
-      "capital_vassalizations": 1
     }
   }
 }
