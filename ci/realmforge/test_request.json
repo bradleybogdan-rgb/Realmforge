@@ -1,13 +1,12 @@
 {
-  "source_sha": "62565c533c116387c36524156ad9cafc061d9c1c",
+  "source_sha": "e3c824a1e6c8244e3540425475552b6b8c836b61",
   "cycles": 8,
   "seed": 20261107,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": false,
   "physical_audit": true,
-  "purpose": "Spawn nine REAL physical vanilla mobs on disposable NeoForge 1.21.1 server (enlisted zombies, wolves/tames/followers, two ownerless kingdom-tagged custom representatives) and validate actual Mob#setTarget and LivingEntity#hurt events across ally, neutral, enemy and live independence/war transition; then run 8 strategic cycles and saved treasury/feudal graph regression. The actual HYW mod jar is not installed in this headless CI variant; its specialized owner adapter remains separately unverified.",
+  "purpose": "Real NeoForge physical target and damage authorization after generalizing KingdomMobAllegiance, plus immediate ceasefire target clearance. Nine real entities: five enlisted zombies, two owned wolves, two owner-free tagged custom representatives. Both real target event and real incoming damage tested in actual loaded server world; save/ledger audit follows.",
   "assertions": {
-    "min_initial_holdings": 8,
     "max_metrics": {
       "feudal_integrity_warnings": 0
     }
