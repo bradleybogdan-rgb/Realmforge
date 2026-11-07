@@ -1,9 +1,9 @@
 {
   "source_sha": "b148ac8e6f4024043eeddc12e74fc4ae85a8e1b9",
-  "cycles": 100,
-  "seed": 20261107,
+  "cycles": 80,
+  "seed": 20261108,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
+  "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
   "deterministic_start": true,
-  "purpose": "Independent 100-cycle dual-attacker NeoForge scenario on pinned gameplay SHA; verify corrected scorecard counts real capital submissions, razes, and every tribute review; inspect war/peace and no duplicate overlord. Scorecard unit tests must pass before server."
+  "purpose": "80-cycle independent real NeoForge poor-frontier test with enhanced scorecard feudal-integrity assertions (duplicate submissions, retained capitals, balanced subject/liege treasury changes, correct overlord); scorecard unit tests precede server."
 }
