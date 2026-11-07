@@ -2550,6 +2550,171 @@ public final class NpcKingdomManager {
         }
         return result;
     }
+    /** The final capital is NOT transferred. The conquered polity retains its
+     * actual territory, culture, regiments, equipment and money. A stable UUID
+     * feudal link changes political authority only; no phantom loot/guards. */
+    private static boolean vassalizeLastCapital(MinecraftServer server,State s,
+            Kingdom conqueror,Kingdom subject,Territory capital,NpcPatrol victor) {
+        if(!finalCapitalCandidate(conqueror,subject,capital)
+            ||!capital.claimed||!enemies(server,conqueror,subject)
+            ||victor==null||victor.strength<=0)return false;
+        ResourceLocation dim=ResourceLocation.tryParse(capital.dimension);
+        if(dim==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+        if(level==null||!ClaimEvents.npcHoldingExists(level,
+            new BlockPos(capital.x,capital.y,capital.z),subject.name))return false;
+        String oldId=subject.kingdomId.toString();
+        String newId=conqueror.kingdomId.toString();
+        long now=simulationNow(server);
+        subject.overlordId=newId;
+        subject.vassalizedAt=now;
+        subject.lastTributeCycleAt=now;
+        subject.lastMilitaryObligationAt=-1;
+        subject.vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
+        subject.missedTributeCycles=0;
+        // If the defeated one-hold kingdom once had subjects of its own, the
+        // liege inherits those one-hop obligations. Never create nested chains.
+        int inherited=0;
+        for(Kingdom other:s.kingdoms.values())if(other!=subject&&other!=conqueror
+            &&oldId.equals(other.overlordId)){
+            other.overlordId=newId;
+            other.vassalizedAt=now;
+            other.lastTributeCycleAt=now;
+            other.lastMilitaryObligationAt=-1;
+            record(other,"FEUDAL Overlord succession: "+subject.name+
+                " was defeated; now a subject of "+conqueror.name);
+            inherited++;
+        }
+        capital.garrisonSoldiers=0;
+        capital.garrisonRoster.clear();
+        capital.npcSiegeAttacker="";
+        capital.npcSiegeProgress=0;
+        clearGarrisonEntities(level,garrisonKey(subject,capital));
+        // End all defeated subject's current independent wars so it can
+        // recover and comply rather than repeatedly attacking its new liege.
+        String subjectKey="npc:"+subject.name.toLowerCase(Locale.ROOT);
+        for(Kingdom third:s.kingdoms.values())if(third!=subject){
+            String otherKey="npc:"+third.name.toLowerCase(Locale.ROOT);
+            if(DiplomacyManager.isAtWar(server,subjectKey,otherKey))
+                DiplomacyManager.makePeace(server,subjectKey,otherKey,
+                    2L*VassalagePolicy.TRIBUTE_CYCLE_TICKS);
+        }
+        subject.campaignObjectives.clear();
+        subject.nationalObjectives.clear();
+        subject.campaignTarget="";
+        subject.opportunityTarget="";
+        subject.grandPosture="STRATEGIC RECOVERY";
+        for(NpcPatrol p:subject.patrols)if(p.strength>0&&!p.deployed
+            &&!engaged(server,s,p)){
+            p.objectiveKey="";
+            setMilitaryOrder(s,p,"RETURN",capital.x,capital.z);
+        }
+        KingdomSimulationDebugger.decision(server,"VASSALIZATION_APPLIED",conqueror,
+            "subject",subject.name,"capital",capital.name,
+            "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+            "subjectHoldings",subject.territories.size(),
+            "subjectTreasury",subject.treasury,
+            "subjectFieldSoldiers",mobileStrength(subject),
+            "newDirectSubjects",inherited,"tributeRate",
+            subject.vassalTributePercent,"capitalTransferred",false);
+        WorldChronicle.publish(server,"Conquest",conqueror.name,subject.name,
+            capital.dimension,capital.x,capital.z,
+            subject.name+" submits to "+conqueror.name,
+            "The final capital has fallen, but the conquered kingdom survives as a subject.",
+            "The capital remains "+subject.name+"'s own holding. The new overlord "+
+                conqueror.name+" gains tribute obligations but no free soldiers or wealth.",3);
+        record(conqueror,"FEUDAL VASSALIZATION: "+subject.name+" retains its capital, "+
+            "forces and treasury; "+inherited+" subordinate realm(s) succeeded");
+        record(subject,"FEUDAL SUBMISSION: last capital "+capital.name+
+            " defeated by "+conqueror.name+"; independent kingdom identity preserved");
+        s.setDirty();
+        return true;
+    }
+
+    /** Settle tribute from the actual subject kingdom economy once each 30-minute
+     * strategic cycle. Both treasuries change by exactly opposite real amounts.
+     * Unpaid claims are diagnostic only; never fabricate or carry phantom debt. */
+    private static void vassalTributeCycle(MinecraftServer server,State s){
+        long now=simulationNow(server);
+        for(Kingdom subject:s.kingdoms.values()){
+            if(subject.overlordId.isBlank()||subject.lastTributeCycleAt>=now)continue;
+            Kingdom master=liege(s,subject);
+            if(master==null||master==subject){
+                subject.overlordId="";
+                subject.lastTributeCycleAt=now;
+                record(subject,"FEUDAL AUTONOMY: overlord no longer exists");
+                s.setDirty();
+                continue;
+            }
+            int net=holdingIncome(subject)+activeTradeIncome(s,subject)
+                -netEconomicUpkeep(subject)-foreignUpkeep(s,subject)-edictUpkeep(subject);
+            int reserve=Math.max(VassalagePolicy.MIN_TREASURY_RESERVE,
+                Math.min(2000,netEconomicUpkeep(subject)*2));
+            var due=VassalagePolicy.tribute(net,subject.treasury,
+                master.treasury,reserve,subject.vassalTributePercent);
+            int beforeSubject=subject.treasury,beforeMaster=master.treasury;
+            if(due.transferred()>0){
+                subject.treasury=KingdomSimulationDebugger.emeraldChange(subject,
+                    beforeSubject-due.transferred(),"VASSAL_TRIBUTE_DEBIT");
+                master.treasury=KingdomSimulationDebugger.emeraldChange(master,
+                    beforeMaster+due.transferred(),"VASSAL_TRIBUTE_CREDIT");
+                subject.totalTributePaid+=due.transferred();
+            }
+            subject.missedTributeCycles=due.unpaid()>0?
+                Math.min(10000,subject.missedTributeCycles+1):0;
+            subject.lastTributeCycleAt=now;
+            KingdomSimulationDebugger.decision(server,"VASSAL_TRIBUTE_SETTLEMENT",subject,
+                "overlord",master.name,"netSurplus",net,"due",due.calculated(),
+                "paid",due.transferred(),"unpaid",due.unpaid(),
+                "subjectTreasuryBefore",beforeSubject,
+                "subjectTreasuryAfter",subject.treasury,
+                "overlordTreasuryBefore",beforeMaster,
+                "overlordTreasuryAfter",master.treasury,
+                "protectedReserve",reserve,"reason",due.reason());
+            if(due.transferred()>0) {
+                record(subject,"FEUDAL TRIBUTE: -"+due.transferred()+
+                    " actual emeralds to overlord "+master.name+
+                    " (net "+net+", due "+due.calculated()+")");
+                record(master,"FEUDAL TRIBUTE: +"+due.transferred()+
+                    " emeralds paid from "+subject.name+" kingdom treasury");
+            }
+            s.setDirty();
+        }
+    }
+
+    /** Protection obligation: when an NPC subject faces an actual foreign
+     * war, the liege considers joining via the EXISTING lawful declaration
+     * system. It never spawns units or bypasses active diplomatic treaties. */
+    private static void vassalProtectionCycle(MinecraftServer server,State s) {
+        long now=simulationNow(server);
+        for(Kingdom subject:s.kingdoms.values()) {
+            Kingdom master=liege(s,subject);
+            if(master==null||master==subject)continue;
+            if(subject.lastMilitaryObligationAt>=0&&now-subject.lastMilitaryObligationAt<
+                4L*VassalagePolicy.TRIBUTE_CYCLE_TICKS)continue;
+            String sk="npc:"+subject.name.toLowerCase(Locale.ROOT);
+            for(Kingdom threat:s.kingdoms.values())if(threat!=subject&&threat!=master) {
+                String tk="npc:"+threat.name.toLowerCase(Locale.ROOT);
+                String mk="npc:"+master.name.toLowerCase(Locale.ROOT);
+                if(!DiplomacyManager.isAtWar(server,sk,tk)
+                    ||DiplomacyManager.isAtWar(server,mk,tk))continue;
+                boolean joined=DiplomacyManager.declareWar(server,mk,tk,false);
+                subject.lastMilitaryObligationAt=now;
+                KingdomSimulationDebugger.decision(server,"VASSAL_PROTECTION_CALL",master,
+                    "subject",subject.name,"threat",threat.name,
+                    "joinedWar",joined,"actualTroopsMinted",0);
+                if(joined){
+                    record(master,"FEUDAL PROTECTION: joined war against "+
+                        threat.name+" to defend subject "+subject.name);
+                    record(subject,"FEUDAL PROTECTION: overlord "+master.name+
+                        " entered defensive war against "+threat.name);
+                }
+                s.setDirty();
+                break;
+            }
+        }
+    }
+
     /**
      * An invading army may annex, extract real wealth, destroy a hostile outpost,
      * in return for a temporary reward or strategic denial. Rank by actual
