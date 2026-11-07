@@ -145,6 +145,20 @@ def run(cycles, timeout, seed):
             if "CI_HOME_WITHDRAW PASS" not in fixture:
                 raise AssertionError("Real AI home MUSTER fixture failed: "+fixture)
             result["fixture_verified"]=True
+        if os.environ.get("REALMFORGE_CI_SCENARIO") == "occupation_garrison":
+            fixture=rcon_command(password,"npckingdom ci occupation-garrison-fixture")
+            result["fixture_response"]=fixture
+            log("Real production occupation garrison fixture:",fixture[:400])
+            if "CI_OCCUPATION_GARRISON PASS" not in fixture:
+                raise AssertionError("Real production occupation fixture failed: "+fixture)
+            expected=request.get("expected_occupation",{})
+            for field, wanted in expected.items():
+                observed=re.search(r"\\b"+re.escape(field)+r"=(\\d+)\\b",fixture)
+                if not observed or int(observed.group(1))!=wanted:
+                    raise AssertionError(
+                        f"Occupation fixture {field} should be {wanted}, returned "+fixture)
+            result["fixture_verified"]=True
+            result["occupation_evidence"]=fixture
         response=rcon_command(password,f"npckingdom ci start {cycles}")
         result["start_response"]=response
         log("Simulation start:",response[:200])
