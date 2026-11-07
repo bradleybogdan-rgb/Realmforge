@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-integrated-feudal-defense-v1
+      - testing/realmforge-integrated-offensive-no-chain-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -196,6 +196,11 @@ jobs:
               phase=event.get('phase')
               if phase:
                   phases.setdefault(phase,[]).append(event)
+          for phase,maximum in expected.get('max_phases',{}).items():
+              seen=len(phases.get(phase,[]))
+              print('CHECK max phase',phase,'actual',seen,'maximum',maximum)
+              if seen>maximum:
+                  raise SystemExit(f'Phase {phase} expected <= {maximum}, got {seen}')
           for phase,minimum in expected.get('min_phases',{}).items():
               seen=len(phases.get(phase,[]))
               print('CHECK phase',phase,'actual',seen,'required',minimum)
