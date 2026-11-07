@@ -42,6 +42,25 @@ Additional pinned-source real NeoForge tests:
 - Observe real company orders, casualties and battle engagement instead of claiming join-war telemetry proves soldiers arrived or fought.
 - Treat NPC-only headless tests as insufficient to validate player siege/client GUI or 2D LOD.
 
+## Sibling subjects as a single feudal political bloc — new design, under test
+
+At user request, kingdoms with the same direct overlord are politically allied while that UUID relationship exists. This is an **effective internal alliance**, not a fabricated signed defensive-alliance treaty or a permanent modification of their saved diplomatic score. They keep their distinct kingdom identities, titles, opinions, histories, holdings, equipment and treasuries, and ordinary external diplomacy.
+
+**Gameplay commits on the isolated integration branch:**
+
+- [`de28d96fdfef5d80b4e4be1bc752bbee823b3389`](https://github.com/bradleybogdan-rgb/Realmforge/commit/de28d96fdfef5d80b4e4be1bc752bbee823b3389): extend the one-hop `feudalLinked` guard to siblings, prevent intra-bloc ordinary war/conquest, enforce peace for historical sibling wars when a common liege forms, suppress hostile border/opportunity friction, embargoes, covert intelligence, trade shutdowns, foreign-policy sanctions and proxy-war sponsorship against siblings. Signed routes still require real access, income, setup funds and recurring upkeep, but historical negative opinions do not automatically bar lawful internal trade. Existing paid hostile foreign commitments close without refunds. Opinions and ancestral holdings remain recorded and can matter after independence.
+- [`60d103676c387fb4717a4a8d5219aa73777f0603`](https://github.com/bradleybogdan-rgb/Realmforge/commit/60d103676c387fb4717a4a8d5219aa73777f0603): treat feudal peers as allies for combat/entity ownership, public `kingdomStatus` and HYW owner-relation synchronization. Explicit formal alliances are still reserved for signed, paid treaties. Legacy dislike remains in the opinion score, not the effective political/combat relation.
+
+**Required real-NeoForge tests (do not claim passed before artifacts and assertions):**
+
+1. [30-cycle baseline sibling scenario](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42409362191): two historical enemies with `-90` relations declare war *before* becoming two subjects of Khazrad. Assert one real `FEUDAL_INTERNAL_PEACE` event, no subsequent war declaration/defensive call, no treasury corruption or bad persisted feudal graph. Pinned source: `de28d96...`.
+2. [30-cycle full-bloc test](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42409549600): same scenario on `60d103...`, with additional explicit owner-specific negative checks for embargoes, isolation, tariffs, unilateral trade terminations, reconnaissance, proxy-war payments, and attempts to attack the fellow subject.
+3. [65-cycle existing reciprocal protection regression](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42409619205): requires at least one successful lawful liege-to-subject protection declaration and one subject-to-liege protection declaration on `60d103...`; zero relationship graph and transfer errors. Preserves the already-verified externally defensive obligations while forbidding internal wars.
+
+**Interpretation and outstanding design choice:** Sibling peace, trade and non-hostility are automatic; **a sibling's direct military deployment to defend another sibling** is still mediated by the overlord and ordinary lawful alliance/military systems, rather than automatically mass-declaring wars. Consider whether explicit mutual defensive participation (with lawful truce and force constraints) is desired in a later focused feature; do not silently grant free companies. A kingdom becoming independent loses the automatic bloc relationship immediately, without erasing its saved historic opinion or granting a gratuitous hostile war.
+
+**Validation limit:** NPC headless server tests cannot by themselves verify player/client-facing map captions, renderer details or HYW mod behavior in a fully configured client; separately verify those before merging.
+
 ## Remaining issues, staged for gated integration
 
 1. **Final-capital concurrency:** The previous 120-cycle two-besieger run observed one legal submission per defeated subject but did NOT force same-tick completion by competing captors. Build a deterministic CI-only collision fixture against the real siege resolution, assert one active liege, intact original capital, no double tribute, and unchanged saved UUID graph. Avoid adding new live-game commands or minting resources to force outcomes.
