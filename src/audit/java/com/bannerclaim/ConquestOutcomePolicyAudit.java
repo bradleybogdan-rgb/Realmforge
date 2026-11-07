@@ -18,23 +18,23 @@ public final class ConquestOutcomePolicyAudit {
     }
     public static void main(String[] args) {
         var annex=new ConquestOutcomePolicy.Facts(15,30,1000,500,20,200,900,
-            0,30,45,30,0,false,false,0,0,0,true);
+            0,30,45,30,0,false,false,0,0,0,true,0);
         check(choice(annex)==ConquestOutcomePolicy.Outcome.ANNEX,
             "Solvent nearby profitable conquest should annex");
         var raid=new ConquestOutcomePolicy.Facts(-15,-15,120,5000,30,800,5100,
-            20,15,25,40,320,false,false,0,20,0,true);
+            20,15,25,40,320,false,false,0,20,0,true,0);
         check(choice(raid)==ConquestOutcomePolicy.Outcome.SACK,
             "Poor overextended challenger should seize real loot rather than expand");
         var raze=new ConquestOutcomePolicy.Facts(-25,20,1500,0,0,1800,6000,
-            0,20,20,100,0,false,false,10,0,0,true);
+            0,20,20,100,0,false,false,10,0,0,true,0);
         check(choice(raze)==ConquestOutcomePolicy.Outcome.RAZE,
             "Outmatched challenger should deny a major productive enemy position");
         var liberate=new ConquestOutcomePolicy.Facts(-5,10,1000,0,0,0,4500,
-            0,20,50,25,0,false,true,0,0,0,true);
+            0,20,50,25,0,false,true,0,0,0,true,0);
         check(choice(liberate)==ConquestOutcomePolicy.Outcome.LIBERATE,
             "Restoring an allied founding realm can outrank unsupported annexation");
         check(ConquestOutcomePolicy.rank(new ConquestOutcomePolicy.Facts(
-            -5,10,1000,0,0,0,4500,0,20,50,25,0,false,false,0,0,0,false))
+            -5,10,1000,0,0,0,4500,0,20,50,25,0,false,false,0,0,0,false,0))
                 .stream().noneMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.LIBERATE ||
                     r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
             "Unachievable choices must never be returned");
@@ -48,7 +48,7 @@ public final class ConquestOutcomePolicyAudit {
             "Legitimate productive holding may still pay for a real raid");
         check(ConquestOutcomePolicy.rank(new ConquestOutcomePolicy.Facts(
             -30,-20,100,10000,0,0,5000,0,10,10,100,0,false,false,
-            0,0,0,true)).stream().anyMatch(r->
+            0,0,0,true,0)).stream().anyMatch(r->
                 r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
             "A weaker kingdom must be able to deny an enemy's empty strategic base");
         check(ConquestOutcomePolicy.sackLoot(100,60,3,500)<=100,
@@ -73,6 +73,19 @@ public final class ConquestOutcomePolicyAudit {
             "Level I fort at size 6 cannot be removed while retaining size 6");
         check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(3,1),
             "Level I fort at size 3 can be removed safely");
+        var opportunity=new ConquestOutcomePolicy.Facts(-7,38,1800,300,25,400,
+            5600,0,30,50,36,110,false,false,0,12,0,true,3);
+        check(choice(opportunity)==ConquestOutcomePolicy.Outcome.ANNEX,
+            "Funded distant productive forward base with new accessible targets should remain a viable annex");
+        check(ConquestOutcomePolicy.rank(raid,false).stream()
+                .noneMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.SACK),
+            "A hold in global raid recovery cannot offer sacking to a different attacker");
+        check(ConquestOutcomePolicy.rank(raid,false).stream()
+                .anyMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.ANNEX),
+            "Raid recovery must not block normal territorial conquest");
+        check(ConquestOutcomePolicy.rank(raid,false).stream()
+                .anyMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
+            "Raid recovery must not make strategic denial inaccessible");
         var equal=ConquestOutcomePolicy.rank(annex);
         check(equal.equals(ConquestOutcomePolicy.rank(annex)),
             "Same state should not invent an arbitrary roll or global option quota");
