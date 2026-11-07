@@ -2609,6 +2609,9 @@ public final class NpcKingdomManager {
                 DiplomacyManager.makePeace(server,subjectKey,otherKey,
                     2L*VassalagePolicy.TRIBUTE_CYCLE_TICKS);
         }
+        // Relations/targeting may change for every inherited sibling and the
+        // defeated realm. Apply native HYW relation changes immediately.
+        DiplomacyManager.refreshFeudalRelations(server);
         subject.campaignObjectives.clear();
         subject.nationalObjectives.clear();
         subject.campaignTarget="";
@@ -2758,6 +2761,7 @@ public final class NpcKingdomManager {
                         master.treasury+price,"VASSAL_RELEASE_BUYOUT_CREDIT");
                 }
                 subject.overlordId="";
+                DiplomacyManager.refreshFeudalRelations(server);
                 subject.vassalTributePercent=0;
                 subject.independencePressure=0;
                 KingdomSimulationDebugger.decision(server,
@@ -2793,6 +2797,7 @@ public final class NpcKingdomManager {
                 }
                 subject.vassalTributePercent=0;
                 subject.independencePressure=0;
+                DiplomacyManager.refreshFeudalRelations(server);
                 KingdomSimulationDebugger.decision(server,"VASSAL_REBELLION_DECLARED",
                     subject,"formerOverlord",master.name,
                     "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
