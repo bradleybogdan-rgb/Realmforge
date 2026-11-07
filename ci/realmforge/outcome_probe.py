@@ -33,7 +33,8 @@ def summarize(events, report=None):
             phase=event.get("phase")
             seq=event.get("seq")
             if phase in ("VASSALIZATION_APPLIED","VASSAL_TRIBUTE_SETTLEMENT",
-                         "VASSAL_INDEPENDENCE_NEGOTIATED","VASSAL_REBELLION_DECLARED"):
+                         "VASSAL_INDEPENDENCE_NEGOTIATED","VASSAL_REBELLION_DECLARED",
+                         "VASSAL_OVERLORD_SUCCESSION"):
                 identity=(phase,seq) if seq is not None else (
                     phase,event.get("npcVirtualTime"),event.get("kingdom"),
                     event.get("subject"),event.get("formerOverlord"),
@@ -200,6 +201,28 @@ def summarize(events, report=None):
                     "subject":subject,"recorded_former_liege":former,
                     "expected_liege":known_lieges[subject]})
             known_lieges.pop(subject,None)
+            continue
+        if phase=="VASSAL_OVERLORD_SUCCESSION":
+            # When an independent liege submits its own last capital, all its
+            # existing one-hop subjects inherit the conqueror. This is a legal
+            # change of beneficiary, not a new subject capital submission.
+            subject=event.get("kingdom")
+            former=event.get("formerOverlord")
+            successor=event.get("newOverlord")
+            if not subject or not former or not successor or subject==successor or former==successor:
+                feudal_warnings.append({"kind":"invalid_liege_succession",
+                    "subject":subject,"former":former,"new":successor})
+            if (event.get("capitalTransferred") is not False
+                or event.get("actualTroopsMinted")!=0
+                or event.get("emeraldsTransferred")!=0):
+                feudal_warnings.append({"kind":"succession_created_resources_or_transferred_capital",
+                    "subject":subject})
+            if subject in known_lieges and known_lieges[subject]!=former:
+                feudal_warnings.append({"kind":"succession_wrong_former_liege",
+                    "subject":subject,"recorded":former,
+                    "expected":known_lieges[subject]})
+            if subject and successor:
+                known_lieges[subject]=successor
             continue
         if phase=="VASSALIZATION_APPLIED":
             item={"cycle":event.get("cycle"),"liege":event.get("kingdom"),
