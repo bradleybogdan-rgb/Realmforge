@@ -58,9 +58,16 @@ final class KingdomSimulationDebugger {
         long cpu=startedCpuNanos>=0?CPU.getCurrentThreadCpuTime()-startedCpuNanos:-1;
         event(server,"AUTOMATED_SIMULATION_END",data("outcome",outcome,"completedCycles",cycles,"requestedCycles",requestedCycles,"wallDurationMs",elapsed/1e6));
         snapshot(server,state,"SIMULATION_"+outcome);
+        String snapshotIoError=null;
+        try {
+            if(snapshotWriter!=null)snapshotWriter.drain();
+        }catch(RuntimeException failure){
+            snapshotIoError=failure.toString();
+            BannerClaim.LOGGER.error("Realmforge simulation snapshot IO failed",failure);
+        }
         try{
             reconcileTreasuries(state);
-            Map<String,Object> report=data("status",outcome,"requestedCycles",requestedCycles,"completedCycles",cycles,
+            Map<String,Object> report=data("status",snapshotIoError==null?outcome:"FAILED_SNAPSHOT_IO","requestedCycles",requestedCycles,"completedCycles",cycles,
                 "movementSteps",movementSteps,"startEpochMillis",startedEpochMillis,"elapsedRealSeconds",elapsed/1e9,
                 "cyclesPerRealSecond",cycles*1e9/elapsed,"serverThreadCpuMs",cpu<0?null:cpu/1e6,
                 "timelineEvents",serial,"recordingLevel",recordingLevel.name(),
@@ -71,6 +78,7 @@ final class KingdomSimulationDebugger {
             Map<String,Object> sections=new LinkedHashMap<>();
             for(var entry:METRICS.entrySet())sections.put(entry.getKey(),entry.getValue().asMap());
             report.put("subsystems",sections);
+            report.put("snapshotIo",snapshotWriter==null?Map.of("mode","unavailable"):snapshotWriter.stats());
             Files.writeString(folder.resolve("PERFORMANCE_REPORT.json"),JSON.toJson(report),StandardCharsets.UTF_8);
         }catch(IOException ex){BannerClaim.LOGGER.error("Could not write performance report",ex);}
         dump(server,state);close();automatedRun=false;finalizingRun=false;
@@ -79,6 +87,7 @@ final class KingdomSimulationDebugger {
     private static Path folder;
     private static BufferedWriter events;
     private static BufferedWriter emeraldLedger;
+    private static AsyncSnapshotWriter snapshotWriter;
     private static MinecraftServer activeServer;
     private static final Map<UUID,Integer> openingTreasuries=new HashMap<>();
     private static final Map<UUID,Long> treasuryDeltas=new HashMap<>();
@@ -240,6 +249,7 @@ final class KingdomSimulationDebugger {
                 StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW),1024*1024);
             emeraldLedger=new BufferedWriter(Files.newBufferedWriter(folder.resolve("TREASURY_LEDGER.jsonl"),
                 StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW),262144);
+            snapshotWriter=new AsyncSnapshotWriter(AsyncSnapshotWriter.configuredAsync());
             activeServer=server;recording=true;
             for(NpcKingdomManager.Kingdom k:state.kingdoms.values())
                 openingTreasuries.put(k.kingdomId,k.treasury);
@@ -315,17 +325,25 @@ final class KingdomSimulationDebugger {
         if(!recording)return;
         try{
             String name=String.format(Locale.ROOT,"SNAPSHOT_%05d_%s.json",++snapshots,reason.replaceAll("[^A-Za-z0-9_-]","_"));
+            long captureStart=System.nanoTime();
+            // Every call to Kingdom.save(), world-time read and state traversal
+            // remains on Minecraft's authoritative server thread.
             Map<String,Object> full=new LinkedHashMap<>();full.put("serverTick",server.getTickCount());full.put("worldTime",server.overworld().getGameTime());full.put("npcVirtualTime",NpcKingdomManager.simulationNow(server));full.put("reason",reason);
             Map<String,String> kingdoms=new LinkedHashMap<>();for(NpcKingdomManager.Kingdom k:state.kingdoms.values())kingdoms.put(k.kingdomId.toString(),k.save().toString());
             full.put("kingdomNbtSnbt",kingdoms);
             full.put("tradeRoutes",state.tradeRoutes.values().stream().map(v->v.save().toString()).toList());
             full.put("foreignPolicies",state.foreignPolicies.values().stream().map(v->v.save().toString()).toList());
             full.put("foreignTreaties",state.foreignTreaties.values().stream().map(v->v.save().toString()).toList());
-            full.put("disruptedTradeUntil",state.disruptedTradeUntil);full.put("tradeRefusalUntil",state.tradeRefusalUntil);
-            Files.writeString(folder.resolve(name),JSON.toJson(jsonSafe(full)),StandardCharsets.UTF_8);
+            // Detached primitive maps, never mutable world/kingdom state.
+            full.put("disruptedTradeUntil",new LinkedHashMap<>(state.disruptedTradeUntil));
+            full.put("tradeRefusalUntil",new LinkedHashMap<>(state.tradeRefusalUntil));
+            measure("LOGGER_SNAPSHOT_CAPTURE",System.nanoTime()-captureStart);
+            long submitStart=System.nanoTime();
+            snapshotWriter.write(folder.resolve(name),()->JSON.toJson(jsonSafe(full)));
+            measure("LOGGER_SNAPSHOT_SUBMIT",System.nanoTime()-submitStart);
             event(server,"SNAPSHOT",data("file",name,"reason",reason,"kingdoms",kingdoms.size()));
             observe(server,state,reason);
-        }catch(IOException ex){BannerClaim.LOGGER.error("Kingdom debugger snapshot failed",ex);}
+        }catch(RuntimeException ex){BannerClaim.LOGGER.error("Kingdom debugger snapshot failed",ex);}
     }
     /** A mid-run Dump is useful for performance analysis without waiting for
      * the requested cycles to finish. Uses aggregate metrics only; no new scans. */
@@ -353,6 +371,9 @@ final class KingdomSimulationDebugger {
             saveLivePerformance(server);}
 
         try{
+            // A user-requested dump must not return before queued snapshots
+            // actually exist on disk.
+            if(snapshotWriter!=null)snapshotWriter.drain();
             if(events!=null)events.flush();
             if(emeraldLedger!=null)emeraldLedger.flush();
             String report="# Realmforge simulation trace\n\n"+
@@ -367,6 +388,11 @@ final class KingdomSimulationDebugger {
     static String stop(MinecraftServer server,NpcKingdomManager.State state){if(!recording)return "Recording is not active";String message=dump(server,state);close();return message+" (recording stopped)";}
     private static void close(){
         recording=false;
+        if(snapshotWriter!=null){
+            try{snapshotWriter.close();}
+            catch(RuntimeException error){BannerClaim.LOGGER.error("Snapshot IO failed during recorder shutdown",error);}
+            snapshotWriter=null;
+        }
         for(BufferedWriter writer:new BufferedWriter[]{events,emeraldLedger})if(writer!=null)
             try{writer.flush();writer.close();}catch(IOException ex){BannerClaim.LOGGER.error("Closing kingdom trace",ex);}
         events=null;emeraldLedger=null;activeServer=null;
