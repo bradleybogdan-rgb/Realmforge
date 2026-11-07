@@ -18,6 +18,22 @@ In `NpcKingdomManager.vassalProtectionCycle`, an NPC subject now responds when *
 
 **Fix on integration branch:** [`ce639829035cdf9deb2a102719a340de3f4c3ce9`](https://github.com/bradleybogdan-rgb/Realmforge/commit/ce639829035cdf9deb2a102719a340de3f4c3ce9) changes the war declaration caller to send the chosen aggressor key first, preserving the real directional identity without changing the symmetric war pair or minting units/resources. This also improves other consumers of `DiplomacyManager.initiatedWar`, such as defensive intervention decisions. **Tests launched:** [65-cycle both-ways defense retest](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42408004464) pinned to fixed SHA, and [12-cycle negative overlord-offense regression](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42407913394) pinned to the preceding SHA. Treat both as unverified until actual logs and assertions are examined; the latter is a counterfactual control and may need a corrected-SHA rerun.
 
+### Follow-up: saved war-initiator and sibling-subject protection (in progress)
+
+Real [65-cycle corrected-initiator simulation](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42408004464) pinned to `ce639829035cdf9deb2a102719a340de3f4c3ce9` **passed**: 65 cycles, reciprocal protection observed, 530 emeralds tribute paid, zero event-level and saved-graph feudal warnings, zero unexplained treasury changes. Compared to the prior run, there were no detected same-cycle subject calls in which the political war history named the liege as the aggressor; this is strong confirmation of the directional-identity fix, though dynamic wars produce different downstream histories.
+
+The [12-cycle offensive-war negative control](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42408206966), also pinned to `ce639...`, **passed**: Khazrad explicitly started a war against Eastfold and its direct subject Saharim received **zero** `VASSAL_SUBJECT_DEFENSE_CALL` events. The subject's saved overlord and 16 emeralds of conserved tribute were verified.
+
+**New observation in the corrected 65-cycle run:** As Khazrad gained multiple direct subjects, the event timeline showed repeated rejected `VASSAL_PROTECTION_CALL` attempts targeting Saharim, another direct subject of Khazrad, and subject defense calls toward fellow sibling subjects. Such internal vassal wars are not external invasions and cannot be solved by a liege declaring an ordinary war against its own subject. The repeated attempts consumed obligation cooldowns without meaningful help. This is a separate interaction bug from the initiator issue.
+
+**Small gameplay guard:** [commit `494f6df5ab0f806bec733dc6df9bc4a4046b70b8`](https://github.com/bradleybogdan-rgb/Realmforge/commit/494f6df5ab0f806bec733dc6df9bc4a4046b70b8) skips same-overlord direct subjects as external threats in BOTH reciprocal protection loops. It does not erase sibling conflicts or create free troops/wealth; decisions about arbitration or enforcement between feudal peers remain future policy design.
+
+Additional pinned-source real NeoForge tests:
+- [65-cycle full reciprocal protection retest, v3](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42408478879), both directions and saved state on `494f6df...`.
+- [12-cycle two direct subjects at war](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42408531233), zero protection calls allowed; explicit internal-conflict fixture on `494f6df...`.
+
+**These last two runs were pending when this section was written and must not be called passing without checking workflow assertions and actual server artifacts.**
+
 ### Defense audit still required before calling feature stable
 
 - Independently demonstrate that a war **started by a liege** does not force its subject into the same offensive war.
