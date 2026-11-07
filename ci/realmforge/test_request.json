@@ -5,7 +5,7 @@
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": false,
   "physical_audit": true,
-  "purpose": "Real NeoForge physical target and damage authorization after generalizing KingdomMobAllegiance, plus immediate ceasefire target clearance. Nine real entities: five enlisted zombies, two owned wolves, two owner-free tagged custom representatives. Both real target event and real incoming damage tested in actual loaded server world; save/ledger audit follows.",
+  "purpose": "Final 8-cycle real NeoForge physical kingdom allegiance regression on pinned gameplay SHA: actual enlisted zombies, wolf follower/tames, ownerless generic tagged SHEEP (passive) and ZOMBIE (hostile), real target-change and damage events, ceasefire target drop and resumed war, with saved state and treasury conservation. Optional HYW mod not present in this runner.",
   "assertions": {
     "max_metrics": {
       "feudal_integrity_warnings": 0
