@@ -155,6 +155,8 @@ def run(cycles, timeout, seed):
         polls=0
         last_status=""
         last_checkpoint_cycle = 0
+        last_profile_cycle = -1
+        result["progress_samples"] = []
         early_stop = False
         time_budget_exhausted = False
         while time.monotonic()<deadline:
@@ -164,6 +166,12 @@ def run(cycles, timeout, seed):
             response=rcon_command(password,"npckingdom ci status")
             polls+=1
             last_status=response
+            progress_match=re.search(r"completedCycles=(\d+)",response)
+            observed_cycle=int(progress_match.group(1)) if progress_match else 0
+            if observed_cycle>=0 and (last_profile_cycle<0 or observed_cycle>=last_profile_cycle+25):
+                sample={"cycle":observed_cycle,"simulation_elapsed_s":round(timeout-(deadline-time.monotonic()),2)}
+                result["progress_samples"].append(sample)
+                last_profile_cycle=observed_cycle
             if polls % 10 == 0:
                 log("Poll",polls,response[:160])
             if re.search(r"CI_SIM status=COMPLETED completedCycles="+str(cycles)+r"\b",response):
@@ -211,9 +219,13 @@ def run(cycles, timeout, seed):
             result["time_budget_exhausted"]=True
             result["timeout_cancel_response"]=stopped
             log("Time budget exhausted: real game snapshot and performance report finalized")
-        log("Real strategic fast-forward", "early-stopped" if early_stop else "completed",
-            last_checkpoint_cycle if early_stop else cycles, "of",cycles,"cycles")
-        result["status_response_verified"]=True
+        log("Real strategic fast-forward",
+            "time-budget-exhausted" if time_budget_exhausted else
+            "early-stopped" if early_stop else "completed",
+            last_status[:160] if time_budget_exhausted else
+            last_checkpoint_cycle if early_stop else cycles,"of",cycles,"cycles")
+        result["status_response_verified"]=not time_budget_exhausted
+        result["partial_status_verified"]=time_budget_exhausted
         candidate=list(WORLD.glob("bannerclaim-simulations/*/PERFORMANCE_REPORT.json"))
         if not candidate:
             raise AssertionError("No KingdomSimulationDebugger performance report found in world save")
