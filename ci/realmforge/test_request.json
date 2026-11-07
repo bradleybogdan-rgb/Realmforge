@@ -1,11 +1,11 @@
 {
-  "source_sha": "b51130afb50924d46199e43ce929be63fffa9a31",
+  "source_sha": "ce639829035cdf9deb2a102719a340de3f4c3ce9",
   "cycles": 12,
   "seed": 20261202,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/feudal_offensive_no_chain.json",
   "deterministic_start": true,
-  "purpose": "Negative regression: liege Khazrad explicitly initiates war against Eastfold. Its vassal Saharim must NOT join an overlord-initiated offensive war. Alert on any VASSAL_SUBJECT_DEFENSE_CALL; preserve saved graph and treasury conservation.",
+  "purpose": "Repeat 12-cycle real NeoForge negative control at corrected political-war initiator commit. Explicit liege offensive war Khazrad->Eastfold must not summon subject Saharim; assert zero subject defense calls, saved graph & treasury invariants.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 6,
