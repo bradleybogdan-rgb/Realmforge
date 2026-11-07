@@ -3,7 +3,7 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/realmforge-director-v1
+      - testing/realmforge-h-decision-blocker-probe
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
