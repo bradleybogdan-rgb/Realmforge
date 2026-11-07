@@ -2574,6 +2574,8 @@ public final class NpcKingdomManager {
         subject.lastMilitaryObligationAt=-1;
         subject.vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
         subject.missedTributeCycles=0;
+        subject.feudalLoyalty=60;subject.independencePressure=0;
+        subject.lastTributePaid=0;subject.lastAutonomyCycleAt=now;
         // If the defeated one-hold kingdom once had subjects of its own, the
         // liege inherits those one-hop obligations. Never create nested chains.
         int inherited=0;
@@ -2662,6 +2664,7 @@ public final class NpcKingdomManager {
                     beforeMaster+due.transferred(),"VASSAL_TRIBUTE_CREDIT");
                 subject.totalTributePaid+=due.transferred();
             }
+            subject.lastTributePaid=due.transferred();
             subject.missedTributeCycles=due.unpaid()>0?
                 Math.min(10000,subject.missedTributeCycles+1):0;
             subject.lastTributeCycleAt=now;
@@ -2681,6 +2684,121 @@ public final class NpcKingdomManager {
                     " emeralds paid from "+subject.name+" kingdom treasury");
             }
             s.setDirty();
+        }
+    }
+
+    /**
+     * Feudal autonomy uses saved grievances, real relationships, soldiers and
+     * budgets. An independent outcome preserves all original claims, rosters,
+     * kingdom IDs and treasury totals; only feudal authority changes.
+     */
+    private static void vassalAutonomyCycle(MinecraftServer server,State state) {
+        long now=simulationNow(server);
+        for(Kingdom subject:state.kingdoms.values()) {
+            if(!subject.ai||subject.overlordId.isBlank()||subject.lastAutonomyCycleAt>=now)
+                continue;
+            Kingdom master=liege(state,subject);
+            if(master==null||master==subject)continue;
+            String sk="npc:"+subject.name.toLowerCase(Locale.ROOT);
+            String mk="npc:"+master.name.toLowerCase(Locale.ROOT);
+            boolean threatened=false,protectedByMaster=false;
+            for(Kingdom enemy:state.kingdoms.values())if(enemy!=subject&&enemy!=master) {
+                String ek="npc:"+enemy.name.toLowerCase(Locale.ROOT);
+                if(DiplomacyManager.isAtWar(server,sk,ek)){
+                    threatened=true;
+                    if(DiplomacyManager.isAtWar(server,mk,ek))
+                        protectedByMaster=true;
+                }
+            }
+            int net=holdingIncome(subject)+activeTradeIncome(state,subject)
+                -netEconomicUpkeep(subject)-foreignUpkeep(state,subject)-edictUpkeep(subject);
+            int oldLoyalty=subject.feudalLoyalty;
+            int age=subject.vassalizedAt<0?12:
+                (int)Math.max(0,Math.min(100000,(now-subject.vassalizedAt)/
+                    VassalagePolicy.TRIBUTE_CYCLE_TICKS));
+            var facts=new VassalagePolicy.AutonomyFacts(
+                subject.feudalLoyalty,subject.independencePressure,
+                DiplomacyManager.score(server,sk,mk),mobileStrength(subject),
+                mobileStrength(master),subject.treasury,master.treasury,net,
+                subject.lastTributePaid,threatened&&protectedByMaster,
+                threatened&&!protectedByMaster,age);
+            var review=VassalagePolicy.reviewAutonomy(facts);
+            subject.feudalLoyalty=review.loyalty();
+            subject.independencePressure=review.pressure();
+            subject.lastAutonomyCycleAt=now;
+            KingdomSimulationDebugger.decision(server,"VASSAL_LOYALTY_REVIEW",subject,
+                "overlord",master.name,"cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+                "loyaltyBefore",oldLoyalty,"loyaltyAfter",review.loyalty(),
+                "loyaltyChange",review.loyaltyChange(),
+                "independencePressure",review.pressure(),
+                "ageCycles",age,"subjectsSoldiers",facts.subjectSoldiers(),
+                "liegeSoldiers",facts.liegeSoldiers(),
+                "relation",facts.relations(),"subjectTreasury",subject.treasury,
+                "liegeTreasury",master.treasury,"protection",protectedByMaster,
+                "threatened",threatened,"netSurplus",net,
+                "eligiblePetition",review.mayNegotiate(),
+                "eligibleRebellion",review.mayRebel(),"cause",review.cause());
+            if(review.mayNegotiate()){
+                int price=review.proposedBuyout();
+                // A solvent subject buys out its expected future tribute. If
+                // no affordable buyout is offered, an outmatched liege may
+                // recognize independence instead of waging a hopeless war.
+                if(price>0){
+                    if(subject.treasury<300+price||master.treasury>1_000_000-price)
+                        continue;
+                    subject.treasury=KingdomSimulationDebugger.emeraldChange(subject,
+                        subject.treasury-price,"VASSAL_RELEASE_BUYOUT_DEBIT");
+                    master.treasury=KingdomSimulationDebugger.emeraldChange(master,
+                        master.treasury+price,"VASSAL_RELEASE_BUYOUT_CREDIT");
+                }
+                subject.overlordId="";
+                subject.vassalTributePercent=0;
+                subject.independencePressure=0;
+                KingdomSimulationDebugger.decision(server,
+                    "VASSAL_INDEPENDENCE_NEGOTIATED",subject,"formerOverlord",master.name,
+                    "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+                    "buyoutDebited",price,"buyoutCredited",price,
+                    "capitalTransferred",false,"reason",review.cause());
+                WorldChronicle.publish(server,"Diplomacy",subject.name,master.name,
+                    subject.territories.isEmpty()?"minecraft:overworld":
+                        subject.territories.get(0).dimension,
+                    subject.territories.isEmpty()?0:subject.territories.get(0).x,
+                    subject.territories.isEmpty()?0:subject.territories.get(0).z,
+                    subject.name+" regains independence",
+                    "A feudal dependency has ended through negotiated release.",
+                    "The kingdom preserves its holdings and forces; "+price+
+                        " real emeralds were paid as compensation.",3);
+                record(subject,"FEUDAL INDEPENDENCE: negotiated release from "+
+                    master.name+" for "+price+" existing emeralds");
+                record(master,"FEUDAL RELEASE: "+subject.name+
+                    " recognized independent; received "+price+" emeralds");
+                state.setDirty();
+            }else if(review.mayRebel()){
+                // This is an explicit revolutionary declaration, not an
+                // ordinary subject war. Do not leave a broken relationship if
+                // the diplomacy transaction fails for any reason.
+                String former=subject.overlordId;
+                subject.overlordId="";
+                boolean declared=DiplomacyManager.declareWar(server,sk,mk,true);
+                if(!declared){
+                    subject.overlordId=former;
+                    state.setDirty();
+                    continue;
+                }
+                subject.vassalTributePercent=0;
+                subject.independencePressure=0;
+                KingdomSimulationDebugger.decision(server,"VASSAL_REBELLION_DECLARED",
+                    subject,"formerOverlord",master.name,
+                    "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+                    "subjectSoldiers",facts.subjectSoldiers(),
+                    "overlordSoldiers",facts.liegeSoldiers(),
+                    "actualTroopsMinted",0,"capitalTransferred",false,
+                    "reason",review.cause());
+                record(subject,"FEUDAL REBELLION: independence war against "+master.name);
+                record(master,"FEUDAL REBELLION: "+subject.name+
+                    " declared independence and war");
+                state.setDirty();
+            }else state.setDirty();
         }
     }
 
@@ -4616,7 +4734,8 @@ public final class NpcKingdomManager {
         long vassalizedAt=-1,lastTributeCycleAt=-1,lastMilitaryObligationAt=-1;
         int vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
         long totalTributePaid=0;
-        int missedTributeCycles=0; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
+        int missedTributeCycles=0; int feudalLoyalty=60,independencePressure=0,lastTributePaid=0;
+        long lastAutonomyCycleAt=-1; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
         int lastWearinessChange=0; String lastWearinessEvent="No weariness events recorded";
         AdminSnapshotPayload.CycleTrends cycleTrends=AdminSnapshotPayload.CycleTrends.unavailable();
         // Baseline taken at the end of the previous assessment. Comparing to it
@@ -4663,7 +4782,12 @@ public final class NpcKingdomManager {
             t.putLong("lastMilitaryObligationAt",lastMilitaryObligationAt);
             t.putInt("vassalTributePercent",vassalTributePercent);
             t.putLong("totalTributePaid",totalTributePaid);
-            t.putInt("missedTributeCycles",missedTributeCycles);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
+             t.putInt("missedTributeCycles",missedTributeCycles);
+            t.putInt("feudalLoyalty",feudalLoyalty);
+            t.putInt("independencePressure",independencePressure);
+            t.putInt("lastTributePaid",lastTributePaid);
+            t.putLong("lastAutonomyCycleAt",lastAutonomyCycleAt);
+            t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
             ListTag policies=new ListTag();
             edicts.forEach((policy,commitment)->policies.add(commitment.save(policy)));
             t.put("edicts",policies);t.putLong("edictReviewTick",edictReviewTick);
@@ -4727,6 +4851,12 @@ public final class NpcKingdomManager {
                 :VassalagePolicy.BASE_TRIBUTE_PERCENT;
             k.totalTributePaid=Math.max(0,t.getLong("totalTributePaid"));
             k.missedTributeCycles=Math.max(0,t.getInt("missedTributeCycles"));
+            k.feudalLoyalty=t.contains("feudalLoyalty")
+                ?Math.max(0,Math.min(100,t.getInt("feudalLoyalty"))):60;
+            k.independencePressure=Math.max(0,Math.min(100,t.getInt("independencePressure")));
+            k.lastTributePaid=Math.max(0,t.getInt("lastTributePaid"));
+            k.lastAutonomyCycleAt=t.contains("lastAutonomyCycleAt")
+                ?t.getLong("lastAutonomyCycleAt"):-1;
             k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));k.financialDistressCycles=Math.max(0,Math.min(24,t.getInt("financialDistressCycles")));k.lastVoluntaryContractionAt=t.contains("lastVoluntaryContractionAt")?t.getLong("lastVoluntaryContractionAt"):-1;if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
             k.edictReviewTick=t.contains("edictReviewTick")?t.getLong("edictReviewTick"):-36000L;
             k.edictChangeTick=t.contains("edictChangeTick")?t.getLong("edictChangeTick"):-36000L;
@@ -10309,6 +10439,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         foreignWarSubsidiesCycle(server,s);
         vassalTributeCycle(server,s);
         vassalProtectionCycle(server,s);
+        vassalAutonomyCycle(server,s);
         strategicOrders(server,s);
         for(var entry:before.entrySet()){
             Kingdom k=entry.getKey();
