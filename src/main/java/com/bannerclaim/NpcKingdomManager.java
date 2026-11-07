@@ -6792,7 +6792,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             Kingdom a=s.kingdoms.get(treaty.first),b=s.kingdoms.get(treaty.second);
             boolean active=a!=null&&b!=null&&a.ai&&b.ai;
             int rel=active?DiplomacyManager.score(server,"npc:"+lower(a),"npc:"+lower(b)):0;
-            boolean broke=!active||now>=treaty.until||
+            // Internal feudal protection supersedes paid external treaties.
+            // Termination has no refund, and prevents duplicated upkeep.
+            boolean broke=!active||feudalAligned(a,b)||now>=treaty.until||
                 DiplomacyManager.isAtWar(server,"npc:"+treaty.first,"npc:"+treaty.second)||
                 (treaty.kind==TreatyKind.DEFENSIVE_ALLIANCE?rel<25:rel<0);
             if(!broke&&treaty.kind.upkeep>0){
@@ -6806,7 +6808,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             }
             if(broke){
                 it.remove();
-                if(active){record(a,"FOREIGN TREATY "+treaty.kind+" with "+b.name+" ended: expired or no longer sustainable");
+                if(active){record(a,"FOREIGN TREATY "+treaty.kind+" with "+b.name+" ended: "+
+                    (feudalAligned(a,b)?"shared overlord provides internal protection":
+                        "expired or no longer sustainable"));
                     record(b,"FOREIGN TREATY "+treaty.kind+" with "+a.name+" ended");}
                 s.setDirty();
             }else {treaty.cycles++;s.setDirty();}
@@ -6815,7 +6819,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         List<Kingdom> kingdoms=new ArrayList<>(s.kingdoms.values());
         for(int i=0;i<kingdoms.size();i++)for(int j=i+1;j<kingdoms.size();j++){
             Kingdom a=kingdoms.get(i),b=kingdoms.get(j);
-            if(!a.ai||!b.ai||a.territories.isEmpty()||b.territories.isEmpty())continue;
+            if(!a.ai||!b.ai||a.territories.isEmpty()||b.territories.isEmpty()
+                ||feudalAligned(a,b))continue; // No fee to purchase existing feudal protection.
             String key=pairKey(a,b);
             if(s.foreignTreaties.containsKey(key)||now<s.foreignOperationCooldown.getOrDefault("treaty:"+key,0L))continue;
             int rel=DiplomacyManager.score(server,"npc:"+lower(a),"npc:"+lower(b));
@@ -6912,7 +6917,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             petitioner.treasury>=Math.max(250,upkeep(petitioner)*3)+80){
             Kingdom candidate=null;double best=0;
             for(Kingdom neighbor:s.kingdoms.values())if(neighbor!=petitioner&&neighbor.ai&&
-                !neighbor.territories.isEmpty()&&reachableKingdoms(petitioner,neighbor,3072)){
+                !neighbor.territories.isEmpty()&&!feudalAligned(petitioner,neighbor)
+                &&reachableKingdoms(petitioner,neighbor,3072)){
                 String own="npc:"+lower(petitioner),other="npc:"+lower(neighbor);
                 int relation=DiplomacyManager.score(server,own,other);
                 if(relation<10||relation>=75||
