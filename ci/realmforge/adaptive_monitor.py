@@ -28,6 +28,8 @@ class AdaptiveMonitor:
         self.path = None
         self.seen = set()
         self.peace_at = {}
+        self.last_opening = {}
+        self.repeat_by_objective = {}
         self.count = 0
         self.matches = []
 
@@ -67,10 +69,22 @@ class AdaptiveMonitor:
             self._record(("blocker", kingdom, opponent, tick, blocker),
                          kingdom, tick, details)
 
+    @staticmethod
+    def _opening_key(cause):
+        """Identify an actual target holding, ignoring cosmetic scores and prose."""
+        cause = cause.lower().split(";", 1)[0]
+        if " holding " in cause:
+            return "holding:" + cause.split(" holding ", 1)[1].split(" (", 1)[0].strip()
+        if cause.startswith("reclaim founding holding "):
+            return "holding:" + cause[len("reclaim founding holding "):].split(" (", 1)[0].strip()
+        return cause.split(" (", 1)[0].strip()
+
     def _read_history(self, event):
         if event.get("category") != "decisions":
             return
         entry = event.get("entry", "")
+        if re.match(r"^#\d+\s+", entry):
+            return  # recap history is not another real decision
         tick = int(event.get("npcVirtualTime", 0))
         kingdom = event.get("kingdom", "")
         if self.kind == "history_contains":
@@ -79,18 +93,30 @@ class AdaptiveMonitor:
             return
         if self.kind != "war_redeclared_after_strategic_peace":
             return
-        peace = re.search(r"POLITICS STRATEGIC PEACE:.*?with ([^;]+)", entry)
+        peace = re.search(r"^POLITICS STRATEGIC PEACE:.*?with ([^;]+)", entry)
         if peace:
             pair = tuple(sorted((kingdom.lower(), peace.group(1).strip().lower())))
             self.peace_at[pair] = max(tick, self.peace_at.get(pair, -1))
             return
-        war = re.search(r"POLITICS WAR DECLARED:\s+(.+?) attacked (.+?) over ", entry)
+        war = re.search(r"^POLITICS WAR DECLARED:\s+(.+?) attacked (.+?) over (.*)", entry)
         if not war:
             return
         pair = tuple(sorted((war.group(1).strip().lower(), war.group(2).strip().lower())))
+        aggressor = war.group(1).strip().lower()
+        target = self._opening_key(war.group(3))
+        war_key = ("war", pair, aggressor, target, tick)
+        if war_key in self.seen:
+            return  # both parties record the same war declaration
+        self.seen.add(war_key)
+        previous = self.last_opening.get(pair)
         last_peace = self.peace_at.get(pair, -1)
-        if last_peace >= 0 and tick > last_peace:
-            self._record(("redeclare", pair, tick), kingdom, tick, entry)
+        if (previous is not None and previous[:2] == (aggressor, target) and
+                previous[2] <= last_peace < tick):
+            track = (pair, aggressor, target)
+            self.repeat_by_objective[track] = self.repeat_by_objective.get(track, 0) + 1
+            self._record(("repeat_opening", pair, aggressor, target, tick),
+                         kingdom, tick, entry)
+        self.last_opening[pair] = (aggressor, target, tick)
 
     def _record(self, key, kingdom, tick, entry):
         if key in self.seen:
@@ -101,10 +127,20 @@ class AdaptiveMonitor:
             self.matches.append({"kingdom": kingdom, "virtual_tick": tick, "entry": entry[:420]})
 
     def triggered(self, completed_cycles):
-        return completed_cycles >= self.min_cycles and self.count >= self.min_occurrences
+        if completed_cycles < self.min_cycles:
+            return False
+        if self.kind == "war_redeclared_after_strategic_peace":
+            return any(count >= self.min_occurrences
+                       for count in self.repeat_by_objective.values())
+        return self.count >= self.min_occurrences
 
     def evidence(self):
         return {"kind": self.kind, "occurrences": self.count,
                 "required_occurrences": self.min_occurrences,
+                "repeat_by_objective": [
+                    {"kingdom_pair": list(pair), "aggressor": aggressor,
+                     "objective": objective, "returns": count}
+                    for (pair, aggressor, objective), count
+                    in sorted(self.repeat_by_objective.items())],
                 "matched_events": self.matches,
                 "timeline_file": str(self.path) if self.path else None}
