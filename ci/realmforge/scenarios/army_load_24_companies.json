@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "name": "Funded contested 12-hold kingdoms with three initial companies per capital",
+  "template": "cluster_grid",
+  "holdings_per_kingdom": 12,
+  "spacing_blocks": 640,
+  "hold_columns": 4,
+  "kingdoms_per_row": 4,
+  "origin": [
+    20008,
+    20008
+  ],
+  "economy_template": "productive",
+  "starting_treasury": 30000,
+  "starting_growth": 300,
+  "companies_per_capital": 3,
+  "after_setup": [
+    [
+      "relation",
+      "Saharim",
+      "Eastfold",
+      -75
+    ],
+    [
+      "war",
+      "Saharim",
+      "Eastfold"
+    ],
+    [
+      "relation",
+      "Khazrad",
+      "Grukmar",
+      -75
+    ],
+    [
+      "war",
+      "Khazrad",
+      "Grukmar"
+    ]
+  ]
+}
