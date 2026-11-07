@@ -1,8 +1,8 @@
 {
-  "source_sha": "de21dfc4c01cdc27e7a08714e60e1a0839b88ed8",
+  "source_sha": "30b16c93848dbe42e0c9592af275f41b30ca8ff4",
   "cycles": 360,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Phase 1 experimental conquest outcomes: exact pinned development source. Audit annex/sack/raze/liberation decisions, treasury conservation, repeat raids, king/holding viability, victory transactions, wars and no loop-ups. No forced outcome quotas; retain full 360 cycles."
+  "purpose": "Phase 1 revision 2 full decision instrumentation (CONQUEST_OUTCOME_* at standard log level), verified real saved NPC claim before sacking, exact treasury deltas; preserve 8-kingdom matched start. 360 real NeoForge cycles."
 }
