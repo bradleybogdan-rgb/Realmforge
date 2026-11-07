@@ -653,7 +653,9 @@ public final class MobUnitBridge {
             HywMobOrders.Order unitCommand=f4Order(level,mob);
             HywMobOrders.Order activeCommand=unitCommand!=null?unitCommand:command;
             LivingEntity current=mob.getTarget();
-            if(current!=null&&allies(level.getServer(),mob,current))mob.setTarget(null);
+            if(current!=null&&KingdomMobAllegiance.affiliated(level.getServer(),current)
+                &&!KingdomMobAllegiance.hostile(level.getServer(),mob,current))
+                mob.setTarget(null);
             if(activeCommand!=null){
                 switch(activeCommand.kind()){
                     case HOLD -> {
