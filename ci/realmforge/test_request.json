@@ -1,9 +1,9 @@
 {
-  "source_sha": "cf8680440f52990f931b42fc56a5921e831e7ecf",
-  "cycles": 300,
-  "seed": 713317,
+  "source_sha": "3a46548c570a24e893ef5410f82c261aad8e71d2",
+  "cycles": 360,
+  "seed": 901191,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experiment H targeted 300-cycle real server regression on failed campaign same-target reentry",
+  "purpose": "Candidate 01 independent-world 360-cycle gameplay test. Collect player-consequential conquest, construction, investment and military churn. Stop early on two confirmed strategic-peace war redeclarations.",
   "stop_on": {
     "kind": "war_redeclared_after_strategic_peace",
     "min_occurrences": 2,
