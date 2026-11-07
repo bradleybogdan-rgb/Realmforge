@@ -127,6 +127,11 @@ def main(path):
                       if(!message.startsWith("Fast-forward started:"))throw new IllegalArgumentException(message);
                       return reply(c.getSource(),message);
                   }))))
+              .then(Commands.literal("checkpoint").executes(c->safe(c.getSource(),()->
+                  reply(c.getSource(),KingdomSimulationDebugger.dump(
+                      c.getSource().getServer(),state(c.getSource().getServer()))))))
+              .then(Commands.literal("cancel").executes(c->safe(c.getSource(),()->
+                  reply(c.getSource(),stopFastForward(c.getSource().getServer(),false)))))
               .then(Commands.literal("status").executes(c->{
                   FastForward f=fastForward;
                   long completed=f==null?ciLastCompletedCycles:
