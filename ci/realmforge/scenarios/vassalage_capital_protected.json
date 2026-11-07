@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "name": "Capital protected while second holding survives",
+  "template": "operations",
+  "operations": [
+    [
+      "move",
+      "Saharim",
+      20008,
+      20008
+    ],
+    [
+      "move",
+      "Khazrad",
+      20712,
+      20008
+    ],
+    [
+      "hold",
+      "Khazrad",
+      22216,
+      20008
+    ],
+    [
+      "treasury",
+      "Saharim",
+      18000
+    ],
+    [
+      "treasury",
+      "Khazrad",
+      3000
+    ],
+    [
+      "garrison",
+      "Khazrad",
+      0,
+      0
+    ],
+    [
+      "garrison",
+      "Khazrad",
+      1,
+      30
+    ],
+    [
+      "army",
+      "Saharim",
+      0,
+      2
+    ],
+    [
+      "relation",
+      "Saharim",
+      "Khazrad",
+      -90
+    ],
+    [
+      "war",
+      "Saharim",
+      "Khazrad"
+    ]
+  ]
+}
