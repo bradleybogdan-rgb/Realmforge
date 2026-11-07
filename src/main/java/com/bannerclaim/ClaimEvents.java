@@ -388,6 +388,21 @@ public class ClaimEvents {
 
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
+        // Player-facing fallback when the optional embedded Web Ledger is absent.
+        event.getDispatcher().register(Commands.literal("realmforgeconquest")
+            .requires(source->source.getEntity() instanceof ServerPlayer)
+            .then(Commands.literal("annex").executes(ctx->{
+                ServerPlayer player=ctx.getSource().getPlayerOrException();
+                player.sendSystemMessage(Component.literal(resolvePendingPlayerConquest(player,"ANNEX")));return 1;
+            }))
+            .then(Commands.literal("sack").executes(ctx->{
+                ServerPlayer player=ctx.getSource().getPlayerOrException();
+                player.sendSystemMessage(Component.literal(resolvePendingPlayerConquest(player,"SACK")));return 1;
+            }))
+            .then(Commands.literal("raze").executes(ctx->{
+                ServerPlayer player=ctx.getSource().getPlayerOrException();
+                player.sendSystemMessage(Component.literal(resolvePendingPlayerConquest(player,"RAZE")));return 1;
+            })));
         event.getDispatcher().register(Commands.literal("bannerclaim")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("admin").executes(context -> {NpcKingdomManager.openAdmin(context.getSource().getPlayerOrException());return 1;}))
@@ -585,6 +600,14 @@ public class ClaimEvents {
                 String timeLeft = minutes > 0 ? minutes + "m " + remainingSeconds + "s" : seconds + "s";
                 event.setCanceled(true);
                 player.displayClientMessage(Component.literal("This claim is protected from new sieges for another " + timeLeft + "."), true);
+                return;
+            }
+            if(isNpcClaimOwner(level.getServer(),claim.owner)
+                &&!NpcKingdomManager.playerConquestEligible(level.getServer(),
+                    player.getUUID(),claim.dimension,claim.x,claim.y,claim.z)){
+                event.setCanceled(true);
+                player.displayClientMessage(Component.literal(
+                    "This NPC capital is protected. Player Annex / Sack / Raze currently applies to noncapital holdings only."),true);
                 return;
             }
             // The six-hour attacker cooldown applies between completed/repelled sieges, not between flags in one ongoing siege.
@@ -1172,6 +1195,117 @@ public class ClaimEvents {
         if(c==null||!c.owner.equals(npcOwnerId(from))||c.adminPoi)return false;
         c.owner=npcOwnerId(to);c.name=newName;c.liege=null;
         d.setDirty();
+        return true;
+    }
+
+    /** A won NPC siege remains a real claim until its winning player chooses
+     * exactly one outcome. Save the right to choose across logouts/restarts. */
+    private record PendingNpcConquest(UUID winner,String dimension,int x,int y,int z,
+                                      UUID defenderOwner,long wonAtMillis) {}
+    private static boolean stagePlayerNpcConquest(ClaimData saved,MinecraftServer server,
+            UUID winner,Claim target){
+        if(saved.pendingNpcConquests.containsKey(winner))return false;
+        if(!NpcKingdomManager.playerConquestEligible(server,winner,target.dimension,
+                target.x,target.y,target.z))return false;
+        for(PendingNpcConquest existing:saved.pendingNpcConquests.values())
+            if(existing.dimension().equals(target.dimension)&&existing.x()==target.x
+                &&existing.z()==target.z)return false;
+        saved.pendingNpcConquests.put(winner,new PendingNpcConquest(winner,target.dimension,
+            target.x,target.y,target.z,target.owner,System.currentTimeMillis()));
+        saved.setDirty();
+        return true;
+    }
+
+    /** Only this player gets the pending option; web clients cannot invent one. */
+    static java.util.Map<String,Object> pendingConquestForWeb(ServerPlayer viewer){
+        PendingNpcConquest pending=data(viewer.serverLevel()).pendingNpcConquests.get(viewer.getUUID());
+        if(pending==null)return java.util.Map.of();
+        java.util.Map<String,Object> result=new java.util.LinkedHashMap<>();
+        result.put("dimension",pending.dimension());
+        result.put("x",pending.x());result.put("y",pending.y());result.put("z",pending.z());
+        result.put("wonAtMillis",pending.wonAtMillis());
+        result.put("eligible",NpcKingdomManager.playerConquestEligible(viewer.server,
+            viewer.getUUID(),pending.dimension(),pending.x(),pending.y(),pending.z()));
+        result.putAll(NpcKingdomManager.playerConquestPreview(viewer,
+            pending.dimension(),pending.x(),pending.y(),pending.z()));
+        return result;
+    }
+
+    /** Permission is the original saved siege victor, not a client-selected
+     * identity, coordinate, claim owner, or amount of loot. */
+    static String resolvePendingPlayerConquest(ServerPlayer player,String mode){
+        ClaimData saved=data(player.serverLevel());
+        PendingNpcConquest pending=saved.pendingNpcConquests.get(player.getUUID());
+        if(pending==null)return "You have no completed NPC siege awaiting a conquest choice.";
+        if(!NpcKingdomManager.playerConquestEligible(player.server,player.getUUID(),
+                pending.dimension(),pending.x(),pending.y(),pending.z()))
+            return "The won NPC claim is no longer eligible; no reward has been created.";
+        ResourceLocation id=ResourceLocation.tryParse(pending.dimension());
+        if(id==null)return "The conquered claim's dimension is invalid.";
+        ServerLevel level=player.server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null)return "The conquered holding's dimension is unavailable.";
+        Claim current=findClaimByCore(saved,pending.dimension(),pending.x(),
+            pending.y(),pending.z());
+        if(current==null||!pending.defenderOwner().equals(current.owner))
+            return "The saved holding has changed owner; this old victory cannot be redeemed.";
+        var result=NpcKingdomManager.resolvePlayerConquest(player,
+            pending.dimension(),pending.x(),pending.y(),pending.z(),mode.toUpperCase(java.util.Locale.ROOT));
+        if(result.applied()){
+            saved.pendingNpcConquests.remove(player.getUUID());
+            saved.setDirty();
+        }
+        return result.message();
+    }
+
+    /** Exact NPC-to-player claim transfer after a *won* player siege.
+     * The defending NPC kingdom must then remove its saved Territory in the
+     * same server-thread transaction. No virtual troop roster is converted. */
+    static boolean transferNpcHoldingToPlayer(MinecraftServer server,String dimension,
+            int x,int y,int z,String defendingKingdom,UUID player,String infrastructure) {
+        if(!DiplomacyManager.hasKingdom(server,player))return false;
+        String playerKingdom=DiplomacyManager.kingdomForOwner(server,player);
+        if(countKingdomHoldings(server,playerKingdom)>=32)return false;
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null)return false;
+        ClaimData d=data(level);
+        Claim claim=findClaimByCore(d,dimension,x,y,z);
+        if(claim==null||claim.adminPoi||!claim.owner.equals(npcOwnerId(defendingKingdom)))
+            return false;
+        // Preserve the physical footprint and economic investments when
+        // changing the authoritative saved player-claim owner.
+        claim.infrastructure.deserialize(infrastructure,claim.sizeChunks);
+        claim.owner=player;claim.liege=null;
+        claim.garrison=false;claim.garrisonConfigured=false;
+        claim.garrisonScrolls.replaceAll(stack->ItemStack.EMPTY);
+        claim.extraUpgrades.clear();
+        claim.lastIncomeMillis=System.currentTimeMillis();
+        d.setDirty();
+        DiplomacyManager.recordBorderClaim(server,player,dimension,x,z);
+        return true;
+    }
+
+    private static Claim playerKingdomTreasuryRecipient(MinecraftServer server,UUID player,long amount){
+        String realm=DiplomacyManager.kingdomForOwner(server,player);
+        if(realm.isBlank()||!DiplomacyManager.hasKingdom(server,player)||amount<0)return null;
+        for(ServerLevel level:server.getAllLevels())
+            for(Claim claim:data(level).claims)
+                if(!claim.adminPoi&&claim.liege==null
+                    &&realm.equals(DiplomacyManager.kingdomForOwner(server,claim.owner))
+                    &&claim.balance<=Long.MAX_VALUE-amount)return claim;
+        return null;
+    }
+    static boolean canCreditPlayerKingdomHolding(MinecraftServer server,UUID player,long amount){
+        return playerKingdomTreasuryRecipient(server,player,amount)!=null;
+    }
+    /** Credit a real saved holding balance; no direct inventory / free treasury. */
+    static boolean creditPlayerKingdomHolding(MinecraftServer server,UUID player,long amount){
+        if(amount<=0)return false;
+        Claim receiver=playerKingdomTreasuryRecipient(server,player,amount);
+        if(receiver==null)return false;
+        receiver.balance+=amount;
+        data(server.overworld()).setDirty();
         return true;
     }
 
@@ -2601,7 +2735,18 @@ public class ClaimEvents {
                             b.mapPathVisible = true;
                             playerMessage(server, b.attacker, "Siege zone secured: chunk breached. You may advance to an adjacent chunk.");
                         } else {
-                            if (b.mode.equals("RAID") && (attacked.adminPoi || !attacked.owner.equals(b.attacker) || TEST_MODE_PLAYERS.contains(b.attacker))) {
+                            if (b.mode.equals("RAID")&&isNpcClaimOwner(server,attacked.owner)) {
+                                b.resolved=true;
+                                if(stagePlayerNpcConquest(data,server,b.attacker,attacked)){
+                                    siegeSucceeded=true;
+                                    playerMessage(server,b.attacker,"Victory: "+attacked.name+
+                                        " is secured. Open Ledger > War Council to choose ANNEX, SACK or RAZE, "+
+                                        "or use /realmforgeconquest annex|sack|raze.");
+                                }else{
+                                    playerMessage(server,b.attacker,
+                                        "Cannot issue conquest rights for this NPC capital or an already-claimed victory.");
+                                }
+                            } else if (b.mode.equals("RAID") && (attacked.adminPoi || !attacked.owner.equals(b.attacker) || TEST_MODE_PLAYERS.contains(b.attacker))) {
                                 b.resolved = true;
                                 attacked.liege = b.attacker;
                                 // Successful vassalization strips purchased upgrades; stored scrolls remain
@@ -2627,7 +2772,7 @@ public class ClaimEvents {
                         if (b.resolved) despawnGarrison(level, b);
                         if (siegeSucceeded) {
                             // Vassalization is a kingdom event, not a personal kill or an outright land transfer.
-                            if (!TEST_MODE_PLAYERS.contains(b.attacker) && b.mode.equals("RAID") && coreChunk)
+                            if (!TEST_MODE_PLAYERS.contains(b.attacker) && b.mode.equals("RAID") && coreChunk && !isNpcClaimOwner(server,attacked.owner))
                                 KingdomDistinctions.record(server,DiplomacyManager.kingdomForOwner(server,b.attacker),"VASSAL_GAIN");
                             // Cooldown begins when the overall raid/rebellion succeeds, not when each flag is placed.
                             if (!isFastTestMode(b.attacker)) {
@@ -3124,6 +3269,7 @@ public class ClaimEvents {
         final Map<String,IntrigueEffect> sabotages = new HashMap<>();
         final Map<String,IntrigueEffect> intelligence = new HashMap<>(), bribes = new HashMap<>(), unrest = new HashMap<>(), contamination = new HashMap<>();
         final java.util.Map<UUID, Long> siegeAttackerCooldowns = new java.util.HashMap<>();
+        final java.util.Map<UUID, PendingNpcConquest> pendingNpcConquests = new java.util.HashMap<>();
         ClaimData() {}
         static ClaimData load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
             ClaimData data = new ClaimData();
@@ -3131,6 +3277,14 @@ public class ClaimEvents {
             for (int i = 0; i < attackerCooldowns.size(); i++) {
                 CompoundTag cooldownTag = attackerCooldowns.getCompound(i);
                 if (cooldownTag.hasUUID("player")) data.siegeAttackerCooldowns.put(cooldownTag.getUUID("player"), cooldownTag.getLong("until"));
+            }
+            for(Tag entry:tag.getList("pendingNpcConquests",Tag.TAG_COMPOUND)){
+                CompoundTag p=(CompoundTag)entry;
+                if(!p.hasUUID("winner")||!p.hasUUID("defenderOwner"))continue;
+                UUID winner=p.getUUID("winner");
+                data.pendingNpcConquests.put(winner,new PendingNpcConquest(
+                    winner,p.getString("dimension"),p.getInt("x"),p.getInt("y"),
+                    p.getInt("z"),p.getUUID("defenderOwner"),p.getLong("wonAtMillis")));
             }
             for (String kind : new String[]{"embargoes","sabotages","intelligence","bribes","unrest","contamination"}) {
                 Map<String,IntrigueEffect> dest = switch(kind) {case "embargoes" -> data.embargoes; case "sabotages" -> data.sabotages; case "intelligence" -> data.intelligence; case "bribes" -> data.bribes; case "unrest" -> data.unrest; default -> data.contamination;};
@@ -3230,6 +3384,17 @@ public class ClaimEvents {
                 t.put("resourceBalances", balancesTag); claimsTag.add(t);
             }
             tag.put("claims", claimsTag);
+            ListTag pendingConquests=new ListTag();
+            for(PendingNpcConquest p:pendingNpcConquests.values()){
+                CompoundTag v=new CompoundTag();
+                v.putUUID("winner",p.winner());v.putUUID("defenderOwner",p.defenderOwner());
+                v.putString("dimension",p.dimension());v.putInt("x",p.x());
+                v.putInt("y",p.y());v.putInt("z",p.z());
+                v.putLong("wonAtMillis",p.wonAtMillis());
+                pendingConquests.add(v);
+            }
+            tag.put("pendingNpcConquests",pendingConquests);
+
             ListTag breachesTag = new ListTag();
             for (Breach b : breaches) {
                 CompoundTag t = new CompoundTag(); t.putString("dimension", b.dimension); t.putInt("claimX", b.claimX); t.putInt("claimY", b.claimY); t.putInt("claimZ", b.claimZ); t.putInt("chunkX", b.chunkX); t.putInt("chunkZ", b.chunkZ); t.putInt("flagX", b.flagX); t.putInt("flagY", b.flagY); t.putInt("flagZ", b.flagZ); t.putLong("startedAt", b.startedAt); t.putUUID("attacker", b.attacker); t.putString("mode", b.mode); t.putBoolean("resolved", b.resolved); t.putBoolean("npcSiege",b.npcSiege); t.putBoolean("mapPathVisible", b.mapPathVisible); t.putInt("progress", b.progress); t.putInt("controlRemainder", b.controlRemainder); t.putInt("controlSide", b.controlSide); t.putInt("sabotageRemainder", b.sabotageRemainder); if (b.displayId != null) t.putUUID("displayId", b.displayId);

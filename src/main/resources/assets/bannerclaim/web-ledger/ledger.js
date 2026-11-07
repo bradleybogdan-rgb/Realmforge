@@ -102,6 +102,13 @@ function render(){
   pageTitle.textContent=title;eyebrow.textContent=sub;pageDescription.textContent=description;
   content.replaceChildren();
   if(!world){content.append(E('div','empty','Waiting for Minecraft world data…'));return;}
+  if(world.pendingConquest?.dimension && activeTab!=='war'){
+    const p=world.pendingConquest;
+    const notice=section('Conquest decision pending',p.hold||'Victorious siege');
+    notice.append(info('Your soldiers secured an NPC holding. Ownership has not changed yet; choose its fate in the War Council.'));
+    notice.append(btn('Review Annex / Sack / Raze',()=>{activeTab='war';render();},'gold'));
+    content.append(notice);
+  }
   switch(activeTab){
     case 'lands':return renderHoldings(false);
     case 'resources':return renderHoldings(true);
@@ -554,7 +561,34 @@ function tacticalMap(places,selected,onChoose,companies=[]){
   map.addEventListener('pointerup',()=>{drag=null;});map.addEventListener('pointercancel',()=>{drag=null;});
   draw();return map;
 }
+function renderConquestDecision(){
+  const p=world.pendingConquest||{};
+  if(!p.dimension)return;
+  const panel=section('Decide the Fate of a Conquered Holding',p.hold||'Secure enemy territory');
+  panel.append(E('p','detail-sub',((p.defender||'NPC kingdom')+' · '+
+    p.dimension+' · '+p.x+', '+p.z)));
+  if(!p.eligible){
+    panel.append(info('The saved NPC claim changed or is no longer eligible. No reward can be extracted from a stale siege.'));
+    content.append(panel);return;
+  }
+  const loot=Number(p.estimatedSackLoot)||0;
+  const buildings=Number(p.infrastructureBuildings)||0;
+  panel.append(info('This is a server-verified victory. You must choose one outcome; no territory, currency, or soldiers are created until Minecraft applies it.'));
+  const choices=E('div','button-group');
+  choices.append(
+    btn('Annex · Take the holding',()=>action('conquest',{choice:'ANNEX'},
+      'Transfer the NPC holding to your player kingdom? Enemy garrisons are not converted into free troops.'),'gold'),
+    btn('Sack · Up to '+safeNumber(loot)+' E',()=>action('conquest',{choice:'SACK'},
+      'Plunder existing treasury funds and damage the holding? The NPC will retain ownership.'),'secondary'),
+    btn('Raze · Destroy the claim',()=>action('conquest',{choice:'RAZE'},
+      'Permanently remove this NPC holding claim and its invested infrastructure? Existing terrain remains.'),'secondary')
+  );
+  panel.append(choices);
+  panel.append(E('small','explain-note','Sacking can only transfer funds already held by the NPC, into an existing player-kingdom holding balance. Estimated loot: '+safeNumber(loot)+' emeralds; invested facilities: '+buildings+'. Annexation grants no free occupation garrison. Razing grants no loot.'));
+  content.append(panel);
+}
 function renderWar(){
+  renderConquestDecision();
   content.append(subtabs([['muster','Muster & Reinforce'],['companies','Regiment Rosters'],['map','Strategic Map'],['garrisons','Hold Garrisons']],warSub,v=>{warSub=v;render();}));
   const own=holdings().filter(e=>e.mine&&!e.poi),companies=world.companies||[];
   content.append(richStats([['Eligible Holds',own.length,'Valid places to muster'],['Active Regiments',companies.length,'Up to 16 per player'],['Field Strength',companies.reduce((n,c)=>n+(Number(c.strength)||0),0),'Troops in recorded regiments']]));
