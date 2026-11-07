@@ -66,6 +66,24 @@ class TriggerIsolationTests(unittest.TestCase):
         self.assertEqual(m.count,2)
         self.assertFalse(m.triggered(100),"Two different pairs are not one repeated loop")
 
+    def test_actual_conquest_breaks_failed_war_epoch(self):
+        m=AdaptiveMonitor({"kind":"war_redeclared_after_strategic_peace","min_occurrences":2})
+        m._read_history(WAR)
+        m._read_history(PEACE)
+        m._read_history(WAR_RETURN)
+        self.assertEqual(m.count,1)
+        self.assertFalse(m.triggered(60))
+        m._read_history(dict(WAR_RETURN,kingdom="Saharim",
+            npcVirtualTime=450000,entry="CONQUEST Captured Watchfort from Ashenreach; actual holding changed owner"))
+        m._read_history(dict(PEACE,npcVirtualTime=470000))
+        m._read_history(dict(WAR_RETURN,npcVirtualTime=504000))
+        self.assertEqual(m.count,1,"A genuine conquest must reset the prior failed opening")
+        self.assertFalse(m.triggered(100))
+        m._read_history(dict(PEACE,npcVirtualTime=530000))
+        m._read_history(dict(WAR_RETURN,npcVirtualTime=564000))
+        self.assertEqual(m.count,2)
+        self.assertFalse(m.triggered(100),"Only one repeat after conquest is not repeated deadlock")
+
     def test_defender_reclaim_does_not_trigger_old_aggressor_loop(self):
         m=AdaptiveMonitor({"kind":"war_redeclared_after_strategic_peace","min_occurrences":2})
         m._read_history(WAR)
