@@ -9,6 +9,7 @@ simulating or changing kingdom policy.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import zipfile
@@ -117,6 +118,14 @@ def verify_run(label: str, artifact: Path) -> dict:
     check(start.get("source_commit") == sha, "starting fingerprint source mismatched")
     check(re.fullmatch(r"[0-9a-f]{64}", str(start.get("sha256", ""))) is not None,
           "starting fingerprint missing or malformed")
+    check(start.get("kind") == "realmforge_initial_8_kingdom_state_v1",
+          "starting fingerprint schema mismatched")
+    if isinstance(start.get("kingdoms"), list):
+        payload = json.dumps({"kind": "realmforge_initial_8_kingdom_state_v1",
+                              "seed": seed, "kingdoms": start["kingdoms"]},
+                             sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        check(hashlib.sha256(payload.encode("utf-8")).hexdigest() == start.get("sha256"),
+              "starting fingerprint hash does not match captured kingdom state")
     check(isinstance(start.get("kingdoms"), list) and len(start.get("kingdoms")) == 8,
           "starting fingerprint did not include eight kingdoms")
 
@@ -134,6 +143,8 @@ def verify_run(label: str, artifact: Path) -> dict:
     if isinstance(kingdoms, dict):
         treasuries = [v.get("treasury_end") for v in kingdoms.values()
                       if isinstance(v, dict)]
+        check(len(treasuries) == 8 and all(type(v) in (int, float) for v in treasuries),
+              "all eight ending treasuries must be measurable")
         if len(treasuries) == 8 and all(type(v) in (int, float) for v in treasuries):
             result["total_treasury_end"] = sum(treasuries)
             result["empty_treasuries_end"] = sum(v <= 0 for v in treasuries)
@@ -172,7 +183,7 @@ def markdown(report: dict) -> str:
     lines = ["# Realmforge five-run real-Minecraft comparison", "",
              f"**Complete:** {'yes' if report['all_five_verified'] else 'NO'}"
              f" ({report['verified_runs']}/5 fully verified)", "",
-             "| Run | Seed | Cycles | Result | Wars | Conquests | Buildings | Infrastructure | Treasury end |",
+             "| Run | Seed | Cycles | Result | Wars | Conquests | Constructions | Infrastructure | Treasury end |",
              "|---|---:|---:|---|---:|---:|---:|---:|---:|"]
     for key, v in report["runs"].items():
         m = v.get("metrics", {})
