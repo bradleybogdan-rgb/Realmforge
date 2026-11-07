@@ -115,3 +115,45 @@ Every workflow build and server run passed with clean shutdown. Structured `EVEN
 **Phase 1 remains unaccepted.** Next investigation should ask whether alternative outcomes can win under *actually advantageous* game-world circumstances without forcing their occurrence, with long-horizon economic and battlefield consequences.
 
 **Player parity / UI acceptance revised:** The first version is still an NPC-only siege transaction prototype. A player-facing contextual choice and identical server-authoritative outcome/accounting rules are **required before declaring Phase 1 feature-complete** (not deferred until after all vassal phases). See [UX guideline #16](https://github.com/bradleybogdan-rgb/Realmforge/issues/16); [Xaero's World Map influence overlay #15](https://github.com/bradleybogdan-rgb/Realmforge/issues/15) remains deferred.
+
+## Iteration V5 verified — three outcomes, full live Minecraft evidence
+
+**Pinned gameplay SHA:** `dba617ff806e03820818164b084c8be999298283`.
+**GitHub CI source compilation and audits: PASS** for both runs, with 8 NPC kingdoms, 360/360 simulated economic cycles, 64,800 virtual movement steps, full game trace, and clean shutdown.
+
+| Metric | Seed 713317 | Seed 583579 |
+| --- | ---: | ---: |
+| Real [GitHub Action](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42359302628) / [second Action](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42359324939) | [42359302628](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42359302628) | [42359324939](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42359324939) |
+| Successful ANNEX | 3 | 0 |
+| Successful SACK | 3 | 0 |
+| Successful RAZE | 9 | 3 |
+| **All applied outcomes / evaluations** | **15 / 15** | **3 / 3** |
+| Failed outcome transactions | 0 | 0 |
+| Failed treasury reconciliations | 0 | 0 |
+| Sack loot transferred from loser to victor | 358 / 358 | 0 / 0 |
+| Economically negative projected annex choices | 13 / 15 | 1 / 3 |
+| Support ETA slower than nearby enemy response | 15 / 15 | 3 / 3 |
+| Projected withdrawal flagged | 3 / 15 | 1 / 3 |
+| Continuing supported offensive flagged | 2 / 15 | 0 / 3 |
+| Recorded war declarations | 7 | 4 |
+| New holdings constructed | 26 | 18 |
+| Infrastructure investments | 116 | 91 |
+| End combined kingdom treasury | 5,594 | 28,097 |
+
+**Interpretation:** The earlier automatic annexation bias has been broken and no illegitimate treasury transfer or outcome failure appeared. However, **12 of 18 decisions chose RAZE** (and only **3 SACK**). This is **not accepted as rational merely because the server passed**. In the V5 traces, all 18 targets had friendly reinforcement ETA greater than the enemy response ETA; the penalty therefore frequently makes annihilation appear more valuable than retaining the territory. Some razes are clearly sensible, particularly an isolated threatened position, but the model needs counterfactual holding-value and sacking opportunity tests. Razing still reduced active enemies' company-slot capacities and holding infrastructure, so it is not meaningless.
+
+**Concrete wartime examples:**
+- Seed 583579 cycle 53: Khazrad razed Conqueroroldroad Hold, 6,514 blocks from its nearest holding, ~40-minute nearest friendly reinforcement ETA vs ~2-minute defender response, with 3 company slots and productive infrastructure denied. This is plausibly strategic denial rather than a doomed isolated annexation.
+- Seed 713317 cycle 311: Eastfold sacked Brightfield Waystation for **200** real treasury emeralds rather than annexing it.
+- Seed 713317 cycle 312: Eastfold sacked Valebadger Stockade for **87** real treasury emeralds; six cycles later Eastfold razed the same holding. **This is legal recovery-bound behavior, not a cooldown violation**, but warrants checking for an avoidable economic/strategic two-step.
+- Seed 713317 cycle 321: Grukmar annexed Kingstandard Tower despite ~5,724-block isolation because it had an ongoing offensive forecast (and no free direct annexation payout).
+
+**Remaining issues / acceptance blockers:**
+1. Probe whether `RAZE` is systematically overrated by constant company-slot/production denial even when a valuable `SACK` is available; do not impose outcome quotas.
+2. Validate the effect of a razed holding on real enemy income/growth/company deployment over the next 20–100 cycles, including whether quick reconstruction or military reversals eliminate the anticipated benefit.
+3. Validate support-vs-response ETA and actual local garrisons/army behavior; simple straight-line estimates may undercount strategic reinforcements.
+4. Include a targeted test with a high-tier Treasury Office or Market: only one V5 evaluation logged a developed financial loot premium (+45%) and the two worlds cannot prove the feature consistently changes incentives.
+5. Continue monitoring one holding SACK then RAZE after recovery (seed 713317 cycle 312 vs 318). Not a cash exploit (all 358 sack emeralds balanced) but may merit policy review.
+6. Player victory choice and shared NPC/player application, longer horizon, and later vassalization remain unimplemented; keep all experimental changes off frozen K3 `main`.
+
+**Important:** The old generic `OUTCOME_SCORECARD.metrics.conquests` includes only ownership-capture history, **not total successful sieges**, because a sack or raze is not an annexation. Use structured `CONQUEST_OUTCOME_APPLIED` for correct overall victory counts.
