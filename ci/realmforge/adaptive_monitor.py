@@ -28,6 +28,10 @@ class AdaptiveMonitor:
         self.path = None
         self.seen = set()
         self.peace_at = {}
+        self.redeclarations = {}
+        self.max_redeclare_gap_cycles = config.get("max_redeclare_gap_cycles", 15)
+        if type(self.max_redeclare_gap_cycles) is not int or not 1 <= self.max_redeclare_gap_cycles <= 1000:
+            raise ValueError("max_redeclare_gap_cycles must be 1..1000")
         self.count = 0
         self.matches = []
 
@@ -75,8 +79,13 @@ class AdaptiveMonitor:
             return
         pair = tuple(sorted((war.group(1).strip().lower(), war.group(2).strip().lower())))
         last_peace = self.peace_at.get(pair, -1)
-        if last_peace >= 0 and tick > last_peace:
-            self._record(("redeclare", pair, tick), kingdom, tick, entry)
+        if last_peace >= 0 and tick > last_peace and tick-last_peace <= self.max_redeclare_gap_cycles*36000:
+            # Both kingdoms record the same declaration; count the actual
+            # bilateral war once, not twice. Track repeated loops per pair.
+            key=("redeclare", pair, tick)
+            if key not in self.seen:
+                self.redeclarations[pair]=self.redeclarations.get(pair,0)+1
+            self._record(key, kingdom, tick, entry)
 
     def _record(self, key, kingdom, tick, entry):
         if key in self.seen:
