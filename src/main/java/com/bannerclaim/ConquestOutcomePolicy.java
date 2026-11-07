@@ -95,10 +95,10 @@ public final class ConquestOutcomePolicy {
                 "transferable treasury " + f.availableSackLoot() +
                 ", investment at risk " + f.buildingInvestment()));
         }
-        // Demolishing an empty exposed enemy base can still deny deployment,
-        // company capacity and strategic reach to a materially stronger enemy.
-        if (f.razeClaimPermitted() && (f.buildingInvestment() >= 200
-            || (rivalStrong && isolated))) {
+        // Even an unproductive hostile outpost has military deployment and
+        // territorial value. Razing is available without a compulsory threshold;
+        // the AI ranks its actual denial value against annexation and plunder.
+        if (f.razeClaimPermitted()) {
             int raze = 10 + cap(f.buildingInvestment()/40,0,45)
                 + (rivalStrong ? 25 : 0) + (isolated ? 12 : 0)
                 + (f.annexNetPerCycle() < 0 ? 14 : 0)
