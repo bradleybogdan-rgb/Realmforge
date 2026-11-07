@@ -725,6 +725,8 @@ public final class NpcKingdomManager {
     }
     private static boolean enemies(MinecraftServer server,Kingdom a,Kingdom b){
         if(a==null||b==null||a==b)return false;
+        if(a.overlordId.equals(b.kingdomId.toString())
+            ||b.overlordId.equals(a.kingdomId.toString()))return false;
         return DiplomacyManager.isAtWar(server,
             "npc:"+a.name.toLowerCase(Locale.ROOT),"npc:"+b.name.toLowerCase(Locale.ROOT));
     }
@@ -1081,7 +1083,7 @@ public final class NpcKingdomManager {
         }
         List<CampaignChoice> options=new ArrayList<>();
         for(Kingdom foe:s.kingdoms.values())if(enemies(server,k,foe))
-            for(int i=1;i<foe.territories.size();i++){
+            for(int i=firstTargetIndex(k,foe);i<foe.territories.size();i++){
                 Territory t=foe.territories.get(i);
                 if(!t.claimed||!permittedObjective(k,foe,t))continue;
                 CampaignChoice c=assessCampaignTarget(server,s,k,foe,t);
@@ -1972,7 +1974,7 @@ public final class NpcKingdomManager {
                 if(KingdomSimulationDebugger.active()){
                     CampaignChoice counterTarget=null;
                     for(Kingdom foe:s.kingdoms.values())if(enemies(server,k,foe))
-                        for(int ci=1;ci<foe.territories.size();ci++){
+                        for(int ci=firstTargetIndex(k,foe);ci<foe.territories.size();ci++){
                             Territory target=foe.territories.get(ci);
                             if(!target.claimed||!target.dimension.equals(crisis.dimension))continue;
                             CampaignChoice attempt=assessCampaignTarget(server,s,k,foe,target);
@@ -2044,7 +2046,7 @@ public final class NpcKingdomManager {
         k.lastOperationalReviewAt=now;
         Map<String,CampaignChoice> candidates=new LinkedHashMap<>();
         for(Kingdom foe:s.kingdoms.values())if(enemies(server,k,foe))
-            for(int ti=1;ti<foe.territories.size();ti++){
+            for(int ti=firstTargetIndex(k,foe);ti<foe.territories.size();ti++){
                 Territory t=foe.territories.get(ti);
                 if(!t.claimed||!permittedObjective(k,foe,t))continue;
                 CampaignChoice choice=assessCampaignTarget(server,s,k,foe,t);
@@ -3279,7 +3281,9 @@ public final class NpcKingdomManager {
                 for(Kingdom enemy:s.kingdoms.values())if(enemies(server,attacker,enemy))
                     for(Territory t:enemy.territories)if(sameWorld(p,t)){
                         long d=distSq(p.x,p.z,t.x,t.z);
-                        if(enemy.territories.indexOf(t)>0&&d<=128L*128L&&d<nearest){nearest=d;defender=enemy;target=t;}
+                        if(siegeTarget(attacker,enemy,t)&&d<=128L*128L&&d<nearest){
+                            nearest=d;defender=enemy;target=t;
+                        }
                     }
                 if(target==null)continue;
                 if(ConquestOutcomePolicy.sackCooldownActive(now,target.lastSackedAt))
@@ -3328,13 +3332,18 @@ public final class NpcKingdomManager {
                     // Capturing the holding applies the single territory-scaled loss event.
                     s.setDirty();
                     if(garrison<=0 && target.npcSiegeProgress>=target.sizeChunks*100){
-                        ConquestOutcomePolicy.Outcome resolved=
+                        boolean capital=finalCapitalCandidate(attacker,defender,target);
+                        ConquestOutcomePolicy.Outcome resolved=capital?null:
                             resolveConquest(server,s,attacker,defender,target,p);
-                        if(resolved!=null){
+                        boolean succeeded=capital
+                            ?vassalizeLastCapital(server,s,attacker,defender,target,p)
+                            :resolved!=null;
+                        if(succeeded){
+                            String resolution=capital?"VASSALIZE":resolved.name();
                             PatrolManager.logNpcWarfare(key,battleDisplayName(p.id)+" vs "+target.name,
-                                "Siege victory: "+resolved.name()+" by "+attacker.name);
+                                "Siege victory: "+resolution+" by "+attacker.name);
                             record(attacker,"COMBAT Won holding battle at "+target.name+
-                                "; resolution "+resolved.name()+"; no minted conquest emeralds");
+                                "; resolution "+resolution+"; no minted conquest emeralds");
                             s.setDirty();
                         }else{
                             // Preserve the breached state, but never pay loot or claim victory
@@ -3418,8 +3427,11 @@ public final class NpcKingdomManager {
                     NpcPatrol victor=null;
                     for(NpcPatrol p:attacker.patrols)if(p.strength>0&&p.disorganizedStacks==0
                         &&p.dimension.equals(dimension)&&distSq(p.x,p.z,x,z)<=128L*128L){victor=p;break;}
-                    if(victor==null||victor.disorganizedStacks>0||defender.territories.indexOf(holding)==0)return false;
+                    if(victor==null||victor.disorganizedStacks>0
+                        ||!siegeTarget(attacker,defender,holding))return false;
                     if(recentOccupationControl(server,defender,holding,victor.strength))return false;
+                    if(finalCapitalCandidate(attacker,defender,holding))
+                        return vassalizeLastCapital(server,s,attacker,defender,holding,victor);
                     return resolveConquest(server,s,attacker,defender,holding,victor)!=null;
                 }
         return false;
@@ -5027,6 +5039,11 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         s.reconciled=true;
         boolean migrated=assignLegacyCultures(s);
         if(migrateLegacyFounders(s))migrated=true;
+        for(Kingdom k:s.kingdoms.values())if(!k.overlordId.isBlank()&&liege(s,k)==null){
+            k.overlordId=""; // Stale/missing saved overlord cannot trap an autonomous realm.
+            k.lastTributeCycleAt=-1;
+            migrated=true;
+        }
         for(Kingdom k:s.kingdoms.values()){
             int[] counts=new int[k.territories.size()];
             for(NpcPatrol p:k.patrols){
@@ -5275,7 +5292,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             .append(site.kingdom().culture).append("): ").append(site.x()).append(", ").append(site.z());
         return reply(src,report.toString());
     }
-    static int show(CommandSourceStack src,String name){Kingdom k=kingdom(src,name);StringBuilder b=new StringBuilder(k.name+" | Culture: "+k.culture+" | Type: "+k.primaryType+" + "+k.secondaryType+" | Personality: "+k.personality+" | UUID: "+k.kingdomId+" | Treasury: "+k.treasury+" | AI: "+k.ai+" | Growth: "+k.growthProgress+" | Territories: "+k.territories.size());for(int i=0;i<k.territories.size();i++){Territory t=k.territories.get(i);b.append("\n#").append(i).append(" ").append(t.claimed ? "[Holding] " : (t.pending ? "[Planned Kingdom Claim] " : "[Virtual] ")).append(t.name).append(" [").append(t.x).append(",").append(t.z).append("] tier=").append(t.sizeChunks).append("x").append(t.sizeChunks).append(" reserve=").append(t.reserve).append(" deployed=").append(t.active).append("/").append(localDeploymentCap(t));}for(ConstructionSite site:k.constructionSites)b.append("\n[UNCLAIMED CONSTRUCTION] ").append(site.name).append(" [").append(site.x).append(",").append(site.z).append("] ready at ").append(site.readyAt).append(" (").append(site.completionPercent(simulationNow(src.getServer()))).append("% constructed), ").append(site.status);if(!k.relations.isEmpty())b.append("\nRelations: ").append(k.relations);return reply(src,b.toString());}
+    static int show(CommandSourceStack src,String name){Kingdom k=kingdom(src,name);StringBuilder b=new StringBuilder(k.name+" | Overlord: "+(liege(state(src.getServer()),k)==null?"Independent":liege(state(src.getServer()),k).name)+" | Tribute: "+(k.overlordId.isBlank()?0:k.vassalTributePercent)+"% surplus | Culture: "+k.culture+" | Type: "+k.primaryType+" + "+k.secondaryType+" | Personality: "+k.personality+" | UUID: "+k.kingdomId+" | Treasury: "+k.treasury+" | AI: "+k.ai+" | Growth: "+k.growthProgress+" | Territories: "+k.territories.size());for(int i=0;i<k.territories.size();i++){Territory t=k.territories.get(i);b.append("\n#").append(i).append(" ").append(t.claimed ? "[Holding] " : (t.pending ? "[Planned Kingdom Claim] " : "[Virtual] ")).append(t.name).append(" [").append(t.x).append(",").append(t.z).append("] tier=").append(t.sizeChunks).append("x").append(t.sizeChunks).append(" reserve=").append(t.reserve).append(" deployed=").append(t.active).append("/").append(localDeploymentCap(t));}for(ConstructionSite site:k.constructionSites)b.append("\n[UNCLAIMED CONSTRUCTION] ").append(site.name).append(" [").append(site.x).append(",").append(site.z).append("] ready at ").append(site.readyAt).append(" (").append(site.completionPercent(simulationNow(src.getServer()))).append("% constructed), ").append(site.status);if(!k.relations.isEmpty())b.append("\nRelations: ").append(k.relations);return reply(src,b.toString());}
     /** Manual outposts are created as real protected claims in a single command. */
     static int outpost(CommandSourceStack src,String name,String label){
         Kingdom k=kingdom(src,name);
@@ -5972,7 +5989,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(nearbyThreat>localCover+5)homeRisk+=hi==0?24:10;
         }
         WarOpportunity best=null;
-        for(int ti=1;ti<defender.territories.size();ti++){
+        for(int ti=firstTargetIndex(attacker,defender);ti<defender.territories.size();ti++){
             Territory target=defender.territories.get(ti);
             if(!target.claimed)continue;
             long nearest=Long.MAX_VALUE;
@@ -6089,7 +6106,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
      * recruitment into an unwinnable or inaccessible war. */
     private static CampaignChoice launchableOpeningCampaign(MinecraftServer server,State s,
                                                               Kingdom attacker,Kingdom defender){
-        if(attacker.treasury<200||
+        if(!attacker.overlordId.isBlank()||attacker.treasury<200||
             netEconomicUpkeep(attacker)+foreignUpkeep(s,attacker)+edictUpkeep(attacker)>
                 Math.max(1,holdingIncome(attacker)+activeTradeIncome(s,attacker))*1.15||
             "STRATEGIC RECOVERY".equals(attacker.grandPosture)||
@@ -6097,7 +6114,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             "DESPERATE DEFENSE".equals(attacker.grandPosture))return null;
         CampaignChoice best=null;
         double bestValue=Double.NEGATIVE_INFINITY;
-        for(int i=1;i<defender.territories.size();i++){
+        for(int i=firstTargetIndex(attacker,defender);i<defender.territories.size();i++){
             Territory target=defender.territories.get(i);
             if(!target.claimed||!permittedObjective(attacker,defender,target))continue;
             CampaignChoice c=assessCampaignTarget(server,s,attacker,defender,target);
@@ -10282,6 +10299,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         foreignInterventionsCycle(server,s);
         npcDefendPlayerAlliesCycle(server,s);
         foreignWarSubsidiesCycle(server,s);
+        vassalTributeCycle(server,s);
+        vassalProtectionCycle(server,s);
         strategicOrders(server,s);
         for(var entry:before.entrySet()){
             Kingdom k=entry.getKey();
