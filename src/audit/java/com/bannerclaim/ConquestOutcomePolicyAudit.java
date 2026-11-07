@@ -40,6 +40,17 @@ public final class ConquestOutcomePolicyAudit {
             "Unachievable choices must never be returned");
         check(ConquestOutcomePolicy.sackLoot(0,60,3,50)==0,
             "No free money from a bankrupt enemy");
+        check(ConquestOutcomePolicy.sackLoot(10000,0,0,0)==0,
+            "Repeated sack of a stripped hold must not farm national treasury");
+        check(ConquestOutcomePolicy.sackLoot(10000,0,3,0)==0,
+            "Military buildings without productive local income are not a treasury ATM");
+        check(ConquestOutcomePolicy.sackLoot(10000,10,2,0)>0,
+            "Legitimate productive holding may still pay for a real raid");
+        check(ConquestOutcomePolicy.rank(new ConquestOutcomePolicy.Facts(
+            -30,-20,100,10000,0,0,5000,0,10,10,100,0,false,false,
+            0,0,0,true)).stream().anyMatch(r->
+                r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
+            "A weaker kingdom must be able to deny an enemy's empty strategic base");
         check(ConquestOutcomePolicy.sackLoot(100,60,3,500)<=100,
             "Loot may never exceed victim's actual treasury");
         check(ConquestOutcomePolicy.sackLoot(800,10,2,0)<=200,
