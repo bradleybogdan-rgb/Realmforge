@@ -7949,9 +7949,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         WarSustainability health=war?warSustainability(server,s,k):null;
         boolean financialEmergency=war&&health!=null&&health.strained()&&health.net()<0;
         if(war&&!safeWar&&!financialEmergency)return "";
-        // Do not secretly disband companies that are fighting or mustering;
-        // the candidate filter below protects every committed company. Idle
-        // rear companies can still be shed to restore solvency.
+        // Never disband fighting, deployed or committed companies. In peaceful
+        // economic recovery, an uncommitted MUSTER company already at a safe
+        // home holding can stand down instead of waiting for bankruptcy.
         if(war&&!k.campaignObjectives.isEmpty()&&!financialEmergency)return "";
         if(activeCompanies(k)<=target||(!needSavings&&war))return "";
         if(!war&&!recovery&&!k.opportunityTarget.isBlank()&&activeCompanies(k)<=target+2
@@ -7964,11 +7964,14 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         for(NpcPatrol p:k.patrols){
             if(p.strength<=0||p.deployed||p.reliefSortie||engaged(server,s,p)
                 ||!p.objectiveKey.isBlank()
-                ||"OFFENSIVE".equals(p.order)||"MUSTER".equals(p.order)
+                ||"OFFENSIVE".equals(p.order)
                 ||"RELIEF".equals(p.order)||"ASSIST".equals(p.order)
                 ||"WITHDRAW".equals(p.order)||"RETURN".equals(p.order))continue;
             Territory home=p.home>=0&&p.home<k.territories.size()?k.territories.get(p.home):null;
             if(home==null||!home.claimed)continue;
+            if("MUSTER".equals(p.order)&&!(recovery&&!war
+                &&home.dimension.equals(p.dimension)&&p.savedOrder.isBlank()
+                &&distSq(home.x,home.z,p.x,p.z)<=192L*192L))continue;
             if(holdingThreat(server,s,k,home).attackers()>0)continue;
             if(hostileStrengthNear(server,s,k,p.dimension,p.x,p.z,800L*800L)>0)continue;
             long distance=rearDistance(server,s,k,p.dimension,p.x,p.z,war);
