@@ -289,7 +289,7 @@ def simulate(s, seed):
                         goal = (ix, iz)
                         dist = min((reach.get(goal, math.inf) for reach in distance_maps), default=math.inf)
                         if math.isfinite(dist):
-                            score = dist + 3 * (abs(cx - s.core) + abs(cz - s.core))
+                            score = dist + 10 * (abs(cx - s.core) + abs(cz - s.core))
                             options.append((score, cx, cz, ix, iz))
             if not options:
                 stuck += 1
