@@ -13,10 +13,10 @@ class AdaptiveMonitor:
         if not isinstance(config, dict):
             raise ValueError("stop_on must be an object")
         self.kind = config.get("kind")
-        if self.kind not in ("history_contains", "war_redeclared_after_strategic_peace"):
+        if self.kind not in ("history_contains", "war_redeclared_after_strategic_peace", "decision_blocker_contains"):
             raise ValueError("unsupported adaptive stop condition: " + repr(self.kind))
         self.text = config.get("text", "")
-        if self.kind == "history_contains" and (not isinstance(self.text, str) or not 1 <= len(self.text) <= 160):
+        if self.kind in ("history_contains", "decision_blocker_contains") and (not isinstance(self.text, str) or not 1 <= len(self.text) <= 160):
             raise ValueError("history_contains requires a nonempty text (up to 160 characters)")
         self.min_occurrences = config.get("min_occurrences", 1)
         self.min_cycles = config.get("min_cycles", 1)
@@ -51,9 +51,25 @@ class AdaptiveMonitor:
                 event = json.loads(raw)
                 if event.get("type") == "HISTORY":
                     self._read_history(event)
+                elif event.get("type") == "DECISION_EVALUATION" and self.kind == "decision_blocker_contains":
+                    self._read_decision(event)
             self.offset = stream.tell()
 
+    def _read_decision(self, event):
+        if event.get("phase") != "WAR_DECLARATION_READINESS":
+            return
+        blocker = event.get("blocker", "")
+        if isinstance(blocker, str) and self.text.lower() in blocker.lower():
+            tick = int(event.get("npcVirtualTime", 0))
+            kingdom = event.get("kingdom", "")
+            opponent = event.get("defender", "")
+            details = f"{kingdom} -> {opponent}: {blocker}; local={event.get('localFree')}/{event.get('localRequired')}; field={event.get('ownFieldStrength')}/{event.get('enemyFieldStrength')}"
+            self._record(("blocker", kingdom, opponent, tick, blocker),
+                         kingdom, tick, details)
+
     def _read_history(self, event):
+        if event.get("category") != "decisions":
+            return
         entry = event.get("entry", "")
         tick = int(event.get("npcVirtualTime", 0))
         kingdom = event.get("kingdom", "")
