@@ -1685,9 +1685,8 @@ public final class NpcKingdomManager {
      * response time, counterattack exposure and opportunities created elsewhere. */
     private static CampaignChoice assessCampaignTarget(MinecraftServer server,State s,
                                                        Kingdom k,Kingdom foe,Territory target){
-        if(target.lastSacker.equalsIgnoreCase(k.name)
-            &&ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),target.lastSackedAt))
-            return null; // A plundered enemy holding cannot be farmed every siege round.
+        if(ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),target.lastSackedAt))
+            return null; // Entire holding is recovering from a recent sack; no rotating attackers.
         int local=Math.max(0,target.garrisonSoldiers);
         int reserves=0,slowReserves=0;
         for(NpcPatrol p:foe.patrols)if(p.strength>0&&target.dimension.equals(p.dimension)){
@@ -2604,8 +2603,18 @@ public final class NpcKingdomManager {
                 arrivalMinutes(p.x,p.z,holding.x,holding.z)));
 
         boolean recoveryPosture=!"OFFENSIVE WAR".equals(attacker.grandPosture);
+        // Mirror the already implemented diplomacy peace preconditions: when
+        // roughly matched armies are both exhausted, a peace is plausible
+        // even if an old operational posture still says OFFENSIVE WAR.
+        boolean stalemate=attackerForce*3>=defenderForce*2
+            &&defenderForce*3>=attackerForce*2;
+        boolean fatigueSettlement=(attacker.warWeariness>=55+pref(attacker,"peace")
+                &&defender.warWeariness>=40+pref(defender,"peace"))
+            ||(defender.warWeariness>=55+pref(defender,"peace")
+                &&attacker.warWeariness>=40+pref(attacker,"peace"));
+        boolean peaceLikely=stalemate&&fatigueSettlement;
         boolean projectedWithdrawal=recoveryPosture||attacker.warWeariness>=68
-            ||withdrawingNearby>=Math.max(6,nearbyVictors/2);
+            ||peaceLikely||withdrawingNearby>=Math.max(6,nearbyVictors/2);
         // Count real future noncapital targets that this holding opens. An
         // inaccessible capital is never counted as a follow-on offensive.
         int improvedFrontierTargets=0;
@@ -2646,7 +2655,8 @@ public final class NpcKingdomManager {
             "improvedFrontierTargets",improvedFrontierTargets,"sackRecoveryActive",sackRecovery,
             "nearestFriendlySupportMinutes",supportMinutes,
             "nearestEnemyResponseMinutes",enemyResponseMinutes,
-            "warWeariness",attacker.warWeariness,"grandPosture",attacker.grandPosture,
+            "warWeariness",attacker.warWeariness,"defenderWeariness",defender.warWeariness,
+            "peaceLikely",peaceLikely,"grandPosture",attacker.grandPosture,
             "retreatingSoldiersNearby",withdrawingNearby,
             "projectedWithdrawal",projectedWithdrawal,"continuingOffensive",continuingOffensive,
             "lootPremiumPercent",premium,"deniedCompanySlots",localDeploymentCap(holding),
@@ -3074,8 +3084,8 @@ public final class NpcKingdomManager {
                         if(enemy.territories.indexOf(t)>0&&d<=128L*128L&&d<nearest){nearest=d;defender=enemy;target=t;}
                     }
                 if(target==null)continue;
-                if(target.lastSacker.equalsIgnoreCase(attacker.name)
-                    &&ConquestOutcomePolicy.sackCooldownActive(now,target.lastSackedAt))continue;
+                if(ConquestOutcomePolicy.sackCooldownActive(now,target.lastSackedAt))
+                    continue; // Do not begin a second siege of this depleted hold during recovery.
                 if(recentOccupationControl(server,defender,target,p.strength)){
                     KingdomSimulationDebugger.decision(server,"OCCUPATION_CONTEST",attacker,
                         "holding",target.name,"reason","organized defenders control recent capture",
