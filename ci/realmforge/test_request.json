@@ -1,7 +1,7 @@
 {
-  "source_sha": "3a46548c570a24e893ef5410f82c261aad8e71d2",
+  "source_sha": "e33c5e4a330ccc6fc68f1bdfcab3be3ec74f60c5",
   "cycles": 20,
   "seed": 713317,
   "scenario": "recon_capital_only",
-  "purpose": "Forced actual production foreignOperationsCycle with one hostile capital-only pair; verify financially eligible AI refuses useless 100-emerald scouting, restores world, then 20 real economic cycles"
+  "purpose": "Revised 20-cycle real NeoForge fixture: financially eligible hostile capital-only pair must not spend 100 emeralds; inspect real campaign launchability (not incidental blocker text); restore world and continue 20 cycles."
 }
