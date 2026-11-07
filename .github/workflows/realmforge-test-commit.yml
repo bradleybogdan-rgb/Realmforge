@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-scenario-cap32-v1
+      - testing/realmforge-eight-hour-maxcap50-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
