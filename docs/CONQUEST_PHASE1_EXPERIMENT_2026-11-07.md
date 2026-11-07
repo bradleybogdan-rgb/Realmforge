@@ -1,0 +1,58 @@
+# Realmforge · Phase 1 experiment — Conquest outcomes
+
+**Branch:** `development/realmforge-conquest-outcomes-phase1`
+**Stable gameplay parent:** K3 source, promoted to `main` as commit `af1232248e364c735b31fd3f3e87a1e25685ac11`
+**Status:** experimental, not an approved baseline. Phase 2 (vassals, final-capital sieges) is deliberately **not implemented**.
+
+## Why
+
+Every early-game conquest is geographically isolated. Automatically annexing every occupied holding is therefore a poor proxy for tactical intelligence. Four possible decisions should give the same existing AI real choices without forcing their frequency: annex, sack, raze, liberate.
+
+**Success criteria** are action correctness and strategic agency, **not identical growth, conquest quotas or uniformly prosperous kingdoms**. Actual bankruptcies, risky annexations and kingdom failures remain legitimate outcomes.
+
+## Initial mechanics (subject to live Minecraft verification)
+
+| Outcome | Real transaction | Expected strategic purpose |
+| --- | --- | --- |
+| Annex | Existing claim transfer, real surviving roster occupation, real upkeep, continue campaign | Expansion when economic value/security justify it |
+| Sack | Defender retains ownership; transfer bounded existing treasury emeralds to attacker, degrade one invested building, consume the existing defeated garrison, require six cycles before same attacker can sack again | Earn resources or impair production without new holding obligations |
+| Raze | Delete only a verified, noncapital NPC claim and kingdom territory, forfeiting its actual infrastructure; leave physical blocks as unclaimed ruins, not forced terrain destruction | Deny a stronger enemy a valuable exposed base, without the costs of holding it |
+| Liberate | Transfer the real claim **directly** to a verified founding NPC kingdom, with existing good relations to the conqueror; no free soldiers/wealth | Restore an ally's ancestral territory without accepting administration costs |
+
+### Important boundaries
+
+- **Only NPC vs NPC virtual sieges in this first iteration.** Player military parity and capturable last capitals belong to later, separately tested phases.
+- A capital remains invulnerable under existing code, even if it is its kingdom's last hold. That is intentional until vassalage can safely preserve its owner.
+- The new `ConquestOutcomePolicy` is a dependency-free deterministic ranking model. It uses actual budgets, ownership, military strength, troop positions, and invested infrastructure. Outcomes are not assigned by quotas, probabilistic outcome mixes or arbitrary minimum frequencies.
+- Actual cession/deletion must succeed before a holding leaves the defender; if a claim transaction rejects, try the next ranked outcome.
+- Defeat does **not** mint the former 30 emeralds for a conquered holding. Sack loot is a verified debit/credit of existing treasuries; no inventory emeralds are touched.
+- `lastSackedAt` and `lastSacker` are optional new saved holding fields. For old saves, the default is no prior sack.
+- Existing diplomatic gifts and territorial cessions are unchanged. No new dedicated post-conquest gifting system.
+- True physical destruction (terrain, player-built Minecraft blocks) is **not** allowed by this economic simulation prototype. A razed former hold remains as unclaimed structure ruins until rebuilt by a separate future mechanic.
+
+## Required evidence and acceptance gates
+
+1. **Build:** Java 21 / NeoForge 1.21.1 Gradle build; all inherited audits plus `auditConquestOutcomePolicy`.
+2. **Live scenario:** pinned development commit built by isolated GitHub Actions CI harness; 8 kingdoms; matched starting-state seed; at least one successful siege resolution and clean shutdown.
+3. **Outcome telemetry:** `CONQUEST_OUTCOME_EVALUATION`, `CONQUEST_OUTCOME_APPLIED`, `CONQUEST_OUTCOME_FAILED`, option score/reason, defender, real treasury and nearby soldiers, hold identity.
+4. **Conservation:** total transferred sack emeralds never exceed the real victim treasury; no duplicate soldier identities; raze and liberate change exactly one claim's ownership/state, not player/admin claims.
+5. **No loops:** same attacker cannot immediately re-sack the same exposed holding; no repeating empty siege or endlessly retrying a failed claim transaction; no destructive option chosen for its own sake.
+6. **Integration:** remaining kingdoms continue to use actual existing campaign eligibility, operational peace, economics, garrison administration, and diplomacy. No systemic frozen AI.
+7. **Variety:** record actual distribution and decisions; do **not** force all four options to appear if world conditions don't warrant them.
+8. **Comparison:** inspect the exact tested source SHA, server logs, event timeline and holding/treasury time-series. Interpreting different winning histories as automatic regression is prohibited.
+9. **Long horizon:** follow a successful shorter live run with at least two fresh seeds and longer runs. Only if the majority of circumstances look causally credible should phase 1 be promoted to the next **experimental** phase.
+
+## Work sequence
+
+- `development/realmforge-conquest-outcomes-phase1`: production gameplay edits and pure Java audit.
+- `testing/realmforge-conquest-outcomes-phase1`: disposable real-server CI and pinned `test_request.json`. CI-only RCON hooks live **only in the runner checkout**, never in production.
+- Future phase 2 branch is created **only after evidence acceptance**, branched from the approved phase 1 code and still away from the frozen K3 baseline.
+- Never merge an experimental outcome branch into `main` before final approval and regression evidence.
+
+## Known unknowns
+
+- Starting siege target planners never considered choices other than annexation; scoring post-victory may reveal repeated high-risk assaults that are better treated as raids at *war-declaration* time.
+- Current income belongs to a kingdom rather than each holding as an independently stored local treasury. Sack uses bounded real treasury withdrawals from the owning kingdom, based on the captured site's income and investment.
+- No guaranteed test distribution: a single seed may not produce any meaningful liberations or high-value razes; use targeted fixture tests rather than tweaking AI to enforce variety.
+- Raze leaves physical tower/terrain as inert ruins; client visuals should be checked before accepting the design.
+- Player kingdom financial parity, offline protections and vassal tribute are not implemented here.
