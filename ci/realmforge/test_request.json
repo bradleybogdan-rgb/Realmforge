@@ -1,7 +1,7 @@
 {
   "source_sha": "8ee04f123c8b4562ff0f53f91eb43014e123bdbe",
-  "cycles": 300,
+  "cycles": 1000,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Variant F real NeoForge posture hysteresis regression: same 300-cycle seed cohort as Variant E; verify emergency response and reduced same-strategic-cycle posture flapping; preserve safe peacetime MUSTER recovery behavior"
+  "purpose": "Production F full 1000-cycle regression; assess posture stability, wars, withdrawals and finances under real NeoForge"
 }
