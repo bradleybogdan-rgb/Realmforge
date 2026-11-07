@@ -690,6 +690,39 @@ public final class NpcKingdomManager {
     private static String holdEngagementKey(Territory t,NpcPatrol p){
         return "hold:"+holdingKey(t)+":"+p.id;
     }
+    /** One-hop feudal graph; names are display-only and may change. */
+    private static Kingdom liege(State s,Kingdom subject){
+        if(subject==null||subject.overlordId.isBlank())return null;
+        for(Kingdom candidate:s.kingdoms.values())
+            if(candidate.kingdomId.toString().equals(subject.overlordId))return candidate;
+        return null;
+    }
+    static boolean feudalLinked(MinecraftServer server,String first,String second){
+        State s=state(server);
+        String a=first.startsWith("npc:")?first.substring(4):first;
+        String b=second.startsWith("npc:")?second.substring(4):second;
+        Kingdom left=s.kingdoms.get(a.toLowerCase(Locale.ROOT));
+        Kingdom right=s.kingdoms.get(b.toLowerCase(Locale.ROOT));
+        return left!=null&&right!=null
+            &&(left.overlordId.equals(right.kingdomId.toString())
+                ||right.overlordId.equals(left.kingdomId.toString()));
+    }
+    private static boolean finalCapitalCandidate(Kingdom attacker,Kingdom defender,
+                                                  Territory holding){
+        return attacker!=null&&defender!=null
+            &&defender.territories.size()==1
+            &&defender.territories.get(0)==holding
+            &&VassalagePolicy.mayImpose(attacker==defender,
+                !attacker.overlordId.isBlank(),!defender.overlordId.isBlank(),true);
+    }
+    private static int firstTargetIndex(Kingdom attacker,Kingdom defender){
+        return !defender.territories.isEmpty()
+            &&finalCapitalCandidate(attacker,defender,defender.territories.get(0))?0:1;
+    }
+    private static boolean siegeTarget(Kingdom attacker,Kingdom defender,Territory holding){
+        int index=defender.territories.indexOf(holding);
+        return index>0||(index==0&&finalCapitalCandidate(attacker,defender,holding));
+    }
     private static boolean enemies(MinecraftServer server,Kingdom a,Kingdom b){
         if(a==null||b==null||a==b)return false;
         return DiplomacyManager.isAtWar(server,
@@ -4395,7 +4428,14 @@ public final class NpcKingdomManager {
     }
     static class Kingdom {
         final CompoundTag analyticsTotals=new CompoundTag();
-        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
+        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500;
+        // A vassal retains its own capital, holdings, treasury, economy, military,
+        // culture and AI. The liege is identified by its immutable UUID, not name.
+        String overlordId="";
+        long vassalizedAt=-1,lastTributeCycleAt=-1,lastMilitaryObligationAt=-1;
+        int vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
+        long totalTributePaid=0;
+        int missedTributeCycles=0; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
         int lastWearinessChange=0; String lastWearinessEvent="No weariness events recorded";
         AdminSnapshotPayload.CycleTrends cycleTrends=AdminSnapshotPayload.CycleTrends.unavailable();
         // Baseline taken at the end of the previous assessment. Comparing to it
@@ -4436,7 +4476,13 @@ public final class NpcKingdomManager {
             secondaryType=KingdomIdentity.randomId(KingdomIdentity.SECONDARY);
             personality=KingdomIdentity.randomId(KingdomIdentity.PERSONALITY);
         }
-        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
+        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);
+            t.putString("overlordId",overlordId);t.putLong("vassalizedAt",vassalizedAt);
+            t.putLong("lastTributeCycleAt",lastTributeCycleAt);
+            t.putLong("lastMilitaryObligationAt",lastMilitaryObligationAt);
+            t.putInt("vassalTributePercent",vassalTributePercent);
+            t.putLong("totalTributePaid",totalTributePaid);
+            t.putInt("missedTributeCycles",missedTributeCycles);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
             ListTag policies=new ListTag();
             edicts.forEach((policy,commitment)->policies.add(commitment.save(policy)));
             t.put("edicts",policies);t.putLong("edictReviewTick",edictReviewTick);
@@ -4490,7 +4536,17 @@ public final class NpcKingdomManager {
         static Kingdom load(CompoundTag t){Kingdom k=new Kingdom(t.getString("name"));k.culture=t.getString("culture");k.primaryType=t.getString("primaryType");k.secondaryType=t.getString("secondaryType");k.personality=t.getString("personality");if(t.hasUUID("kingdomId"))k.kingdomId=t.getUUID("kingdomId");if(k.primaryType.isBlank())k.primaryType=KingdomIdentity.defaultId(KingdomIdentity.PRIMARY,k.kingdomId,0x1A32);
             if(k.secondaryType.isBlank())k.secondaryType=KingdomIdentity.defaultId(KingdomIdentity.SECONDARY,k.kingdomId,0x4B51);
             if(k.personality.isBlank())k.personality=KingdomIdentity.defaultId(KingdomIdentity.PERSONALITY,k.kingdomId,0xB1C2);
-            k.treasury=t.getInt("treasury");k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));k.financialDistressCycles=Math.max(0,Math.min(24,t.getInt("financialDistressCycles")));k.lastVoluntaryContractionAt=t.contains("lastVoluntaryContractionAt")?t.getLong("lastVoluntaryContractionAt"):-1;if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
+            k.treasury=t.getInt("treasury");
+            k.overlordId=t.getString("overlordId");
+            k.vassalizedAt=t.contains("vassalizedAt")?t.getLong("vassalizedAt"):-1;
+            k.lastTributeCycleAt=t.contains("lastTributeCycleAt")?t.getLong("lastTributeCycleAt"):-1;
+            k.lastMilitaryObligationAt=t.contains("lastMilitaryObligationAt")?t.getLong("lastMilitaryObligationAt"):-1;
+            k.vassalTributePercent=t.contains("vassalTributePercent")
+                ?Math.max(0,Math.min(35,t.getInt("vassalTributePercent")))
+                :VassalagePolicy.BASE_TRIBUTE_PERCENT;
+            k.totalTributePaid=Math.max(0,t.getLong("totalTributePaid"));
+            k.missedTributeCycles=Math.max(0,t.getInt("missedTributeCycles"));
+            k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));k.financialDistressCycles=Math.max(0,Math.min(24,t.getInt("financialDistressCycles")));k.lastVoluntaryContractionAt=t.contains("lastVoluntaryContractionAt")?t.getLong("lastVoluntaryContractionAt"):-1;if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
             k.edictReviewTick=t.contains("edictReviewTick")?t.getLong("edictReviewTick"):-36000L;
             k.edictChangeTick=t.contains("edictChangeTick")?t.getLong("edictChangeTick"):-36000L;
             k.edictAssessment=t.getString("edictAssessment");
