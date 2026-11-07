@@ -86,6 +86,7 @@ def run(cycles, timeout, seed, scenario):
     ready=threading.Event()
     lines=[]
     env={**os.environ,"REALMFORGE_CI_TESTMODE":"true"}
+    if scenario=="recovery_isolated":env["REALMFORGE_CI_ISOLATED_RECOVERY"]="true"
     process=None
     thread=None
     trace_dir=None
@@ -129,7 +130,7 @@ def run(cycles, timeout, seed, scenario):
         if "kingdoms: 8" not in status:
             raise AssertionError("World did not report 8 kingdoms: "+status)
         result["quickstart_verified"]=True
-        if scenario == "recovery_stress":
+        if scenario in ("recovery_stress","recovery_isolated"):
             stress=rcon_command(password,"npckingdom ci stress")
             result["recovery_setup_response"]=stress
             if "Recovery fixtures armed:" not in stress:
@@ -235,7 +236,7 @@ if __name__=="__main__":
     p.add_argument("--cycles",type=int,default=20)
     p.add_argument("--timeout",type=int,default=900)
     p.add_argument("--seed",type=int,default=424242)
-    p.add_argument("--scenario",choices=["eight_kingdom_quickstart_flat_world","recovery_stress"],default="eight_kingdom_quickstart_flat_world")
+    p.add_argument("--scenario",choices=["eight_kingdom_quickstart_flat_world","recovery_stress","recovery_isolated"],default="eight_kingdom_quickstart_flat_world")
     args=p.parse_args()
     if not (1<=args.cycles<=1000):
         p.error("--cycles must be in 1..1000")
