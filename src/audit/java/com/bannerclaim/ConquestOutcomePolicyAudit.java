@@ -1,0 +1,63 @@
+package com.bannerclaim;
+
+import java.util.List;
+
+/** Deterministic strategic-choice scenarios; no Minecraft runtime dependency. */
+public final class ConquestOutcomePolicyAudit {
+    private static int assertions;
+    private static void check(boolean condition, String detail) {
+        assertions++;
+        if (!condition) throw new AssertionError(detail);
+    }
+    private static ConquestOutcomePolicy.Outcome choice(ConquestOutcomePolicy.Facts f) {
+        List<ConquestOutcomePolicy.Ranked> rankings=ConquestOutcomePolicy.rank(f);
+        check(!rankings.isEmpty(), "Every real victory must have an achievable resolution");
+        check(rankings.stream().anyMatch(r -> r.outcome()==ConquestOutcomePolicy.Outcome.ANNEX),
+            "Safe annexation fallback missing");
+        return rankings.get(0).outcome();
+    }
+    public static void main(String[] args) {
+        var annex=new ConquestOutcomePolicy.Facts(15,30,1000,500,20,200,900,
+            0,30,45,30,0,false,false,0,0,0,true);
+        check(choice(annex)==ConquestOutcomePolicy.Outcome.ANNEX,
+            "Solvent nearby profitable conquest should annex");
+        var raid=new ConquestOutcomePolicy.Facts(-15,-15,120,5000,30,800,5100,
+            20,15,25,40,320,false,false,0,20,0,true);
+        check(choice(raid)==ConquestOutcomePolicy.Outcome.SACK,
+            "Poor overextended challenger should seize real loot rather than expand");
+        var raze=new ConquestOutcomePolicy.Facts(-25,20,1500,0,0,1800,6000,
+            0,20,20,100,0,false,false,10,0,0,true);
+        check(choice(raze)==ConquestOutcomePolicy.Outcome.RAZE,
+            "Outmatched challenger should deny a major productive enemy position");
+        var liberate=new ConquestOutcomePolicy.Facts(-5,10,1000,0,0,0,4500,
+            0,20,50,25,0,false,true,0,0,0,true);
+        check(choice(liberate)==ConquestOutcomePolicy.Outcome.LIBERATE,
+            "Restoring an allied founding realm can outrank unsupported annexation");
+        check(ConquestOutcomePolicy.rank(new ConquestOutcomePolicy.Facts(
+            -5,10,1000,0,0,0,4500,0,20,50,25,0,false,false,0,0,0,false))
+                .stream().noneMatch(r->r.outcome()==ConquestOutcomePolicy.Outcome.LIBERATE ||
+                    r.outcome()==ConquestOutcomePolicy.Outcome.RAZE),
+            "Unachievable choices must never be returned");
+        check(ConquestOutcomePolicy.sackLoot(0,60,3,50)==0,
+            "No free money from a bankrupt enemy");
+        check(ConquestOutcomePolicy.sackLoot(100,60,3,500)<=100,
+            "Loot may never exceed victim's actual treasury");
+        check(ConquestOutcomePolicy.sackLoot(800,10,2,0)<=200,
+            "Local raid may not drain unlimited national treasury");
+        check(ConquestOutcomePolicy.sackLoot(800,10,2,-80)>=0,
+            "Low-loot cultural modifiers cannot make negative wealth transfers");
+        check(ConquestOutcomePolicy.sackCooldownActive(10L*36000,9L*36000),
+            "A recently plundered hold must not be farmable immediately");
+        check(!ConquestOutcomePolicy.sackCooldownActive(16L*36000,9L*36000),
+            "After recovery a new real siege is possible");
+        check(!ConquestOutcomePolicy.sackCooldownActive(10L*36000,-1),
+            "A never-sacked hold should be available");
+        check(!ConquestOutcomePolicy.sackCooldownActive(1,99999),
+            "Old saves or rewound clocks must not create future-based lockouts");
+        var equal=ConquestOutcomePolicy.rank(annex);
+        check(equal.equals(ConquestOutcomePolicy.rank(annex)),
+            "Same state should not invent an arbitrary roll or global option quota");
+        System.out.println("Conquest outcomes audit passed: "+assertions+
+            " strategic and resource-conservation assertions");
+    }
+}
