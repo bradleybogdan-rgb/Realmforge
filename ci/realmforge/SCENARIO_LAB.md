@@ -39,7 +39,8 @@ Starting troops, buildings, wealth, war and ownership changes are **fixture setu
 | --- | --- | --- |
 | `two_vs_one.json` | Two kingdoms attack a third at close range, uneven garrisons and armies | 80–100 cycles |
 | `poor_frontier.json` | Financially distressed kingdom attacks a rich enemy's developed outpost | 50–100 cycles |
-| `border_cluster_12.json` | Eight kingdoms each start with 12 contiguous-ish real holdings, close legal borders, some bilateral wars | 50–100 cycles |
+| `border_cluster_12.json` | Bare 12-hold clusters: useful for discovering economic stress, NOT a controlled annexation comparison | 50–100 cycles |
+| `border_cluster_12_funded.json` | 12 developed holds per kingdom with real Tier II farms and bazaars and large initial reserves: remove empty-holding insolvency confound | 50–100 cycles |
 | `stress_32_each.json` | Eight kingdoms at the 32-holding ceiling, 256 real registered claims; test economy, holding cap, war, and scalability | 20–50 cycles |
 
 These are **starting configurations**, not expected outcomes. Do not force kingdoms to annex, sack, raze, win, grow or prosper. Unexpected strategic failure is allowed; invalid state, resource duplication, loops and inability to act on available good options are regressions.
@@ -61,10 +62,28 @@ Always compare like with like: **gameplay SHA + world seed + full scenario SHA-2
 ## Known limits / future opportunities
 
 - The first version starts from the existing **eight unique cultures and eight named kingdoms**. It does not presently create arbitrary additional cultures or factions (the current production manager also caps cultures at eight).
-- Manual infrastructure fixtures restore legitimate *saved buildings and their real effects* but are test-only grant operations; they do not simulate paying the build cost before cycle zero.
+- Manual infrastructure fixtures restore legitimate *saved buildings and their real effects* but are test-only grant operations; they do not simulate paying the build cost before cycle zero. `economy_template: productive` supplies real Tier II tenant farms and bazaar on each grid holding, respecting actual slot limits. Bare 12-hold kingdoms can bankrupt themselves before having any meaningful border warfare; use the funded variant to control for that confound.
 - Custom positioning is constrained by the current real `ClaimEvents` safety clearances; one cannot overlap genuine full claim footprints or instantly place physical banners.
 - For now initial army placement uses the existing regiment creation / home position logic. Future tests may need targeted multi-army waypoint orders, initial owner transfers for ancestral reclamation, treaty/campaign commitments, more varied terrain, or dedicated player/physical siege tests. Those should be added as verified scenario actions rather than bypassing game invariants.
 - Very dense 256-hold worlds may take longer and stress existing holding/tower processing; test short first, then increase cycles deliberately.
 - Fixture-level inspect commands validate economy/holding counts; detailed war, infrastructure and geographic state should additionally be verified against the real `SNAPSHOT_*_START.json` NBT and time-series before declaring any scenario analytically sound.
 
 This is an **experimental testing capability only**, not a public mod feature or a change to the K3 baseline.
+
+## Verified real-Minecraft integration evidence (November 7, 2026)
+
+Each test used **the same exact pinned V5 gameplay source** `dba617ff806e03820818164b084c8be999298283`. The disposable CI harness is separate from it.
+
+| Fixture | Genuine NeoForge GitHub workflow | Setup proof | Game result |
+| --- | --- | --- | --- |
+| Two-on-one neighbour battle | [42361197681](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42361197681) | 20 independently acknowledged fixture commands; 11 actual holdings; 5 real initial field companies; 8 inspected kingdoms | **PASSED 80/80 cycles, clean shutdown**; two Saharim sacks of Khazrad's custom-built vulnerable outpost, one unrelated raze |
+| Eight close 12-hold kingdoms, **bare** | [42361368175](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42361368175) | 124 real fixture commands; **96 registered holdings** in 8 kingdoms; 16 field companies | **PASSED 55/55 cycles, clean shutdown**; 0 conquests. All 8 starting treasuries (2,000) drained to zero by cycle 55. This is a **negative control/economic stress**, not evidence that close borders prevent annexation |
+| Maximum 32 holdings per kingdom | [42361493119](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42361493119) | 282 real fixture operations; **256 registered holdings** in 8 kingdoms, 8 field companies | **PASSED 20/20 cycles, clean shutdown**; liveness at cap demonstrated, not long-run solvency |
+| Developed, funded border alternative | [42361773252](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42361773252) | Real productive holdings and budget reserves | Test launched; result requires separate inspection |
+| Unmodified standard Quickstart control | GitHub workflow on `testing/realmforge-scenario-quickstart-control-v1` | No scenario_file, original matched-start fingerprint remains mandatory | Test launched; result requires separate inspection |
+
+The *actual* `SCENARIO_APPLIED.json` contains the applied commands, separate per-kingdom observed counters, the full source/seed and SHA-256. The **real** `SNAPSHOT_00001_START.json` was additionally inspected for the two-on-one test: capitals and second outposts were precisely at the manually requested positions, and the three highlighted kingdoms had exactly the requested treasury values. The 80-cycle native `EVENT_TIMELINE.jsonl` then recorded two Saharim assaults resulting in sack of Khazrad CI Hold 1 at cycles 20 and 29, both with real treasury debits/credits (92 and 77 emeralds respectively). This confirms *the controlled scenario influenced the actual strategic simulation*, not merely a mock output.
+
+### Causality warning
+
+`border_cluster_12.json` deliberately added a dozen bare claims per kingdom without productive infrastructure. The resulting universal insolvency is expected when initial income cannot cover administrative/holding costs. The right experiment for **geographic annexation** is `border_cluster_12_funded.json`, not an arbitrary annexation bonus or forced conquest quota. This is exactly why parameterized scenarios improve debugging: they make unrealistic starts and confounders explicit.
