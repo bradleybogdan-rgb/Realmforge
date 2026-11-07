@@ -148,7 +148,9 @@ final class KingdomSimulationDebugger {
             ||phase.startsWith("NATIONAL_STRATEGY")||phase.startsWith("WAR_DECLARATION")
             ||phase.startsWith("FORMAL_TREATY")||phase.startsWith("PLAYER_ALLIANCE")||phase.startsWith("PROXY_WAR")||phase.startsWith("FOREIGN_POLICY_CANDIDATES")
             ||phase.startsWith("GARRISON_PORTFOLIO")||phase.startsWith("EXPANSION_INVESTMENT")
-            ||phase.startsWith("OCCUPATION_DETACHMENT")||phase.startsWith("PURPOSE_DRIVEN")))return;
+            ||phase.startsWith("OCCUPATION_DETACHMENT")||phase.startsWith("PURPOSE_DRIVEN")
+            ||phase.startsWith("CONQUEST_OUTCOME")||phase.startsWith("FEUDAL_INTERNAL_")
+            ||phase.startsWith("VASSAL_")||phase.startsWith("VASSALIZATION_")))return;
         long started=System.nanoTime();
         Map<String,Object> detail=data(facts);
         detail.put("kingdom",kingdom.name);
@@ -167,9 +169,19 @@ final class KingdomSimulationDebugger {
             detail.getOrDefault("dimension","")+"|"+detail.getOrDefault("x","")+"|"+detail.getOrDefault("z","");
         String cacheKey=kingdom.kingdomId+"|"+phase+"|"+subject;
         int signature=detail.hashCode();
-        if(Objects.equals(signature,decisionCache.get(cacheKey))){suppressedDecisions++;measure("LOGGER_DECISION_DEDUP",System.nanoTime()-started);return;}
-        if(decisionCache.size()>DECISION_CACHE_LIMIT)decisionCache.clear();
-        decisionCache.put(cacheKey,signature);
+        // Applied feudal outcomes and actual economic settlements are events,
+        // not repeated hypothetical evaluations. Two identical consecutive
+        // payments still happened twice and MUST each appear in the trace.
+        boolean appliedEvent=phase.equals("VASSAL_TRIBUTE_SETTLEMENT")
+            ||phase.equals("VASSAL_PROTECTION_CALL")
+            ||phase.equals("VASSALIZATION_APPLIED");
+        if(!appliedEvent&&Objects.equals(signature,decisionCache.get(cacheKey))){
+            suppressedDecisions++;measure("LOGGER_DECISION_DEDUP",System.nanoTime()-started);return;
+        }
+        if(!appliedEvent){
+            if(decisionCache.size()>DECISION_CACHE_LIMIT)decisionCache.clear();
+            decisionCache.put(cacheKey,signature);
+        }
         event(server,"DECISION_EVALUATION",detail);measure("LOGGER_DECISION_DEDUP",System.nanoTime()-started);
     }
 

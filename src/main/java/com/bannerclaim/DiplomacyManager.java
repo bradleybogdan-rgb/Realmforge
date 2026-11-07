@@ -262,6 +262,9 @@ public final class DiplomacyManager {
     /** Only an explicit declaration can break a treaty; ordinary hostility does not. */
     public static boolean declareWar(MinecraftServer server,String first,String second,boolean adminOverride){
         if(first.equals(second))return false;
+        // A subject cannot declare an ordinary war on its own liege. A later
+        // independence-war transaction will have a distinct validated path.
+        if(NpcKingdomManager.feudalLinked(server,first,second))return false;
         if(!adminOverride&&(truceRemaining(server,first,second)>0
             ||hasFormalAlliance(server,first,second)||hasNonAggressionPact(server,first,second)))return false;
         boolean wasAtWar=isAtWar(server,first,second);
@@ -343,6 +346,16 @@ public final class DiplomacyManager {
         syncHywRelations(server,first,second,n);
     }
     /** A company owner can be a player UUID or the deterministic NPC holding owner. */
+    /** Resolve an explicitly tagged kingdom UUID for any custom mob, even
+     * without a player owner or a HYW-specific commander class. */
+    static String playerKingdomForId(MinecraftServer server,UUID kingdomId){
+        if(kingdomId==null)return "";
+        for(var entry:state(server).kingdomIds.entrySet())
+            if(kingdomId.equals(entry.getValue())
+                &&server.getScoreboard().getPlayerTeam(entry.getKey())!=null)
+                return entry.getKey();
+        return "";
+    }
     public static String kingdomForOwner(MinecraftServer server,UUID owner){
         if(owner==null)return "";
         String playerTeam=team(server,owner);
@@ -421,13 +434,15 @@ public final class DiplomacyManager {
     public static boolean hostileOwners(MinecraftServer server,UUID first,UUID second){
         if(first==null||second==null||first.equals(second))return false;
         String a=kingdomForOwner(server,first),b=kingdomForOwner(server,second);
-        return !a.isEmpty()&&!b.isEmpty()&&!a.equals(b)&&isAtWar(server,a,b);
+        return !a.isEmpty()&&!b.isEmpty()&&!a.equals(b)
+            &&!NpcKingdomManager.feudalLinked(server,a,b)&&isAtWar(server,a,b);
     }
     public static boolean alliedOwners(MinecraftServer server,UUID first,UUID second){
         if(first==null||second==null)return false;
         if(first.equals(second))return true;
         String a=kingdomForOwner(server,first),b=kingdomForOwner(server,second);
-        return !a.isEmpty()&&a.equals(b)||(!a.isEmpty()&&!b.isEmpty()&&hasFormalAlliance(server,a,b));
+        return !a.isEmpty()&&a.equals(b)||(!a.isEmpty()&&!b.isEmpty()
+            &&(hasFormalAlliance(server,a,b)||NpcKingdomManager.feudalLinked(server,a,b)));
     }
     private static java.util.List<UUID> hywOwners(MinecraftServer server,String kingdom){
         java.util.List<UUID> result=new java.util.ArrayList<>();
@@ -439,19 +454,26 @@ public final class DiplomacyManager {
         }
         return result;
     }
+    private static boolean hywRelationUnavailableLogged=false;
     /** HYW's own relationship-aware targeting consumes owner-to-owner relationships. */
     private static void syncHywRelations(MinecraftServer server,String a,String b,int score){
         try{
             Class<?> system=Class.forName("ydmsama.hundred_years_war.main.utils.RelationSystem");
             @SuppressWarnings({"rawtypes","unchecked"})
             Class<? extends Enum> kind=(Class<? extends Enum>)Class.forName("ydmsama.hundred_years_war.main.utils.RelationSystem$RelationType").asSubclass(Enum.class);
-            @SuppressWarnings({"rawtypes","unchecked"}) Object relation=Enum.valueOf(kind,isAtWar(server,a,b)?"HOSTILE":hasFormalAlliance(server,a,b)?"FRIENDLY":"NEUTRAL");
+            @SuppressWarnings({"rawtypes","unchecked"}) Object relation=Enum.valueOf(kind,NpcKingdomManager.feudalLinked(server,a,b)
+                ||hasFormalAlliance(server,a,b)?"FRIENDLY":isAtWar(server,a,b)?"HOSTILE":"NEUTRAL");
             var setter=system.getMethod("setRelation",UUID.class,UUID.class,kind);
             for(UUID x:hywOwners(server,a))for(UUID y:hywOwners(server,b))if(!x.equals(y)){
                 setter.invoke(null,x,y,relation);setter.invoke(null,y,x,relation);
             }
         }catch(ReflectiveOperationException | LinkageError error){
-            System.err.println("[Realmforge] HYW relation synchronization unavailable: "+error);
+            // Headless CI intentionally omits the optional HYW jar. Avoid
+            // flooding server logs once per pair per minute when it is absent.
+            if(!hywRelationUnavailableLogged){
+                System.err.println("[Realmforge] HYW relation synchronization unavailable: "+error);
+                hywRelationUnavailableLogged=true;
+            }
         }
     }
     public static void refreshHywRelations(MinecraftServer server){
@@ -461,10 +483,23 @@ public final class DiplomacyManager {
             if(separator>0)syncHywRelations(server,pair.substring(0,separator),pair.substring(separator+1),value);
         });
     }
+    /** Feudal submission, inheritance and autonomy are rare *structural*
+     * changes. Refresh all current NPC pairs immediately, including pairs
+     * with no prior stored opinion, rather than waiting for the minute timer.
+     * This keeps native HYW target/friendly metadata current across rebellion. */
+    static void refreshFeudalRelations(MinecraftServer server){
+        var realms=new java.util.ArrayList<>(NpcKingdomManager.state(server).kingdoms.values());
+        for(int i=0;i<realms.size();i++)for(int j=i+1;j<realms.size();j++){
+            String a="npc:"+realms.get(i).name.toLowerCase(Locale.ROOT);
+            String b="npc:"+realms.get(j).name.toLowerCase(Locale.ROOT);
+            syncHywRelations(server,a,b,score(server,a,b));
+        }
+    }
     public static void changeScore(MinecraftServer server,String first,String second,int delta){setScore(server,first,second,score(server,first,second)+delta);}
     public static String kingdomStatus(MinecraftServer server,String a,String b){
         int value=score(server,a,b);
-        return isAtWar(server,a,b)?"HOSTILE":hasFormalAlliance(server,a,b)?"ALLY":
+        return NpcKingdomManager.feudalLinked(server,a,b)
+            ||hasFormalAlliance(server,a,b)?"ALLY":isAtWar(server,a,b)?"HOSTILE":
             hasNonAggressionPact(server,a,b)||truceRemaining(server,a,b)>0?"PACT":"NEUTRAL";
     }
     public static String relation(MinecraftServer server, UUID first, UUID second) {
@@ -476,11 +511,11 @@ public final class DiplomacyManager {
         return kingdomStatus(server,a,b);
     }
     public static boolean allied(MinecraftServer server, UUID player, UUID owner) {return alliedOwners(server,player,owner);}
+    /** Actual damage may come from a recruited mob, a native HYW soldier,
+     * a tamed animal or an owned modded follower. Resolve all through the same
+     * ownership path used by real AI target acquisition. */
     private static UUID owner(Entity entity) {
-        if(entity instanceof Player p)return p.getUUID();
-        UUID recruited=MobUnitBridge.owner(entity);if(recruited!=null)return recruited;
-        if(entity instanceof OwnableEntity owned)return owned.getOwnerUUID();
-        return null;
+        return MobUnitBridge.affiliation(entity);
     }
     // Reapply saved relations after server startup / HYW data reload and when
     // kingdom membership changes. Once per minute is sufficient for recovery;
@@ -495,8 +530,22 @@ public final class DiplomacyManager {
         Entity attacker=event.getSource().getEntity();
         if(attacker==null && event.getSource().getDirectEntity()!=null)attacker=event.getSource().getDirectEntity();
         if(attacker==null || event.getEntity().level().isClientSide())return;
-        UUID a=owner(attacker), b=owner(event.getEntity());
-        if(a!=null && b!=null && !a.equals(b) && !relation(event.getEntity().getServer(),a,b).equals("HOSTILE"))event.setCanceled(true);
+        MinecraftServer server=event.getEntity().getServer();
+        // A single kingdom-level rule covers ANY registered mob type:
+        // enlisted monsters, native HYW soldiers, NPC garrisons, custom
+        // kingdom-ID-tagged entities, tames, summoned followers and projectiles
+        // whose source resolves to an owner. Only actual declared enemies can
+        // harm a different kingdom's members; neutral and allied are protected.
+        if(server!=null && KingdomMobAllegiance.affiliated(server,attacker)
+            && KingdomMobAllegiance.affiliated(server,event.getEntity())
+            && !KingdomMobAllegiance.hostile(server,attacker,event.getEntity())){
+            event.setCanceled(true);
+            // An army that was already aiming at a former enemy must release
+            // its target when a peace or feudal alliance takes effect. This
+            // covers native mod soldiers and tames outside regiment updates.
+            if(attacker instanceof net.minecraft.world.entity.Mob mob
+                &&mob.getTarget()==event.getEntity())mob.setTarget(null);
+        }
     }
     @SubscribeEvent public void onCommands(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("kingdomrelation").requires(source->source.hasPermission(2))

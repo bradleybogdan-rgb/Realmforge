@@ -15,14 +15,8 @@ import net.minecraft.world.phys.AABB;
  */
 final class RegimentEnemyAuthority {
     private RegimentEnemyAuthority(){}
-    private static UUID owner(Entity e){
-        UUID id=MobUnitBridge.owner(e);
-        if(id==null && HywMobOrders.isHyw(e))id=HywMobOrders.owner(e);
-        return id;
-    }
     static LivingEntity nearest(ServerLevel level,Mob scout,java.util.Set<UUID> ownRoster){
-        UUID ours=owner(scout);
-        if(ours==null)return null;
+        if(!KingdomMobAllegiance.affiliated(level.getServer(),scout))return null;
         double best=18.0*18.0;
         LivingEntity chosen=null;
         // One bounded scan per regiment acquisition window, not one per soldier.
@@ -32,13 +26,11 @@ final class RegimentEnemyAuthority {
             entity->entity.isAlive() && entity!=scout)){
             if(other instanceof Player || ownRoster.contains(other.getUUID())
                 || scout.isAlliedTo(other))continue;
-            UUID theirs=owner(other);
-            // Missing HYW owner metadata is NOT permission to attack a soldier.
-            if(theirs==null && HywMobOrders.isHyw(other))continue;
-            if(theirs!=null && (ours.equals(theirs)
-                || DiplomacyManager.alliedOwners(level.getServer(),ours,theirs)
-                || !DiplomacyManager.hostileOwners(level.getServer(),ours,theirs)))continue;
-            if(theirs==null && !(other instanceof Monster))continue;
+            // A tagged, enlisted or tamed mob has explicit allegiance,
+            // regardless of whether it's a Zombie, HYW or future custom unit.
+            if(KingdomMobAllegiance.affiliated(level.getServer(),other)){
+                if(!KingdomMobAllegiance.hostile(level.getServer(),scout,other))continue;
+            }else if(!(other instanceof Monster))continue;
             double distance=scout.distanceToSqr(other);
             if(distance<best){best=distance;chosen=other;}
         }

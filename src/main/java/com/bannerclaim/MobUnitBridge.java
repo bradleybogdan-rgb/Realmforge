@@ -88,8 +88,13 @@ public final class MobUnitBridge {
         UUID id=TARGETS.get(mob.getUUID());
         if(id==null || !(mob.level() instanceof ServerLevel level))return null;
         Entity entity=level.getEntity(id);
-        return entity instanceof LivingEntity living && living.isAlive()
-            && (allowAllies || !allies(level.getServer(),mob,entity))?living:null;
+        if(!(entity instanceof LivingEntity living)||!living.isAlive())return null;
+        if(allowAllies)return living;
+        // A stale F4 order must not override a newly negotiated peace or a
+        // newly shared liege. Neutral kingdom members are not enemies either.
+        return !KingdomMobAllegiance.affiliated(level.getServer(),entity)
+            ||KingdomMobAllegiance.hostile(level.getServer(),mob,entity)
+            ?living:null;
     }
     /** Threat acquisition for ordered attacks, never aggressive toward neutral civilians. */
     static LivingEntity nearbyEnemy(Mob mob){
@@ -99,9 +104,12 @@ public final class MobUnitBridge {
         for(LivingEntity candidate:level.getEntitiesOfClass(LivingEntity.class,
             mob.getBoundingBox().inflate(16.0),other->other!=mob && other.isAlive())) {
             if(allies(level.getServer(),mob,candidate))continue;
-            UUID theirOwner=affiliation(candidate);
-            boolean enemy=candidate instanceof Monster ||
-                (theirOwner!=null && DiplomacyManager.hostileOwners(level.getServer(),owner(mob),theirOwner));
+            // Species and mod namespace do not determine kingdom allegiance.
+            // An owned/tagged zombie, HYW soldier or custom hostile mob is
+            // only a valid automatic target when its kingdom is an enemy.
+            boolean enemy=KingdomMobAllegiance.affiliated(level.getServer(),candidate)
+                ?KingdomMobAllegiance.hostile(level.getServer(),mob,candidate)
+                : candidate instanceof Monster;
             if(!enemy)continue;
             double d=mob.distanceToSqr(candidate);
             if(d<nearest){nearest=d;best=candidate;}
@@ -111,7 +119,9 @@ public final class MobUnitBridge {
     /** Only enlisted mobs lacking native melee attributes receive the existing real
      * fallback melee goal. Targets remain diplomacy-authorized by their regiment. */
     static void setRegimentFallbackAttack(Mob mob,LivingEntity enemy){
-        if(owner(mob)==null || enemy==null || allies(mob.getServer(),mob,enemy))return;
+        if(owner(mob)==null || enemy==null || allies(mob.getServer(),mob,enemy)
+            ||KingdomMobAllegiance.affiliated(mob.getServer(),enemy)
+                &&!KingdomMobAllegiance.hostile(mob.getServer(),mob,enemy))return;
         setMovement(mob,HywMobOrders.Kind.ATTACK,mob.blockPosition(),enemy.getUUID());
         installGoal(mob);
     }
@@ -552,6 +562,7 @@ public final class MobUnitBridge {
 
     static void enlist(ServerLevel level,Mob mob,UUID owner){
         mob.getPersistentData().putUUID(OWNER,owner);
+        KingdomMobAllegiance.markOwnerRealm(level.getServer(),mob,owner);
         var player=level.getServer().getPlayerList().getPlayer(owner);
         if(player!=null){
             PlayerTeam team=level.getScoreboard().getPlayersTeam(player.getScoreboardName());
@@ -589,47 +600,30 @@ public final class MobUnitBridge {
             ? entity.getPersistentData().getUUID(OWNER):null;
     }
     static boolean allies(MinecraftServer server,Entity first,Entity second){
-        UUID a=affiliation(first),b=affiliation(second);
-        if(a==null||b==null)return false;
-        return a.equals(b)||DiplomacyManager.alliedOwners(server,a,b);
+        return KingdomMobAllegiance.allied(server,first,second);
     }
-    private static UUID affiliation(Entity entity){
-        UUID recruited=owner(entity);
-        if(recruited!=null)return recruited;
-        if(entity instanceof net.minecraft.world.entity.player.Player player)return player.getUUID();
-        if(entity instanceof net.minecraft.world.entity.OwnableEntity owned)return owned.getOwnerUUID();
-        return null;
+    /** Compatibility API for existing F4 and staff commands. ALL combat
+     * decisions themselves use kingdom-level KingdomMobAllegiance. */
+    static UUID affiliation(Entity entity){
+        return KingdomMobAllegiance.owner(entity);
     }
+    /** Physical target changes for all affiliated mobs regardless of which
+     * mod registered their EntityType. Explicit player orders cannot convert a
+     * neutral or allied kingdom into a lawful combat target. */
     @SubscribeEvent public static void target(LivingChangeTargetEvent event){
         if(!(event.getEntity() instanceof Mob mob)||mob.level().isClientSide())return;
-        if(owner(mob)==null){
-            // HYW soldiers must recognize allied recruited vanilla mobs too; allegiance
-            // must work in both directions, not only on the vanilla creature's AI.
-            if(event.getNewAboutToBeSetTarget() instanceof LivingEntity other && owner(other)!=null
-                && HywMobOrders.isHyw(mob)) {
-                UUID soldierOwner=HywMobOrders.owner(mob), recruitOwner=owner(other);
-                if(soldierOwner!=null && (soldierOwner.equals(recruitOwner)
-                    || DiplomacyManager.alliedOwners(mob.getServer(),soldierOwner,recruitOwner)))
-                    event.setCanceled(true);
-            }
+        if(!(event.getNewAboutToBeSetTarget() instanceof LivingEntity other))return;
+        MinecraftServer server=mob.getServer();
+        if(server==null||!KingdomMobAllegiance.affiliated(server,mob))return;
+        if(KingdomMobAllegiance.affiliated(server,other)){
+            if(!KingdomMobAllegiance.hostile(server,mob,other))
+                event.setCanceled(true);
             return;
         }
-        if(event.getNewAboutToBeSetTarget() instanceof LivingEntity other){
-            // An explicitly commanded attack is allowed against non-allied neutrals.
-            Deque<DirectOrder> individual=UNIT_ORDERS.get(mob.getUUID());
-            DirectOrder order=individual==null?null:individual.peekFirst();
-            if(order!=null && order.kind()==HywMobOrders.Kind.ATTACK
-                && other.getUUID().equals(order.targetId()) && !allies(mob.getServer(),mob,other))return;
-            DirectOrder squad=ORDERS.get(patrolId(mob));
-            if(squad!=null && squad.kind()==HywMobOrders.Kind.ATTACK
-                && other.getUUID().equals(squad.targetId()) && !allies(mob.getServer(),mob,other))return;
-            UUID adversary=affiliation(other), own=owner(mob);
-            boolean friendly=allies(mob.getServer(),mob,other);
-            boolean civilian=adversary==null && !(other instanceof Monster) && mob.getLastHurtByMob()!=other;
-            boolean neutralFaction=adversary!=null && !DiplomacyManager.hostileOwners(mob.getServer(),own,adversary)
-                && mob.getLastHurtByMob()!=other;
-            if(friendly||civilian||neutralFaction)event.setCanceled(true);
-        }
+        // All enlisted troops (not every wild mob) retain the preexisting
+        // restriction against unsolicited attacks on nonmonster civilians.
+        if(owner(mob)!=null && !(other instanceof Monster)
+            &&mob.getLastHurtByMob()!=other)event.setCanceled(true);
     }
 
     static void tick(ServerLevel level,UUID owner,Collection<UUID> ids,int destinationX,int destinationZ,boolean marching){
@@ -659,7 +653,9 @@ public final class MobUnitBridge {
             HywMobOrders.Order unitCommand=f4Order(level,mob);
             HywMobOrders.Order activeCommand=unitCommand!=null?unitCommand:command;
             LivingEntity current=mob.getTarget();
-            if(current!=null&&allies(level.getServer(),mob,current))mob.setTarget(null);
+            if(current!=null&&KingdomMobAllegiance.affiliated(level.getServer(),current)
+                &&!KingdomMobAllegiance.hostile(level.getServer(),mob,current))
+                mob.setTarget(null);
             if(activeCommand!=null){
                 switch(activeCommand.kind()){
                     case HOLD -> {
@@ -750,7 +746,9 @@ public final class MobUnitBridge {
         return new HywMobOrders.Order(order.kind(),order.point(),enemy,target);
     }
     private static void attack(ServerLevel level,Mob mob,LivingEntity enemy){
-        if(enemy==null||!enemy.isAlive()||allies(level.getServer(),mob,enemy))return;
+        if(enemy==null||!enemy.isAlive()||allies(level.getServer(),mob,enemy)
+            ||KingdomMobAllegiance.affiliated(level.getServer(),enemy)
+                &&!KingdomMobAllegiance.hostile(level.getServer(),mob,enemy))return;
         mob.setTarget(enemy);
         // Preserve native melee/ranged/creeper/Ghast/guardian abilities. Passive
         // animals have no combat goals; their controlled attacks are handled by

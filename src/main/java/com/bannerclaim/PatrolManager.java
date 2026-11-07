@@ -2691,6 +2691,7 @@ public final class PatrolManager {
                         testMob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
                                 new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
                     }
+                    KingdomMobAllegiance.markOwnerRealm(level.getServer(),entity,p.owner);
                     entity.getPersistentData().putUUID(ENTITY_PATROL,p.id);
                     entity.getPersistentData().putInt("BannerClaimPatrolSlot",i);
                     p.veterans.apply(entity,i);
@@ -2719,6 +2720,7 @@ public final class PatrolManager {
                 if(entity instanceof TamableAnimal t) {t.setOwnerUUID(p.owner);t.setTame(true,true);}
                 else try {entity.getClass().getMethod("setOwnerUUID",UUID.class).invoke(entity,p.owner);}catch(ReflectiveOperationException ignored){}
                 try {int tier=((Number)item.getClass().getMethod("getEquipmentLevel").invoke(item)).intValue();entity.getClass().getMethod("setEquipment",int.class).invoke(entity,tier);}catch(ReflectiveOperationException ignored){}
+                KingdomMobAllegiance.markOwnerRealm(level.getServer(),entity,p.owner);
                 entity.getPersistentData().putUUID(ENTITY_PATROL,p.id);
                 entity.getPersistentData().putInt("BannerClaimPatrolSlot",i);
                 if(entity instanceof Mob mob && MobUnitCatalog.type(scroll)!=null)

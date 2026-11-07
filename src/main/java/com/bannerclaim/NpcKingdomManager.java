@@ -292,6 +292,10 @@ public final class NpcKingdomManager {
         final List<MilitaryGarrisonRoster.Soldier> garrisonRoster=new ArrayList<>();
         final HoldingInfrastructure.Site infrastructure=new HoldingInfrastructure.Site();
         long recentlyCapturedAt=-1, recentlyFoundedAt=-1;
+        // Saved per-hold raiding memory. Prevent the same kingdom from farming a
+        // garrison-less holding repeatedly; other combatants are not protected.
+        long lastSackedAt=-1;
+        String lastSacker="";
         void reconcileGarrisonRoster(){MilitaryGarrisonRoster.reconcile(garrisonRoster,garrisonSoldiers);}
         Territory(String n,String d,int a,int b){name=n;dimension=d;x=a;z=b;}
         CompoundTag save(){reconcileGarrisonRoster();CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("dimension",dimension);t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);t.putInt("sizeChunks",sizeChunks);t.putString("npcSiegeAttacker",npcSiegeAttacker);t.putInt("npcSiegeProgress",npcSiegeProgress);t.putBoolean("claimed",claimed);t.putBoolean("pending",pending);t.putInt("reserve",reserve);t.putInt("active",active);t.putInt("capacity",capacity);t.putInt("garrisonLevel",garrisonLevel);t.putInt("garrisonSoldiers",garrisonSoldiers);t.putInt("garrisonPolicyTarget",garrisonPolicyTarget);
@@ -300,6 +304,7 @@ public final class NpcKingdomManager {
             t.putString("lastInfrastructureDemolishedCategory",lastInfrastructureDemolishedCategory);
             t.put("garrisonRoster",MilitaryGarrisonRoster.saveBare(garrisonRoster));
             t.putLong("recentlyCapturedAt",recentlyCapturedAt);t.putLong("recentlyFoundedAt",recentlyFoundedAt);
+            t.putLong("lastSackedAt",lastSackedAt);t.putString("lastSacker",lastSacker);
             t.putString("infrastructure164",infrastructure.serialize());t.putString("founderId",founderId);t.putString("founderName",founderName);t.putBoolean("founderInferred",founderInferred);
             t.putBoolean("towerPlaced",towerPlaced);t.putInt("towerBaseY",towerBaseY);t.putInt("towerBuildRevision",towerBuildRevision);t.putString("towerTemplate",towerTemplate);
             if(towerPlaced){t.put("towerSnapshot",towerSnapshot);t.put("towerSupports",towerSupports);}
@@ -310,6 +315,8 @@ public final class NpcKingdomManager {
             v.lastInfrastructureDemolishedCategory=t.getString("lastInfrastructureDemolishedCategory");
             v.recentlyCapturedAt=t.contains("recentlyCapturedAt")?t.getLong("recentlyCapturedAt"):-1;
             v.recentlyFoundedAt=t.contains("recentlyFoundedAt")?t.getLong("recentlyFoundedAt"):-1;
+            v.lastSackedAt=t.contains("lastSackedAt")?t.getLong("lastSackedAt"):-1;
+            v.lastSacker=t.getString("lastSacker");
             if(t.contains("garrisonRoster",Tag.TAG_LIST))v.garrisonRoster.addAll(
                 MilitaryGarrisonRoster.loadBare(t.getList("garrisonRoster",Tag.TAG_COMPOUND)));
             v.reconcileGarrisonRoster();
@@ -683,8 +690,49 @@ public final class NpcKingdomManager {
     private static String holdEngagementKey(Territory t,NpcPatrol p){
         return "hold:"+holdingKey(t)+":"+p.id;
     }
+    /** One-hop feudal graph; names are display-only and may change. */
+    private static Kingdom liege(State s,Kingdom subject){
+        if(subject==null||subject.overlordId.isBlank())return null;
+        for(Kingdom candidate:s.kingdoms.values())
+            if(candidate.kingdomId.toString().equals(subject.overlordId))return candidate;
+        return null;
+    }
+    /** Effective alliance within a single one-hop feudal realm. This does not
+     * alter opinion, create a paid treaty, or outlive a lawful independence.
+     * Direct subject/liege pairs and fellow subjects share the same protection. */
+    private static boolean feudalAligned(Kingdom a,Kingdom b){
+        if(a==null||b==null||a==b)return false;
+        return a.overlordId.equals(b.kingdomId.toString())
+            ||b.overlordId.equals(a.kingdomId.toString())
+            ||(!a.overlordId.isBlank()&&a.overlordId.equals(b.overlordId));
+    }
+    static boolean feudalLinked(MinecraftServer server,String first,String second){
+        if(first==null||second==null)return false;
+        State s=state(server);
+        String a=first.startsWith("npc:")?first.substring(4):first;
+        String b=second.startsWith("npc:")?second.substring(4):second;
+        return feudalAligned(s.kingdoms.get(a.toLowerCase(Locale.ROOT)),
+            s.kingdoms.get(b.toLowerCase(Locale.ROOT)));
+    }
+    private static boolean finalCapitalCandidate(Kingdom attacker,Kingdom defender,
+                                                  Territory holding){
+        return attacker!=null&&defender!=null
+            &&defender.territories.size()==1
+            &&defender.territories.get(0)==holding
+            &&VassalagePolicy.mayImpose(attacker==defender,
+                !attacker.overlordId.isBlank(),!defender.overlordId.isBlank(),true);
+    }
+    private static int firstTargetIndex(Kingdom attacker,Kingdom defender){
+        return !defender.territories.isEmpty()
+            &&finalCapitalCandidate(attacker,defender,defender.territories.get(0))?0:1;
+    }
+    private static boolean siegeTarget(Kingdom attacker,Kingdom defender,Territory holding){
+        int index=defender.territories.indexOf(holding);
+        return index>0||(index==0&&finalCapitalCandidate(attacker,defender,holding));
+    }
     private static boolean enemies(MinecraftServer server,Kingdom a,Kingdom b){
         if(a==null||b==null||a==b)return false;
+        if(feudalAligned(a,b))return false;
         return DiplomacyManager.isAtWar(server,
             "npc:"+a.name.toLowerCase(Locale.ROOT),"npc:"+b.name.toLowerCase(Locale.ROOT));
     }
@@ -1041,7 +1089,7 @@ public final class NpcKingdomManager {
         }
         List<CampaignChoice> options=new ArrayList<>();
         for(Kingdom foe:s.kingdoms.values())if(enemies(server,k,foe))
-            for(int i=1;i<foe.territories.size();i++){
+            for(int i=firstTargetIndex(k,foe);i<foe.territories.size();i++){
                 Territory t=foe.territories.get(i);
                 if(!t.claimed||!permittedObjective(k,foe,t))continue;
                 CampaignChoice c=assessCampaignTarget(server,s,k,foe,t);
@@ -1678,6 +1726,8 @@ public final class NpcKingdomManager {
      * response time, counterattack exposure and opportunities created elsewhere. */
     private static CampaignChoice assessCampaignTarget(MinecraftServer server,State s,
                                                        Kingdom k,Kingdom foe,Territory target){
+        if(ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),target.lastSackedAt))
+            return null; // Entire holding is recovering from a recent sack; no rotating attackers.
         int local=Math.max(0,target.garrisonSoldiers);
         int reserves=0,slowReserves=0;
         for(NpcPatrol p:foe.patrols)if(p.strength>0&&target.dimension.equals(p.dimension)){
@@ -1930,7 +1980,7 @@ public final class NpcKingdomManager {
                 if(KingdomSimulationDebugger.active()){
                     CampaignChoice counterTarget=null;
                     for(Kingdom foe:s.kingdoms.values())if(enemies(server,k,foe))
-                        for(int ci=1;ci<foe.territories.size();ci++){
+                        for(int ci=firstTargetIndex(k,foe);ci<foe.territories.size();ci++){
                             Territory target=foe.territories.get(ci);
                             if(!target.claimed||!target.dimension.equals(crisis.dimension))continue;
                             CampaignChoice attempt=assessCampaignTarget(server,s,k,foe,target);
@@ -2002,7 +2052,7 @@ public final class NpcKingdomManager {
         k.lastOperationalReviewAt=now;
         Map<String,CampaignChoice> candidates=new LinkedHashMap<>();
         for(Kingdom foe:s.kingdoms.values())if(enemies(server,k,foe))
-            for(int ti=1;ti<foe.territories.size();ti++){
+            for(int ti=firstTargetIndex(k,foe);ti<foe.territories.size();ti++){
                 Territory t=foe.territories.get(ti);
                 if(!t.claimed||!permittedObjective(k,foe,t))continue;
                 CampaignChoice choice=assessCampaignTarget(server,s,k,foe,t);
@@ -2508,6 +2558,947 @@ public final class NpcKingdomManager {
         }
         return result;
     }
+    /** The final capital is NOT transferred. The conquered polity retains its
+     * actual territory, culture, regiments, equipment and money. A stable UUID
+     * feudal link changes political authority only; no phantom loot/guards. */
+    private static boolean vassalizeLastCapital(MinecraftServer server,State s,
+            Kingdom conqueror,Kingdom subject,Territory capital,NpcPatrol victor) {
+        if(!finalCapitalCandidate(conqueror,subject,capital)
+            ||!capital.claimed||!enemies(server,conqueror,subject)
+            ||victor==null||victor.strength<=0)return false;
+        ResourceLocation dim=ResourceLocation.tryParse(capital.dimension);
+        if(dim==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+        if(level==null||!ClaimEvents.npcHoldingExists(level,
+            new BlockPos(capital.x,capital.y,capital.z),subject.name))return false;
+        String oldId=subject.kingdomId.toString();
+        String newId=conqueror.kingdomId.toString();
+        long now=simulationNow(server);
+        subject.overlordId=newId;
+        subject.vassalizedAt=now;
+        subject.lastTributeCycleAt=now;
+        subject.lastMilitaryObligationAt=-1;
+        subject.vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
+        subject.missedTributeCycles=0;
+        subject.feudalLoyalty=60;subject.independencePressure=0;
+        subject.lastTributePaid=0;subject.lastAutonomyCycleAt=now;
+        subject.lastFeudalPetitionAt=-1;subject.counterOfferedAt=-1;
+        subject.pendingIndependenceCounter=0;subject.feudalPetitionRefusals=0;
+        subject.counterOfferLiegeId="";
+        // If the defeated one-hold kingdom once had subjects of its own, the
+        // liege inherits those one-hop obligations. Never create nested chains.
+        int inherited=0;
+        for(Kingdom other:s.kingdoms.values())if(other!=subject&&other!=conqueror
+            &&oldId.equals(other.overlordId)){
+            other.overlordId=newId;
+            other.vassalizedAt=now;
+            other.lastTributeCycleAt=now;
+            other.lastMilitaryObligationAt=-1;
+            // The graph changed without a separate capital siege. Emit this
+            // actual successor transaction so the chronological integrity
+            // audit does not misinterpret later legitimate tribute as theft.
+            KingdomSimulationDebugger.decision(server,"VASSAL_OVERLORD_SUCCESSION",other,
+                "formerOverlord",subject.name,"newOverlord",conqueror.name,
+                "oldLiegeId",oldId,"newLiegeId",newId,
+                "actualTroopsMinted",0,"emeraldsTransferred",0,
+                "capitalTransferred",false);
+            record(other,"FEUDAL Overlord succession: "+subject.name+
+                " was defeated; now a subject of "+conqueror.name);
+            inherited++;
+        }
+        capital.garrisonSoldiers=0;
+        capital.garrisonRoster.clear();
+        capital.npcSiegeAttacker="";
+        capital.npcSiegeProgress=0;
+        clearGarrisonEntities(level,garrisonKey(subject,capital));
+        // End all defeated subject's current independent wars so it can
+        // recover and comply rather than repeatedly attacking its new liege.
+        String subjectKey="npc:"+subject.name.toLowerCase(Locale.ROOT);
+        for(Kingdom third:s.kingdoms.values())if(third!=subject){
+            String otherKey="npc:"+third.name.toLowerCase(Locale.ROOT);
+            if(DiplomacyManager.isAtWar(server,subjectKey,otherKey))
+                DiplomacyManager.makePeace(server,subjectKey,otherKey,
+                    2L*VassalagePolicy.TRIBUTE_CYCLE_TICKS);
+        }
+        // Relations/targeting may change for every inherited sibling and the
+        // defeated realm. Apply native HYW relation changes immediately.
+        DiplomacyManager.refreshFeudalRelations(server);
+        subject.campaignObjectives.clear();
+        subject.nationalObjectives.clear();
+        subject.campaignTarget="";
+        subject.opportunityTarget="";
+        subject.grandPosture="STRATEGIC RECOVERY";
+        for(NpcPatrol p:subject.patrols)if(p.strength>0&&!p.deployed
+            &&!engaged(server,s,p)){
+            p.objectiveKey="";
+            setMilitaryOrder(s,p,"RETURN",capital.x,capital.z);
+        }
+        KingdomSimulationDebugger.decision(server,"VASSALIZATION_APPLIED",conqueror,
+            "subject",subject.name,"capital",capital.name,
+            "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+            "subjectHoldings",subject.territories.size(),
+            "subjectTreasury",subject.treasury,
+            "subjectFieldSoldiers",mobileStrength(subject),
+            "newDirectSubjects",inherited,"tributeRate",
+            subject.vassalTributePercent,"capitalTransferred",false);
+        WorldChronicle.publish(server,"Conquest",conqueror.name,subject.name,
+            capital.dimension,capital.x,capital.z,
+            subject.name+" submits to "+conqueror.name,
+            "The final capital has fallen, but the conquered kingdom survives as a subject.",
+            "The capital remains "+subject.name+"'s own holding. The new overlord "+
+                conqueror.name+" gains tribute obligations but no free soldiers or wealth.",3);
+        record(conqueror,"FEUDAL VASSALIZATION: "+subject.name+" retains its capital, "+
+            "forces and treasury; "+inherited+" subordinate realm(s) succeeded");
+        record(subject,"FEUDAL SUBMISSION: last capital "+capital.name+
+            " defeated by "+conqueror.name+"; independent kingdom identity preserved");
+        s.setDirty();
+        return true;
+    }
+
+    /** Settle tribute from the actual subject kingdom economy once each 30-minute
+     * strategic cycle. Both treasuries change by exactly opposite real amounts.
+     * Unpaid claims are diagnostic only; never fabricate or carry phantom debt. */
+    private static void vassalTributeCycle(MinecraftServer server,State s){
+        long now=simulationNow(server);
+        for(Kingdom subject:s.kingdoms.values()){
+            if(subject.overlordId.isBlank()||subject.lastTributeCycleAt>=now)continue;
+            Kingdom master=liege(s,subject);
+            if(master==null||master==subject){
+                subject.overlordId="";
+                subject.lastTributeCycleAt=now;
+                record(subject,"FEUDAL AUTONOMY: overlord no longer exists");
+                s.setDirty();
+                continue;
+            }
+            int net=holdingIncome(subject)+activeTradeIncome(s,subject)
+                -netEconomicUpkeep(subject)-foreignUpkeep(s,subject)-edictUpkeep(subject);
+            int reserve=Math.max(VassalagePolicy.MIN_TREASURY_RESERVE,
+                Math.min(2000,netEconomicUpkeep(subject)*2));
+            var due=VassalagePolicy.tribute(net,subject.treasury,
+                master.treasury,reserve,subject.vassalTributePercent);
+            int beforeSubject=subject.treasury,beforeMaster=master.treasury;
+            if(due.transferred()>0){
+                subject.treasury=KingdomSimulationDebugger.emeraldChange(subject,
+                    beforeSubject-due.transferred(),"VASSAL_TRIBUTE_DEBIT");
+                master.treasury=KingdomSimulationDebugger.emeraldChange(master,
+                    beforeMaster+due.transferred(),"VASSAL_TRIBUTE_CREDIT");
+                subject.totalTributePaid+=due.transferred();
+            }
+            subject.lastTributePaid=due.transferred();
+            subject.missedTributeCycles=due.unpaid()>0?
+                Math.min(10000,subject.missedTributeCycles+1):0;
+            subject.lastTributeCycleAt=now;
+            KingdomSimulationDebugger.decision(server,"VASSAL_TRIBUTE_SETTLEMENT",subject,
+                "overlord",master.name,"netSurplus",net,"due",due.calculated(),
+                "paid",due.transferred(),"unpaid",due.unpaid(),
+                "subjectTreasuryBefore",beforeSubject,
+                "subjectTreasuryAfter",subject.treasury,
+                "overlordTreasuryBefore",beforeMaster,
+                "overlordTreasuryAfter",master.treasury,
+                "protectedReserve",reserve,"reason",due.reason());
+            if(due.transferred()>0) {
+                record(subject,"FEUDAL TRIBUTE: -"+due.transferred()+
+                    " actual emeralds to overlord "+master.name+
+                    " (net "+net+", due "+due.calculated()+")");
+                record(master,"FEUDAL TRIBUTE: +"+due.transferred()+
+                    " emeralds paid from "+subject.name+" kingdom treasury");
+            }
+            s.setDirty();
+        }
+    }
+
+    /**
+     * Feudal autonomy uses saved grievances, real relationships, soldiers and
+     * budgets. An independent outcome preserves all original claims, rosters,
+     * kingdom IDs and treasury totals; only feudal authority changes.
+     */
+    private static void vassalAutonomyCycle(MinecraftServer server,State state) {
+        long now=simulationNow(server);
+        for(Kingdom subject:state.kingdoms.values()) {
+            if(!subject.ai||subject.overlordId.isBlank()||subject.lastAutonomyCycleAt>=now)
+                continue;
+            Kingdom master=liege(state,subject);
+            if(master==null||master==subject)continue;
+            String sk="npc:"+subject.name.toLowerCase(Locale.ROOT);
+            String mk="npc:"+master.name.toLowerCase(Locale.ROOT);
+            boolean threatened=false,protectedByMaster=false;
+            for(Kingdom enemy:state.kingdoms.values())if(enemy!=subject&&enemy!=master) {
+                String ek="npc:"+enemy.name.toLowerCase(Locale.ROOT);
+                if(DiplomacyManager.isAtWar(server,sk,ek)){
+                    threatened=true;
+                    if(DiplomacyManager.isAtWar(server,mk,ek))
+                        protectedByMaster=true;
+                }
+            }
+            int net=holdingIncome(subject)+activeTradeIncome(state,subject)
+                -netEconomicUpkeep(subject)-foreignUpkeep(state,subject)-edictUpkeep(subject);
+            int oldLoyalty=subject.feudalLoyalty;
+            int age=subject.vassalizedAt<0?12:
+                (int)Math.max(0,Math.min(100000,(now-subject.vassalizedAt)/
+                    VassalagePolicy.TRIBUTE_CYCLE_TICKS));
+            var facts=new VassalagePolicy.AutonomyFacts(
+                subject.feudalLoyalty,subject.independencePressure,
+                DiplomacyManager.score(server,sk,mk),mobileStrength(subject),
+                mobileStrength(master),subject.treasury,master.treasury,net,
+                subject.lastTributePaid,threatened&&protectedByMaster,
+                threatened&&!protectedByMaster,age);
+            var review=VassalagePolicy.reviewAutonomy(facts);
+            subject.feudalLoyalty=review.loyalty();
+            subject.independencePressure=review.pressure();
+            subject.lastAutonomyCycleAt=now;
+            KingdomSimulationDebugger.decision(server,"VASSAL_LOYALTY_REVIEW",subject,
+                "overlord",master.name,"cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+                "loyaltyBefore",oldLoyalty,"loyaltyAfter",review.loyalty(),
+                "loyaltyChange",review.loyaltyChange(),
+                "independencePressure",review.pressure(),
+                "ageCycles",age,"subjectsSoldiers",facts.subjectSoldiers(),
+                "liegeSoldiers",facts.liegeSoldiers(),
+                "relation",facts.relations(),"subjectTreasury",subject.treasury,
+                "liegeTreasury",master.treasury,"protection",protectedByMaster,
+                "threatened",threatened,"netSurplus",net,
+                "eligiblePetition",review.mayNegotiate(),
+                "eligibleRebellion",review.mayRebel(),"cause",review.cause());
+            int liegeOtherWars=0,nearbyLiegeSoldiers=0;
+            for(Kingdom rival:state.kingdoms.values())if(rival!=master&&rival!=subject){
+                if(DiplomacyManager.isAtWar(server,mk,
+                    "npc:"+rival.name.toLowerCase(Locale.ROOT)))liegeOtherWars++;
+            }
+            // Existing virtual company locations: no chunk loads, no troops
+            // materialized. Evenly matched armies are less safe to rebel if
+            // the overlord already has a field army beside the subject's seat.
+            if(!subject.territories.isEmpty()){
+                Territory seat=subject.territories.get(0);
+                for(NpcPatrol company:master.patrols)
+                    if(company.strength>0&&company.dimension.equals(seat.dimension)&&
+                        distSq(company.x,company.z,seat.x,seat.z)<=2048L*2048L)
+                        nearbyLiegeSoldiers+=company.strength;
+            }
+            var political=new FeudalDiplomacyPolicy.Situation(
+                subject.treasury,master.treasury,facts.subjectSoldiers(),
+                facts.liegeSoldiers(),nearbyLiegeSoldiers,
+                (int)subject.territories.stream().filter(t->t.claimed).count(),
+                net,subject.lastTributePaid,review.loyalty(),review.pressure(),
+                liegeOtherWars,threatened,subject.personality,subject.strategicFocus);
+            long petitionCooldown=(long)FeudalDiplomacyPolicy.PETITION_COOLDOWN_CYCLES*
+                VassalagePolicy.TRIBUTE_CYCLE_TICKS;
+            boolean petitionCooling=subject.lastFeudalPetitionAt>=0&&
+                now-subject.lastFeudalPetitionAt<petitionCooldown;
+            boolean counterActive=subject.pendingIndependenceCounter>0&&
+                subject.counterOfferLiegeId.equals(master.kingdomId.toString())&&
+                subject.counterOfferedAt>=0&&now-subject.counterOfferedAt<=
+                    (long)FeudalDiplomacyPolicy.COUNTER_VALID_CYCLES*
+                    VassalagePolicy.TRIBUTE_CYCLE_TICKS;
+            if(!counterActive&&subject.pendingIndependenceCounter>0){
+                subject.pendingIndependenceCounter=0;
+                subject.counterOfferLiegeId="";
+                subject.counterOfferedAt=-1;
+            }
+            var strategy=FeudalDiplomacyPolicy.strategy(political,review,
+                petitionCooling,counterActive);
+            KingdomSimulationDebugger.decision(server,"VASSAL_POLITICAL_STRATEGY",subject,
+                "overlord",master.name,"action",strategy.action().name(),
+                "opportunityScore",strategy.rebellionOpportunity(),
+                "opportunityThreshold",strategy.rebellionThreshold(),
+                "overlordOtherWars",liegeOtherWars,
+                "overlordNearbySoldiers",nearbyLiegeSoldiers,
+                "petitionCooldown",petitionCooling,
+                "counterPending",counterActive,
+                "nationalFocus",subject.strategicFocus,"reason",strategy.reason());
+            int negotiatedPrice=-1;
+            if(strategy.action()==FeudalDiplomacyPolicy.Action.PETITION){
+                if(counterActive){
+                    // A counteroffer is an actual saved, delayed transaction;
+                    // accepting it requires an affordable price next cycle.
+                    if(now>subject.counterOfferedAt){
+                        int counter=subject.pendingIndependenceCounter;
+                        subject.pendingIndependenceCounter=0;
+                        subject.counterOfferedAt=-1;
+                        subject.counterOfferLiegeId="";
+                        if(FeudalDiplomacyPolicy.acceptCounter(political,counter)&&
+                            master.treasury<=1_000_000-counter){
+                            negotiatedPrice=counter;
+                            KingdomSimulationDebugger.decision(server,
+                                "VASSAL_COUNTEROFFER_ACCEPTED",subject,
+                                "overlord",master.name,"acceptedPrice",counter);
+                        }else{
+                            subject.independencePressure=Math.min(100,
+                                subject.independencePressure+2);
+                            KingdomSimulationDebugger.decision(server,
+                                "VASSAL_COUNTEROFFER_DECLINED",subject,
+                                "overlord",master.name,"askedPrice",counter,
+                                "subjectAffordableLimit",FeudalDiplomacyPolicy.affordable(political));
+                        }
+                    }
+                }else if(review.mayNegotiate()&&!petitionCooling){
+                    int offer=review.proposedBuyout();
+                    var answer=FeudalDiplomacyPolicy.assessOffer(political,offer);
+                    subject.lastFeudalPetitionAt=now;
+                    KingdomSimulationDebugger.decision(server,"VASSAL_INDEPENDENCE_PETITION",
+                        subject,"overlord",master.name,"offer",offer,
+                        "answer",answer.answer().name(),"counter",answer.counterPrice(),
+                        "affordableLimit",answer.subjectAffordableLimit(),
+                        "reason",answer.reason());
+                    if(answer.answer()==FeudalDiplomacyPolicy.Answer.ACCEPT){
+                        negotiatedPrice=answer.requestedPrice();
+                    }else if(answer.answer()==FeudalDiplomacyPolicy.Answer.COUNTER){
+                        subject.pendingIndependenceCounter=answer.counterPrice();
+                        subject.counterOfferedAt=now;
+                        subject.counterOfferLiegeId=master.kingdomId.toString();
+                        KingdomSimulationDebugger.decision(server,
+                            "VASSAL_INDEPENDENCE_COUNTEROFFER",master,
+                            "subject",subject.name,"requestedPrice",offer,
+                            "counterPrice",answer.counterPrice(),
+                            "emeraldsTransferred",0);
+                        record(subject,"FEUDAL NEGOTIATION: "+master.name+
+                            " counters "+offer+" emeralds with "+answer.counterPrice()+
+                            "; no payment before acceptance");
+                    }else{
+                        subject.feudalPetitionRefusals=Math.min(10000,
+                            subject.feudalPetitionRefusals+1);
+                        subject.independencePressure=Math.min(100,
+                            subject.independencePressure+3);
+                        subject.feudalLoyalty=Math.max(0,subject.feudalLoyalty-1);
+                        KingdomSimulationDebugger.decision(server,
+                            "VASSAL_INDEPENDENCE_REFUSED",master,
+                            "subject",subject.name,"offer",offer,
+                            "refusals",subject.feudalPetitionRefusals,
+                            "emeraldsTransferred",0);
+                        record(subject,"FEUDAL PETITION REFUSED: "+master.name+
+                            " declined "+offer+" emeralds; no money changed hands");
+                    }
+                }
+            }
+            if(negotiatedPrice>=0){
+                int price=negotiatedPrice;
+                // Re-check the saved money at settlement, not at proposal.
+                if(price>0){
+                    if(subject.treasury<FeudalDiplomacyPolicy.SETTLEMENT_RESERVE+price
+                        ||master.treasury>1_000_000-price)continue;
+                    subject.treasury=KingdomSimulationDebugger.emeraldChange(subject,
+                        subject.treasury-price,"VASSAL_RELEASE_BUYOUT_DEBIT");
+                    master.treasury=KingdomSimulationDebugger.emeraldChange(master,
+                        master.treasury+price,"VASSAL_RELEASE_BUYOUT_CREDIT");
+                }
+                subject.pendingIndependenceCounter=0;
+                subject.counterOfferedAt=-1;
+                subject.counterOfferLiegeId="";
+                subject.overlordId="";
+                // A real diplomatic release cannot be reversed by an instant
+                // border-war declaration after the subject pays its buyout.
+                // The former liege formally recognizes this independence for
+                // a bounded, symmetric recovery period. Claims, old opinions
+                // and the right to wage a later lawful war all survive.
+                long recognitionTruce=(long)VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES*
+                    VassalagePolicy.TRIBUTE_CYCLE_TICKS;
+                DiplomacyManager.makePeace(server,sk,mk,recognitionTruce);
+                subject.peaceUntil.put(lower(master),now+recognitionTruce);
+                master.peaceUntil.put(lower(subject),now+recognitionTruce);
+                DiplomacyManager.refreshFeudalRelations(server);
+                subject.vassalTributePercent=0;
+                subject.independencePressure=0;
+                KingdomSimulationDebugger.decision(server,
+                    "VASSAL_INDEPENDENCE_NEGOTIATED",subject,"formerOverlord",master.name,
+                    "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+                    "buyoutDebited",price,"buyoutCredited",price,
+                    "recognitionTruceCycles",VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES,
+                    "capitalTransferred",false,"reason",review.cause());
+                WorldChronicle.publish(server,"Diplomacy",subject.name,master.name,
+                    subject.territories.isEmpty()?"minecraft:overworld":
+                        subject.territories.get(0).dimension,
+                    subject.territories.isEmpty()?0:subject.territories.get(0).x,
+                    subject.territories.isEmpty()?0:subject.territories.get(0).z,
+                    subject.name+" regains independence",
+                    "A feudal dependency has ended through negotiated release.",
+                    "The kingdom preserves its holdings and forces; "+price+
+                        " real emeralds were paid as compensation.",3);
+                record(subject,"FEUDAL INDEPENDENCE: negotiated release from "+
+                    master.name+" for "+price+" existing emeralds; bilateral recognition truce "+
+                    VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES+" cycles");
+                record(master,"FEUDAL RELEASE: "+subject.name+
+                    " recognized independent; received "+price+
+                    " emeralds; no reconquest war for "+
+                    VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES+" cycles");
+                state.setDirty();
+            }else if(strategy.action()==FeudalDiplomacyPolicy.Action.REBEL&&review.mayRebel()){
+                subject.pendingIndependenceCounter=0;
+                subject.counterOfferedAt=-1;
+                subject.counterOfferLiegeId="";
+                // This is an explicit revolutionary declaration, not an
+                // ordinary subject war. Do not leave a broken relationship if
+                // the diplomacy transaction fails for any reason.
+                String former=subject.overlordId;
+                subject.overlordId="";
+                boolean declared=DiplomacyManager.declareWar(server,sk,mk,true);
+                if(!declared){
+                    subject.overlordId=former;
+                    state.setDirty();
+                    continue;
+                }
+                subject.vassalTributePercent=0;
+                subject.independencePressure=0;
+                DiplomacyManager.refreshFeudalRelations(server);
+                KingdomSimulationDebugger.decision(server,"VASSAL_REBELLION_DECLARED",
+                    subject,"formerOverlord",master.name,
+                    "cycle",now/VassalagePolicy.TRIBUTE_CYCLE_TICKS,
+                    "subjectSoldiers",facts.subjectSoldiers(),
+                    "overlordSoldiers",facts.liegeSoldiers(),
+                    "actualTroopsMinted",0,"capitalTransferred",false,
+                    "reason",review.cause());
+                record(subject,"FEUDAL REBELLION: independence war against "+master.name);
+                record(master,"FEUDAL REBELLION: "+subject.name+
+                    " declared independence and war");
+                state.setDirty();
+            }else state.setDirty();
+        }
+    }
+
+    /** Feudal obligations are reciprocal *defense*, not a blank cheque for
+     * offensive wars. The saved initial war aggressor determines who was
+     * attacked; neither direction bypasses actual treaties, truce gates or
+     * mint-safe troop/treasury systems. A subject is never ordered into an
+     * offensive war its liege initiated. */
+    private static void vassalProtectionCycle(MinecraftServer server,State s) {
+        long now=simulationNow(server);
+        for(Kingdom subject:s.kingdoms.values()) {
+            Kingdom master=liege(s,subject);
+            if(master==null||master==subject)continue;
+            if(subject.lastMilitaryObligationAt>=0&&now-subject.lastMilitaryObligationAt<
+                4L*VassalagePolicy.TRIBUTE_CYCLE_TICKS)continue;
+            String sk="npc:"+subject.name.toLowerCase(Locale.ROOT);
+            String mk="npc:"+master.name.toLowerCase(Locale.ROOT);
+            boolean attempted=false;
+            // Original obligation: the overlord protects a subject actually
+            // attacked by a foreign kingdom (not a war the subject started).
+            for(Kingdom threat:s.kingdoms.values())if(threat!=subject&&threat!=master) {
+                String tk="npc:"+threat.name.toLowerCase(Locale.ROOT);
+                // A liege cannot lawfully declare war against its own direct
+                // subject to protect another subject. Do not consume a retry
+                // cooldown on an impossible internal feudal intervention.
+                if(threat.overlordId.equals(master.kingdomId.toString()))continue;
+                if(!DiplomacyManager.isAtWar(server,sk,tk)
+                    ||!DiplomacyManager.initiatedWar(server,tk,sk)
+                    ||DiplomacyManager.isAtWar(server,mk,tk))continue;
+                boolean joined=DiplomacyManager.declareWar(server,mk,tk,false);
+                subject.lastMilitaryObligationAt=now;
+                KingdomSimulationDebugger.decision(server,"VASSAL_PROTECTION_CALL",master,
+                    "subject",subject.name,"threat",threat.name,
+                    "joinedWar",joined,"actualTroopsMinted",0);
+                if(joined){
+                    record(master,"FEUDAL PROTECTION: joined war against "+
+                        threat.name+" to defend subject "+subject.name);
+                    record(subject,"FEUDAL PROTECTION: overlord "+master.name+
+                        " entered defensive war against "+threat.name);
+                }
+                attempted=true;
+                s.setDirty();
+                break;
+            }
+            if(attempted)continue;
+            // Reciprocal obligation: a subject may defend its overlord only
+            // when a third party started the war against that overlord.
+            // Both diplomacy's lawful treaty gate and the four-cycle cooldown
+            // apply; we never transfer or manufacture soldiers or emeralds.
+            for(Kingdom threat:s.kingdoms.values())if(threat!=subject&&threat!=master) {
+                String tk="npc:"+threat.name.toLowerCase(Locale.ROOT);
+                // Avoid dragging sibling subjects into each other's wars
+                // under a shared overlord; this is not a foreign invasion.
+                if(threat.overlordId.equals(master.kingdomId.toString()))continue;
+                if(!DiplomacyManager.isAtWar(server,mk,tk)
+                    ||!DiplomacyManager.initiatedWar(server,tk,mk)
+                    ||DiplomacyManager.isAtWar(server,sk,tk))continue;
+                boolean joined=DiplomacyManager.declareWar(server,sk,tk,false);
+                subject.lastMilitaryObligationAt=now;
+                KingdomSimulationDebugger.decision(server,"VASSAL_SUBJECT_DEFENSE_CALL",subject,
+                    "overlord",master.name,"threat",threat.name,
+                    "joinedWar",joined,"actualTroopsMinted",0);
+                if(joined){
+                    record(subject,"FEUDAL OBLIGATION: joined war against "+
+                        threat.name+" to defend overlord "+master.name);
+                    record(master,"FEUDAL OBLIGATION: subject "+subject.name+
+                        " joined defensive war against "+threat.name);
+                }
+                s.setDirty();
+                break;
+            }
+        }
+    }
+
+    /**
+     * An invading army may annex, extract real wealth, destroy a hostile outpost,
+     * in return for a temporary reward or strategic denial. Rank by actual
+     * wartime mobility and economic state, not outcome quotas. Capitals remain
+     * reserved for the later vassal phase.
+     */
+    private static ConquestOutcomePolicy.Outcome resolveConquest(MinecraftServer server,
+            State s,Kingdom attacker,Kingdom defender,Territory holding,NpcPatrol victor) {
+        if(feudalAligned(attacker,defender)||!holding.claimed)return null; // No intra-feudal conquest or stale-site rewards.
+        int currentIncome=holdingIncome(attacker),currentAdmin=administrativeUpkeep(attacker);
+        int raw=rawHoldingIncome(attacker)+holding.infrastructure.effect("income");
+        int newIncome=percent(raw,mod(attacker,"income"))*
+            (edict(attacker,NpcEdicts.Policy.MARTIAL_LAW)?85:100)/100+6;
+        int held=0,developed=0;
+        for(Territory own:attacker.territories)if(own.claimed){
+            held++;developed+=Math.max(0,own.sizeChunks-3);
+        }
+        int admin=HoldingInfrastructure.administration(
+            NpcKingdomStability.administration(held+1,
+                developed+Math.max(0,holding.sizeChunks-3),newIncome),
+            infrastructureEffect(attacker,"adminPercent")
+                +holding.infrastructure.effect("adminPercent"));
+        // Estimate uses the current real budget formulas, not an extra income
+        // bonus. Occupation roster soldiers are physically transferred, not minted.
+        int annexNet=newIncome-currentIncome-(admin-currentAdmin)
+            -holding.infrastructure.maintenance()-Math.max(1,percent(4,mod(attacker,"upkeep")));
+        int currentNet=holdingIncome(attacker)+activeTradeIncome(s,attacker)
+            -netEconomicUpkeep(attacker)-foreignUpkeep(s,attacker)-edictUpkeep(attacker);
+        long nearest=Long.MAX_VALUE;
+        for(Territory own:attacker.territories)if(own.claimed
+            &&own.dimension.equals(holding.dimension))
+            nearest=Math.min(nearest,distSq(own.x,own.z,holding.x,holding.z));
+        int blocks=nearest==Long.MAX_VALUE?100000:(int)Math.min(100000,Math.sqrt(nearest));
+        int investment=0;
+        for(HoldingInfrastructure.Building building:holding.infrastructure.buildings())
+            investment+=building.tier()==1?200:building.tier()==2?880:2730;
+        int attackerForce=mobileStrength(attacker),defenderForce=mobileStrength(defender);
+        int nearbyEnemy=hostileStrengthNear(server,s,attacker,
+            holding.dimension,holding.x,holding.z,512L*512L);
+        int nearbyVictors=0;
+        for(NpcPatrol p:attacker.patrols)if(p.strength>0
+            &&p.dimension.equals(holding.dimension)
+            &&distSq(p.x,p.z,holding.x,holding.z)<=192L*192L)
+            nearbyVictors+=p.strength;
+        // Local productive infrastructure influences how much of the shared
+        // national treasury is exposed to an enemy raid. Economic assets, not
+        // a fabricated local treasury, determine the upper bound.
+        int localIncome=holding.infrastructure.effect("income");
+        int premium=0;
+        for(HoldingInfrastructure.Building building:holding.infrastructure.buildings()){
+            if(building.category()==HoldingInfrastructure.Category.ADMIN
+                &&building.tier()>=2&&"treasury".equals(building.charter()))
+                premium+=building.tier()==3?75:45;
+            if(building.category()==HoldingInfrastructure.Category.MARKET
+                &&building.tier()>=2)
+                premium+=building.tier()==3?40:25;
+            if(building.category()==HoldingInfrastructure.Category.FARMS
+                &&building.tier()>=2&&"tenants".equals(building.charter()))
+                premium+=building.tier()==3?25:15;
+        }
+        int loot=ConquestOutcomePolicy.sackLoot(defender.treasury,localIncome,
+            rawHoldingIncome(defender),holding.infrastructure.buildings().size(),
+            premium,mod(attacker,"loot"));
+
+        // A first conquest is naturally far from the capital. Determine if
+        // actual reinforcements can arrive before an enemy counterattack,
+        // rather than penalizing remote territory by distance alone.
+        int supportMinutes=999,enemyResponseMinutes=999;
+        int withdrawingNearby=0;
+        for(NpcPatrol p:attacker.patrols)if(p.strength>0
+            &&holding.dimension.equals(p.dimension)){
+            long d=distSq(p.x,p.z,holding.x,holding.z);
+            boolean returning="WITHDRAW".equals(p.order)||"RETURN".equals(p.order)
+                ||"REORGANIZE".equals(p.order)||p.battlefieldRetreating;
+            if(d<=512L*512L&&returning)withdrawingNearby+=p.strength;
+            if(p!=victor&&!returning&&p.disorganizedStacks==0
+                &&d>192L*192L)
+                supportMinutes=Math.min(supportMinutes,(int)Math.ceil(
+                    arrivalMinutes(p.x,p.z,holding.x,holding.z)));
+        }
+        for(NpcPatrol p:defender.patrols)if(p.strength>0
+            &&holding.dimension.equals(p.dimension))
+            enemyResponseMinutes=Math.min(enemyResponseMinutes,(int)Math.ceil(
+                arrivalMinutes(p.x,p.z,holding.x,holding.z)));
+
+        boolean recoveryPosture=!"OFFENSIVE WAR".equals(attacker.grandPosture);
+        // Mirror the already implemented diplomacy peace preconditions: when
+        // roughly matched armies are both exhausted, a peace is plausible
+        // even if an old operational posture still says OFFENSIVE WAR.
+        boolean stalemate=attackerForce*3>=defenderForce*2
+            &&defenderForce*3>=attackerForce*2;
+        boolean fatigueSettlement=(attacker.warWeariness>=55+pref(attacker,"peace")
+                &&defender.warWeariness>=40+pref(defender,"peace"))
+            ||(defender.warWeariness>=55+pref(defender,"peace")
+                &&attacker.warWeariness>=40+pref(attacker,"peace"));
+        boolean peaceLikely=stalemate&&fatigueSettlement;
+        boolean projectedWithdrawal=recoveryPosture||attacker.warWeariness>=68
+            ||peaceLikely||withdrawingNearby>=Math.max(6,nearbyVictors/2);
+        // Count real future noncapital targets that this holding opens. An
+        // inaccessible capital is never counted as a follow-on offensive.
+        int improvedFrontierTargets=0;
+        for(Kingdom enemy:s.kingdoms.values())if(enemy!=attacker&&enemies(server,attacker,enemy))
+            for(int i=1;i<enemy.territories.size();i++){
+                Territory target=enemy.territories.get(i);
+                if(target==holding||!target.claimed
+                    ||!target.dimension.equals(holding.dimension))continue;
+                long newDistance=distSq(holding.x,holding.z,target.x,target.z);
+                if(newDistance>2048L*2048L)continue;
+                long oldDistance=Long.MAX_VALUE;
+                for(Territory home:attacker.territories)if(home.claimed
+                    &&home.dimension.equals(target.dimension))
+                    oldDistance=Math.min(oldDistance,distSq(home.x,home.z,target.x,target.z));
+                if(oldDistance!=Long.MAX_VALUE&&Math.sqrt(oldDistance)
+                    -Math.sqrt(newDistance)>=512.0)improvedFrontierTargets++;
+            }
+        boolean continuingOffensive=!projectedWithdrawal
+            &&improvedFrontierTargets>0
+            &&nearbyVictors>=Math.max(5,nearbyEnemy);
+        boolean sackRecovery=ConquestOutcomePolicy.sackCooldownActive(
+            simulationNow(server),holding.lastSackedAt);
+        var facts=new ConquestOutcomePolicy.Facts(annexNet,currentNet,attacker.treasury,
+            localIncome,investment,blocks,nearbyEnemy,nearbyVictors,attackerForce,
+            defenderForce,loot,ancestral(attacker,holding),pref(attacker,"risk"),
+            pref(attacker,"opportunity"),pref(attacker,"reclaim"),true,
+            improvedFrontierTargets,supportMinutes,enemyResponseMinutes,
+            projectedWithdrawal,continuingOffensive,localDeploymentCap(holding),
+            holding.infrastructure.effect("growthMilli"));
+        var choices=ConquestOutcomePolicy.rank(facts,!sackRecovery);
+        KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_EVALUATION",attacker,
+            "hold",holding.name,"dimension",holding.dimension,"x",holding.x,"z",holding.z,
+            "cycle",simulationNow(server)/36000L,
+            "defender",defender.name,"distanceToOtherHold",blocks,
+            "annexEstimatedNetPerCycle",annexNet,"currentNetPerCycle",currentNet,
+            "defenderTreasury",defender.treasury,"availableSackLoot",loot,
+            "infrastructureInvestment",investment,"nearbyHostileSoldiers",nearbyEnemy,
+            "improvedFrontierTargets",improvedFrontierTargets,"sackRecoveryActive",sackRecovery,
+            "nearestFriendlySupportMinutes",supportMinutes,
+            "nearestEnemyResponseMinutes",enemyResponseMinutes,
+            "warWeariness",attacker.warWeariness,"defenderWeariness",defender.warWeariness,
+            "peaceLikely",peaceLikely,"grandPosture",attacker.grandPosture,
+            "retreatingSoldiersNearby",withdrawingNearby,
+            "projectedWithdrawal",projectedWithdrawal,"continuingOffensive",continuingOffensive,
+            "lootPremiumPercent",premium,"deniedCompanySlots",localDeploymentCap(holding),
+            "choices",choices.stream().map(c->java.util.Map.of(
+                "choice",c.outcome().name(),"score",c.value(),"reason",c.why())).toList());
+        // Claim changes are transactional. If a raze cannot safely delete the
+        // saved claim, the next ranked outcome is tried instead.
+        for(var ranked:choices){
+            int attackerTreasuryBefore=attacker.treasury;
+            int defenderTreasuryBefore=defender.treasury;
+            int defenderHoldingsBefore=defender.territories.size();
+            boolean success=switch(ranked.outcome()){
+                case ANNEX -> capture(server,s,attacker,defender,holding,victor);
+                case SACK -> sackHolding(server,s,attacker,defender,holding,victor,loot);
+                case RAZE -> razeHolding(server,s,attacker,defender,holding,victor);
+            };
+            if(!success)continue;
+            KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_APPLIED",attacker,
+                "hold",holding.name,"dimension",holding.dimension,"x",holding.x,"z",holding.z,
+                "cycle",simulationNow(server)/36000L,"defender",defender.name,
+                "outcome",ranked.outcome().name(),"utility",ranked.value(),
+                "attackerTreasuryDelta",attacker.treasury-attackerTreasuryBefore,
+                "defenderTreasuryDelta",defender.treasury-defenderTreasuryBefore,
+                "defenderHoldingDelta",defender.territories.size()-defenderHoldingsBefore,
+                "recipient",ranked.outcome()==ConquestOutcomePolicy.Outcome.ANNEX
+                    ?attacker.name:ranked.outcome()==ConquestOutcomePolicy.Outcome.SACK
+                        ?defender.name:"NONE",
+                "reason",ranked.why());
+            return ranked.outcome();
+        }
+        KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_FAILED",attacker,
+            "hold",holding.name,"reason","No claim-safe victory action could be committed");
+        return null;
+    }
+
+    /** Assign hostile field companies' old home indices after the actual
+     * ownership transaction is accepted by the saved claim system. */
+    private static void removeLostHolding(Kingdom defeated,Territory holding,int oldIndex){
+        defeated.territories.remove(oldIndex);
+        for(NpcPatrol p:new ArrayList<>(defeated.patrols)){
+            if(p.home==oldIndex){
+                if(!defeated.territories.isEmpty()){p.home=0;chooseTarget(defeated,p);}
+                else defeated.patrols.remove(p);
+            }else if(p.home>oldIndex)p.home--;
+        }
+    }
+
+    private static void clearOldHoldingGuards(MinecraftServer server,Kingdom old,Territory t){
+        ResourceLocation dim=ResourceLocation.tryParse(t.dimension);
+        if(dim==null)return;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+        if(level!=null)clearGarrisonEntities(level,garrisonKey(old,t));
+    }
+
+    private static void outcomeWeariness(MinecraftServer server,Kingdom defender,
+            String name,int holdingsBefore,boolean destroyed){
+        defender.warWeariness=Math.min(100,defender.warWeariness+
+            fatigue(defender,holdingLossWeariness(holdingsBefore)*(destroyed?1.0:0.25)));
+        defender.lastWearinessEvent=(destroyed?"Holding razed: ":"Holding sacked: ")+name;
+        record(defender,"MILITARY "+defender.lastWearinessEvent+
+            "; war weariness now "+defender.warWeariness);
+    }
+
+    /** Loot is strictly a treasury DEBIT/CREDIT; there is no loot minting.
+     * One real infrastructure investment suffers direct repair/rebuild cost. */
+    private static boolean sackHolding(MinecraftServer server,State s,Kingdom attacker,
+            Kingdom defender,Territory hold,NpcPatrol victor,int plannedLoot){
+        if(!hold.claimed || ConquestOutcomePolicy.sackCooldownActive(
+            simulationNow(server),hold.lastSackedAt))return false;
+        ResourceLocation ownerDim=ResourceLocation.tryParse(hold.dimension);
+        if(ownerDim==null)return false;
+        ServerLevel ownerLevel=server.getLevel(ResourceKey.create(Registries.DIMENSION,ownerDim));
+        if(ownerLevel==null || !ClaimEvents.npcHoldingExists(ownerLevel,
+            new BlockPos(hold.x,hold.y,hold.z),defender.name))return false;
+        int available=Math.min(plannedLoot,Math.min(defender.treasury,
+            Math.max(0,1000000-attacker.treasury)));
+        HoldingInfrastructure.Building mostValuable=null;
+        int biggest=Integer.MIN_VALUE;
+        for(HoldingInfrastructure.Building b:hold.infrastructure.buildings()){
+            if(b.category()==HoldingInfrastructure.Category.FORT
+                &&!ConquestOutcomePolicy.fortDamageKeepsClaimValid(hold.sizeChunks,b.tier()))
+                continue; // Physical claim size cannot exceed its remaining fort tier.
+            int v=HoldingInfrastructure.effect(b,"income")*8+
+                b.tier()*30+HoldingInfrastructure.effect(b,"fortification")*2;
+            if(v>biggest){biggest=v;mostValuable=b;}
+        }
+        if(available<=0&&mostValuable==null)return false;
+        if(available>0){
+            defender.treasury=KingdomSimulationDebugger.emeraldChange(defender,
+                defender.treasury-available,"CONQUEST_SACK_DEBIT");
+            attacker.treasury=KingdomSimulationDebugger.emeraldChange(attacker,
+                attacker.treasury+available,"CONQUEST_SACK_CREDIT");
+        }
+        String damage="none";
+        if(mostValuable!=null){
+            damage=mostValuable.title();
+            if(mostValuable.tier()>1)
+                hold.infrastructure.restore(mostValuable.category(),mostValuable.tier()-1,
+                    mostValuable.tier()==2?"":mostValuable.charter());
+            else hold.infrastructure.demolition(mostValuable.category());
+            hold.lastInfrastructureDemolitionTick=simulationNow(server);
+            hold.lastInfrastructureDemolishedCategory=mostValuable.category().name();
+        }
+        hold.garrisonSoldiers=0;hold.garrisonRoster.clear();
+        hold.npcSiegeAttacker="";hold.npcSiegeProgress=0;
+        hold.lastSackedAt=simulationNow(server);hold.lastSacker=attacker.name;
+        // A raid has no occupation force, and the original political owner
+        // survives. Release only the completed mission, not other campaigns.
+        for(NpcPatrol p:attacker.patrols)if(p.strength>0&&p.dimension.equals(hold.dimension)
+            &&distSq(p.x,p.z,hold.x,hold.z)<=192L*192L
+            &&!p.deployed&&!engaged(server,s,p)){
+            p.objectiveKey="";resumeTerritory(s,attacker,p);
+        }
+        outcomeWeariness(server,defender,hold.name,defender.territories.size(),false);
+        KingdomDistinctions.record(server,"npc:"+attacker.name.toLowerCase(Locale.ROOT),"BATTLE_WIN");
+        WorldChronicle.publish(server,"Conquest",attacker.name,defender.name,
+            hold.dimension,hold.x,hold.z,attacker.name+" sacks "+hold.name,
+            "The victors have plundered the holding and withdrawn.",
+            available+" existing treasury emeralds transferred; damaged "+damage+
+                "; ownership unchanged.",3);
+        record(attacker,"CONQUEST SACK "+hold.name+": transferred "+available+
+            " existing emeralds from "+defender.name+"; damaged "+damage+
+            "; no ownership or garrison acquired");
+        s.setDirty();return true;
+    }
+
+    /** Razing removes a verified NPC claim, not the physical terrain: any
+     * player-built structures remain as unclaimed ruins, no chunks are loaded. */
+    private static boolean razeHolding(MinecraftServer server,State s,Kingdom attacker,
+            Kingdom defender,Territory hold,NpcPatrol victor){
+        int index=defender.territories.indexOf(hold);
+        if(index<=0||!ClaimEvents.relinquishNpcHoldingForRecovery(server,
+            hold.dimension,hold.x,hold.z,defender.name,hold.name,hold.sizeChunks))
+            return false;
+        int before=defender.territories.size();
+        clearOldHoldingGuards(server,defender,hold);
+        removeLostHolding(defender,hold,index);
+        outcomeWeariness(server,defender,hold.name,before,true);
+        KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
+        WorldChronicle.publish(server,"Conquest",attacker.name,defender.name,
+            hold.dimension,hold.x,hold.z,attacker.name+" razes "+hold.name,
+            "The holding has been extinguished and its claim abandoned.",
+            "No minted loot, no automatic land ownership and no terrain edits; historical structures remain as ruins.",3);
+        record(attacker,"CONQUEST RAZE "+hold.name+": destroyed enemy claim and all its invested infrastructure without annexation or free loot");
+        record(defender,"MILITARY Lost "+hold.name+" to a destructive siege by "+attacker.name);
+        invalidateGeopoliticalGeometry();s.setDirty();return true;
+    }
+
+    /** Result of one server-validated player siege choice. Never a UI-only reward. */
+    record PlayerConquestResult(boolean applied,String message) {}
+    private static PlayerConquestResult playerConquestRejected(String reason){
+        return new PlayerConquestResult(false,reason);
+    }
+    private static String playerConquestTargetKey(Territory holding){
+        return holding.dimension+":"+holding.x+":"+holding.y+":"+holding.z;
+    }
+    private static int playerConquestLoot(Kingdom defender,Territory holding) {
+        int premium=0;
+        for(HoldingInfrastructure.Building building:holding.infrastructure.buildings()) {
+            if(building.category()==HoldingInfrastructure.Category.ADMIN
+                &&building.tier()>=2&&"treasury".equals(building.charter()))
+                premium+=building.tier()==3?75:45;
+            if(building.category()==HoldingInfrastructure.Category.MARKET
+                &&building.tier()>=2)
+                premium+=building.tier()==3?40:25;
+            if(building.category()==HoldingInfrastructure.Category.FARMS
+                &&building.tier()>=2&&"tenants".equals(building.charter()))
+                premium+=building.tier()==3?25:15;
+        }
+        return ConquestOutcomePolicy.sackLoot(defender.treasury,
+            holding.infrastructure.effect("income"),rawHoldingIncome(defender),
+            holding.infrastructure.buildings().size(),premium,0);
+    }
+    /** The same strict physical NPC claim and noncapital eligibility apply
+     * before a player may stage a conquest decision after securing its core. */
+    static boolean playerConquestEligible(MinecraftServer server,UUID attacker,
+                                           String dimension,int x,int y,int z) {
+        if(!DiplomacyManager.hasKingdom(server,attacker))return false;
+        for(Kingdom defender:state(server).kingdoms.values())
+            for(int i=1;i<defender.territories.size();i++){
+                Territory hold=defender.territories.get(i);
+                if(!hold.claimed||!hold.dimension.equals(dimension)
+                    ||hold.x!=x||hold.y!=y||hold.z!=z)continue;
+                ResourceLocation id=ResourceLocation.tryParse(dimension);
+                if(id==null)return false;
+                ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+                return level!=null&&ClaimEvents.npcHoldingExists(level,
+                    new BlockPos(x,y,z),defender.name);
+            }
+        return false;
+    }
+    /** A compact, read-only preview. Real loot is recalculated at commit. */
+    static java.util.Map<String,Object> playerConquestPreview(ServerPlayer player,
+                                            String dimension,int x,int y,int z){
+        for(Kingdom defender:state(player.server).kingdoms.values())
+            for(int i=1;i<defender.territories.size();i++){
+                Territory hold=defender.territories.get(i);
+                if(!hold.claimed||!hold.dimension.equals(dimension)
+                    ||hold.x!=x||hold.y!=y||hold.z!=z)continue;
+                return java.util.Map.of(
+                    "defender",defender.name,"hold",hold.name,
+                    "estimatedSackLoot",ConquestOutcomePolicy.sackCooldownActive(
+                        simulationNow(player.server),hold.lastSackedAt)
+                        ?0:playerConquestLoot(defender,hold),
+                    "infrastructureBuildings",hold.infrastructure.buildings().size(),
+                    "capital",false);
+            }
+        return java.util.Map.of();
+    }
+    /**
+     * Apply the winner's explicit decision to the same saved NPC claim,
+     * national treasury and army home-index structures that NPC conquests use.
+     * A player has no NPC-style national treasury; actual loot goes to one of
+     * their kingdom's *existing* saved holding balances, never inventory or
+     * a synthetic NPC kingdom. No outcome gives free garrison soldiers.
+     */
+    static PlayerConquestResult resolvePlayerConquest(ServerPlayer player,
+            String dimension,int x,int y,int z,String requested) {
+        MinecraftServer server=player.server;
+        if(!DiplomacyManager.hasKingdom(server,player.getUUID()))
+            return playerConquestRejected("Join a real player kingdom before taking a conquest decision.");
+        ConquestOutcomePolicy.Outcome choice;
+        try{choice=ConquestOutcomePolicy.Outcome.valueOf(requested);}
+        catch(IllegalArgumentException error){
+            return playerConquestRejected("Choose ANNEX, SACK, or RAZE.");
+        }
+        State state=state(server);
+        Kingdom defender=null;Territory hold=null;int index=-1;
+        for(Kingdom candidate:state.kingdoms.values()){
+            for(int i=1;i<candidate.territories.size();i++){
+                Territory c=candidate.territories.get(i);
+                if(c.claimed&&c.dimension.equals(dimension)
+                    &&c.x==x&&c.y==y&&c.z==z){
+                    defender=candidate;hold=c;index=i;break;
+                }
+            }
+            if(defender!=null)break;
+        }
+        if(defender==null||hold==null||index<=0)
+            return playerConquestRejected("The enemy noncapital holding no longer exists.");
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return playerConquestRejected("The target dimension is invalid.");
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null||!ClaimEvents.npcHoldingExists(level,new BlockPos(x,y,z),defender.name))
+            return playerConquestRejected("The real saved NPC claim no longer matches.");
+        String playerRealm=DiplomacyManager.kingdomForOwner(server,player.getUUID());
+        String site=hold.name;
+        if(choice==ConquestOutcomePolicy.Outcome.ANNEX){
+            if(!ClaimEvents.transferNpcHoldingToPlayer(server,dimension,x,y,z,
+                    defender.name,player.getUUID(),hold.infrastructure.serialize()))
+                return playerConquestRejected("Could not safely transfer the exact NPC claim to your kingdom.");
+            int before=defender.territories.size();
+            clearOldHoldingGuards(server,defender,hold);
+            removeLostHolding(defender,hold,index);
+            defender.warWeariness=Math.min(100,defender.warWeariness+
+                fatigue(defender,holdingLossWeariness(before)));
+            KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
+            KingdomDistinctions.record(server,playerRealm,"HOLD_GAIN");
+            record(defender,"CONQUEST Lost "+site+" to player kingdom "+playerRealm+
+                "; real claim transferred, no troops or emeralds minted");
+            WorldChronicle.publish(server,"Conquest",playerRealm,defender.name,dimension,x,z,
+                playerRealm+" annexes "+site,
+                "A player kingdom has taken control of the real saved enemy claim.",
+                "Original NPC kingdom lost a holding; defending units were not transferred.",3);
+            invalidateGeopoliticalGeometry();state.setDirty();
+            return new PlayerConquestResult(true,"Annexed "+site+
+                " as an actual player-owned holding; no troops or treasury emeralds were minted.");
+        }
+        if(choice==ConquestOutcomePolicy.Outcome.RAZE){
+            if(!ClaimEvents.relinquishNpcHoldingForRecovery(server,dimension,x,z,
+                    defender.name,hold.name,hold.sizeChunks))
+                return playerConquestRejected("Razing refused: claim deletion is no longer safe.");
+            int before=defender.territories.size();
+            clearOldHoldingGuards(server,defender,hold);
+            removeLostHolding(defender,hold,index);
+            outcomeWeariness(server,defender,site,before,true);
+            KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
+            record(defender,"CONQUEST "+site+" razed by player kingdom "+playerRealm);
+            WorldChronicle.publish(server,"Conquest",playerRealm,defender.name,dimension,x,z,
+                playerRealm+" razes "+site,
+                "The NPC claim and its investment have been destroyed.",
+                "No land or money was given to the victors. Physical ruins remain.",3);
+            invalidateGeopoliticalGeometry();state.setDirty();
+            return new PlayerConquestResult(true,"Razed "+site+
+                ". The enemy claim and its military deployment site are gone; no free resources were created.");
+        }
+        if(ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),hold.lastSackedAt))
+            return playerConquestRejected("This holding is still recovering from an earlier sack.");
+        int loot=playerConquestLoot(defender,hold);
+        if(loot>0&&!ClaimEvents.canCreditPlayerKingdomHolding(server,player.getUUID(),loot))
+            return playerConquestRejected("Your kingdom needs an existing holding treasury with room to receive the actual loot.");
+        HoldingInfrastructure.Building target=null;
+        int biggest=Integer.MIN_VALUE;
+        for(HoldingInfrastructure.Building b:hold.infrastructure.buildings()){
+            if(b.category()==HoldingInfrastructure.Category.FORT
+                &&!ConquestOutcomePolicy.fortDamageKeepsClaimValid(hold.sizeChunks,b.tier()))
+                continue;
+            int value=HoldingInfrastructure.effect(b,"income")*8+
+                b.tier()*30+HoldingInfrastructure.effect(b,"fortification")*2;
+            if(value>biggest){biggest=value;target=b;}
+        }
+        if(loot<=0&&target==null)
+            return playerConquestRejected("No real treasury funds or infrastructure remain worth sacking.");
+        if(loot>0) {
+            if(!ClaimEvents.creditPlayerKingdomHolding(server,player.getUUID(),loot))
+                return playerConquestRejected("The receiving player holding treasury changed before settlement.");
+            defender.treasury=KingdomSimulationDebugger.emeraldChange(defender,
+                defender.treasury-loot,"PLAYER_CONQUEST_SACK_DEBIT");
+        }
+        String damage="none";
+        if(target!=null){
+            damage=target.title();
+            if(target.tier()>1)
+                hold.infrastructure.restore(target.category(),target.tier()-1,
+                    target.tier()==2?"":target.charter());
+            else hold.infrastructure.demolition(target.category());
+            hold.lastInfrastructureDemolitionTick=simulationNow(server);
+            hold.lastInfrastructureDemolishedCategory=target.category().name();
+        }
+        hold.garrisonSoldiers=0;hold.garrisonRoster.clear();
+        hold.npcSiegeAttacker="";hold.npcSiegeProgress=0;
+        hold.lastSackedAt=simulationNow(server);hold.lastSacker=playerRealm;
+        outcomeWeariness(server,defender,site,defender.territories.size(),false);
+        record(defender,"CONQUEST "+site+" sacked by player kingdom "+playerRealm+
+            "; treasury debited "+loot+" actual emeralds; damaged "+damage);
+        WorldChronicle.publish(server,"Conquest",playerRealm,defender.name,dimension,x,z,
+            playerRealm+" sacks "+site,
+            "A player kingdom plundered the holding without changing ownership.",
+            "Transferred "+loot+" existing NPC treasury emeralds into an actual player "+
+                "holding balance and damaged "+damage+".",3);
+        state.setDirty();
+        return new PlayerConquestResult(true,"Sacked "+site+": transferred "+loot+
+            " real emeralds to your kingdom's holding treasury, damaged "+damage+
+            "; the NPC retains ownership.");
+    }
+
     /** A newly captured hold is not invulnerable. An attacking company must
      * defeat an organized defending field force that actually holds the
      * approaches before reopening a siege. Defenders never join as garrison. */
@@ -2575,6 +3566,7 @@ public final class NpcKingdomManager {
         KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
         holding.garrisonSoldiers=0;holding.garrisonRoster.clear();holding.garrisonPolicyTarget=-1;
         holding.recentlyCapturedAt=simulationNow(server);
+        holding.lastSacker="";holding.lastSackedAt=-1;
         // Occupation security is a genuine transfer of surviving combatants.
         // No free garrison and no emerald reward are generated on conquest.
         int detached=occupationDetachment(server,s,attacker,holding,victors);
@@ -2783,9 +3775,13 @@ public final class NpcKingdomManager {
                 for(Kingdom enemy:s.kingdoms.values())if(enemies(server,attacker,enemy))
                     for(Territory t:enemy.territories)if(sameWorld(p,t)){
                         long d=distSq(p.x,p.z,t.x,t.z);
-                        if(enemy.territories.indexOf(t)>0&&d<=128L*128L&&d<nearest){nearest=d;defender=enemy;target=t;}
+                        if(siegeTarget(attacker,enemy,t)&&d<=128L*128L&&d<nearest){
+                            nearest=d;defender=enemy;target=t;
+                        }
                     }
                 if(target==null)continue;
+                if(ConquestOutcomePolicy.sackCooldownActive(now,target.lastSackedAt))
+                    continue; // Do not begin a second siege of this depleted hold during recovery.
                 if(recentOccupationControl(server,defender,target,p.strength)){
                     KingdomSimulationDebugger.decision(server,"OCCUPATION_CONTEST",attacker,
                         "holding",target.name,"reason","organized defenders control recent capture",
@@ -2830,16 +3826,22 @@ public final class NpcKingdomManager {
                     // Capturing the holding applies the single territory-scaled loss event.
                     s.setDirty();
                     if(garrison<=0 && target.npcSiegeProgress>=target.sizeChunks*100){
-                        if(capture(server,s,attacker,defender,target,p)){
+                        boolean capital=finalCapitalCandidate(attacker,defender,target);
+                        ConquestOutcomePolicy.Outcome resolved=capital?null:
+                            resolveConquest(server,s,attacker,defender,target,p);
+                        boolean succeeded=capital
+                            ?vassalizeLastCapital(server,s,attacker,defender,target,p)
+                            :resolved!=null;
+                        if(succeeded){
+                            String resolution=capital?"VASSALIZE":resolved.name();
                             PatrolManager.logNpcWarfare(key,battleDisplayName(p.id)+" vs "+target.name,
-                                "Holding captured by "+attacker.name);
-                            int loot=percent(30,mod(attacker,"loot"));
-                            attacker.treasury=KingdomSimulationDebugger.emeraldChange(attacker,(Math.min(1000000,attacker.treasury+loot)),"NpcKingdomManager.java:2806");
-                            record(attacker,"COMBAT Won holding battle at "+target.name+"; +"+loot+" emeralds");
+                                "Siege victory: "+resolution+" by "+attacker.name);
+                            record(attacker,"COMBAT Won holding battle at "+target.name+
+                                "; resolution "+resolution+"; no minted conquest emeralds");
                             s.setDirty();
                         }else{
                             // Preserve the breached state, but never pay loot or claim victory
-                            // until ownership transfer actually succeeds.
+                            // until a real saved-claim outcome transaction succeeds.
                             target.garrisonSoldiers=garrison;
                             s.setDirty();
                         }
@@ -2919,9 +3921,12 @@ public final class NpcKingdomManager {
                     NpcPatrol victor=null;
                     for(NpcPatrol p:attacker.patrols)if(p.strength>0&&p.disorganizedStacks==0
                         &&p.dimension.equals(dimension)&&distSq(p.x,p.z,x,z)<=128L*128L){victor=p;break;}
-                    if(victor==null||victor.disorganizedStacks>0||defender.territories.indexOf(holding)==0)return false;
+                    if(victor==null||victor.disorganizedStacks>0
+                        ||!siegeTarget(attacker,defender,holding))return false;
                     if(recentOccupationControl(server,defender,holding,victor.strength))return false;
-                    return capture(server,s,attacker,defender,holding,victor);
+                    if(finalCapitalCandidate(attacker,defender,holding))
+                        return vassalizeLastCapital(server,s,attacker,defender,holding,victor);
+                    return resolveConquest(server,s,attacker,defender,holding,victor)!=null;
                 }
         return false;
     }
@@ -3282,6 +4287,9 @@ public final class NpcKingdomManager {
                     repairNpcArcher(entity);
                     try{entity.getClass().getMethod("setOwnerUUID",UUID.class).invoke(entity,ClaimEvents.npcOwnerId(k.name));}
                     catch(ReflectiveOperationException ignored){}
+                    // Generic kingdom-ID membership survives a realm rename
+                    // and works for future non-HYW custom soldiers too.
+                    KingdomMobAllegiance.mark(entity,k.kingdomId);
                     entity.getPersistentData().putString(GARRISON_TAG,key);
                     entity.getPersistentData().putInt(SLOT_TAG,slot);
                     ACTIVE_GARRISON_UNITS.put(entity.getUUID(),key);
@@ -3343,6 +4351,7 @@ public final class NpcKingdomManager {
                 UUID owner=ClaimEvents.npcOwnerId(kingdom.name);
                 try{entity.getClass().getMethod("setOwnerUUID",UUID.class).invoke(entity,owner);}catch(ReflectiveOperationException ignored){}
                 if(!siegeWeapon(id))equipNpcSoldier(entity,scroll);
+                KingdomMobAllegiance.mark(entity,kingdom.kingdomId);
                 entity.getPersistentData().putString(PHYSICAL_TAG,p.id);
                 entity.getPersistentData().putInt(SLOT_TAG,slot);
                 if(slot<p.unitSpecs.size()){
@@ -3876,7 +4885,11 @@ public final class NpcKingdomManager {
         return edict(k,NpcEdicts.Policy.SUPPLY_CONTRACTS)?Math.min(militaryUpkeep(k),c.coverage):0;
     }
     /** Campaign funding prioritizes a target; it never forbids other objectives. */
-    private static boolean permittedObjective(Kingdom k,Kingdom enemy,Territory t){return true;}
+    private static boolean permittedObjective(Kingdom k,Kingdom enemy,Territory t){
+        // Defense in depth: all campaign and audit callers obey the same
+        // final-capital-only restriction as real combat resolution.
+        return t!=null&&t.claimed&&siegeTarget(k,enemy,t);
+    }
     /** Move only idle virtual soldiers into real available reserve capacity. No refunds or cloning. */
     private static int transferToReserves(MinecraftServer server,State state,Kingdom k,int desired,boolean paid){
         int moved=0;
@@ -4094,7 +5107,20 @@ public final class NpcKingdomManager {
     }
     static class Kingdom {
         final CompoundTag analyticsTotals=new CompoundTag();
-        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
+        String name; String culture=""; String primaryType="",secondaryType="",personality=""; UUID kingdomId=UUID.randomUUID(); int treasury=500;
+        // A vassal retains its own capital, holdings, treasury, economy, military,
+        // culture and AI. The liege is identified by its immutable UUID, not name.
+        String overlordId="";
+        long vassalizedAt=-1,lastTributeCycleAt=-1,lastMilitaryObligationAt=-1;
+        int vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
+        long totalTributePaid=0;
+        int missedTributeCycles=0; int feudalLoyalty=60,independencePressure=0,lastTributePaid=0;
+        // Resumable diplomatic talks; one counteroffer per petition, no
+        // per-cycle spam or payout before the subject accepts actual terms.
+        long lastFeudalPetitionAt=-1,counterOfferedAt=-1;
+        int pendingIndependenceCounter=0,feudalPetitionRefusals=0;
+        String counterOfferLiegeId="";
+        long lastAutonomyCycleAt=-1; boolean ai=true; int growthProgress=0; int growthMilli=0; int consolidationCycles=0; int economicStagnationCycles=0; int financialDistressCycles=0; long lastVoluntaryContractionAt=-1; int expansionCount=0; int patrolSerial=0; int blockedExpansionCycles=0; int expansionRetryCycles=0; int migrationCooldown=0; int migrationAttempts=0; int expansionPressure=0; int warWeariness=0; double fatigueRemainder=0;
         int lastWearinessChange=0; String lastWearinessEvent="No weariness events recorded";
         AdminSnapshotPayload.CycleTrends cycleTrends=AdminSnapshotPayload.CycleTrends.unavailable();
         // Baseline taken at the end of the previous assessment. Comparing to it
@@ -4135,7 +5161,23 @@ public final class NpcKingdomManager {
             secondaryType=KingdomIdentity.randomId(KingdomIdentity.SECONDARY);
             personality=KingdomIdentity.randomId(KingdomIdentity.PERSONALITY);
         }
-        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
+        CompoundTag save(){CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("culture",culture);t.putString("primaryType",primaryType);t.putString("secondaryType",secondaryType);t.putString("personality",personality);t.putUUID("kingdomId",kingdomId);t.putInt("treasury",treasury);
+            t.putString("overlordId",overlordId);t.putLong("vassalizedAt",vassalizedAt);
+            t.putLong("lastTributeCycleAt",lastTributeCycleAt);
+            t.putLong("lastMilitaryObligationAt",lastMilitaryObligationAt);
+            t.putInt("vassalTributePercent",vassalTributePercent);
+            t.putLong("totalTributePaid",totalTributePaid);
+             t.putInt("missedTributeCycles",missedTributeCycles);
+            t.putInt("feudalLoyalty",feudalLoyalty);
+            t.putInt("independencePressure",independencePressure);
+            t.putInt("lastTributePaid",lastTributePaid);
+            t.putLong("lastFeudalPetitionAt",lastFeudalPetitionAt);
+            t.putLong("counterOfferedAt",counterOfferedAt);
+            t.putInt("pendingIndependenceCounter",pendingIndependenceCounter);
+            t.putInt("feudalPetitionRefusals",feudalPetitionRefusals);
+            t.putString("counterOfferLiegeId",counterOfferLiegeId);
+            t.putLong("lastAutonomyCycleAt",lastAutonomyCycleAt);
+            t.putBoolean("ai",ai);t.putInt("growthProgress",growthProgress);t.putInt("growthMilli",growthMilli);t.putInt("consolidationCycles",consolidationCycles);t.put("analyticsTotals",analyticsTotals.copy());t.putInt("economicStagnationCycles",economicStagnationCycles);t.putInt("financialDistressCycles",financialDistressCycles);t.putLong("lastVoluntaryContractionAt",lastVoluntaryContractionAt);t.putInt("expansionCount",expansionCount);t.putInt("blockedExpansionCycles",blockedExpansionCycles);t.putInt("expansionRetryCycles",expansionRetryCycles);t.putInt("migrationCooldown",migrationCooldown);t.putInt("migrationAttempts",migrationAttempts);t.putInt("expansionPressure",expansionPressure);t.putInt("warWeariness",warWeariness);t.putDouble("fatigueRemainder",fatigueRemainder);
             ListTag policies=new ListTag();
             edicts.forEach((policy,commitment)->policies.add(commitment.save(policy)));
             t.put("edicts",policies);t.putLong("edictReviewTick",edictReviewTick);
@@ -4189,7 +5231,28 @@ public final class NpcKingdomManager {
         static Kingdom load(CompoundTag t){Kingdom k=new Kingdom(t.getString("name"));k.culture=t.getString("culture");k.primaryType=t.getString("primaryType");k.secondaryType=t.getString("secondaryType");k.personality=t.getString("personality");if(t.hasUUID("kingdomId"))k.kingdomId=t.getUUID("kingdomId");if(k.primaryType.isBlank())k.primaryType=KingdomIdentity.defaultId(KingdomIdentity.PRIMARY,k.kingdomId,0x1A32);
             if(k.secondaryType.isBlank())k.secondaryType=KingdomIdentity.defaultId(KingdomIdentity.SECONDARY,k.kingdomId,0x4B51);
             if(k.personality.isBlank())k.personality=KingdomIdentity.defaultId(KingdomIdentity.PERSONALITY,k.kingdomId,0xB1C2);
-            k.treasury=t.getInt("treasury");k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));k.financialDistressCycles=Math.max(0,Math.min(24,t.getInt("financialDistressCycles")));k.lastVoluntaryContractionAt=t.contains("lastVoluntaryContractionAt")?t.getLong("lastVoluntaryContractionAt"):-1;if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
+            k.treasury=t.getInt("treasury");
+            k.overlordId=t.getString("overlordId");
+            k.vassalizedAt=t.contains("vassalizedAt")?t.getLong("vassalizedAt"):-1;
+            k.lastTributeCycleAt=t.contains("lastTributeCycleAt")?t.getLong("lastTributeCycleAt"):-1;
+            k.lastMilitaryObligationAt=t.contains("lastMilitaryObligationAt")?t.getLong("lastMilitaryObligationAt"):-1;
+            k.vassalTributePercent=t.contains("vassalTributePercent")
+                ?Math.max(0,Math.min(35,t.getInt("vassalTributePercent")))
+                :VassalagePolicy.BASE_TRIBUTE_PERCENT;
+            k.totalTributePaid=Math.max(0,t.getLong("totalTributePaid"));
+            k.missedTributeCycles=Math.max(0,t.getInt("missedTributeCycles"));
+            k.feudalLoyalty=t.contains("feudalLoyalty")
+                ?Math.max(0,Math.min(100,t.getInt("feudalLoyalty"))):60;
+            k.independencePressure=Math.max(0,Math.min(100,t.getInt("independencePressure")));
+            k.lastTributePaid=Math.max(0,t.getInt("lastTributePaid"));
+            k.lastFeudalPetitionAt=t.contains("lastFeudalPetitionAt")?t.getLong("lastFeudalPetitionAt"):-1;
+            k.counterOfferedAt=t.contains("counterOfferedAt")?t.getLong("counterOfferedAt"):-1;
+            k.pendingIndependenceCounter=Math.max(0,Math.min(10000,t.getInt("pendingIndependenceCounter")));
+            k.feudalPetitionRefusals=Math.max(0,Math.min(10000,t.getInt("feudalPetitionRefusals")));
+            k.counterOfferLiegeId=t.getString("counterOfferLiegeId");
+            k.lastAutonomyCycleAt=t.contains("lastAutonomyCycleAt")
+                ?t.getLong("lastAutonomyCycleAt"):-1;
+            k.ai=t.contains("ai")?t.getBoolean("ai"):true;k.growthProgress=Math.max(0,t.getInt("growthProgress"));k.growthMilli=Math.max(0,Math.min(999,t.getInt("growthMilli")));k.consolidationCycles=Math.max(0,t.getInt("consolidationCycles"));k.economicStagnationCycles=Math.max(0,Math.min(12,t.getInt("economicStagnationCycles")));k.financialDistressCycles=Math.max(0,Math.min(24,t.getInt("financialDistressCycles")));k.lastVoluntaryContractionAt=t.contains("lastVoluntaryContractionAt")?t.getLong("lastVoluntaryContractionAt"):-1;if(t.contains("analyticsTotals",Tag.TAG_COMPOUND))k.analyticsTotals.merge(t.getCompound("analyticsTotals"));k.expansionCount=t.getInt("expansionCount");k.blockedExpansionCycles=t.getInt("blockedExpansionCycles");k.expansionRetryCycles=t.getInt("expansionRetryCycles");k.migrationCooldown=Math.max(0,t.getInt("migrationCooldown"));k.migrationAttempts=Math.max(0,t.getInt("migrationAttempts"));k.expansionPressure=t.getInt("expansionPressure");k.warWeariness=t.getInt("warWeariness");k.fatigueRemainder=t.getDouble("fatigueRemainder");
             k.edictReviewTick=t.contains("edictReviewTick")?t.getLong("edictReviewTick"):-36000L;
             k.edictChangeTick=t.contains("edictChangeTick")?t.getLong("edictChangeTick"):-36000L;
             k.edictAssessment=t.getString("edictAssessment");
@@ -4391,6 +5454,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static String foreignKey(Kingdom owner,Kingdom target){return owner.name.toLowerCase(Locale.ROOT)+"|"+target.name.toLowerCase(Locale.ROOT);}
     private static ForeignCommitment foreign(State s,Kingdom owner,Kingdom target){return s.foreignPolicies.get(foreignKey(owner,target));}
     private static boolean embargoed(State s,Kingdom a,Kingdom b){
+        // Dormant pre-fealty sanctions cannot block lawful domestic trade.
+        if(feudalAligned(a,b))return false;
         ForeignCommitment ab=foreign(s,a,b),ba=foreign(s,b,a);
         return ab!=null&&ab.action==ForeignAction.EMBARGO||ba!=null&&ba.action==ForeignAction.EMBARGO;
     }
@@ -4505,6 +5570,11 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         s.reconciled=true;
         boolean migrated=assignLegacyCultures(s);
         if(migrateLegacyFounders(s))migrated=true;
+        for(Kingdom k:s.kingdoms.values())if(!k.overlordId.isBlank()&&liege(s,k)==null){
+            k.overlordId=""; // Stale/missing saved overlord cannot trap an autonomous realm.
+            k.lastTributeCycleAt=-1;
+            migrated=true;
+        }
         for(Kingdom k:s.kingdoms.values()){
             int[] counts=new int[k.territories.size()];
             for(NpcPatrol p:k.patrols){
@@ -4753,7 +5823,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             .append(site.kingdom().culture).append("): ").append(site.x()).append(", ").append(site.z());
         return reply(src,report.toString());
     }
-    static int show(CommandSourceStack src,String name){Kingdom k=kingdom(src,name);StringBuilder b=new StringBuilder(k.name+" | Culture: "+k.culture+" | Type: "+k.primaryType+" + "+k.secondaryType+" | Personality: "+k.personality+" | UUID: "+k.kingdomId+" | Treasury: "+k.treasury+" | AI: "+k.ai+" | Growth: "+k.growthProgress+" | Territories: "+k.territories.size());for(int i=0;i<k.territories.size();i++){Territory t=k.territories.get(i);b.append("\n#").append(i).append(" ").append(t.claimed ? "[Holding] " : (t.pending ? "[Planned Kingdom Claim] " : "[Virtual] ")).append(t.name).append(" [").append(t.x).append(",").append(t.z).append("] tier=").append(t.sizeChunks).append("x").append(t.sizeChunks).append(" reserve=").append(t.reserve).append(" deployed=").append(t.active).append("/").append(localDeploymentCap(t));}for(ConstructionSite site:k.constructionSites)b.append("\n[UNCLAIMED CONSTRUCTION] ").append(site.name).append(" [").append(site.x).append(",").append(site.z).append("] ready at ").append(site.readyAt).append(" (").append(site.completionPercent(simulationNow(src.getServer()))).append("% constructed), ").append(site.status);if(!k.relations.isEmpty())b.append("\nRelations: ").append(k.relations);return reply(src,b.toString());}
+    static int show(CommandSourceStack src,String name){Kingdom k=kingdom(src,name);StringBuilder b=new StringBuilder(k.name+" | Overlord: "+(liege(state(src.getServer()),k)==null?"Independent":liege(state(src.getServer()),k).name)+" | Tribute: "+(k.overlordId.isBlank()?0:k.vassalTributePercent)+"% surplus | Culture: "+k.culture+" | Type: "+k.primaryType+" + "+k.secondaryType+" | Personality: "+k.personality+" | UUID: "+k.kingdomId+" | Treasury: "+k.treasury+" | AI: "+k.ai+" | Growth: "+k.growthProgress+" | Territories: "+k.territories.size());for(int i=0;i<k.territories.size();i++){Territory t=k.territories.get(i);b.append("\n#").append(i).append(" ").append(t.claimed ? "[Holding] " : (t.pending ? "[Planned Kingdom Claim] " : "[Virtual] ")).append(t.name).append(" [").append(t.x).append(",").append(t.z).append("] tier=").append(t.sizeChunks).append("x").append(t.sizeChunks).append(" reserve=").append(t.reserve).append(" deployed=").append(t.active).append("/").append(localDeploymentCap(t));}for(ConstructionSite site:k.constructionSites)b.append("\n[UNCLAIMED CONSTRUCTION] ").append(site.name).append(" [").append(site.x).append(",").append(site.z).append("] ready at ").append(site.readyAt).append(" (").append(site.completionPercent(simulationNow(src.getServer()))).append("% constructed), ").append(site.status);if(!k.relations.isEmpty())b.append("\nRelations: ").append(k.relations);return reply(src,b.toString());}
     /** Manual outposts are created as real protected claims in a single command. */
     static int outpost(CommandSourceStack src,String name,String label){
         Kingdom k=kingdom(src,name);
@@ -5416,7 +6486,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
      * never count as mobile troops, and reserves are discounted by arrival time. */
     private static WarOpportunity bestWarOpportunity(MinecraftServer server,State s,
                                                      Kingdom attacker,Kingdom defender){
-        if(attacker.territories.isEmpty()||defender.territories.size()<2)return null;
+        if(feudalAligned(attacker,defender)
+            ||attacker.territories.isEmpty()||defender.territories.size()<2)return null;
         boolean currentWar=enemies(server,attacker,defender);
         int ownForce=mobileStrength(attacker),warReserve=currentWar?
             reserveForOtherFronts(server,s,attacker,defender):
@@ -5450,7 +6521,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(nearbyThreat>localCover+5)homeRisk+=hi==0?24:10;
         }
         WarOpportunity best=null;
-        for(int ti=1;ti<defender.territories.size();ti++){
+        for(int ti=firstTargetIndex(attacker,defender);ti<defender.territories.size();ti++){
             Territory target=defender.territories.get(ti);
             if(!target.claimed)continue;
             long nearest=Long.MAX_VALUE;
@@ -5529,7 +6600,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static void assessPoliticalOpportunity(MinecraftServer server,State s,Kingdom k){
         String old=k.opportunityTarget;
         k.opportunityTarget="";k.opportunityStrength=0;
-        if(!k.ai||edict(k,NpcEdicts.Policy.RECONSTRUCTION)||k.territories.isEmpty()
+        if(!k.ai||!k.overlordId.isBlank()
+            ||edict(k,NpcEdicts.Policy.RECONSTRUCTION)||k.territories.isEmpty()
             ||k.treasury<Math.max(150,Math.min(500,upkeep(k)))||mobileStrength(k)<10){
             if(!old.isBlank()){
                 record(k,"POLITICS OPPORTUNITY CANCELLED: insufficient troops, treasury or readiness");
@@ -5539,6 +6611,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         }
         int best=Integer.MIN_VALUE;
         for(Kingdom other:s.kingdoms.values())if(other!=k&&other.ai
+            &&!other.overlordId.equals(k.kingdomId.toString())
             &&!enemies(server,k,other)){
             int relations=DiplomacyManager.score(server,"npc:"+k.name.toLowerCase(Locale.ROOT),
                 "npc:"+other.name.toLowerCase(Locale.ROOT));
@@ -5567,7 +6640,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
      * recruitment into an unwinnable or inaccessible war. */
     private static CampaignChoice launchableOpeningCampaign(MinecraftServer server,State s,
                                                               Kingdom attacker,Kingdom defender){
-        if(attacker.treasury<200||
+        if(!attacker.overlordId.isBlank()
+            ||defender.overlordId.equals(attacker.kingdomId.toString())
+            ||attacker.treasury<200||
             netEconomicUpkeep(attacker)+foreignUpkeep(s,attacker)+edictUpkeep(attacker)>
                 Math.max(1,holdingIncome(attacker)+activeTradeIncome(s,attacker))*1.15||
             "STRATEGIC RECOVERY".equals(attacker.grandPosture)||
@@ -5575,7 +6650,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             "DESPERATE DEFENSE".equals(attacker.grandPosture))return null;
         CampaignChoice best=null;
         double bestValue=Double.NEGATIVE_INFINITY;
-        for(int i=1;i<defender.territories.size();i++){
+        for(int i=firstTargetIndex(attacker,defender);i<defender.territories.size();i++){
             Territory target=defender.territories.get(i);
             if(!target.claimed||!permittedObjective(attacker,defender,target))continue;
             CampaignChoice c=assessCampaignTarget(server,s,attacker,defender,target);
@@ -5880,7 +6955,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             Kingdom a=s.kingdoms.get(treaty.first),b=s.kingdoms.get(treaty.second);
             boolean active=a!=null&&b!=null&&a.ai&&b.ai;
             int rel=active?DiplomacyManager.score(server,"npc:"+lower(a),"npc:"+lower(b)):0;
-            boolean broke=!active||now>=treaty.until||
+            // Internal feudal protection supersedes paid external treaties.
+            // Termination has no refund, and prevents duplicated upkeep.
+            boolean broke=!active||feudalAligned(a,b)||now>=treaty.until||
                 DiplomacyManager.isAtWar(server,"npc:"+treaty.first,"npc:"+treaty.second)||
                 (treaty.kind==TreatyKind.DEFENSIVE_ALLIANCE?rel<25:rel<0);
             if(!broke&&treaty.kind.upkeep>0){
@@ -5894,7 +6971,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             }
             if(broke){
                 it.remove();
-                if(active){record(a,"FOREIGN TREATY "+treaty.kind+" with "+b.name+" ended: expired or no longer sustainable");
+                if(active){record(a,"FOREIGN TREATY "+treaty.kind+" with "+b.name+" ended: "+
+                    (feudalAligned(a,b)?"shared overlord provides internal protection":
+                        "expired or no longer sustainable"));
                     record(b,"FOREIGN TREATY "+treaty.kind+" with "+a.name+" ended");}
                 s.setDirty();
             }else {treaty.cycles++;s.setDirty();}
@@ -5903,7 +6982,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         List<Kingdom> kingdoms=new ArrayList<>(s.kingdoms.values());
         for(int i=0;i<kingdoms.size();i++)for(int j=i+1;j<kingdoms.size();j++){
             Kingdom a=kingdoms.get(i),b=kingdoms.get(j);
-            if(!a.ai||!b.ai||a.territories.isEmpty()||b.territories.isEmpty())continue;
+            if(!a.ai||!b.ai||a.territories.isEmpty()||b.territories.isEmpty()
+                ||feudalAligned(a,b))continue; // No fee to purchase existing feudal protection.
             String key=pairKey(a,b);
             if(s.foreignTreaties.containsKey(key)||now<s.foreignOperationCooldown.getOrDefault("treaty:"+key,0L))continue;
             int rel=DiplomacyManager.score(server,"npc:"+lower(a),"npc:"+lower(b));
@@ -6000,7 +7080,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             petitioner.treasury>=Math.max(250,upkeep(petitioner)*3)+80){
             Kingdom candidate=null;double best=0;
             for(Kingdom neighbor:s.kingdoms.values())if(neighbor!=petitioner&&neighbor.ai&&
-                !neighbor.territories.isEmpty()&&reachableKingdoms(petitioner,neighbor,3072)){
+                !neighbor.territories.isEmpty()&&!feudalAligned(petitioner,neighbor)
+                &&reachableKingdoms(petitioner,neighbor,3072)){
                 String own="npc:"+lower(petitioner),other="npc:"+lower(neighbor);
                 int relation=DiplomacyManager.score(server,own,other);
                 if(relation<10||relation>=75||
@@ -6346,6 +7427,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int friendship=DiplomacyManager.score(server,"npc:"+lower(requester),"npc:"+lower(helper));
                 if(!alliance)continue; // Friendly opinion alone creates no defensive military obligation.
                 for(Kingdom attacker:s.kingdoms.values())if(attacker!=requester&&attacker!=helper&&attacker.ai){
+                    // Internal feudal peers may not be targeted by a paid foreign
+                    // intervention. Check BEFORE the requester spends 300 emeralds.
+                    if(feudalAligned(helper,attacker)||feudalAligned(requester,attacker))continue;
                     String req="npc:"+lower(requester),help="npc:"+lower(helper),foe="npc:"+lower(attacker);
                     if(!DiplomacyManager.isAtWar(server,req,foe)||DiplomacyManager.isAtWar(server,help,foe)
                         ||DiplomacyManager.truceRemaining(server,help,foe)>0)continue;
@@ -6426,11 +7510,13 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(sponsor.treasury<foreignReserve(sponsor)+800)continue;
             Kingdom recipient=null,foe=null;double best=0;
             for(Kingdom rival:s.kingdoms.values())if(rival!=sponsor&&rival.ai&&!rival.territories.isEmpty()){
+                if(feudalAligned(sponsor,rival))continue; // No proxy wars against political siblings.
                 String sid="npc:"+lower(sponsor),fid="npc:"+lower(rival);
                 int hostility=DiplomacyManager.score(server,sid,fid);
                 if(hostility>-65||DiplomacyManager.hasFormalAlliance(server,sid,fid))continue;
                 for(Kingdom partner:s.kingdoms.values())if(partner!=sponsor&&partner!=rival&&partner.ai
                     &&!partner.territories.isEmpty()){
+                    if(feudalAligned(partner,rival))continue; // Never bribe a peer to attack its bloc.
                     String pid="npc:"+lower(partner);
                     int good=DiplomacyManager.score(server,sid,pid);
                     int bad=DiplomacyManager.score(server,pid,fid);
@@ -6483,6 +7569,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             int reserve=foreignReserve(owner);
             for(Kingdom target:s.kingdoms.values())if(target!=owner&&target.ai&&!target.territories.isEmpty()){
                 String key=foreignKey(owner,target),aId="npc:"+lower(owner),bId="npc:"+lower(target);
+                // No reconnaissance, unilateral trade shutdown or sabotage
+                // directed at another member of the same feudal realm.
+                if(feudalAligned(owner,target))continue;
                 int relations=DiplomacyManager.score(server,aId,bId);
                 if(now<s.foreignOperationCooldown.getOrDefault(key,0L))continue;
                 boolean war=DiplomacyManager.isAtWar(server,aId,bId);
@@ -6566,6 +7655,17 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int tradeValue=route==null?0:tradeProfit(owner,target.name,route.lastProfit);
                 int targetTrade=route==null?0:tradeProfit(target,owner.name,route.lastProfit);
                 ForeignCommitment active=s.foreignPolicies.get(key);
+                if(feudalAligned(owner,target)){
+                    // A new common liege ends paid hostile foreign policy
+                    // immediately, without refunds or artificial goodwill.
+                    if(active!=null){
+                        s.foreignPolicies.remove(key);
+                        record(owner,"FOREIGN POLICY ENDED "+active.action+" vs "+target.name+
+                            ": shared feudal realm forbids hostile internal sanctions");
+                        s.setDirty();
+                    }
+                    continue;
+                }
                 if(active!=null){
                     boolean relevant=switch(active.action){
                         case EMBARGO -> !war&&relations<=10&&active.projectedImpact>=10&&active.cycles<6;
@@ -6783,7 +7883,23 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             String ak="npc:"+a.name.toLowerCase(Locale.ROOT),bk="npc:"+b.name.toLowerCase(Locale.ROOT);
             String routeKey=tradeKey(a,b);
             int old=DiplomacyManager.score(server,ak,bk);
+            boolean bloc=feudalAligned(a,b);
             boolean war=DiplomacyManager.isAtWar(server,ak,bk);
+            if(bloc&&war){
+                // Enforce the liege's domestic peace even if this war predates
+                // submission or subject succession. Preserve old opinions and
+                // historical claims rather than forging permanent friendship.
+                DiplomacyManager.makePeace(server,ak,bk,
+                    2L*VassalagePolicy.TRIBUTE_CYCLE_TICKS);
+                KingdomSimulationDebugger.decision(server,"FEUDAL_INTERNAL_PEACE",a,
+                    "peer",b.name,"previousWar",true,"emeraldsTransferred",0);
+                record(a,"FEUDAL PEACE: hostilities with "+b.name+
+                    " ended under shared overlord; grievances retained");
+                record(b,"FEUDAL PEACE: hostilities with "+a.name+
+                    " ended under shared overlord; grievances retained");
+                state.setDirty();
+                war=false;
+            }
             boolean treaty=DiplomacyManager.hasPeaceTreaty(server,ak,bk);
             boolean nearbyHoldings=false,nearbyMilitary=false,tradeReach=false;
             final long MILITARY=512L*512L;
@@ -6890,7 +8006,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             }
             int delta=0;
             StringBuilder why=new StringBuilder("no passive goodwill");
-            if(!war&&!DiplomacyManager.hasFormalAlliance(server,ak,bk)){
+            if(!war&&!bloc&&!DiplomacyManager.hasFormalAlliance(server,ak,bk)){
                 // Formal allies do not accrue passive border/ancestral/opportunity hate.
                 // Proximity magnifies actual territorial or military competition;
                 // it does not cause inevitable hostility simply from elapsed time.
@@ -6918,12 +8034,12 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // Real trade requires two solvent, accessible, non-belligerent partners.
             // Existing routes are not magically immune to renewed hostilities.
             TradeRoute route=state.tradeRoutes.get(routeKey);
-            boolean sabotaged=state.disruptedTradeUntil.getOrDefault(routeKey,0L)>now;
-            boolean refused=state.tradeRefusalUntil.getOrDefault(foreignKey(a,b),0L)>now||
-                state.tradeRefusalUntil.getOrDefault(foreignKey(b,a),0L)>now;
+            boolean sabotaged=!bloc&&state.disruptedTradeUntil.getOrDefault(routeKey,0L)>now;
+            boolean refused=!bloc&&(state.tradeRefusalUntil.getOrDefault(foreignKey(a,b),0L)>now||
+                state.tradeRefusalUntil.getOrDefault(foreignKey(b,a),0L)>now);
             // Cash ≥150 is an ENTRY condition, not a reason to tear down an
             // already paid, profitable route when a kingdom makes an investment.
-            boolean willing=tradeReach&&!war&&!refused&&!embargoed(state,a,b)&&old>=-40
+            boolean willing=tradeReach&&!war&&!refused&&!embargoed(state,a,b)&&(bloc||old>=-40)
                 &&(route!=null||(a.treasury>=150&&b.treasury>=150))
                 &&holdingIncome(a)>0&&holdingIncome(b)>0;
             if(route!=null&&!willing){
@@ -7023,7 +8139,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // ancestral grievances must not nullify a paid diplomatic gesture.
             // An embattled realm may instead cultivate a viable, stronger partner.
             Kingdom payer=null,receiver=null;
-            if(!war&&old<0&&nearbyHoldings&&!aOpportunity&&!bOpportunity
+            if(!war&&!bloc&&old<0&&nearbyHoldings&&!aOpportunity&&!bOpportunity
                 &&aLostToB+bLostToA==0&&delta>=-3){
                 Kingdom candidate=mobileStrength(a)<mobileStrength(b)?a:b;
                 Kingdom opponent=candidate==a?b:a;
@@ -7035,7 +8151,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // Select a better ally target when a kingdom has lost its ancestral
             // holdings. Only the strongest candidate receives paid outreach this
             // cycle; ordinary reconciliation remains possible when viable.
-            if(!war&&old>=-10&&old<65&&aLostToB+bLostToA==0&&delta>=0){
+            if(!war&&!bloc&&old>=-10&&old<65&&aLostToB+bLostToA==0&&delta>=0){
                 Kingdom candidate=null,partner=null;
                 if(diplomaticRecoveryTarget(server,state,kingdoms,a)==b){candidate=a;partner=b;}
                 else if(diplomaticRecoveryTarget(server,state,kingdoms,b)==a){candidate=b;partner=a;}
@@ -7113,7 +8229,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // crosses -26 while at peace, retain a zero-length peace treaty so
             // only the readiness system can explicitly open hostilities.
             // (Applied before setScore above, see relation update block.)
-            if(!war&&DiplomacyManager.truceRemaining(server,ak,bk)==0){
+            if(!war&&!bloc&&DiplomacyManager.truceRemaining(server,ak,bk)==0){
                 BorderWarReadiness ar=borderWarReadiness(server,state,a,b,updated);
                 BorderWarReadiness br=borderWarReadiness(server,state,b,a,updated);
                 Kingdom aggressor=chooseBorderWarAggressor(a,b,ar,br);
@@ -7140,7 +8256,12 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                         "campaignWouldStartImmediately",feasible>0,
                         "interpretation","Political war declaration and offensive launch are independent decisions");
                 }
-                if(aggressor!=null&&DiplomacyManager.declareWar(server,ak,bk,false)){
+                // Preserve the actual selected aggressor in saved Diplomacy
+                // warInitiators. The pair is unordered for hostility, but the
+                // initiator is directional: feudal defensive obligations rely
+                // on this record and must never inherit an offensive war.
+                if(aggressor!=null&&DiplomacyManager.declareWar(server,
+                    aggressor==a?ak:bk,aggressor==a?bk:ak,false)){
                     BorderWarReadiness plan=aggressor==a?ar:br;
                     Kingdom defender=aggressor==a?b:a;
                     CampaignChoice selectedOpening=plan.opening();
@@ -9760,6 +10881,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         foreignInterventionsCycle(server,s);
         npcDefendPlayerAlliesCycle(server,s);
         foreignWarSubsidiesCycle(server,s);
+        vassalTributeCycle(server,s);
+        vassalProtectionCycle(server,s);
+        vassalAutonomyCycle(server,s);
         strategicOrders(server,s);
         for(var entry:before.entrySet()){
             Kingdom k=entry.getKey();
