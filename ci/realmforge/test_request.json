@@ -5,5 +5,5 @@
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
   "deterministic_start": true,
-  "purpose": "80-cycle independent real NeoForge poor-frontier test with enhanced scorecard feudal-integrity assertions (duplicate submissions, retained capitals, balanced subject/liege treasury changes, correct overlord); scorecard unit tests precede server."
+  "purpose": "80-cycle independent real NeoForge poor-frontier test with enhanced scorecard feudal-integrity assertions (duplicate submissions, retained capitals, balanced subject/liege treasury changes, correct overlord); scorecard unit tests precede server. Corrected newline delimiter in synthetic JSONL unit fixtures after initial pre-build unit-test failure."
 }
