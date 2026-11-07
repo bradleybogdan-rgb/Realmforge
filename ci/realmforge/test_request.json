@@ -1,9 +1,9 @@
 {
   "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 80,
-  "seed": 713317,
+  "cycles": 55,
+  "seed": 583579,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
+  "scenario_file": "ci/realmforge/scenarios/border_cluster_12.json",
   "deterministic_start": true,
-  "purpose": "Real-server scenario lab smoke: deliberately stage two-on-one war, three neighbouring realms, garrison and troop imbalances, custom claims, currency and diplomacy; verify requested conditions before 80 real strategic cycles."
+  "purpose": "Scenario-lab second integration: real 8x12 (96 registered claims), adjacent legal borders, dense wars, seeded companies/treasury/growth. Verify exact initial world setup and 55 actual NeoForge strategic cycles."
 }
