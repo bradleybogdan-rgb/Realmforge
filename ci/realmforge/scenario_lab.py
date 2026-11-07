@@ -121,6 +121,15 @@ def expand(spec):
                 bx=ox+(i%groups)*cols*spacing
                 bz=oz+(i//groups)*rows*spacing
                 result.append(["hold",name,bx+(j%cols)*spacing,bz+(j//cols)*spacing])
+        economy=spec.get("economy_template","bare")
+        if economy not in ("bare","productive"):
+            raise ValueError("Only real bare/productive infrastructure fixture templates supported")
+        if economy=="productive":
+            for name in NAMES:
+                for j in range(n):
+                    result.extend([
+                        ["infra",name,j,"FARMS",2,"tenants"],
+                        ["infra",name,j,"MARKET",2,"bazaar"]])
         if "starting_treasury" in spec:
             for name in NAMES:result.append(["treasury",name,spec["starting_treasury"]])
         if "starting_growth" in spec:
