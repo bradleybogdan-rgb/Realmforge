@@ -3,12 +3,14 @@ name: Realmforge Lab - Lightweight Probe Policy Audits
 on:
   push:
     branches:
-      - testing/realmforge-director-v2
+      - testing/realmforge-seeded-comparison-v1
     paths:
       - 'ci/realmforge/adaptive_monitor.py'
       - 'ci/realmforge/outcome_probe.py'
       - 'ci/realmforge/test_adaptive_monitor.py'
       - 'ci/realmforge/test_outcome_probe.py'
+      - 'ci/realmforge/paired_start_fingerprint.py'
+      - 'ci/realmforge/test_paired_start_fingerprint.py'
       - '.github/workflows/realmforge-probe-unit-tests.yml'
   workflow_dispatch:
 
@@ -24,5 +26,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify inexpensive probe-policy regressions
         run: |
-          python3 -m py_compile ci/realmforge/adaptive_monitor.py ci/realmforge/outcome_probe.py
+          python3 -m py_compile ci/realmforge/adaptive_monitor.py ci/realmforge/outcome_probe.py ci/realmforge/paired_start_fingerprint.py
           python3 -m unittest discover -s ci/realmforge -p 'test_*.py' -v
