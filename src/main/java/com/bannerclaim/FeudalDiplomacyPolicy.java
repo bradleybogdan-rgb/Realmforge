@@ -93,6 +93,9 @@ public final class FeudalDiplomacyPolicy {
     public static Bargain assessOffer(Situation s,int requestedPrice){
         int offer=Math.max(0,requestedPrice);
         int affordable=affordable(s);
+        if(offer>affordable)
+            return new Bargain(Answer.REJECT,offer,0,affordable,
+                "subject cannot meet protected treasury reserve");
         int strategicValue=Math.max(0,s.subjectHoldings()-1)*140
             +Math.max(0,s.subjectNetSurplus())*3
             +Math.max(0,s.recentTribute())*6;
