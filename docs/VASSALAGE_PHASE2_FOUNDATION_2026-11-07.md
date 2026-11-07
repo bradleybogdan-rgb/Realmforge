@@ -65,3 +65,9 @@ A [90-cycle real-world V2 retest](https://github.com/bradleybogdan-rgb/Realmforg
 - Repeat over multiple seeds, including insolvency, weak overlords, inheritance of prior subjects, save/reload and hostile third parties.
 - Verify ordinary legal sieges on real clients, and player/NPC feudal economic parity through a shared server-authoritative action plus intuitive native UI / Ledger surfaces.
 - Begin Stage 3 loyalty, political demands, independence negotiation, rebellion only after Stage 2 core rules are stable enough to inherit. Do not force every kingdom to acquire a vassal or pay positive tribute.
+
+### V2 test interpretation (same configuration, different emergent war history)
+
+[Run 42365909294](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42365909294) **PASSED 90/90 real Minecraft cycles**, built exact source `4effb58a2236db5ea603a89495f0131e50cde546`, clean shutdown, all treasury ledgers reconciled and no suspected same-target war churn. However, the run had **no vassalizations**, so it cannot by itself prove that the subject/liege political-target correction works during actual subordination. The source-independent scenario identity matched the earlier 130-cycle experiment, but the RNG and campaign history differed. Treat the absence of a vassal as ordinary stochastic simulation variability, not proof of an implementation failure or a successful V2 feature regression.
+
+A tighter [80-cycle last-capital test](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42366423345) was requested with a fully depleted, undeveloped defending one-hold capital and nearby funded attackers to **induce an actual last-capital siege under the V2 source**. This is a separate, targeted starting configuration; do not conflate its outcome distribution with random Quickstart.
