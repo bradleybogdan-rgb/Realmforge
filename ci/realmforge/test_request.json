@@ -1,7 +1,7 @@
 {
-  "source_sha": "1c5fad7d2015f4e252310a997a4e4f30aa770a0a",
+  "source_sha": "b6ce325aba8cb4039ba0e3684b1fbc66627ae832",
   "cycles": 360,
   "seed": 901191,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experimental K 360-cycle real NeoForge compare seed 901191 against unchanged candidate-02. Audit actual recorded RECENT_OCCUPATION_GARRISON_PROTECTED decisions, paid garrison transfers, conquests, construction, treasury and war loops. Full budget, no test early-stop."
+  "purpose": "Final K3 360-cycle full real NeoForge world, seed 901191, validated occupation safety and expiry rules. Compare with same seed Candidate02 world for economic viability, genuine construction and land transfers, and repeated-war stability."
 }
