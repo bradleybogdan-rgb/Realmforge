@@ -3,7 +3,7 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/realmforge-director-v1
+      - testing/realmforge-safe-timeout-fixture
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
@@ -105,7 +105,24 @@ jobs:
           REALMFORGE_TARGET_SHA: ${{ steps.request.outputs.sha }}
           REALMFORGE_CI_SCENARIO: default
         run: |
-          python3 ci/realmforge/run_simulation.py --cycles ${{ steps.request.outputs.cycles }} --timeout 1800 --seed ${{ steps.request.outputs.seed }}
+          set +e
+          python3 ci/realmforge/run_simulation.py --cycles 1000 --timeout 80 --seed 901191
+          runner_exit=$?
+          set -e
+          RUNNER_EXIT="$runner_exit" python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path('ci-results/strategic-simulation/test-result.json')
+          d=json.loads(p.read_text())
+          assert int(os.environ['RUNNER_EXIT'])==1, 'Timeout fixture must be an incomplete run'
+          assert d.get('status')=='INCOMPLETE_TIME_BUDGET', repr(d.get('status'))
+          assert d.get('time_budget_exhausted') is True
+          assert 1 <= d.get('completed_cycles',0) < 1000, repr(d.get('completed_cycles'))
+          assert d.get('simulation_report_verified') and d.get('clean_shutdown')
+          assert d.get('outcome_metrics') is not None
+          assert d.get('mod_performance_report',{}).get('status')=='CANCELED'
+          print('TIME_BUDGET_SALVAGE PASS: 1000-cycle budget stopped safely at',d['completed_cycles'],'real cycles with preserved trace, scorecard and clean game shutdown')
+          PY
 
       - name: Write summary
         if: always()
