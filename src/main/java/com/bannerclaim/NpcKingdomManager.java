@@ -4387,7 +4387,11 @@ public final class NpcKingdomManager {
         return edict(k,NpcEdicts.Policy.SUPPLY_CONTRACTS)?Math.min(militaryUpkeep(k),c.coverage):0;
     }
     /** Campaign funding prioritizes a target; it never forbids other objectives. */
-    private static boolean permittedObjective(Kingdom k,Kingdom enemy,Territory t){return true;}
+    private static boolean permittedObjective(Kingdom k,Kingdom enemy,Territory t){
+        // Defense in depth: all campaign and audit callers obey the same
+        // final-capital-only restriction as real combat resolution.
+        return t!=null&&t.claimed&&siegeTarget(k,enemy,t);
+    }
     /** Move only idle virtual soldiers into real available reserve capacity. No refunds or cloning. */
     private static int transferToReserves(MinecraftServer server,State state,Kingdom k,int desired,boolean paid){
         int moved=0;
