@@ -6512,20 +6512,19 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     ||!reachableKingdoms(owner,target,1536)||mobileStrength(owner)<10)continue;
                 int comparison=Math.abs(mobileStrength(owner)-mobileStrength(target));
                 if(comparison>Math.max(10,mobileStrength(owner))&&!war)continue;
-                // Paid intelligence only discounts uncertainty in the SAME real
-                // opening-campaign readiness evaluator that decides declarations.
-                // Without a current war or a launchable, politically permitted
-                // campaign, repeating a 100-emerald purchase every few cycles
-                // simply consumes the surplus needed for farms and new holdings.
-                // A live war retains the normal intelligence option.
+                // Recon only reduces the actual campaign evaluator's
+                // uncertainty penalty. A peacetime report with no effect on the
+                // ability to launch a permitted campaign is not worth 100 emeralds.
+                // Compare counterfactuals without creating reports or changing cash.
+                // Existing live wars retain their original reconnaissance option.
                 if(!war){
-                    // Ask the live planner whether buying the report WOULD unlock
-                    // an actionable campaign. Don't require a campaign to be
-                    // ready before the report that might enable it exists.
-                    BorderWarReadiness readiness=borderWarReadiness(server,s,owner,target,relations,true);
-                    if(!readiness.ready()){
-                        KingdomSimulationDebugger.decision(server,"FOREIGN_RECON_FINANCIAL_REJECTION",owner,
-                            "target",target.name,"reason",readiness.reason(),
+                    BorderWarReadiness baseline=borderWarReadiness(server,s,owner,target,relations,false);
+                    BorderWarReadiness informed=borderWarReadiness(server,s,owner,target,relations,true);
+                    if(!NpcKingdomStability.reconPurchaseChangesWarReadiness(
+                            baseline.ready(),informed.ready())){
+                        KingdomSimulationDebugger.decision(server,"FOREIGN_RECON_VALUE_REJECTION",owner,
+                            "target",target.name,"reason",informed.reason(),
+                            "baselineReady",baseline.ready(),"informedReady",informed.ready(),
                             "treasury",owner.treasury,"reserve",reserve,
                             "cost",100,"alternative","retain real treasury for productive investment");
                         continue;
