@@ -5,8 +5,9 @@ on:
     branches:
       - testing/realmforge-director-v1
     paths:
+      # One explicit experiment request starts one server run. Editing the lab
+      # workflow alone must not accidentally run a stale request.
       - 'ci/realmforge/test_request.json'
-      - '.github/workflows/realmforge-test-commit.yml'
   workflow_dispatch:
 
 permissions:
