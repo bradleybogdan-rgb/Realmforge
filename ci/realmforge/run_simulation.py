@@ -168,7 +168,7 @@ def run(cycles, timeout, seed):
                 result["completed_status"]=response
                 break
             if monitor and "CI_SIM status=RUNNING" in response:
-                match=re.search(r"completedCycles=(\\d+)",response)
+                match=re.search(r"completedCycles=(\d+)",response)
                 progress=int(match.group(1)) if match else 0
                 if progress>=monitor.min_cycles and progress-last_checkpoint_cycle>=monitor.check_every_cycles:
                     checkpoint=rcon_command(password,"npckingdom ci checkpoint")
