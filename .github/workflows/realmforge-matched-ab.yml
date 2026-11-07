@@ -1,4 +1,4 @@
-name: Realmforge Async v1 - Same World Controlled A/B
+name: Realmforge Async v1 - Same World Three-Way Control
 
 on:
   push:
@@ -59,19 +59,20 @@ jobs:
           p=Path('ci-results/paired-ab/paired-ab-summary.json')
           d=json.loads(p.read_text())
           assert d['result']=='PASSED',d
-          a=d['modes']['sync'];b=d['modes']['async']
-          assert a['fixtureSha256']==b['fixtureSha256']==d['fixtureSha256']
-          for mode,m in [('sync',a),('async',b)]:
+          a=d['modes']['sync'];c=d['modes']['sync_repeat'];b=d['modes']['async']
+          assert a['fixtureSha256']==b['fixtureSha256']==c['fixtureSha256']==d['fixtureSha256']
+          for mode,m in [('sync',a),('sync_repeat',c),('async',b)]:
               assert m['status']=='COMPLETED' and m['shutdown']=='CLEAN'
               assert m['kingdoms']==8 and m['snapshots']>=102
               assert m['performance']['completedCycles']==100
               assert m['performance']['movementSteps']==18000
               assert m['io']['outstanding']==0 and m['io'].get('error') is None
-              if mode=='sync':assert m['io']['backgroundCompleted']==0
+              if mode!='async':assert m['io']['backgroundCompleted']==0
               else:assert m['io']['backgroundCompleted']>=101
           print('Same fixture:',d['fixtureSha256'])
           print('Initial kingdom-state parity:',d['identicalStartKingdoms'])
-          for mode,m in [('sync',a),('async',b)]:
+          print('Identical synchronous repeat final state:',d['baselineSyncRepeatFinalEqual'])
+          for mode,m in [('sync',a),('sync_repeat',c),('async',b)]:
               p=m['performance'];sub=p['subsystems']
               print(mode,'serverThreadCpuMs=',p['serverThreadCpuMs'],
                     'mainThreadSnapshotMs=',sub['ECONOMIC_DEBUGGER_SNAPSHOT']['totalMs'],
