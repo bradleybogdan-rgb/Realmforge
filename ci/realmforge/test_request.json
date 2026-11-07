@@ -1,8 +1,8 @@
 {
-  "source_sha": "b6ce325aba8cb4039ba0e3684b1fbc66627ae832",
+  "source_sha": "de21dfc4c01cdc27e7a08714e60e1a0839b88ed8",
   "cycles": 360,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Matched-start 360-cycle real NeoForge study: identical initial 8-kingdom SHA fingerprint per numeric seed 713317 across Candidate 02 and K3. Compare conquest, holdings, construction, business, surplus, military wars, and targeted garrison effects. Full 360 cycles, no early-stop."
+  "purpose": "Phase 1 experimental conquest outcomes: exact pinned development source. Audit annex/sack/raze/liberation decisions, treasury conservation, repeat raids, king/holding viability, victory transactions, wars and no loop-ups. No forced outcome quotas; retain full 360 cycles."
 }
