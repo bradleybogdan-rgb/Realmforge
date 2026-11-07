@@ -1,11 +1,11 @@
 {
-  "source_sha": "ce639829035cdf9deb2a102719a340de3f4c3ce9",
+  "source_sha": "494f6df5ab0f806bec733dc6df9bc4a4046b70b8",
   "cycles": 65,
   "seed": 20261129,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/feudal_protection_both_directions.json",
   "deterministic_start": true,
-  "purpose": "65-cycle real NeoForge integrated feudal regression after directional war-initiator fix. Require both reciprocal defensive join directions with the correct actual aggressor saved, zero feudal warnings, saved UUID graph valid and conserved treasury; independently inspect spontaneous wars for offensive support.",
+  "purpose": "65-cycle real NeoForge integrated feudal regression after corrected war-initiator identity and guard against sibling-vassal internal protection. Validate both directions join foreign wars, persisted feudal graph and treasury integrity; inspect no impossible same-liege protection calls.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 12,
