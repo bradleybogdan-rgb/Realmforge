@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "name": "Lawful overlord protection of attacked NPC vassal",
+  "template": "operations",
+  "operations": [
+    [
+      "treasury",
+      "Saharim",
+      6000
+    ],
+    [
+      "treasury",
+      "Khazrad",
+      2500
+    ],
+    [
+      "subject",
+      "Khazrad",
+      "Saharim"
+    ],
+    [
+      "relation",
+      "Khazrad",
+      "Grukmar",
+      -95
+    ],
+    [
+      "war",
+      "Khazrad",
+      "Grukmar"
+    ]
+  ]
+}
