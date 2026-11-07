@@ -1,15 +1,7 @@
 {
   "source_sha": "2607cce0a85ead0960fc6b4d0d9136c662134279",
-  "cycles": 140,
+  "cycles": 240,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experiment I: real Minecraft live interception of reconnaissance purchases when no current war campaign can exploit information",
-  "stop_on": {
-    "kind": "decision_blocker_contains",
-    "phase": "FOREIGN_RECON_FINANCIAL_REJECTION",
-    "text": "relations",
-    "min_occurrences": 1,
-    "min_cycles": 20,
-    "check_every_cycles": 10
-  }
+  "purpose": "240 real NeoForge cycles to evaluate experiment I meaningful treasury savings, new holdings, ongoing wars and improved economy using complete outcome report"
 }
