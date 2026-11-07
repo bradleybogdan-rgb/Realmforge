@@ -1,19 +1,20 @@
 {
-  "source_sha": "e3c824a1e6c8244e3540425475552b6b8c836b61",
-  "cycles": 35,
-  "seed": 20261107,
+  "source_sha": "9ddac4ff27cd1d39b95451b1ab68fca5de6640a8",
+  "cycles": 12,
+  "seed": 20261123,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
+  "scenario_file": "ci/realmforge/scenarios/capital_same_tick_two_invaders.json",
   "deterministic_start": true,
-  "purpose": "Real NeoForge independent feudal autonomy/rebellion decisions on generic mob-diplomacy gameplay source. Two scripted subject states undergo genuine production AI release and rebellion on an isolated world: require both real applied outcomes, intact kingdom UUID graph, no minted tribute, unchanged capital identity. Covers production transaction paths; separately launched physical-mob fixture checks dynamic combat relation on graph teardown.",
+  "capital_race_first": "Saharim",
+  "purpose": "Real NeoForge 1.21.1 server-thread atomic last-capital settlement contention: Saharim and Eastfold are genuine separate warring kingdoms with real saved virtual companies. Both attempt Khazrad's one real registered last capital during the exact same Minecraft tick using the actual production vassalizeLastCapital method. Assert one valid submission, loser rejected, original subject UUID/capital/treasuries/company rosters intact, valid persisted graph and no double tribute. Does not simulate physical siege battles.",
   "assertions": {
     "min_initial_holdings": 8,
-    "min_initial_companies": 7,
-    "min_phases": {
-      "VASSAL_INDEPENDENCE_NEGOTIATED": 1,
-      "VASSAL_REBELLION_DECLARED": 1
+    "min_initial_companies": 5,
+    "min_metrics": {
+      "capital_vassalizations": 1
     },
     "max_metrics": {
+      "capital_vassalizations": 1,
       "feudal_integrity_warnings": 0
     }
   }
