@@ -2100,6 +2100,7 @@ public class ClaimEvents {
                     veteran.level=saved.soldier().veteranLevel;veteran.apply(warrior,-1);
                 }
             }
+            KingdomMobAllegiance.markOwnerRealm(level.getServer(),warrior,claimOwner);
             warrior.getPersistentData().putUUID("BannerClaimGarrisonOwner", claimOwner);
             warrior.getPersistentData().putString("BannerClaimGarrisonBreach", garrisonBreachKey(breach));
             warrior.getPersistentData().putString("BannerClaimGarrisonClaim", garrisonClaimKey(claim));
@@ -2128,6 +2129,7 @@ public class ClaimEvents {
                 tameable.setOwnerUUID(attacker); tameable.setTame(true,true);
             } else try { militia.getClass().getMethod("setOwnerUUID",UUID.class).invoke(militia,attacker); }
             catch (ReflectiveOperationException ignored) { }
+            KingdomMobAllegiance.markOwnerRealm(level.getServer(),militia,attacker);
             militia.getPersistentData().putString("BannerClaimGarrisonBreach",garrisonBreachKey(breach));
             militia.addTag("bannerclaim_rebel_militia");
             level.addFreshEntity(militia);
