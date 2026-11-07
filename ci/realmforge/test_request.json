@@ -1,43 +1,20 @@
 {
-  "source_sha": "251a3b022a78c6635dc420bf372cd124b2c9ca6e",
-  "cycles": 30,
-  "seed": 20261206,
+  "source_sha": "e3c824a1e6c8244e3540425475552b6b8c836b61",
+  "cycles": 35,
+  "seed": 20261107,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/feudal_siblings_high_trust.json",
+  "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
   "deterministic_start": true,
-  "purpose": "30-cycle real NeoForge high-standing sibling alliance test. Two direct subjects share overlord with +80 historical relation: must both establish paid domestic trade but must not spend real emeralds on redundant formal alliances, political appeals, embargoes or other hostile operations. Persisted relationship and treasury invariants required.",
+  "purpose": "Real NeoForge independent feudal autonomy/rebellion decisions on generic mob-diplomacy gameplay source. Two scripted subject states undergo genuine production AI release and rebellion on an isolated world: require both real applied outcomes, intact kingdom UUID graph, no minted tribute, unchanged capital identity. Covers production transaction paths; separately launched physical-mob fixture checks dynamic combat relation on graph teardown.",
   "assertions": {
     "min_initial_holdings": 8,
-    "min_initial_companies": 6,
+    "min_initial_companies": 7,
+    "min_phases": {
+      "VASSAL_INDEPENDENCE_NEGOTIATED": 1,
+      "VASSAL_REBELLION_DECLARED": 1
+    },
     "max_metrics": {
       "feudal_integrity_warnings": 0
-    },
-    "max_phases": {
-      "FEUDAL_INTERNAL_PEACE": 0
-    },
-    "min_history_by_kingdom": {
-      "saharim": [
-        "ECONOMY TRADE SETUP: -100 emeralds with Grukmar"
-      ],
-      "grukmar": [
-        "ECONOMY TRADE SETUP: -100 emeralds with Saharim"
-      ]
-    },
-    "forbidden_history_by_kingdom": {
-      "saharim": [
-        "FOREIGN TREATY SIGNED",
-        "POLITICAL APPEAL: sent 80 emeralds to Grukmar",
-        "FOREIGN POLICY ENACTED EMBARGO toward Grukmar",
-        "FOREIGN POLICY ENACTED TARIFF toward Grukmar",
-        "FOREIGN POLICY ENACTED ISOLATION toward Grukmar"
-      ],
-      "grukmar": [
-        "FOREIGN TREATY SIGNED",
-        "POLITICAL APPEAL: sent 80 emeralds to Saharim",
-        "FOREIGN POLICY ENACTED EMBARGO toward Saharim",
-        "FOREIGN POLICY ENACTED TARIFF toward Saharim",
-        "FOREIGN POLICY ENACTED ISOLATION toward Saharim"
-      ]
     }
   }
 }
