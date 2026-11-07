@@ -562,3 +562,23 @@ tasks.register('auditRealmforgeStabilization', JavaExec) {
     mainClass = 'com.bannerclaim.RealmforgeStabilizationAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditRealmforgeStabilization') }
+
+
+// Realmforge phase 1: independently verifiable conquest-choice policy.
+// The policy and its audit compile without a Minecraft server.
+tasks.register('compileConquestOutcomePolicyAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/ConquestOutcomePolicy.java',
+        'src/audit/java/com/bannerclaim/ConquestOutcomePolicyAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('conquest-outcome-audit-classes')
+    options.release = 21
+}
+
+tasks.register('auditConquestOutcomePolicy', JavaExec) {
+    dependsOn tasks.named('compileConquestOutcomePolicyAudit')
+    classpath = files(layout.buildDirectory.dir('conquest-outcome-audit-classes'))
+    mainClass = 'com.bannerclaim.ConquestOutcomePolicyAudit'
+}
+
+tasks.named('check') { dependsOn tasks.named('auditConquestOutcomePolicy') }
