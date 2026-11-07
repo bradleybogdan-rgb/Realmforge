@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "name": "Full hold cap: 8 kingdoms at 32 holdings",
+  "template": "cluster_grid",
+  "holdings_per_kingdom": 32,
+  "spacing_blocks": 640,
+  "hold_columns": 8,
+  "kingdoms_per_row": 4,
+  "origin": [
+    20008,
+    20008
+  ],
+  "starting_treasury": 5000,
+  "starting_growth": 500,
+  "companies_per_capital": 1,
+  "after_setup": [
+    [
+      "relation",
+      "Saharim",
+      "Greenwarden",
+      -80
+    ],
+    [
+      "war",
+      "Saharim",
+      "Greenwarden"
+    ]
+  ]
+}
