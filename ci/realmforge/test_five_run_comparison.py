@@ -1,5 +1,6 @@
 """Unit tests for five run evidence gates; synthetic fixtures are not game results."""
 import json
+import hashlib
 import tempfile
 import unittest
 import zipfile
@@ -32,10 +33,15 @@ def fixture(folder, label, fingerprint=None, cycles=360, source=None, status="PA
                     "occupation_garrison_target_soldier_delta": 0},
         "kingdoms": {str(i):{"treasury_end":treasury} for i in range(8)}
     }))
+    start_kingdoms = [str(i) for i in range(8)]
+    payload = json.dumps({"kind":"realmforge_initial_8_kingdom_state_v1",
+                          "seed":seed, "kingdoms":start_kingdoms},
+                         sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     (folder / "INITIAL_STATE_FINGERPRINT.json").write_text(json.dumps({
         "seed": seed, "source_commit": sha,
-        "sha256": fingerprint or ("a" * 64 if seed == 583579 else "b" * 64),
-        "kingdoms": [str(i) for i in range(8)]
+        "sha256": fingerprint or digest, "kind": "realmforge_initial_8_kingdom_state_v1",
+        "kingdoms": start_kingdoms
     }))
     return folder
 
@@ -58,12 +64,26 @@ class EvidenceTests(unittest.TestCase):
     def test_mismatched_start_invalidates_pair_not_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             inputs = {key: fixture(Path(tmp) / key, key) for key in EXPECTED}
-            fixture(inputs["k3-713317"], "k3-713317", fingerprint="c" * 64)
+            path = inputs["k3-713317"] / "INITIAL_STATE_FINGERPRINT.json"
+            start = json.loads(path.read_text())
+            start["kingdoms"][0] = "different kingdom identity"
+            payload = json.dumps({"kind":start["kind"], "seed":start["seed"],
+                                  "kingdoms":start["kingdoms"]},
+                                 sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+            start["sha256"] = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            path.write_text(json.dumps(start))
             report = comparison_report(inputs)
             self.assertTrue(report["all_five_verified"])
             self.assertFalse(report["all_three_pairs_comparable"])
             self.assertFalse(report["pairs"][1]["comparable"])
             self.assertTrue(report["pairs"][0]["comparable"])
+
+    def test_forged_initial_fingerprint_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = fixture(Path(tmp) / "forged", "c02-583579", fingerprint="f"*64)
+            result = verify_run("c02-583579", folder)
+            self.assertEqual(result["status"], "UNVERIFIED")
+            self.assertTrue(any("fingerprint hash" in v for v in result["issues"]))
 
     def test_partial_run_never_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
