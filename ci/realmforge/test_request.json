@@ -1,11 +1,11 @@
 {
-  "source_sha": "60d103676c387fb4717a4a8d5219aa73777f0603",
+  "source_sha": "9a16ad0efe1396d5e459f02805330a8c95b0d7ff",
   "cycles": 30,
   "seed": 20261205,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/feudal_siblings_common_liege.json",
   "deterministic_start": true,
-  "purpose": "Real NeoForge 30-cycle full feudal sibling bloc audit on integration gameplay: enforce peace between previously warring sibling subjects despite negative historical relations, no new wars/embargo/espionage/trade sabotage/paid proxy war, effective allied targeting, and conserved saved feudal state/treasury. Actual signed treaty costs remain unchanged.",
+  "purpose": "30-cycle re-run on corrected standard event recorder with full feudal political alliance: historical -90 relation and war before shared overlord, real peace event phase, no hostile foreign acts, real profitable trade with actual costs, valid saved graph and treasury conservation.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 6,
