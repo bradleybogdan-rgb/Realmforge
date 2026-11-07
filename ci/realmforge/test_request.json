@@ -1,11 +1,11 @@
 {
   "source_sha": "eab7d0fb693d4705425d197f1a88ca566639049c",
   "cycles": 18,
-  "seed": 20261109,
+  "seed": 20261110,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/feudal_underfunded_petition.json",
   "deterministic_start": true,
-  "purpose": "Real NeoForge overlord refusal and no-free-money regression: heavily burdened low-liquidity Saharim petitions wealthy Khazrad for independence. Must produce rejected actual diplomatic request, retain real subject graph, transfer no emeralds on refused petition, respect four-cycle cooldown and preserve server/treasury integrity. No physical battles.",
+  "purpose": "18-cycle real NeoForge underfunded feudal petition rejection fixture, now with six physical-capacity-valid garrison soldiers. Validate overlord refusal with zero emeralds transacted, real protected treasury, no per-cycle petition spam, and sound saved feudal graph.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 2,
