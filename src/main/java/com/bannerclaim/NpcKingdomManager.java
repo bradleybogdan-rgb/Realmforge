@@ -292,6 +292,10 @@ public final class NpcKingdomManager {
         final List<MilitaryGarrisonRoster.Soldier> garrisonRoster=new ArrayList<>();
         final HoldingInfrastructure.Site infrastructure=new HoldingInfrastructure.Site();
         long recentlyCapturedAt=-1, recentlyFoundedAt=-1;
+        // Saved per-hold raiding memory. Prevent the same kingdom from farming a
+        // garrison-less holding repeatedly; other combatants are not protected.
+        long lastSackedAt=-1;
+        String lastSacker="";
         void reconcileGarrisonRoster(){MilitaryGarrisonRoster.reconcile(garrisonRoster,garrisonSoldiers);}
         Territory(String n,String d,int a,int b){name=n;dimension=d;x=a;z=b;}
         CompoundTag save(){reconcileGarrisonRoster();CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("dimension",dimension);t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);t.putInt("sizeChunks",sizeChunks);t.putString("npcSiegeAttacker",npcSiegeAttacker);t.putInt("npcSiegeProgress",npcSiegeProgress);t.putBoolean("claimed",claimed);t.putBoolean("pending",pending);t.putInt("reserve",reserve);t.putInt("active",active);t.putInt("capacity",capacity);t.putInt("garrisonLevel",garrisonLevel);t.putInt("garrisonSoldiers",garrisonSoldiers);t.putInt("garrisonPolicyTarget",garrisonPolicyTarget);
@@ -300,6 +304,7 @@ public final class NpcKingdomManager {
             t.putString("lastInfrastructureDemolishedCategory",lastInfrastructureDemolishedCategory);
             t.put("garrisonRoster",MilitaryGarrisonRoster.saveBare(garrisonRoster));
             t.putLong("recentlyCapturedAt",recentlyCapturedAt);t.putLong("recentlyFoundedAt",recentlyFoundedAt);
+            t.putLong("lastSackedAt",lastSackedAt);t.putString("lastSacker",lastSacker);
             t.putString("infrastructure164",infrastructure.serialize());t.putString("founderId",founderId);t.putString("founderName",founderName);t.putBoolean("founderInferred",founderInferred);
             t.putBoolean("towerPlaced",towerPlaced);t.putInt("towerBaseY",towerBaseY);t.putInt("towerBuildRevision",towerBuildRevision);t.putString("towerTemplate",towerTemplate);
             if(towerPlaced){t.put("towerSnapshot",towerSnapshot);t.put("towerSupports",towerSupports);}
@@ -310,6 +315,8 @@ public final class NpcKingdomManager {
             v.lastInfrastructureDemolishedCategory=t.getString("lastInfrastructureDemolishedCategory");
             v.recentlyCapturedAt=t.contains("recentlyCapturedAt")?t.getLong("recentlyCapturedAt"):-1;
             v.recentlyFoundedAt=t.contains("recentlyFoundedAt")?t.getLong("recentlyFoundedAt"):-1;
+            v.lastSackedAt=t.contains("lastSackedAt")?t.getLong("lastSackedAt"):-1;
+            v.lastSacker=t.getString("lastSacker");
             if(t.contains("garrisonRoster",Tag.TAG_LIST))v.garrisonRoster.addAll(
                 MilitaryGarrisonRoster.loadBare(t.getList("garrisonRoster",Tag.TAG_COMPOUND)));
             v.reconcileGarrisonRoster();
@@ -1678,6 +1685,9 @@ public final class NpcKingdomManager {
      * response time, counterattack exposure and opportunities created elsewhere. */
     private static CampaignChoice assessCampaignTarget(MinecraftServer server,State s,
                                                        Kingdom k,Kingdom foe,Territory target){
+        if(target.lastSacker.equalsIgnoreCase(k.name)
+            &&ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),target.lastSackedAt))
+            return null; // A plundered enemy holding cannot be farmed every siege round.
         int local=Math.max(0,target.garrisonSoldiers);
         int reserves=0,slowReserves=0;
         for(NpcPatrol p:foe.patrols)if(p.strength>0&&target.dimension.equals(p.dimension)){
@@ -2786,6 +2796,8 @@ public final class NpcKingdomManager {
                         if(enemy.territories.indexOf(t)>0&&d<=128L*128L&&d<nearest){nearest=d;defender=enemy;target=t;}
                     }
                 if(target==null)continue;
+                if(target.lastSacker.equalsIgnoreCase(attacker.name)
+                    &&ConquestOutcomePolicy.sackCooldownActive(now,target.lastSackedAt))continue;
                 if(recentOccupationControl(server,defender,target,p.strength)){
                     KingdomSimulationDebugger.decision(server,"OCCUPATION_CONTEST",attacker,
                         "holding",target.name,"reason","organized defenders control recent capture",
