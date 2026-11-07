@@ -59,6 +59,28 @@ def main(path):
         ServerLevel world=server.overworld();
         String dimension=world.dimension().location().toString();''',
         'quickstart delegation')
+    # Optional reproducible starting kingdom fixture for matched-source comparisons.
+    # Does not alter developer commit; only the temporary CI runner's source.
+    once('            Kingdom k=new Kingdom(name);k.culture=culture;k.ai=true;\n',
+'''            Kingdom k=new Kingdom(name);k.culture=culture;k.ai=true;
+            if("true".equalsIgnoreCase(System.getenv("REALMFORGE_CI_FIXED_START"))){
+                String ciSeed=System.getenv("REALMFORGE_CI_SEED");
+                if(ciSeed==null||ciSeed.isBlank())
+                    throw new IllegalStateException("CI fixed start requires the world seed");
+                UUID stableId=UUID.nameUUIDFromBytes(
+                    ("realmforge:ci:pairedworld:v1:"+ciSeed+":"+k.name)
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                k.kingdomId=stableId;
+                k.primaryType=KingdomIdentity.defaultId(KingdomIdentity.PRIMARY,stableId,0x1A32);
+                k.secondaryType=KingdomIdentity.defaultId(KingdomIdentity.SECONDARY,stableId,0x4B51);
+                k.personality=KingdomIdentity.defaultId(KingdomIdentity.PERSONALITY,stableId,0xB1C2);
+            }
+''', 'fixed eight-kingdom identity and personality fixture')
+    once('                String label=uniqueHoldingName(server,k,dimension,site.x(),site.z());\n',
+'''                String label="true".equalsIgnoreCase(System.getenv("REALMFORGE_CI_FIXED_START"))
+                    ? k.name+" Founding Hold"
+                    : uniqueHoldingName(server,k,dimension,site.x(),site.z());
+''', 'fixed founding hold names for paired worlds')
     once('    static int quickstart(CommandSourceStack src){\n',
 '''
     // CI-only real AI fixture, never committed to the gameplay source.
