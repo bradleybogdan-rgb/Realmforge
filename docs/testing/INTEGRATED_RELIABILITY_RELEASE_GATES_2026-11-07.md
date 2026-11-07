@@ -101,6 +101,39 @@ At user request, kingdoms with the same direct overlord are politically allied w
 3. **Military scaling:** Matched real 60-cycle trials with 16 vs 24 initially recruited companies spent 417.26s vs 527.47s wall time; server-thread measured 113.59s vs 230.53s; virtual movement 63.48s vs 148.19s; strategic orders 26.75s vs 57.65s, assist/withdrawal 11.72s vs 28.24s. Additional recruitment differed (167 vs 237 mobilizations), so do not equate this with pure big-O company scaling. First profile/index redundant threat and assistance scans; only commit behavior-preserving, measured changes.
 4. **Regression gates:** Pinned exact gameplay SHA and deterministic test setup, source build, disposable NeoForge 1.21.1 world, event-level and persisted-snapshot feudal integrity, transfer/treasury conservation, no liege war, treaty enforcement, protection defense, capitals and capture, outcome scorecards, runtime exceptions, and representative 50-150+ cycle economic and military scenarios. Also validate relevant player-facing actions on client before release candidate.
 
+## Strategic feudal consequences: contested capitals and 260–300-cycle integrity
+
+Scope: **virtual strategic settlement and simulated economic/war cycles only**; no claims about physical battlefield AI, native HYW clients or rendered sieges. The following isolated GitHub Actions tests each ran the real NeoForge 1.21.1 dedicated-server gameplay source; K3 `main` has not been changed.
+
+### Exact same-tick final-capital contention — verified
+
+The disposable CI harness presented two competing independent attackers, each at actual war with Khazrad and each controlling live saved regiments, to the production `vassalizeLastCapital` settlement within one server tick. The second submission was rejected. Both tests asserted real capital owner/UUID unchanged, original soldiers and treasuries conserved, one valid overlord, and **exactly one recorded `VASSALIZATION_APPLIED` event**, followed by 12 strategic cycles with valid paid tribute and no feudal/ledger warnings.
+
+- [Saharim wins; Eastfold's same-tick claim rejected](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42416075213) — **PASSED**. `CI_CAPITAL_RACE PASS winner=Saharim loser=Eastfold attempts=2 submissions=1 rejected=1 capitalPreserved=true treasuryConserved=true troopsNotMinted=true`. 12/12 cycles, one event-level capital submission, valid persisted graph, 12 real tribute emeralds paid, zero unexplained treasury changes.
+- [Reverse order: Eastfold wins; Saharim rejected](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42416071088) — **PASSED**. Same invariant and evidence with winner reversed; 12/12 cycles, one recorded capital submission, 12 tribute emeralds paid, no duplicate or ledger errors.
+
+Initial exploratory runs [42415615352](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42415615352) and [42415650552](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42415650552) demonstrated the same gameplay result but failed a scorecard assertion because the CI-only command ran *before* the event recorder started. This was a **harness false-failure**, not a double capture; the two corrected runs above log real vassalization inside the recorder and pass the full workflow. Neither harness path is part of the released mod.
+
+### First long-run strategic evidence: found a real defect
+
+Original integration source `9ddac4ff27cd1d39b95451b1ab68fca5de6640a8`:
+
+- [300-cycle real NeoForge scenario](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42415395789): **PASSED code/ledger integrity** with 13 capital vassalizations, 12 negotiated releases, 2 rebellions, 420 tribute reviews, 1,124 emeralds paid, 20 unpaid, zero feudal warnings, 9 other conquests, 4 razes and 3 strategic peaces. Manual audit of **all 303 saved kingdom snapshots**, not just the final save, found stable eight kingdom UUIDs, no missing/self/nested lieges, no negative treasury, and no subject without a holding. **But** Grukmar repeatedly paid 200 emeralds for negotiated independence from Eastfold, only to be retaken in approximately 1.6–3.7 strategic cycles (sometimes calendar-cycle 128→129, 147→148, 166→167, 215→216, 295→296). The negotiated release had no recognition/truce protection, leaving a paid settlement nearly worthless.
+- [260-cycle mixed feudal geopolitical scenario](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42415399894): **PASSED code/ledger integrity** with 7 capital submissions, 9 negotiated releases, 1 rebellion, 568 tribute reviews, 2,379 emeralds paid, 10 unpaid, 10 conquests, 13 razes and 14 peaces. Manual audit of **all 263 saved snapshots** again found no invalid/unstable feudal UUID graphs, negative treasuries or subject-without-holding. It also exposed post-release recapture by the former liege in about 4.6–5.1 cycles, corroborating the design issue.
+
+All real buyouts debited and credited matching existing emeralds; no subjects received minted soldiers or replacement capitals. That integrity evidence does NOT by itself establish that independence settlements are strategically meaningful.
+
+### Gameplay correction and repeated tests
+
+- [`b4083da2388b2a48aa0b05b592136cb8453ec89f`](https://github.com/bradleybogdan-rgb/Realmforge/commit/b4083da2388b2a48aa0b05b592136cb8453ec89f) adds `VassalagePolicy.RECOGNIZED_INDEPENDENCE_TRUCE_CYCLES = 12`.
+- [`edf0192fc1a83428aa64c9787ad8e2eb62be00e1`](https://github.com/bradleybogdan-rgb/Realmforge/commit/edf0192fc1a83428aa64c9787ad8e2eb62be00e1) applies a **symmetric actual 12-strategic-cycle truce and recovery cooldown** between a newly independent subject and its former overlord after *negotiated* release. This is bounded political recognition, not indestructibility or a permanent alliance. Old negative opinion remains, third-party wars are still legitimate, former enemies may fight once the truce expires and all treasury/roster transfers remain real. The applied event now reports `recognitionTruceCycles` for auditing. Rebellion declarations are unaffected: they still initiate genuine independence wars.
+
+Pinned same-scenario/same-seed A/B repetitions with strict audit are running:
+- [300-cycle recognition regression](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42416353590), seed `20261121`, pinned gameplay `edf0192...`; requires rebellion and negotiated release, zero feudal warnings and **no recapture by the former liege within any recorded 12-cycle recognition period**.
+- [260-cycle mixed recognition regression](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42416356750), seed `20261217`, pinned gameplay `edf0192...`; same invariant.
+
+These two *corrected-source* long-run tests were **not yet completed when this section was written**. Their actual run artifacts, warnings, per-cycle saved graphs and economic/peace consequences must be reexamined before the correction is considered proven.
+
 ## Merge criteria
 
 Do not merge until the whole integration branch builds, matched tests show no regressions against K3 behaviour and the existing stacked draft PRs, all test failures are explained or fixed, and source/jar identities are pinned to real builds. Any outstanding feature gaps must be consciously resolved or explicitly excluded. Prepare a reviewable integration PR and a concise change-by-change rollout summary; **do not alter `main` without a subsequent explicit final merge decision.**
