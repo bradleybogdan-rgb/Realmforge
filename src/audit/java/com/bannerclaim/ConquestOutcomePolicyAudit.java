@@ -54,6 +54,14 @@ public final class ConquestOutcomePolicyAudit {
             "A never-sacked hold should be available");
         check(!ConquestOutcomePolicy.sackCooldownActive(1,99999),
             "Old saves or rewound clocks must not create future-based lockouts");
+        check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(12,3),
+            "Level III fort at size 12 cannot be downgraded without destroying its legal claim footprint");
+        check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(9,3),
+            "Level III fort at size 9 may be downgraded to II");
+        check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(6,1),
+            "Level I fort at size 6 cannot be removed while retaining size 6");
+        check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(3,1),
+            "Level I fort at size 3 can be removed safely");
         var equal=ConquestOutcomePolicy.rank(annex);
         check(equal.equals(ConquestOutcomePolicy.rank(annex)),
             "Same state should not invent an arbitrary roll or global option quota");
