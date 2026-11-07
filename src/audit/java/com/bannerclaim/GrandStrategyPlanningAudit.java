@@ -70,6 +70,33 @@ public final class GrandStrategyPlanningAudit {
         require(GrandStrategyPlanning.operationalPostureAccepted(
             "DEFENSIVE WAR","DEFENSIVE WAR",200L,10000L),
             "incumbent emergency may refresh its explanation without switching");
-        System.out.println("Grand strategy audit passed: initial selection, score noise, sustained pivot, crisis exception, identity commitment and defensive posture hysteresis");
+        require(GrandStrategyPlanning.recoveryStandDownAllowed(
+            "MUSTER",true,false,true,true,true,false,false),
+            "uncommitted safe home muster must support proactive recovery");
+        require(GrandStrategyPlanning.recoveryStandDownAllowed(
+            "WITHDRAW",true,false,true,true,true,true,true),
+            "fully returned and recovered home withdrawal can stand down");
+        require(!GrandStrategyPlanning.recoveryStandDownAllowed(
+            "WITHDRAW",true,false,true,true,true,false,true),
+            "ongoing retreat can never be demobilized");
+        require(!GrandStrategyPlanning.recoveryStandDownAllowed(
+            "WITHDRAW",true,false,true,true,true,true,false),
+            "withdrawal ordered away from home must remain active");
+        require(!GrandStrategyPlanning.recoveryStandDownAllowed(
+            "WITHDRAW",true,false,true,false,true,true,true),
+            "distant withdrawal cannot stand down");
+        require(!GrandStrategyPlanning.recoveryStandDownAllowed(
+            "WITHDRAW",true,false,true,true,false,true,true),
+            "saved campaign or assist orders preserve the force");
+        require(!GrandStrategyPlanning.recoveryStandDownAllowed(
+            "WITHDRAW",true,true,true,true,true,true,true),
+            "wartime withdrawing forces remain protected");
+        require(!GrandStrategyPlanning.recoveryStandDownAllowed(
+            "WITHDRAW",false,false,true,true,true,true,true),
+            "ordinary peacetime cannot disband via withdrawal exception");
+        require(!GrandStrategyPlanning.recoveryStandDownAllowed(
+            "OFFENSIVE",true,false,true,true,true,true,true),
+            "offensive orders are never candidates");
+        System.out.println("Grand strategy audit passed: national commitment, defensive hysteresis and safe post-retreat stand-down");
     }
 }
