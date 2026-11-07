@@ -34,6 +34,60 @@ public final class VassalagePolicy {
             available==0?"RESERVE_PROTECTED":room==0?"LIEGE_TREASURY_FULL":"PARTIAL");
     }
 
+    /**
+     * Independence is earned through actual political and military conditions;
+     * never a per-cycle random escape roll or a guaranteed rebellion quota.
+     * Pressure measures sustained dissatisfaction, not time since subjugation.
+     */
+    public record AutonomyFacts(int loyalty,int pressure,int relations,
+            int subjectSoldiers,int liegeSoldiers,int subjectTreasury,int liegeTreasury,
+            int subjectNetSurplus,int recentTributePaid,boolean liegeDefendedSubject,
+            boolean liegeFailedToDefend,int cyclesSubjugated) {}
+    public record AutonomyReview(int loyalty,int pressure,int loyaltyChange,
+            boolean mayNegotiate,int proposedBuyout,boolean mayRebel,String cause) {}
+
+    public static AutonomyReview reviewAutonomy(AutonomyFacts f) {
+        int change=0;
+        if(f.relations()<=-55)change-=2;
+        else if(f.relations()<=-20)change--;
+        else if(f.relations()>=40)change+=2;
+        else if(f.relations()>=10)change++;
+        if(f.liegeDefendedSubject())change+=2;
+        if(f.liegeFailedToDefend())change-=3;
+        if(f.subjectSoldiers()>=12
+                &&f.subjectSoldiers()>=Math.max(1,f.liegeSoldiers())*2)change-=2;
+        if(f.liegeTreasury()<150&&f.subjectSoldiers()>=8)change--;
+        if(f.subjectTreasury()<150&&f.liegeTreasury()>=800
+                &&f.subjectNetSurplus()<0)change--;
+        // Actual tribute is evidence of a burden, but a solvent and protected
+        // subject does not become disloyal just because a payment was made.
+        if(f.recentTributePaid()>0&&f.subjectTreasury()<400
+                &&!f.liegeDefendedSubject())change--;
+        change=Math.max(-5,Math.min(3,change));
+        int loyalty=Math.max(0,Math.min(100,f.loyalty()+change));
+        int pressure=loyalty<=35
+            ?Math.min(100,Math.max(0,f.pressure())+2+(35-loyalty)/10)
+            :Math.max(0,Math.max(0,f.pressure())-3);
+        boolean mature=f.cyclesSubjugated()>=12;
+        int expectedTribute=Math.max(0,f.subjectNetSurplus())*
+            BASE_TRIBUTE_PERCENT/100;
+        // The buyout is paid from saved national treasury, not inventory.
+        int buyout=Math.max(200,Math.min(10000,expectedTribute*8));
+        boolean affordable=f.subjectTreasury()>=300+buyout
+            &&f.liegeTreasury()<=1_000_000-buyout;
+        boolean liegeCannotEnforce=f.subjectSoldiers()>=8 &&
+            (f.subjectSoldiers()*3>=Math.max(1,f.liegeSoldiers())*4
+                ||(f.liegeTreasury()<150&&f.subjectSoldiers()>=f.liegeSoldiers()));
+        boolean petition=mature&&pressure>=24&&(affordable||liegeCannotEnforce);
+        boolean rebel=mature&&pressure>=42&&f.subjectSoldiers()>=8
+            &&f.subjectSoldiers()*3>=Math.max(1,f.liegeSoldiers())*2;
+        return new AutonomyReview(loyalty,pressure,change,petition,
+            affordable?buyout:0,rebel,
+            f.liegeFailedToDefend()?"ABANDONED":
+            f.relations()<=-20?"HOSTILE_RELATIONS":
+            liegeCannotEnforce?"LIEGE_WEAK":"POLITICAL_FRICTION");
+    }
+
     /** Deliberately one-hop feudal graph. A would-be overlord that is itself
      * subordinated may not establish a nested hierarchy. */
     public static boolean mayImpose(boolean self,boolean conquerorSubject,
