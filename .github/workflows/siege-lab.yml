@@ -1,0 +1,37 @@
+name: Realmforge Siege Lab (experimental)
+on:
+  push:
+    branches:
+      - 'feat/siege-lab-*'
+    paths:
+      - 'tools/siege_lab/**'
+      - '.github/workflows/siege-lab.yml'
+  pull_request:
+    paths:
+      - 'tools/siege_lab/**'
+      - '.github/workflows/siege-lab.yml'
+  workflow_dispatch:
+
+jobs:
+  siege-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Regression audits
+        run: python -m unittest discover -s tools/siege_lab/tests -v
+      - name: Open field simulation
+        run: python tools/siege_lab/siege_lab.py --scenario tools/siege_lab/scenarios/open_field.json --runs 10 --seed 42 --out build/siege-lab/open
+      - name: Obstacle simulation
+        run: python tools/siege_lab/siege_lab.py --scenario tools/siege_lab/scenarios/wall_and_pit.json --runs 10 --seed 42 --out build/siege-lab/walls
+      - name: Adversarial seeded simulations
+        run: python tools/siege_lab/fuzz.py --seeds 12 --start-seed 200 --radius 4 --out build/siege-lab/fuzz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: siege-lab-reports
+          path: build/siege-lab
+          retention-days: 14
