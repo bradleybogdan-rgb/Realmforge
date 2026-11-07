@@ -34,9 +34,13 @@ public final class ConquestOutcomePolicy {
     public static int sackLoot(int currentTreasury, int siteIncome, int buildings,
                                int lootPercentModifier) {
         int funds = Math.max(0, currentTreasury);
-        if (funds == 0) return 0;
-        int perSiteCap = cap(30 + Math.max(0, siteIncome) * 5
-            + Math.max(0, buildings) * 55, 30, 420);
+        // Treasury extraction requires actual local production to plunder. The
+        // first two real Minecraft runs found 14 and 34 raids against the SAME
+        // depleted hold: global treasury was paying for an empty site every
+        // six cycles. Do not recreate that economic exploit.
+        if (funds == 0 || siteIncome <= 0) return 0;
+        int perSiteCap = cap(Math.max(0, siteIncome) * 5
+            + Math.max(0, buildings) * 40, 0, 420);
         int share = Math.max(0, funds / 4);
         int yield = Math.max(0, perSiteCap * cap(100 + lootPercentModifier, 25, 200) / 100);
         return Math.min(funds, Math.min(share, yield));
@@ -91,7 +95,10 @@ public final class ConquestOutcomePolicy {
                 "transferable treasury " + f.availableSackLoot() +
                 ", investment at risk " + f.buildingInvestment()));
         }
-        if (f.razeClaimPermitted() && f.buildingInvestment() >= 200) {
+        // Demolishing an empty exposed enemy base can still deny deployment,
+        // company capacity and strategic reach to a materially stronger enemy.
+        if (f.razeClaimPermitted() && (f.buildingInvestment() >= 200
+            || (rivalStrong && isolated))) {
             int raze = 10 + cap(f.buildingInvestment()/40,0,45)
                 + (rivalStrong ? 25 : 0) + (isolated ? 12 : 0)
                 + (f.annexNetPerCycle() < 0 ? 14 : 0)
