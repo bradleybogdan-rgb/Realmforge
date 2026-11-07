@@ -1,7 +1,7 @@
 {
-  "source_sha": "79a45cc26cd9d45df98cb93e7735819b0a63a8ec",
+  "source_sha": "8ee04f123c8b4562ff0f53f91eb43014e123bdbe",
   "cycles": 300,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Real NeoForge 300-cycle Variant E regression: emergency posture lock + safe at-home MUSTER demobilization during peaceful economic recovery; watch for loops and threatened troop loss"
+  "purpose": "Variant F real NeoForge posture hysteresis regression: same 300-cycle seed cohort as Variant E; verify emergency response and reduced same-strategic-cycle posture flapping; preserve safe peacetime MUSTER recovery behavior"
 }
