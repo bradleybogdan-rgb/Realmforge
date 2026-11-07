@@ -138,6 +138,13 @@ def run(cycles, timeout, seed):
         if "kingdoms: 8" not in status:
             raise AssertionError("World did not report 8 kingdoms: "+status)
         result["quickstart_verified"]=True
+        if os.environ.get("REALMFORGE_CI_SCENARIO") == "recon_capital_only":
+            fixture=rcon_command(password,"npckingdom ci recon-fixture")
+            result["fixture_response"]=fixture
+            log("Real capital-only recon fixture:",fixture[:300])
+            if "CI_RECON_CAPITAL_ONLY PASS" not in fixture:
+                raise AssertionError("Production foreign reconnaissance policy wasted money: "+fixture)
+            result["fixture_verified"]=True
         if os.environ.get("REALMFORGE_CI_SCENARIO") == "home_withdraw_recovery":
             fixture=rcon_command(password,"npckingdom ci home-withdraw-fixture")
             result["fixture_response"]=fixture
