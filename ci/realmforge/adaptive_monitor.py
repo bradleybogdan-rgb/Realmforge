@@ -40,8 +40,13 @@ class AdaptiveMonitor:
             self.path, self.offset = path, 0
         with path.open("r", encoding="utf-8") as stream:
             stream.seek(self.offset)
-            for raw in stream:
+            while True:
+                before = stream.tell()
+                raw = stream.readline()
+                if not raw:
+                    break
                 if not raw.endswith("\n"):
+                    stream.seek(before)
                     break
                 event = json.loads(raw)
                 if event.get("type") == "HISTORY":
