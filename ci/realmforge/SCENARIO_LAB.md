@@ -52,7 +52,7 @@ These are **starting configurations**, not expected outcomes. Do not force kingd
 3. CI checks out the **exact** pinned gameplay commit, copies the test-only scripts and fixture JSON into a disposable runner clone, and injects test-only RCON fixture commands into that clone.
 4. The runner boots a fresh superflat Minecraft world and establishes the *same original eight-kingdom Quickstart* identities and cultures.
 5. Before fast-forwarding, `scenario_lab.py` validates the entire command plan, applies it via RCON to the **real server authority**, and independently inspects each kingdom's actual holdings, treasury, growth, war weariness and field-company count. Invalid instructions abort rather than silently substituting mock state.
-6. The runner executes the genuine mod fast-forward engine. It captures all native trace artifacts and `SCENARIO_APPLIED.json` with source commit, world seed, fully expanded fixture, observed starting state and a SHA-256 scenario fingerprint.
+6. The runner executes the genuine mod fast-forward engine. It captures all native trace artifacts and `SCENARIO_APPLIED.json` with source commit, world seed, fully expanded fixture, observed starting state, a **source-neutral scenario SHA-256** for A/B matching, and a separate **execution SHA-256** including tested source and observed values.
 7. The original quickstart-specific fingerprint assertion is run for baseline benchmark requests **only**. A custom scenario deliberately changes those holdings, so requiring the vanilla Quickstart capital positions would produce a false failure.
 
 ### Comparison discipline
