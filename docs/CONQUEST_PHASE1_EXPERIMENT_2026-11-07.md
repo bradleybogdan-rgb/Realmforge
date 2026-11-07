@@ -15,13 +15,13 @@ Every early-game conquest is geographically isolated. Automatically annexing eve
 | Outcome | Real transaction | Expected strategic purpose |
 | --- | --- | --- |
 | Annex | Existing claim transfer, real surviving roster occupation, real upkeep, continue campaign | Expansion when economic value/security justify it |
-| Sack | Defender retains ownership; transfer bounded existing treasury emeralds to attacker, degrade one invested building, consume the existing defeated garrison, require six cycles before same attacker can sack again | Earn resources or impair production without new holding obligations |
+| Sack | Defender retains ownership; transfer bounded existing treasury emeralds to attacker, degrade one invested building, consume the existing defeated garrison, require holding-wide recovery before any kingdom can sack again | Earn resources or impair production without new holding obligations |
 | Raze | Delete only a verified, noncapital NPC claim and kingdom territory, forfeiting its actual infrastructure; leave physical blocks as unclaimed ruins, not forced terrain destruction | Deny a stronger enemy a valuable exposed base, without the costs of holding it |
 | Liberate | Transfer the real claim **directly** to a verified founding NPC kingdom, with existing good relations to the conqueror; no free soldiers/wealth | Restore an ally's ancestral territory without accepting administration costs |
 
 ### Important boundaries
 
-- **Only NPC vs NPC virtual sieges in this first iteration.** Player military parity and capturable last capitals belong to later, separately tested phases.
+- **This first playable prototype presently resolves NPC vs NPC virtual sieges only.** That is a temporary implementation/testing scope, **not a completed player-parity feature**. Before Phase 1 is accepted, the same authoritative conquest outcome transactions and economic consequences must support player-led victories as well, with intentional player interaction and in-game verification. Last-capital sieges still belong to the later vassal phase.
 - A capital remains invulnerable under existing code, even if it is its kingdom's last hold. That is intentional until vassalage can safely preserve its owner.
 - The new `ConquestOutcomePolicy` is a dependency-free deterministic ranking model. It uses actual budgets, ownership, military strength, troop positions, and invested infrastructure. Outcomes are not assigned by quotas, probabilistic outcome mixes or arbitrary minimum frequencies.
 - Actual cession/deletion must succeed before a holding leaves the defender; if a claim transaction rejects, try the next ranked outcome.
@@ -41,6 +41,7 @@ Every early-game conquest is geographically isolated. Automatically annexing eve
 7. **Variety:** record actual distribution and decisions; do **not** force all four options to appear if world conditions don't warrant them.
 8. **Comparison:** inspect the exact tested source SHA, server logs, event timeline and holding/treasury time-series. Interpreting different winning histories as automatic regression is prohibited.
 9. **Long horizon:** follow a successful shorter live run with at least two fresh seeds and longer runs. Only if the majority of circumstances look causally credible should phase 1 be promoted to the next **experimental** phase.
+10. **Player parity / user experience:** verify the same annex/sack/raze/liberate rules, finances and claim changes apply to player victories; provide a contextual choice with concise consequence previews and server-authoritative validation. Determine the primary interaction and useful secondary surfaces (banner, World Map, Ledger) based on real Minecraft client testing. Pending choices must survive unloading/reconnect and never resolve twice. Review accessibility, visual clarity and navigation length. This criterion cannot be marked complete by NPC-only headless simulations.
 
 ## Work sequence
 
@@ -55,4 +56,5 @@ Every early-game conquest is geographically isolated. Automatically annexing eve
 - Current income belongs to a kingdom rather than each holding as an independently stored local treasury. Sack uses bounded real treasury withdrawals from the owning kingdom, based on the captured site's income and investment.
 - No guaranteed test distribution: a single seed may not produce any meaningful liberations or high-value razes; use targeted fixture tests rather than tweaking AI to enforce variety.
 - Raze leaves physical tower/terrain as inert ruins; client visuals should be checked before accepting the design.
-- Player kingdom financial parity, offline protections and vassal tribute are not implemented here.
+- Player conquest UX, shared authoritative player-NPC conquest transactions and player kingdom economic parity are **not implemented yet**. They are required for Phase 1 feature acceptance, although the current NPC simulation prototype is allowed to validate decision mechanics first. Offline protections and vassal tribute remain out of scope until separately developed.
+- UI design review is tracked in [cross-cutting UX issue #16](https://github.com/bradleybogdan-rgb/Realmforge/issues/16). The kingdom influence overlay belongs on **Xaero's World Map**, not the minimap, and is deferred in [issue #15](https://github.com/bradleybogdan-rgb/Realmforge/issues/15). Neither item justifies interrupting the active conquest simulation tests.
