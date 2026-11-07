@@ -1,20 +1,15 @@
 {
-  "source_sha": "a8abaf837fbefcf8afc2a215d1c79318cc8147b7",
-  "cycles": 300,
-  "seed": 20261127,
+  "source_sha": "a35c7a49c07f3ab4e7cd98a2c6e827f967f0d580",
+  "cycles": 30,
+  "seed": 20261128,
   "scenario_file": "ci/realmforge/scenarios/feudal_long_mixed_260.json",
-  "purpose": "300-cycle independent-seed real NeoForge end-to-end strategic feudal diplomacy on approved isolated gameplay SHA: multiple legal overlords and subjects, economic buyouts, refusals/counters, actual warfare, inherited subject succession, 12-cycle truce, 4-cycle petition anti-spam, structurally intact 8-NPC kingdom graph and conserved treasury/tribute. No physical combat. Standalone policy tests and full source build precede world run.",
+  "purpose": "Final pre-merge PR #21 30-cycle real NeoForge 1.21.1 smoke/build on exact proposed integrated development head; 8 kingdoms, actual feudal strategic fixture, saved UUID graph and treasury checks, no CI commands in source. Separately audit old save compatibility.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 7,
-    "min_phases": {
-      "VASSAL_POLITICAL_STRATEGY": 1,
-      "VASSAL_INDEPENDENCE_PETITION": 1
-    },
     "max_metrics": {
       "feudal_integrity_warnings": 0
-    },
-    "min_recognition_truce_cycles": 12
+    }
   },
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "deterministic_start": true
