@@ -1,9 +1,9 @@
-name: Realmforge Lab - Test Pinned Development Commit
+name: Realmforge Conquest Phase 1 - Pinned Development Commit
 
 on:
   push:
     branches:
-      - testing/realmforge-pair-k3-713317
+      - testing/realmforge-conquest-outcomes-phase1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
