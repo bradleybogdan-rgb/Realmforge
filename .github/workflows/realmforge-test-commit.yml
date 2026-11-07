@@ -3,7 +3,7 @@ name: Realmforge Lab - Production AI Recovery Fixtures
 on:
   push:
     branches:
-      - testing/recovery-163-fixture-v2
+      - testing/recovery-163-isolated-fixture
     paths:
       - 'ci/realmforge/test_request.json'
       - '.github/workflows/realmforge-test-commit.yml'
@@ -44,7 +44,7 @@ jobs:
               raise SystemExit('Request cycles must be an integer from 1 to 1000')
           if type(seed) is not int or not -9223372036854775808 <= seed <= 9223372036854775807:
               raise SystemExit('Request seed must be a signed 64-bit integer')
-          if scenario not in ('eight_kingdom_quickstart_flat_world','recovery_stress'):
+          if scenario not in ('eight_kingdom_quickstart_flat_world','recovery_stress','recovery_isolated'):
               raise SystemExit('Unrecognized scripted simulation scenario')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
               out.write(f'sha={sha}\ncycles={cycles}\nseed={seed}\nscenario={scenario}\n')
