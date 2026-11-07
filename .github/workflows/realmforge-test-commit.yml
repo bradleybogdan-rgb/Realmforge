@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-feudal-long-300-v1
+      - testing/realmforge-feudal-long-300-truce-v2
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -239,6 +239,26 @@ jobs:
                       print('CHECK history',owner,phrase,'actual',seen,'required >= 1')
                       if seen<1:
                           raise SystemExit(f'Missing required historical event: {owner} {phrase}')
+          recognition=expected.get('min_recognition_truce_cycles')
+          if recognition is not None:
+              releases=phases.get('VASSAL_INDEPENDENCE_NEGOTIATED',[])
+              if not releases:
+                  raise SystemExit('No real negotiated independence event to test')
+              for release in releases:
+                  subject=release.get('kingdom')
+                  former=release.get('formerOverlord')
+                  started=int(release.get('npcVirtualTime',0))
+                  term=int(release.get('recognitionTruceCycles',0))
+                  if term<recognition:
+                      raise SystemExit(f'{subject} recognized truce {term} less than {recognition} cycles')
+                  for submit in phases.get('VASSALIZATION_APPLIED',[]):
+                      if submit.get('subject')!=subject or submit.get('kingdom')!=former:
+                          continue
+                      elapsed=int(submit.get('npcVirtualTime',0))-started
+                      if 0<=elapsed<recognition*36000:
+                          raise SystemExit(f'PROHIBITED one-cycle reacquisition: {former} recaptured {subject} after {elapsed/36000:.1f} cycles')
+              print('CHECK real negotiated independence protected from original lord for',recognition,
+                    'strategic cycles; releases',len(releases))
           print('All explicitly requested real-game assertions satisfied')
           PY
 
