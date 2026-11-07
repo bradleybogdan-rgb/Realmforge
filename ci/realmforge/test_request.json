@@ -1,7 +1,7 @@
 {
-  "source_sha": "8ee04f123c8b4562ff0f53f91eb43014e123bdbe",
+  "source_sha": "8c7df2f08904d893251eb7506bb1fab3894453a2",
   "cycles": 120,
   "seed": 713317,
-  "scenario": "home_muster_recovery",
-  "purpose": "Forced Saharim-style home MUSTER financial recovery using production optimizeFieldArmy; then 120 real NeoForge economic cycles to expose any rehire/rebuild loop"
+  "scenario": "home_withdraw_recovery",
+  "purpose": "Forced completed safe home WITHDRAW proactive recovery using production AI, followed by 120 actual NeoForge cycles"
 }
