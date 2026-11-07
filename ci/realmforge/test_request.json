@@ -1,11 +1,11 @@
 {
-  "source_sha": "de28d96fdfef5d80b4e4be1bc752bbee823b3389",
+  "source_sha": "60d103676c387fb4717a4a8d5219aa73777f0603",
   "cycles": 30,
   "seed": 20261205,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/feudal_siblings_common_liege.json",
   "deterministic_start": true,
-  "purpose": "30-cycle real NeoForge intra-feudal sibling alliance regression. Saharim and Grukmar start at war and -90 relations, then become distinct subjects of Khazrad. Require enforced domestic peace, no war resumption, no sibling defense calls, no unexplained treasury or saved UUID-graph warnings, preserving historical opinion and independent identity.",
+  "purpose": "Real NeoForge 30-cycle full feudal sibling bloc audit on integration gameplay: enforce peace between previously warring sibling subjects despite negative historical relations, no new wars/embargo/espionage/trade sabotage/paid proxy war, effective allied targeting, and conserved saved feudal state/treasury. Actual signed treaty costs remain unchanged.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 6,
@@ -22,6 +22,26 @@
     "forbidden_history_contains": [
       "POLITICS WAR DECLARED: Saharim attacked Grukmar",
       "POLITICS WAR DECLARED: Grukmar attacked Saharim"
-    ]
+    ],
+    "forbidden_history_by_kingdom": {
+      "saharim": [
+        "FOREIGN POLICY ENACTED EMBARGO toward Grukmar",
+        "FOREIGN POLICY ENACTED ISOLATION toward Grukmar",
+        "FOREIGN POLICY ENACTED TARIFF toward Grukmar",
+        "FOREIGN TRADE TERMINATION with Grukmar",
+        "FOREIGN RECONNAISSANCE of Grukmar",
+        "to oppose rival Grukmar",
+        "POLITICS WAR DECLARED: Saharim attacked Grukmar"
+      ],
+      "grukmar": [
+        "FOREIGN POLICY ENACTED EMBARGO toward Saharim",
+        "FOREIGN POLICY ENACTED ISOLATION toward Saharim",
+        "FOREIGN POLICY ENACTED TARIFF toward Saharim",
+        "FOREIGN TRADE TERMINATION with Saharim",
+        "FOREIGN RECONNAISSANCE of Saharim",
+        "to oppose rival Saharim",
+        "POLITICS WAR DECLARED: Grukmar attacked Saharim"
+      ]
+    }
   }
 }
