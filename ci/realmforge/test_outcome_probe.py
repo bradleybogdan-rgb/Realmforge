@@ -90,7 +90,7 @@ class WarConsequenceTests(unittest.TestCase):
              "seq":2,"kingdom":"Khazrad","overlord":"Eastfold","paid":2,"unpaid":0,
              "subjectTreasuryBefore":200,"subjectTreasuryAfter":198,
              "overlordTreasuryBefore":300,"overlordTreasuryAfter":302}]
-        result=summarize([json.dumps(e)+"\\n" for e in events],{"completedCycles":4})
+        result=summarize([json.dumps(e)+"\n" for e in events],{"completedCycles":4})
         self.assertEqual(result["metrics"]["feudal_integrity_warnings"],0)
 
     def test_feudal_integrity_flags_duplicate_submission_and_minted_tribute(self):
@@ -105,7 +105,7 @@ class WarConsequenceTests(unittest.TestCase):
              "seq":3,"kingdom":"Khazrad","overlord":"Eastfold","paid":5,"unpaid":0,
              "subjectTreasuryBefore":200,"subjectTreasuryAfter":200,
              "overlordTreasuryBefore":300,"overlordTreasuryAfter":305}]
-        result=summarize([json.dumps(e)+"\\n" for e in events],{"completedCycles":5})
+        result=summarize([json.dumps(e)+"\n" for e in events],{"completedCycles":5})
         kinds={e["kind"] for e in result["feudal_integrity_warnings"]}
         self.assertTrue({"repeat_submission","capital_not_preserved",
                          "tribute_balance_mismatch","tribute_wrong_liege"}<=kinds)
