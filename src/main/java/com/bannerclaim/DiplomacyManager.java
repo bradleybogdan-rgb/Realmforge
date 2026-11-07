@@ -444,6 +444,7 @@ public final class DiplomacyManager {
         }
         return result;
     }
+    private static boolean hywRelationUnavailableLogged=false;
     /** HYW's own relationship-aware targeting consumes owner-to-owner relationships. */
     private static void syncHywRelations(MinecraftServer server,String a,String b,int score){
         try{
@@ -457,7 +458,12 @@ public final class DiplomacyManager {
                 setter.invoke(null,x,y,relation);setter.invoke(null,y,x,relation);
             }
         }catch(ReflectiveOperationException | LinkageError error){
-            System.err.println("[Realmforge] HYW relation synchronization unavailable: "+error);
+            // Headless CI intentionally omits the optional HYW jar. Avoid
+            // flooding server logs once per pair per minute when it is absent.
+            if(!hywRelationUnavailableLogged){
+                System.err.println("[Realmforge] HYW relation synchronization unavailable: "+error);
+                hywRelationUnavailableLogged=true;
+            }
         }
     }
     public static void refreshHywRelations(MinecraftServer server){
@@ -466,6 +472,18 @@ public final class DiplomacyManager {
             int separator=pair.indexOf('|');
             if(separator>0)syncHywRelations(server,pair.substring(0,separator),pair.substring(separator+1),value);
         });
+    }
+    /** Feudal submission, inheritance and autonomy are rare *structural*
+     * changes. Refresh all current NPC pairs immediately, including pairs
+     * with no prior stored opinion, rather than waiting for the minute timer.
+     * This keeps native HYW target/friendly metadata current across rebellion. */
+    static void refreshFeudalRelations(MinecraftServer server){
+        var realms=new java.util.ArrayList<>(NpcKingdomManager.state(server).kingdoms.values());
+        for(int i=0;i<realms.size();i++)for(int j=i+1;j<realms.size();j++){
+            String a="npc:"+realms.get(i).name.toLowerCase(Locale.ROOT);
+            String b="npc:"+realms.get(j).name.toLowerCase(Locale.ROOT);
+            syncHywRelations(server,a,b,score(server,a,b));
+        }
     }
     public static void changeScore(MinecraftServer server,String first,String second,int delta){setScore(server,first,second,score(server,first,second)+delta);}
     public static String kingdomStatus(MinecraftServer server,String a,String b){
