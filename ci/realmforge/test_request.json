@@ -1,9 +1,9 @@
 {
-  "source_sha": "6e297c3b3bc7343363bb8b0b57341dfa4ca9c5ee",
-  "cycles": 35,
+  "source_sha": "4effb58a2236db5ea603a89495f0131e50cde546",
+  "cycles": 20,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/vassalage_existing_subject.json",
   "deterministic_start": true,
-  "purpose": "Stage 2 real positive-surplus tribute: predefined one-hop vassal Khazrad to Saharim, two real stocked treasuries, productive saved capital, 35 economic cycles; prove treasury debits+credits and no minted money."
+  "purpose": "Targeted V2 feudal intent regression: directly saved Khazrad subject of Saharim with severe hostile diplomatic score -95, verify normal political opportunity target to liege remains blank and never declares war; continue tribute transfers normally."
 }
