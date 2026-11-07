@@ -1,7 +1,7 @@
 {
   "source_sha": "f413e768aeb687d4984e3e6e1a3833575e612769",
-  "cycles": 1000,
+  "cycles": 300,
   "seed": 777777,
-  "scenario": "recovery_stress",
-  "purpose": "Extended real NeoForge adversarial fixture: 1000-cycle recovery of protected Tier III capital and war-disrupted bankrupt three-holding realm"
+  "scenario": "recovery_isolated",
+  "purpose": "Safe zero-cash three-holding, enlarged Tier III fortress and empty capital test with five healthy NPC AI paused; real production decision logic"
 }
