@@ -6068,7 +6068,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static void assessPoliticalOpportunity(MinecraftServer server,State s,Kingdom k){
         String old=k.opportunityTarget;
         k.opportunityTarget="";k.opportunityStrength=0;
-        if(!k.ai||edict(k,NpcEdicts.Policy.RECONSTRUCTION)||k.territories.isEmpty()
+        if(!k.ai||!k.overlordId.isBlank()
+            ||edict(k,NpcEdicts.Policy.RECONSTRUCTION)||k.territories.isEmpty()
             ||k.treasury<Math.max(150,Math.min(500,upkeep(k)))||mobileStrength(k)<10){
             if(!old.isBlank()){
                 record(k,"POLITICS OPPORTUNITY CANCELLED: insufficient troops, treasury or readiness");
@@ -6078,6 +6079,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         }
         int best=Integer.MIN_VALUE;
         for(Kingdom other:s.kingdoms.values())if(other!=k&&other.ai
+            &&!other.overlordId.equals(k.kingdomId.toString())
             &&!enemies(server,k,other)){
             int relations=DiplomacyManager.score(server,"npc:"+k.name.toLowerCase(Locale.ROOT),
                 "npc:"+other.name.toLowerCase(Locale.ROOT));
@@ -6106,7 +6108,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
      * recruitment into an unwinnable or inaccessible war. */
     private static CampaignChoice launchableOpeningCampaign(MinecraftServer server,State s,
                                                               Kingdom attacker,Kingdom defender){
-        if(!attacker.overlordId.isBlank()||attacker.treasury<200||
+        if(!attacker.overlordId.isBlank()
+            ||defender.overlordId.equals(attacker.kingdomId.toString())
+            ||attacker.treasury<200||
             netEconomicUpkeep(attacker)+foreignUpkeep(s,attacker)+edictUpkeep(attacker)>
                 Math.max(1,holdingIncome(attacker)+activeTradeIncome(s,attacker))*1.15||
             "STRATEGIC RECOVERY".equals(attacker.grandPosture)||
