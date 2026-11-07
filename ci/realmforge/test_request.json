@@ -1,9 +1,9 @@
 {
-  "source_sha": "dc1151cd4249c63c980babc92fed090f54dd0bea",
-  "cycles": 50,
+  "source_sha": "d1e65a2c9c3790b753e28c3ffb166228ead964ea",
+  "cycles": 60,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/stress_32_each.json",
   "deterministic_start": true,
-  "purpose": "Independent real NeoForge 1.21.1 max-cap 256-holding, eight 32-holding kingdoms; 50 strategic cycles pinned to V5; profile virtual movement, army scans, economic review, treasury reconciliation and server liveness vs 12-hold cluster."
+  "purpose": "Verify newly registered heraldic_pattern item loads its crafting recipe without missing registry key in actual NeoForge 1.21.1 dedicated server; also 60-cycle 256-hold stress and treasury invariants."
 }
