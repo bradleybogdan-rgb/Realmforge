@@ -113,6 +113,21 @@ r'''    /** Test-lab fixture operations. Only injected into the disposable CI cl
             state.setDirty();
             return reply(source,"CI_SCENARIO_OK "+directive);
         }
+        // Test-only feudal fixture: preinstall a legitimate two-realm
+        // relationship to isolate real tribute from combat acquisition time.
+        // Never included in the pinned production mod source.
+        if("subject".equals(action)){
+            if(args.length!=3)throw new IllegalArgumentException("subject KINGDOM OVERLORD");
+            Kingdom subject=kingdom(source,args[1]),master=kingdom(source,args[2]);
+            if(subject==master||!subject.overlordId.isBlank()||!master.overlordId.isBlank())
+                throw new IllegalArgumentException("Only direct independent feudal relations permitted");
+            subject.overlordId=master.kingdomId.toString();
+            subject.vassalizedAt=simulationNow(server);
+            subject.lastTributeCycleAt=simulationNow(server);
+            subject.vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
+            state.setDirty();
+            return reply(source,"CI_SCENARIO_OK "+directive);
+        }
         Kingdom k=kingdom(source,args[1]);
         if("inspect".equals(action)){
             if(args.length!=2)throw new IllegalArgumentException("inspect kingdom");
