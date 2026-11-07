@@ -1,8 +1,8 @@
 {
-  "source_sha": "5ee1941289288d390cc2417f838074a4dc110788",
+  "source_sha": "dba617ff806e03820818164b084c8be999298283",
   "cycles": 360,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Conquest phase1 v4: regression of alternating-raider sacks and rational funded forward-base annexation; evaluate full choices in standard trace and treasury/holding deltas on actual Minecraft 1.21.1 NeoForge for 360 cycles."
+  "purpose": "Conquest phase1 v5: 3 outcomes only (ANNEX/SACK/RAZE), real treasury/market premium, holding-wide sacking recovery, distance and reinforcement response forecasts, withdrawal and peace risk, real military capacity denial, physical NPC siege parity. Full 360-cycle real NeoForge run."
 }
