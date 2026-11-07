@@ -128,11 +128,11 @@ def run(cycles, timeout, seed):
         if "kingdoms: 8" not in status:
             raise AssertionError("World did not report 8 kingdoms: "+status)
         result["quickstart_verified"]=True
-        if os.environ.get("REALMFORGE_CI_SCENARIO") == "home_muster_recovery":
-            fixture=rcon_command(password,"npckingdom ci home-muster-fixture")
+        if os.environ.get("REALMFORGE_CI_SCENARIO") == "home_withdraw_recovery":
+            fixture=rcon_command(password,"npckingdom ci home-withdraw-fixture")
             result["fixture_response"]=fixture
-            log("Home MUSTER fixture:",fixture[:300])
-            if "CI_HOME_MUSTER PASS" not in fixture:
+            log("Home WITHDRAW fixture:",fixture[:300])
+            if "CI_HOME_WITHDRAW PASS" not in fixture:
                 raise AssertionError("Real AI home MUSTER fixture failed: "+fixture)
             result["fixture_verified"]=True
         response=rcon_command(password,f"npckingdom ci start {cycles}")
