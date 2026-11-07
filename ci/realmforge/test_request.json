@@ -1,9 +1,9 @@
 {
-  "source_sha": "b1cb8da53490f7e8afcf9a3f7d2fa046eb7a2e1b",
+  "source_sha": "b6ce325aba8cb4039ba0e3684b1fbc66627ae832",
   "cycles": 20,
   "seed": 583579,
   "scenario": "occupation_garrison",
-  "purpose": "Identical real NeoForge quickstart and production occupation transfer / rebalanceGarrisons A/B fixture: expected {\"before\":10,\"solvent\":10,\"distress\":5}. Restore original game state before 20 true economic cycles.",
+  "purpose": "Final experimental K3: 10 real occupation survivors must be retained by actual wartime production rebalance, urgent financial stress must immediately cut to the ordinary safe 5, restore source quickstart, complete 20 real economic cycles.",
   "expected_occupation": {
     "before": 10,
     "solvent": 10,
