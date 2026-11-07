@@ -1,0 +1,108 @@
+package com.bannerclaim;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * No random outcome quotas. Each conquered non-capital has actual alternatives,
+ * ranked from real economic and operational circumstances. This dependency-free
+ * policy is shared by the production siege resolver and its regression audit.
+ */
+public final class ConquestOutcomePolicy {
+    private ConquestOutcomePolicy() {}
+    public enum Outcome { ANNEX, SACK, RAZE, LIBERATE }
+    public static final long SACK_RECOVERY_TICKS = 6L * 36000L;
+
+    public record Facts(int annexNetPerCycle, int ownNetPerCycle, int ownTreasury,
+                        int defenderTreasury, int localIncome, int buildingInvestment,
+                        int nearestFriendlyBlocks, int defenderNearbySoldiers,
+                        int victoriousSoldiers, int ownFieldSoldiers, int defenderFieldSoldiers,
+                        int availableSackLoot, boolean occupiedAncestralHome,
+                        boolean eligibleOriginalFounder, int personalityRisk,
+                        int personalityOpportunity, int personalityReclaim,
+                        boolean razeClaimPermitted) {}
+
+    public record Ranked(Outcome outcome, int value, String why) {}
+
+    static int cap(int value, int low, int high) {
+        return Math.max(low, Math.min(high, value));
+    }
+
+    /** No conjured reward. This is an estimate of real national treasury that
+     * can be extracted from a particular occupied site after its garrison falls. */
+    public static int sackLoot(int currentTreasury, int siteIncome, int buildings,
+                               int lootPercentModifier) {
+        int funds = Math.max(0, currentTreasury);
+        if (funds == 0) return 0;
+        int perSiteCap = cap(30 + Math.max(0, siteIncome) * 5
+            + Math.max(0, buildings) * 55, 30, 420);
+        int share = Math.max(0, funds / 4);
+        int yield = Math.max(0, perSiteCap * cap(100 + lootPercentModifier, 25, 200) / 100);
+        return Math.min(funds, Math.min(share, yield));
+    }
+
+    public static boolean sackCooldownActive(long now, long lastSackAt) {
+        return lastSackAt >= 0 && now >= lastSackAt &&
+            now - lastSackAt < SACK_RECOVERY_TICKS;
+    }
+
+    /**
+     * Returns achievable options in score order, not an artificial random
+     * distribution. High-risk rulers value positional opportunities differently,
+     * but poverty and target vulnerability still have real causal weight.
+     */
+    public static List<Ranked> rank(Facts f) {
+        int distance = Math.max(0, f.nearestFriendlyBlocks());
+        boolean isolated = distance >= 2400;
+        boolean underfunded = f.ownNetPerCycle() < 0 || f.ownTreasury() < 250;
+        boolean rivalStrong = f.defenderFieldSoldiers() > f.ownFieldSoldiers() * 3 / 2;
+        int occupationRisk = cap(f.defenderNearbySoldiers() -
+            Math.max(0, f.victoriousSoldiers()), 0, 40);
+        int economicGain = cap(f.annexNetPerCycle(), -50, 40);
+        int risk = cap(f.personalityRisk(), -40, 40);
+        int opportunism = cap(f.personalityOpportunity(), -40, 40);
+        int reclaim = cap(f.personalityReclaim(), -40, 40);
+
+        List<Ranked> out = new ArrayList<>();
+        int annex = 49 + economicGain * 2 + (f.occupiedAncestralHome() ? 38 + reclaim / 3 : 0)
+            + (distance <= 1536 ? 10 : 0) + opportunism / 5
+            - occupationRisk - (underfunded ? 13 : 0)
+            - (rivalStrong && isolated ? 18 : 0) - (isolated ? 8 : 0);
+        out.add(new Ranked(Outcome.ANNEX, annex,
+            "economic net " + f.annexNetPerCycle() + ", distance " + distance +
+            ", near enemy soldiers " + f.defenderNearbySoldiers()));
+
+        if (f.availableSackLoot() > 0 || f.buildingInvestment() > 0) {
+            int sack = 23 + cap(f.availableSackLoot()/8,0,35)
+                + cap(f.buildingInvestment()/55,0,22)
+                + (underfunded ? 17 : 0) + (isolated ? 10 : 0)
+                + opportunism / 4 + (rivalStrong ? 7 : 0)
+                - (f.occupiedAncestralHome() ? 40 : 0);
+            out.add(new Ranked(Outcome.SACK, sack,
+                "transferable treasury " + f.availableSackLoot() +
+                ", investment at risk " + f.buildingInvestment()));
+        }
+        if (f.razeClaimPermitted() && f.buildingInvestment() >= 200) {
+            int raze = 10 + cap(f.buildingInvestment()/40,0,45)
+                + (rivalStrong ? 25 : 0) + (isolated ? 12 : 0)
+                + (f.annexNetPerCycle() < 0 ? 14 : 0)
+                + risk / 5 - (f.occupiedAncestralHome() ? 70 : 0);
+            out.add(new Ranked(Outcome.RAZE, raze,
+                "destroy enemy investment " + f.buildingInvestment() +
+                ", opponent field strength " + f.defenderFieldSoldiers()));
+        }
+        if (f.eligibleOriginalFounder()) {
+            int liberate = 30 + (isolated ? 9 : 0)
+                + (underfunded ? 6 : 0) + cap(f.buildingInvestment()/80,0,15)
+                + reclaim / 4 - Math.max(0, economicGain);
+            out.add(new Ranked(Outcome.LIBERATE, liberate,
+                "restore eligible original founder without annexation"));
+        }
+        // Explicit deterministic ties: annex remains safest, no compulsory
+        // quotas or forced diversity; the world circumstances select the action.
+        out.sort(Comparator.comparingInt(Ranked::value).reversed()
+            .thenComparingInt(a -> a.outcome().ordinal()));
+        return List.copyOf(out);
+    }
+}
