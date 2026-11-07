@@ -113,6 +113,36 @@ r'''    /** Test-lab fixture operations. Only injected into the disposable CI cl
             state.setDirty();
             return reply(source,"CI_SCENARIO_OK "+directive);
         }
+        if("vassal".equals(action)){
+            if(args.length!=6)throw new IllegalArgumentException(
+                "vassal subject liege ageCycles loyalty pressure");
+            Kingdom subject=kingdom(source,args[1]);
+            Kingdom master=kingdom(source,args[2]);
+            if(subject==master||!subject.overlordId.isBlank()
+                ||!master.overlordId.isBlank()||subject.territories.isEmpty()
+                ||master.territories.isEmpty())
+                throw new IllegalArgumentException("One-hop test vassal requires independent valid realms");
+            int age=Integer.parseInt(args[3]);
+            int loyalty=Integer.parseInt(args[4]);
+            int pressure=Integer.parseInt(args[5]);
+            if(age<12||age>500||loyalty<0||loyalty>100||pressure<0||pressure>100)
+                throw new IllegalArgumentException("Vassal fixture loyalty/age out of range");
+            long now=simulationNow(server);
+            subject.overlordId=master.kingdomId.toString();
+            subject.vassalizedAt=now-age*VassalagePolicy.TRIBUTE_CYCLE_TICKS;
+            subject.lastTributeCycleAt=now;
+            subject.lastAutonomyCycleAt=now-1L;
+            subject.lastTributePaid=0;
+            subject.vassalTributePercent=VassalagePolicy.BASE_TRIBUTE_PERCENT;
+            subject.feudalLoyalty=loyalty;
+            subject.independencePressure=pressure;
+            subject.campaignObjectives.clear();
+            subject.nationalObjectives.clear();
+            subject.campaignTarget="";
+            subject.opportunityTarget="";
+            state.setDirty();
+            return reply(source,"CI_SCENARIO_OK "+directive);
+        }
         Kingdom k=kingdom(source,args[1]);
         if("inspect".equals(action)){
             if(args.length!=2)throw new IllegalArgumentException("inspect kingdom");
