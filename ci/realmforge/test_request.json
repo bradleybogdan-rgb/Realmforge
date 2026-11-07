@@ -1,9 +1,9 @@
 {
   "source_sha": "a8abaf837fbefcf8afc2a215d1c79318cc8147b7",
-  "cycles": 160,
-  "seed": 20261217,
+  "cycles": 300,
+  "seed": 20261127,
   "scenario_file": "ci/realmforge/scenarios/feudal_long_mixed_260.json",
-  "purpose": "160-cycle real Minecraft NeoForge grand-feudal-AI stress: multiple direct subjects, loyalty/rebellion military timing and negotiation with possible overlord refusal/counteroffer; record real political event chronology and retain proper one-hop succession/tribute auditing. All offers require no emeralds before acceptance and 12-cycle recognized exits. Preserves policy javac tests. Excludes physical battles.",
+  "purpose": "300-cycle independent-seed real NeoForge end-to-end strategic feudal diplomacy on approved isolated gameplay SHA: multiple legal overlords and subjects, economic buyouts, refusals/counters, actual warfare, inherited subject succession, 12-cycle truce, 4-cycle petition anti-spam, structurally intact 8-NPC kingdom graph and conserved treasury/tribute. No physical combat. Standalone policy tests and full source build precede world run.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 7,
