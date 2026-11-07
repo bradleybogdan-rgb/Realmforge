@@ -93,6 +93,18 @@ class AdaptiveMonitor:
             return
         if self.kind != "war_redeclared_after_strategic_peace":
             return
+        capture = re.search(r"^CONQUEST Captured .*? from ([^;]+)", entry)
+        if capture:
+            # A real conquest is a strategically meaningful consequence.
+            # It breaks the prior failed-war epoch for the two participants,
+            # even if the frontier remains contested afterwards.
+            pair = tuple(sorted((kingdom.lower(), capture.group(1).strip().lower())))
+            self.last_opening.pop(pair, None)
+            self.peace_at.pop(pair, None)
+            for key in list(self.repeat_by_objective):
+                if key[0] == pair:
+                    del self.repeat_by_objective[key]
+            return
         peace = re.search(r"^POLITICS STRATEGIC PEACE:.*?with ([^;]+)", entry)
         if peace:
             pair = tuple(sorted((kingdom.lower(), peace.group(1).strip().lower())))
