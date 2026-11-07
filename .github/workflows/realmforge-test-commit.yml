@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-feudal-long-260-truce-v2
+      - testing/realmforge-feudal-long-260-succession-v3
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
