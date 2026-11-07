@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-feudal-autonomy-targeted-v1
+      - testing/realmforge-20261107-army-scale-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -163,6 +163,46 @@ jobs:
         working-directory: target
         run: |
           python3 ci/realmforge/paired_start_fingerprint.py
+
+      - name: Assert scenario-specific observations from the real server trace
+        working-directory: target
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          request=json.loads(Path('ci/realmforge/test_request.json').read_text())
+          expected=request.get('assertions',{})
+          root=Path('ci-results/strategic-simulation')
+          score=json.loads((root/'OUTCOME_SCORECARD.json').read_text())
+          applied=json.loads((root/'SCENARIO_APPLIED.json').read_text())
+          actual=applied['observed_state']
+          if sum(k['holdings'] for k in actual.values())<expected.get('min_initial_holdings',0):
+              raise SystemExit('Not enough initial real holdings in scenario')
+          if sum(k['companies'] for k in actual.values())<expected.get('min_initial_companies',0):
+              raise SystemExit('Not enough initial real companies in scenario')
+          for metric,minimum in expected.get('min_metrics',{}).items():
+              value=score.get('metrics',{}).get(metric)
+              print('CHECK metric',metric,'actual',value,'required',minimum)
+              if value is None or value<minimum:
+                  raise SystemExit(f'Metric {metric} expected >= {minimum}, got {value}')
+          phases={}
+          for row in (root/'realmforge-trace/EVENT_TIMELINE.jsonl').open():
+              event=json.loads(row)
+              phase=event.get('phase')
+              if phase:
+                  phases.setdefault(phase,[]).append(event)
+          for phase,minimum in expected.get('min_phases',{}).items():
+              seen=len(phases.get(phase,[]))
+              print('CHECK phase',phase,'actual',seen,'required',minimum)
+              if seen<minimum:
+                  raise SystemExit(f'Phase {phase} expected >= {minimum}, got {seen}')
+          for phase,minimum in expected.get('min_joined_wars',{}).items():
+              seen=sum(event.get('joinedWar') is True for event in phases.get(phase,[]))
+              print('CHECK joined-war phase',phase,'actual',seen,'required',minimum)
+              if seen<minimum:
+                  raise SystemExit(f'Phase {phase} joinedWar expected >= {minimum}, got {seen}')
+          print('All explicitly requested real-game assertions satisfied')
+          PY
 
       - name: Write summary
         if: always()
