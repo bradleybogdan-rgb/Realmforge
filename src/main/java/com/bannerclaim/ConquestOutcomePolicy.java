@@ -42,6 +42,14 @@ public final class ConquestOutcomePolicy {
         return Math.min(funds, Math.min(share, yield));
     }
 
+    /** A raid must never leave a larger physical claim than its remaining fort
+     * tier permits. Such a fort cannot be downgraded by sacking alone. */
+    public static boolean fortDamageKeepsClaimValid(int sizeChunks, int currentFortTier) {
+        if(currentFortTier<=0)return false;
+        int reducedTier=currentFortTier-1;
+        return sizeChunks<=3+3*reducedTier;
+    }
+
     public static boolean sackCooldownActive(long now, long lastSackAt) {
         return lastSackAt >= 0 && now >= lastSackAt &&
             now - lastSackAt < SACK_RECOVERY_TICKS;
