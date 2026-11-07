@@ -41,6 +41,22 @@ public final class NpcKingdomStabilityAudit {
         check(!NpcKingdomStability.canResumeTerritory(1, false), "disorganized withdrawal ownership");
         check(!NpcKingdomStability.canResumeTerritory(0, true), "retreat ownership");
         check(NpcKingdomStability.canResumeTerritory(0, false), "recovered regiment resumes");
-        System.out.println("Phase 16.2 stability audit passed: proactive economics, strategic garrisons, treasury protection, peace and retreat invariants");
+        check(!NpcKingdomStability.repeatWarOpeningAllowed(true,false,0,0,-20,-20),
+            "Identical no-objective war allowed on truce expiry");
+        check(!NpcKingdomStability.repeatWarOpeningAllowed(true,false,0,10,-20,-20),
+            "Local military improvement alone treated as strategic progress");
+        check(!NpcKingdomStability.repeatWarOpeningAllowed(true,false,0,0,-20,-10),
+            "Field strength improvement alone treated as siege progress");
+        check(!NpcKingdomStability.repeatWarOpeningAllowed(true,false,0,9,-20,-10),
+            "Too-small siege advantage allowed repeated failed assault");
+        check(!NpcKingdomStability.repeatWarOpeningAllowed(true,false,0,10,-20,-11),
+            "Too-small field advantage allowed repeated failed assault");
+        check(NpcKingdomStability.repeatWarOpeningAllowed(true,false,0,10,-20,-10),
+            "Genuine one-company local AND field improvement blocked");
+        check(NpcKingdomStability.repeatWarOpeningAllowed(false,false,0,0,-20,-20),
+            "Different target prevented by unrelated historic failure");
+        check(NpcKingdomStability.repeatWarOpeningAllowed(true,true,0,0,-20,-20),
+            "Real new homeland incursion incorrectly prevented defense");
+        System.out.println("Phase 16.2 stability audit passed: proactive economics, strategic garrisons, failed-war hysteresis and emergency exceptions");
     }
 }
