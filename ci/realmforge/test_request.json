@@ -1,9 +1,9 @@
 {
-  "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 20,
+  "source_sha": "dc1151cd4249c63c980babc92fed090f54dd0bea",
+  "cycles": 50,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/stress_32_each.json",
   "deterministic_start": true,
-  "purpose": "Real max-cap stress: eight 32-holding NPC kingdoms, 256 registered physical claims; independent stress-test short horizon 20 strategic cycles; assert server liveness, valid claims and starting treasury, no loops or crashes."
+  "purpose": "Independent real NeoForge 1.21.1 max-cap 256-holding, eight 32-holding kingdoms; 50 strategic cycles pinned to V5; profile virtual movement, army scans, economic review, treasury reconciliation and server liveness vs 12-hold cluster."
 }
