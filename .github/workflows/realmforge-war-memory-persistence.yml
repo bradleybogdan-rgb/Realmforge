@@ -1,0 +1,144 @@
+name: Realmforge Lab - Real World War-Memory Save/Restart
+
+on:
+  push:
+    branches:
+      - testing/realmforge-candidate-02-war-memory-reload
+    paths:
+      # One explicit experiment request starts one server run. Editing the lab
+      # workflow alone must not accidentally run a stale request.
+      - 'ci/realmforge/persistence_request.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: realmforge-commit-request-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-pinned-source:
+    name: Real NeoForge kingdom simulation on pinned commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Check out CI lab from the isolated testing branch
+        uses: actions/checkout@v4
+        with:
+          path: lab
+
+      - name: Read and validate explicit source request
+        id: request
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          request=json.loads(Path('lab/ci/realmforge/persistence_request.json').read_text(encoding='utf-8'))
+          sha=request.get('source_sha','')
+          cycles=request.get('cycles')
+          seed=request.get('seed',424242)
+          if not re.fullmatch(r'[0-9a-f]{40}',sha):
+              raise SystemExit('Request source_sha must be an exact 40-digit Git SHA')
+          if type(cycles) is not int or not 1 <= cycles <= 40:
+              raise SystemExit('Request cycles must be an integer from 1 to 1000')
+          if type(seed) is not int or not -9223372036854775808 <= seed <= 9223372036854775807:
+              raise SystemExit('Request seed must be a signed 64-bit integer')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write(f'sha={sha}\ncycles={cycles}\nseed={seed}\n')
+          print('Pinned source SHA:',sha,'requested strategic cycles:',cycles)
+          PY
+
+      - name: Check out the requested exact development commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.request.outputs.sha }}
+          path: target
+
+      - name: Verify checked-out revision matches request
+        working-directory: target
+        run: |
+          actual="$(git rev-parse HEAD)"
+          expected="${{ steps.request.outputs.sha }}"
+          if [ "$actual" != "$expected" ]; then
+            echo "Requested $expected but got $actual"
+            exit 1
+          fi
+          echo "Verified exactly pinned source commit: $actual"
+
+      - name: Add disposable RCON test controls to target working copy
+        run: |
+          mkdir -p target/ci/realmforge
+          cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py lab/ci/realmforge/adaptive_monitor.py lab/ci/realmforge/outcome_probe.py lab/ci/realmforge/run_persistence.py lab/ci/realmforge/persistence_request.json target/ci/realmforge/
+          python3 lab/ci/realmforge/inject_ci_commands.py target/src/main/java/com/bannerclaim/NpcKingdomManager.java
+          python3 -m py_compile target/ci/realmforge/server_smoke.py target/ci/realmforge/run_simulation.py target/ci/realmforge/adaptive_monitor.py target/ci/realmforge/outcome_probe.py target/ci/realmforge/run_persistence.py
+          # Source edits above are local only to this disposable CI worker.
+          (cd target && git status --short)
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build actual selected source
+        working-directory: target
+        run: |
+          set -o pipefail
+          mkdir -p ci-results/war-memory-persistence
+          bash ./gradlew --no-daemon --stacktrace build 2>&1 | tee ci-results/war-memory-persistence/gradle-build.log
+
+      - name: Record source and built JAR identity
+        working-directory: target
+        run: |
+          git rev-parse HEAD | tee ci-results/war-memory-persistence/source-commit.txt
+          shopt -s nullglob
+          jars=(build/libs/realmforge*.jar)
+          if (("${#jars[@]}" == 0)); then exit 1; fi
+          sha256sum "${jars[@]}" | tee ci-results/war-memory-persistence/built-jars.sha256
+
+      - name: Verify real Minecraft world save, restart and war-opening memory NBT
+        working-directory: target
+        env:
+          REALMFORGE_TARGET_SHA: ${{ steps.request.outputs.sha }}
+        run: |
+          python3 ci/realmforge/run_persistence.py
+
+      - name: Write summary
+        if: always()
+        env:
+          REQUESTED_SOURCE_SHA: ${{ steps.request.outputs.sha }}
+        run: |
+          python3 - <<'PY'
+          import os,json
+          from pathlib import Path
+          path=Path('target/ci-results/war-memory-persistence/test-result.json')
+          with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as out:
+              out.write('# Realmforge two-boot real NBT persistence test\n')
+              out.write(f"Source commit: `{os.environ.get('REQUESTED_SOURCE_SHA','not resolved')}`\n\n")
+              if path.is_file():
+                  d=json.loads(path.read_text())
+                  out.write(f"Result: **{d.get('status')}**\n\n")
+                  out.write(f"Reload verified: {d.get('reload_verified')}\n\n")
+                  out.write(f"Final eight kingdoms: {d.get('final_kingdoms')}\n\n")
+                  out.write(f"Clean shutdown: {d.get('clean_shutdown')}\n\n")
+                  if d.get('error'):
+                      out.write(f"Error: {d['error']}\n\n")
+              else:
+                  out.write('Build or setup failed before simulation report was written.\n')
+          PY
+
+      - name: Upload all result evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realmforge-real-memory-persistence-${{ github.run_id }}
+          path: |
+            target/ci-results/war-memory-persistence/
+            target/run/logs/latest.log
+            target/run/crash-reports/
+          retention-days: 30
+          if-no-files-found: warn
