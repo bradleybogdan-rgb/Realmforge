@@ -157,7 +157,7 @@ class WarConsequenceTests(unittest.TestCase):
     def test_legal_inherited_liege_succession_preserves_balanced_tribute(self):
         def event(seq,phase,**values):
             return json.dumps(dict(type="DECISION_EVALUATION",seq=seq,phase=phase,
-                npcVirtualTime=seq*36000,**values))+"\\n"
+                npcVirtualTime=seq*36000,**values))+"\n"
         sample=[
             event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
                   subject="Grukmar",capitalTransferred=False,cycle=1),
@@ -186,7 +186,7 @@ class WarConsequenceTests(unittest.TestCase):
 
     def test_illegal_succession_still_detected(self):
         sample=[json.dumps(dict(type="DECISION_EVALUATION",seq=i,
-            npcVirtualTime=i*36000,**event))+"\\n" for i,event in enumerate([
+            npcVirtualTime=i*36000,**event))+"\n" for i,event in enumerate([
             dict(phase="VASSALIZATION_APPLIED",kingdom="Khazrad",
                  subject="Grukmar",capitalTransferred=False),
             dict(phase="VASSAL_OVERLORD_SUCCESSION",kingdom="Grukmar",
