@@ -596,3 +596,23 @@ tasks.register('auditVassalagePolicy', JavaExec) {
     mainClass = 'com.bannerclaim.VassalagePolicyAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditVassalagePolicy') }
+
+
+// Independent Java-only correctness and failure-mode audit for snapshot IO.
+// No Minecraft bootstrap required; part of normal Gradle check/build.
+tasks.register('compileAsyncSnapshotAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/AsyncSnapshotWriter.java',
+        'src/audit/java/com/bannerclaim/AsyncSnapshotWriterAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('async-snapshot-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditAsyncSnapshotWriter', JavaExec) {
+    group = 'verification'
+    description = 'Verifies snapshot IO byte parity, bounded queue, worker thread and failure propagation.'
+    dependsOn tasks.named('compileAsyncSnapshotAudit')
+    classpath = files(layout.buildDirectory.dir('async-snapshot-audit-classes'))
+    mainClass = 'com.bannerclaim.AsyncSnapshotWriterAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditAsyncSnapshotWriter') }
