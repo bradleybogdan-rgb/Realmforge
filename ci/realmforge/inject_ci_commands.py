@@ -350,6 +350,78 @@ r'''    /** Test-lab fixture operations. Only injected into the disposable CI cl
       }
       e.getDispatcher().register(root);
 ''','CI command registration')
+    # Test production capital-submission settlement with two independent
+    # attackers submitting in the SAME Minecraft server tick. The normal
+    # NeoForge server-thread serializes settlements; only the first valid
+    # claim can win. CI method is never present in shipped gameplay source.
+    once('    static int quickstart(CommandSourceStack src){\n',
+r'''    private static int ciCapitalRace(CommandSourceStack source,String firstName){
+        MinecraftServer server=source.getServer();State s=state(server);
+        Kingdom subject=s.kingdoms.get("khazrad");
+        Kingdom first=s.kingdoms.get(firstName.toLowerCase(Locale.ROOT));
+        Kingdom second=s.kingdoms.get("saharim".equalsIgnoreCase(firstName)
+            ?"eastfold":"saharim");
+        if(subject==null||first==null||second==null
+            ||first==second||first==subject||second==subject)
+            throw new IllegalArgumentException("Fixture must pick Saharim or Eastfold against Khazrad");
+        if(subject.territories.size()!=1||!subject.overlordId.isBlank())
+            throw new IllegalStateException("CI requires original independent final capital");
+        Territory capital=subject.territories.get(0);
+        if(!capital.claimed||capital.pending||!ClaimEvents.npcHoldingExists(
+            server.overworld(),new BlockPos(capital.x,capital.y,capital.z),subject.name))
+            throw new IllegalStateException("Real registered final capital unavailable");
+        if(!enemies(server,first,subject)||!enemies(server,second,subject))
+            throw new IllegalStateException("Both competitors must be at actual war with target");
+        NpcPatrol primary=null,secondary=null;
+        for(NpcPatrol p:first.patrols)if(p.strength>0){primary=p;break;}
+        for(NpcPatrol p:second.patrols)if(p.strength>0){secondary=p;break;}
+        if(primary==null||secondary==null)
+            throw new IllegalStateException("Both competing armies require real saved companies");
+        String subjectId=subject.kingdomId.toString();
+        int capitalX=capital.x,capitalZ=capital.z,capitalCount=subject.territories.size();
+        int oldSubjectMoney=subject.treasury,firstMoney=first.treasury,secondMoney=second.treasury;
+        int oldSubjectSoldiers=mobileStrength(subject);
+        long tick=simulationNow(server);
+        capital.npcSiegeAttacker=first.name;
+        capital.npcSiegeProgress=capital.sizeChunks*100;
+        capital.garrisonSoldiers=0;
+        capital.garrisonRoster.clear();
+        // Attempt two mutually exclusive real production settlement calls with
+        // NO server tick, no fast-forward and no intermediate external action.
+        boolean winner=vassalizeLastCapital(server,s,first,subject,capital,primary);
+        boolean loser=vassalizeLastCapital(server,s,second,subject,capital,secondary);
+        if(!winner||loser||!first.kingdomId.toString().equals(subject.overlordId)
+            ||!subject.kingdomId.toString().equals(subjectId)
+            ||subject.territories.size()!=capitalCount
+            ||subject.territories.get(0)!=capital
+            ||capitalX!=capital.x||capitalZ!=capital.z
+            ||!ClaimEvents.npcHoldingExists(server.overworld(),
+                new BlockPos(capital.x,capital.y,capital.z),subject.name)
+            ||firstMoney!=first.treasury||secondMoney!=second.treasury
+            ||oldSubjectMoney!=subject.treasury
+            ||oldSubjectSoldiers!=mobileStrength(subject)
+            ||simulationNow(server)!=tick){
+            throw new IllegalStateException("CI_CAPITAL_RACE FAIL competing submit results "+
+                winner+"/"+loser+" subjectLiege="+subject.overlordId+
+                " expected="+first.kingdomId+" tick="+tick);
+        }
+        s.setDirty();
+        return reply(source,"CI_CAPITAL_RACE PASS winner="+first.name+
+            " loser="+second.name+" attempts=2 submissions=1 rejected=1"+
+            " capitalPreserved=true treasuryConserved=true"+
+            " troopsNotMinted=true oneTick="+tick);
+    }
+
+    static int quickstart(CommandSourceStack src){
+''', 'CI atomic capital settlement')
+    once('              .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->\n                  ciHomeWithdrawFixture(c.getSource()))))\n',
+'''              .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->
+                  ciHomeWithdrawFixture(c.getSource()))))
+              .then(Commands.literal("capital-race")
+                  .then(Commands.argument("first", StringArgumentType.word())
+                      .executes(c->safe(c.getSource(),()->
+                          ciCapitalRace(c.getSource(),str(c,"first"))))))
+''', 'CI atomic race command')
     if len(src)-len(original)<2000:
         raise RuntimeError("CI injection suspiciously short; refusing to write")
     path.write_text(src,encoding="utf-8")
