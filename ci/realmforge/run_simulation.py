@@ -288,6 +288,26 @@ def run(cycles, timeout, seed):
             json.dumps(scorecard,indent=2,sort_keys=True)+"\n",encoding="utf-8")
         result["outcome_metrics"]=scorecard["metrics"]
         log("Player-relevant simulation consequences:",result["outcome_metrics"])
+        # Scenario-specific acceptance criteria are assertions against events
+        # emitted by the production Minecraft recorder, not a surrogate AI.
+        # A clean server exit alone cannot prove an intended siege occurred.
+        event_minimums=request.get("min_event_counts",{})
+        if not isinstance(event_minimums,dict) or len(event_minimums)>20:
+            raise AssertionError("min_event_counts must be a small phase/count object")
+        observed={}
+        for phase,minimum in event_minimums.items():
+            if not isinstance(phase,str) or not phase or len(phase)>100 or type(minimum) is not int or minimum<1:
+                raise AssertionError("Invalid min_event_counts phase or minimum")
+            count=0
+            with event_path.open("r",encoding="utf-8") as events:
+                for row in events:
+                    event=json.loads(row)
+                    if event.get("type")=="DECISION_EVALUATION" and event.get("phase")==phase:
+                        count+=1
+            observed[phase]=count
+            if count<minimum:
+                raise AssertionError(f"Real Minecraft scenario missed {phase}: observed {count}, required {minimum}")
+        result["required_event_counts_observed"]=observed
         dest=OUT/"realmforge-trace"
         shutil.copytree(trace_dir,dest,dirs_exist_ok=True)
         result["trace_dir_relative"]=str(dest.relative_to(ROOT))
