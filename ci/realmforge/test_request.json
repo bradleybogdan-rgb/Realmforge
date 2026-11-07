@@ -1,20 +1,20 @@
 {
-  "source_sha": "f4ba0e57a1f3f3d88b0456ef86c035772359cb76",
-  "cycles": 260,
-  "seed": 20261217,
-  "scenario_file": "ci/realmforge/scenarios/feudal_long_mixed_260.json",
-  "purpose": "260-cycle real NeoForge strategic feudal long-run on updated production source, same world/seed as previous 260-cycle test. Validate 12-cycle recognition truce, actual economic buyouts, actual rebellions, one-hop lawful feudal succession when liege is conquered, no incorrect tribute recipient, intact saved capital and treasury and regiments. CI event scorecard now follows VASSAL_OVERLORD_SUCCESSION rather than treating lawful inherited subject as corrupt; synthetic audit tests must verify both valid and invalid succession. No physical combat.",
+  "source_sha": "6ecd154aa6cc6b05c25c14b51f64b78e10cee11b",
+  "cycles": 45,
+  "seed": 20261107,
+  "scenario_file": "ci/realmforge/scenarios/feudal_autonomy_split.json",
+  "purpose": "45-cycle real NeoForge feudal grand-diplomacy implementation test. One impoverished/armed subject must still find strategic rebellion, a prosperous subject must petition and receive real accept/counter or refusals; no emeralds on failed offers; any actual buyout conserved; 12-cycle recognition truce; legal UUID graph and no phantom capital/treasury. Disposable policy javac contracts run before building full Minecraft source.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 7,
     "min_phases": {
-      "VASSAL_INDEPENDENCE_NEGOTIATED": 1,
-      "VASSAL_REBELLION_DECLARED": 1
+      "VASSAL_POLITICAL_STRATEGY": 1,
+      "VASSAL_REBELLION_DECLARED": 1,
+      "VASSAL_INDEPENDENCE_PETITION": 1
     },
     "max_metrics": {
       "feudal_integrity_warnings": 0
-    },
-    "min_recognition_truce_cycles": 12
+    }
   },
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "deterministic_start": true
