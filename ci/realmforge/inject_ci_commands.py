@@ -81,6 +81,149 @@ def main(path):
                     ? k.name+" Founding Hold"
                     : uniqueHoldingName(server,k,dimension,site.x(),site.z());
 ''', 'fixed founding hold names for paired worlds')
+    # Scenario operations stay on this CI-only ephemeral server checkout.
+    # The playable source commit, gameplay AI and normal quickstart remain intact.
+    once('    static int quickstart(CommandSourceStack src){\n',
+r'''    /** Test-lab fixture operations. Only injected into the disposable CI clone. */
+    private static int ciScenarioCommand(CommandSourceStack source,String directive){
+        MinecraftServer server=source.getServer();
+        State state=state(server);
+        String[] args=directive.strip().split("\\s+");
+        if(args.length<2)throw new IllegalArgumentException("Scenario action requires arguments");
+        String action=args[0].toLowerCase(Locale.ROOT);
+        if("relation".equals(action)||"war".equals(action)||"peace".equals(action)){
+            if(args.length<3)throw new IllegalArgumentException("Expected two kingdoms");
+            Kingdom a=kingdom(source,args[1]),b=kingdom(source,args[2]);
+            if(a==b)throw new IllegalArgumentException("Cannot set diplomacy with self");
+            String ak="npc:"+a.name.toLowerCase(Locale.ROOT);
+            String bk="npc:"+b.name.toLowerCase(Locale.ROOT);
+            if("relation".equals(action)){
+                if(args.length!=4)throw new IllegalArgumentException("relation A B score");
+                int score=Integer.parseInt(args[3]);
+                if(score < -100 || score > 100)throw new IllegalArgumentException("Score -100..100");
+                DiplomacyManager.setScore(server,ak,bk,score);
+            }else if("war".equals(action)){
+                if(args.length!=3)throw new IllegalArgumentException("war A B");
+                if(!DiplomacyManager.declareWar(server,ak,bk,true))
+                    throw new IllegalArgumentException("Could not declare fixture war");
+            }else{
+                if(args.length!=3)throw new IllegalArgumentException("peace A B");
+                DiplomacyManager.makePeace(server,ak,bk,0L);
+            }
+            state.setDirty();
+            return reply(source,"CI_SCENARIO_OK "+directive);
+        }
+        Kingdom k=kingdom(source,args[1]);
+        if("treasury".equals(action)||"growth".equals(action)
+            ||"growthmilli".equals(action)||"weariness".equals(action)){
+            if(args.length!=3)throw new IllegalArgumentException(action+" kingdom amount");
+            int value=Integer.parseInt(args[2]);
+            if("treasury".equals(action)){
+                if(value<0||value>1000000)throw new IllegalArgumentException("Treasury 0..1000000");
+                k.treasury=value;
+            }else if("growth".equals(action)){
+                if(value<0||value>1000000)throw new IllegalArgumentException("Growth 0..1000000");
+                k.growthProgress=value;
+            }else if("growthmilli".equals(action)){
+                if(value<0||value>1000000)throw new IllegalArgumentException("Growth milli 0..1000000");
+                k.growthMilli=value;
+            }else{
+                if(value<0||value>100)throw new IllegalArgumentException("War weariness 0..100");
+                k.warWeariness=value;
+            }
+        }else if("move".equals(action)||"hold".equals(action)){
+            if(args.length!=4)throw new IllegalArgumentException(action+" kingdom x z");
+            int x=Integer.parseInt(args[2]),z=Integer.parseInt(args[3]);
+            String dim=server.overworld().dimension().location().toString();
+            if(Math.abs((long)x)>10000000L||Math.abs((long)z)>10000000L
+                ||x%16!=8||z%16!=8
+                ||!server.overworld().getWorldBorder().isWithinBounds(
+                    new BlockPos(x,server.overworld().getSeaLevel(),z)))
+                throw new IllegalArgumentException("Coordinates must be valid 16n+8 Overworld positions");
+            if("move".equals(action)){
+                if(k.territories.size()!=1||!k.patrols.isEmpty())
+                    throw new IllegalArgumentException("Move capitals before adding holdings or regiments");
+                Territory t=k.territories.get(0);
+                if(t.towerPlaced||!t.claimed||!t.dimension.equals(dim))
+                    throw new IllegalArgumentException("Capital is not a movable virtual fixture claim");
+                if(!siteSeparated(server,dim,x,z,ClaimEvents.npcOwnerId(k.name))
+                    ||!dryExpansionSite(server,dim,x,z))
+                    throw new IllegalArgumentException("Capital relocation site is not claim-safe");
+                if(!ClaimEvents.npcHoldingExists(server.overworld(),
+                    new BlockPos(t.x,t.y,t.z),k.name))
+                    throw new IllegalStateException("Original capital saved claim is missing");
+                int previousX=t.x,previousZ=t.z;
+                ClaimEvents.unregisterNpcHolding(server,dim,previousX,previousZ,k.name);
+                if(!ClaimEvents.registerNpcHolding(server,dim,x,z,k.name,t.name,3)){
+                    if(!ClaimEvents.registerNpcHolding(server,dim,previousX,previousZ,k.name,t.name,3))
+                        throw new IllegalStateException("FATAL: original claim could not be restored");
+                    throw new IllegalStateException("New claim registration refused; previous claim restored");
+                }
+                t.x=x;t.z=z;t.pending=true;
+            }else{
+                if(k.territories.size()>=32)
+                    throw new IllegalArgumentException("Kingdom already at 32 real holdings");
+                if(!siteSeparated(server,dim,x,z,ClaimEvents.npcOwnerId(k.name))
+                    ||!dryExpansionSite(server,dim,x,z))
+                    throw new IllegalArgumentException("Outpost location violates real claim separation or terrain");
+                String name=k.name+" CI Hold "+k.territories.size();
+                if(!ClaimEvents.registerNpcHolding(server,dim,x,z,k.name,name,3))
+                    throw new IllegalArgumentException("NPC claim registry rejected CI holding");
+                Territory t=new Territory(name,dim,x,z);
+                t.claimed=true;t.pending=true;t.y=0;t.garrisonSoldiers=0;
+                foundBy(t,k);k.territories.add(t);
+            }
+            invalidateGeopoliticalGeometry();
+        }else if("garrison".equals(action)||"reserve".equals(action)
+            ||"army".equals(action)||"infra".equals(action)){
+            if(args.length<4)throw new IllegalArgumentException(action+" kingdom index value");
+            int index=Integer.parseInt(args[2]);
+            Territory t=territory(k,index);
+            if(!t.claimed)throw new IllegalArgumentException("Fixture requires registered holding");
+            if("garrison".equals(action)){
+                if(args.length!=4)throw new IllegalArgumentException("garrison kingdom index soldiers");
+                int value=Integer.parseInt(args[3]);
+                if(value<0||value>garrisonCapacity(t))
+                    throw new IllegalArgumentException("Garrison beyond real holding capacity");
+                t.garrisonSoldiers=value;t.garrisonRoster.clear();t.reconcileGarrisonRoster();
+            }else if("reserve".equals(action)){
+                if(args.length!=4)throw new IllegalArgumentException("reserve kingdom index soldiers");
+                int value=Integer.parseInt(args[3]);
+                if(value<0||value>10000)throw new IllegalArgumentException("Reserve 0..10000");
+                t.reserve=value;
+            }else if("army".equals(action)){
+                if(args.length!=4)throw new IllegalArgumentException("army kingdom holding-index companies");
+                int value=Integer.parseInt(args[3]);
+                if(value<0||value>12)throw new IllegalArgumentException("Companies 0..12 per order");
+                if(value>localDeploymentCap(t)-t.active
+                    ||value>companyCap(k)-k.patrols.size())
+                    throw new IllegalArgumentException("Not enough real company deployment capacity");
+                int establishment=RegimentTypes.plannedCount(composition(k));
+                t.reserve=Math.max(t.reserve,establishment*value);
+                for(int i=0;i<value;i++)if(createPatrol(k,index)==null)
+                    throw new IllegalStateException("Company roster creation failed");
+            }else{
+                if(args.length!=6)
+                    throw new IllegalArgumentException("infra kingdom index CATEGORY tier charter");
+                HoldingInfrastructure.Category cat=HoldingInfrastructure.Category.valueOf(args[3]);
+                int tier=Integer.parseInt(args[4]);
+                String charter=args[5].equals("-")?"":args[5];
+                String old=t.infrastructure.serialize();
+                t.infrastructure.restore(cat,tier,charter);
+                if(t.infrastructure.slotsUsed()>3
+                    ||t.sizeChunks>HoldingInfrastructure.maxFootprint(t.infrastructure)){
+                    t.infrastructure.deserialize(old,t.sizeChunks);
+                    throw new IllegalArgumentException("Infrastructure exceeds available slots or fort footprint");
+                }
+            }
+        }else throw new IllegalArgumentException("Unknown CI scenario action "+action);
+        state.setDirty();
+        return reply(source,"CI_SCENARIO_OK "+directive);
+    }
+
+    static int quickstart(CommandSourceStack src){
+''', 'custom scenario fixture commands')
+
     once('    static int quickstart(CommandSourceStack src){\n',
 '''
     // CI-only real AI fixture, never committed to the gameplay source.
@@ -137,6 +280,10 @@ def main(path):
       // users on the original development commit never receive these commands.
       if("true".equalsIgnoreCase(System.getenv("REALMFORGE_CI_TESTMODE"))){
           root.then(Commands.literal("ci")
+              .then(Commands.literal("scenario")
+                  .then(Commands.argument("directive", StringArgumentType.greedyString())
+                      .executes(c->safe(c.getSource(),()->
+                          ciScenarioCommand(c.getSource(),str(c,"directive"))))))
               .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->
                   ciHomeWithdrawFixture(c.getSource()))))
               .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
