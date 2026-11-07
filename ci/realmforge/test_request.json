@@ -1,9 +1,9 @@
 {
-  "source_sha": "9ddac4ff27cd1d39b95451b1ab68fca5de6640a8",
+  "source_sha": "edf0192fc1a83428aa64c9787ad8e2eb62be00e1",
   "cycles": 260,
   "seed": 20261217,
   "scenario_file": "ci/realmforge/scenarios/feudal_long_mixed_260.json",
-  "purpose": "260-cycle real NeoForge mixed subjects under two overlords, loyal and disloyal subjects, actual rebellion, economic independence, multiple wars and later re-vassalization. Invariants: conserved tribute, no phantom subjects/capitals, no nested self overlords and zero event-integrity warnings. Excludes physical battles.",
+  "purpose": "260-cycle direct A/B comparison to prior real NeoForge long-term feudal run with the exact same scenario and seed, after production negotiated independence recognizes a 12-cycle bilateral truce. Must exercise actual rebellion, paid buyout, tribute, later wars and vassalization; every real negotiated release must have recorded 12-cycle truce and the former liege cannot recapture the subject inside that interval. No physical battles.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 7,
@@ -13,7 +13,8 @@
     },
     "max_metrics": {
       "feudal_integrity_warnings": 0
-    }
+    },
+    "min_recognition_truce_cycles": 12
   },
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "deterministic_start": true
