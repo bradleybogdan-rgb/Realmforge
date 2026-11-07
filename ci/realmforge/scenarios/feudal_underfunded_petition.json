@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "name": "Underfunded subject petitions overlord: no unpaid buyout, repeated petitions cooldown",
+  "template": "operations",
+  "operations": [
+    [
+      "move",
+      "Saharim",
+      20008,
+      20008
+    ],
+    [
+      "move",
+      "Khazrad",
+      20808,
+      20008
+    ],
+    [
+      "treasury",
+      "Saharim",
+      600
+    ],
+    [
+      "treasury",
+      "Khazrad",
+      5000
+    ],
+    [
+      "garrison",
+      "Saharim",
+      0,
+      25
+    ],
+    [
+      "army",
+      "Khazrad",
+      0,
+      2
+    ],
+    [
+      "relation",
+      "Saharim",
+      "Khazrad",
+      -85
+    ],
+    [
+      "vassal",
+      "Saharim",
+      "Khazrad",
+      30,
+      20,
+      52
+    ]
+  ]
+}
