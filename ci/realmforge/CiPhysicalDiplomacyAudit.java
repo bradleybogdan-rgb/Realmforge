@@ -91,8 +91,13 @@ final class CiPhysicalDiplomacyAudit {
             Zombie secondHostile=EntityType.ZOMBIE.create(level);
             Wolf wolfA=EntityType.WOLF.create(level);
             Wolf wolfB=EntityType.WOLF.create(level);
+            // Vanilla zombie stood in for a future custom soldier: no owner
+            // interface, no HYW adapter, only the public realm UUID tag.
+            Zombie taggedSibling=EntityType.ZOMBIE.create(level);
+            Zombie taggedEnemy=EntityType.ZOMBIE.create(level);
             verify(ours!=null&&sibling!=null&&neutral!=null&&hostile!=null
-                &&secondHostile!=null&&wolfA!=null&&wolfB!=null,
+                &&secondHostile!=null&&wolfA!=null&&wolfB!=null
+                &&taggedSibling!=null&&taggedEnemy!=null,
                 "NeoForge failed to construct vanilla combat/follower entities");
             Zombie[] zombies={ours,sibling,neutral,hostile,secondHostile};
             UUID[] owners={aId,bId,cId,cId,cId};
@@ -112,6 +117,19 @@ final class CiPhysicalDiplomacyAudit {
             verify(level.addFreshEntity(wolfA)&&level.addFreshEntity(wolfB),
                 "Failed to spawn real owned wolves");
             spawned.add(wolfA);spawned.add(wolfB);
+            KingdomMobAllegiance.mark(taggedSibling,second.kingdomId);
+            KingdomMobAllegiance.mark(taggedEnemy,outsider.kingdomId);
+            taggedSibling.setNoAi(true);taggedEnemy.setNoAi(true);
+            taggedSibling.moveTo(x+7,y,z+2,0.0F,0.0F);
+            taggedEnemy.moveTo(x+9,y,z+2,0.0F,0.0F);
+            verify(level.addFreshEntity(taggedSibling)&&level.addFreshEntity(taggedEnemy),
+                "Generic kingdom-only custom soldier representatives failed to spawn");
+            spawned.add(taggedSibling);spawned.add(taggedEnemy);
+            verify(KingdomMobAllegiance.owner(taggedSibling)==null
+                &&"npc:grukmar".equals(KingdomMobAllegiance.kingdom(server,taggedSibling))
+                &&KingdomMobAllegiance.owner(taggedEnemy)==null
+                &&"npc:eastfold".equals(KingdomMobAllegiance.kingdom(server,taggedEnemy)),
+                "Custom kingdom-only entity must resolve its stable realm ID without owner");
 
             verify("ALLY".equals(DiplomacyManager.relation(server,aId,bId))
                 &&DiplomacyManager.alliedOwners(server,aId,bId),
@@ -121,6 +139,8 @@ final class CiPhysicalDiplomacyAudit {
                 "Foreign negative opinion must not be mistaken for declared war");
 
             checkTarget(ours,sibling,false,"recruited zombie vs sibling soldier");
+            checkTarget(ours,taggedSibling,false,"recruited soldier vs generic custom sibling");
+            checkDamage(taggedSibling,ours,false,"generic custom sibling protected by damage event");
             checkTarget(ours,neutral,false,"recruited zombie vs owned neutral monster");
             checkTarget(wolfA,sibling,false,"actual owned tame vs sibling soldier");
             checkTarget(wolfB,ours,false,"actual owned tame vs sibling recruit");
@@ -137,6 +157,8 @@ final class CiPhysicalDiplomacyAudit {
             verify(DiplomacyManager.hostileOwners(server,aId,cId),
                 "Foreign enemies must be recognized");
             checkTarget(ours,hostile,true,"recruited soldier vs declared foreign enemy");
+            checkTarget(ours,taggedEnemy,true,"recruited soldier vs tag-only custom enemy");
+            checkDamage(taggedEnemy,ours,true,"real damage allowed against tag-only custom enemy");
             checkDamage(hostile,ours,true,"physical enemy soldier damage");
             verify(DiplomacyManager.declareWar(server,b,c,true),
                 "Second faction must be able to declare real foreign hostility");
@@ -153,14 +175,18 @@ final class CiPhysicalDiplomacyAudit {
                 &&"NEUTRAL".equals(DiplomacyManager.relation(server,aId,bId)),
                 "Independent former sibling must lose automatic alliance immediately");
             checkTarget(ours,sibling,false,"formerly allied but neutral before war");
+            checkTarget(ours,taggedSibling,false,"tag-only former sibling now neutral");
+            checkDamage(taggedSibling,ours,false,"tag-only neutral custom member protected");
             checkDamage(sibling,ours,false,"neutral former sibling damage blocked");
             verify(DiplomacyManager.declareWar(server,a,b,true),
                 "Independence must make ordinary war possible again");
             checkTarget(ours,sibling,true,"formerly allied siblings now at war");
+            checkTarget(ours,taggedSibling,true,"tag-only independent sibling now hostile");
             checkDamage(sibling,ours,true,"formerly allied soldiers now hostile");
 
-            String verdict="CI_PHYSICAL_RELATIONS PASS actualEntities=7"+
-                " soldiers=5 ownedWolves=2 siblingAlliance=true neutralSafe=true"+
+            String verdict="CI_PHYSICAL_RELATIONS PASS actualEntities=9"+
+                " soldiers=5 ownedWolves=2 taggedCustomRepresentatives=2"+
+                " siblingAlliance=true neutralSafe=true"+
                 " enemyTargetAndDamage=true independenceLossOfAlly=true"+
                 " independenceWarDamage=true HYW_RUNTIME="+
                 (hywInstalled?"PRESENT_NATIVE_ENTITY_NOT_SPAWNED":"NOT_INSTALLED");
