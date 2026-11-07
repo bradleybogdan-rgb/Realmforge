@@ -1,12 +1,12 @@
 {
   "source_sha": "9ddac4ff27cd1d39b95451b1ab68fca5de6640a8",
   "cycles": 12,
-  "seed": 20261124,
+  "seed": 20261126,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/capital_same_tick_two_invaders.json",
   "deterministic_start": true,
   "capital_race_first": "Eastfold",
-  "purpose": "Reverse same-tick contested last-capital settlement in actual NeoForge dedicated server. Eastfold claims first, Saharim submits second, both with real live saved companies and concurrent wars; only the first may become liege. Exact treasury and original capital ID/ownership conserved, no repeated submission or phantom soldiers. No physical battle simulation.",
+  "purpose": "Reverse same-tick contested last-capital settlement in actual NeoForge dedicated server. Eastfold claims first, Saharim submits second, both with real live saved companies and concurrent wars; only the first may become liege. Exact treasury and original capital ID/ownership conserved, no repeated submission or phantom soldiers. No physical battle simulation. Regression rerun records the settlement after the standard real-server event recorder starts so the outcome scorecard independently confirms exactly one submission.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 5,
