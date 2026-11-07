@@ -8036,7 +8036,12 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                         "campaignWouldStartImmediately",feasible>0,
                         "interpretation","Political war declaration and offensive launch are independent decisions");
                 }
-                if(aggressor!=null&&DiplomacyManager.declareWar(server,ak,bk,false)){
+                // Preserve the actual selected aggressor in saved Diplomacy
+                // warInitiators. The pair is unordered for hostility, but the
+                // initiator is directional: feudal defensive obligations rely
+                // on this record and must never inherit an offensive war.
+                if(aggressor!=null&&DiplomacyManager.declareWar(server,
+                    aggressor==a?ak:bk,aggressor==a?bk:ak,false)){
                     BorderWarReadiness plan=aggressor==a?ar:br;
                     Kingdom defender=aggressor==a?b:a;
                     CampaignChoice selectedOpening=plan.opening();
