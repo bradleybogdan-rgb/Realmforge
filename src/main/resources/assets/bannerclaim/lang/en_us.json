@@ -13,5 +13,6 @@
   "block.bannerclaim.notice_board": "Village Noticeboard",
   "item.bannerclaim.notice_board": "Village Noticeboard",
   "itemGroup.bannerclaim.banner_claims": "Realmforge",
-  "item.bannerclaim.mob_contract": "Mob Contract"
+  "item.bannerclaim.mob_contract": "Mob Contract",
+  "item.bannerclaim.heraldic_pattern": "Heraldic Pattern"
 }
