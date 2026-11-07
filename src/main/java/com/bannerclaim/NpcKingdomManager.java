@@ -7869,8 +7869,14 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 "stationedRealSoldiers",t.garrisonSoldiers,"financialStress",strained,
                 "atWar",atWar,"recentlyCaptured",occupation,
                 "reason","preserve actual victorious roster during active wartime occupation");
+        // Do not let generic "kingdom at war" hysteresis overrule a *real*
+        // emergency reduction on an unthreatened newly occupied holding.
+        // Threatened forts still keep their proven defensive target.
+        boolean safeOccupationStressCut=occupation&&strained&&threat.attackers()==0
+            &&!threat.imminent();
         return StrategicCoherenceMath.stableGarrisonTarget(
-            protectedTarget,t,simulationNow(server),atWar||threat.imminent(),strained,
+            protectedTarget,t,simulationNow(server),
+            (atWar&&!safeOccupationStressCut)||threat.imminent(),strained,
             threat.attackers(),capacity);
     }
     /** Do not erase or teleport physical guards in front of nearby players.
