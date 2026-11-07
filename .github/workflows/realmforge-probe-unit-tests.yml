@@ -3,7 +3,7 @@ name: Realmforge Lab - Lightweight Probe Policy Audits
 on:
   push:
     branches:
-      - testing/realmforge-director-v1
+      - testing/realmforge-director-v2
     paths:
       - 'ci/realmforge/adaptive_monitor.py'
       - 'ci/realmforge/outcome_probe.py'
