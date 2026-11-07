@@ -1,5 +1,5 @@
 {
-  "source_sha": "f413e768aeb687d4984e3e6e1a3833575e612769",
+  "source_sha": "23b4fc31e086e93038187baadab4ff8cbf7dfb35",
   "cycles": 1000,
   "seeds": [
     424242,
@@ -9,5 +9,5 @@
     583579
   ],
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "five independent seed real NeoForge 1.6.3 recovery variant B economic deadlock and anti-oscillation regression"
+  "purpose": "five independent 1000-cycle real NeoForge regression on 1.6.3 recovery Variant C: stale campaign review must not block peace; compare fixed seeds against Variant B"
 }
