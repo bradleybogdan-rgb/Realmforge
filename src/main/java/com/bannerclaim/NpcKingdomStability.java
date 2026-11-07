@@ -92,6 +92,14 @@ final class NpcKingdomStability {
             && (long)newFieldMargin - earlierFieldMargin >= 10L;
     }
 
+    /** In peacetime the only simulated value of the 100-emerald report is
+     * lowering campaign uncertainty. Buy it solely if it flips an actually
+     * legal opening from blocked to launchable; information is not a buff. */
+    static boolean reconPurchaseChangesWarReadiness(boolean readyWithoutRecon,
+            boolean readyWithRecon) {
+        return !readyWithoutRecon && readyWithRecon;
+    }
+
     /** Newly occupied territory is not magically invulnerable. Only organized
      * defenders actually controlling the approach interrupt renewed sieges. */
     static boolean occupationBlocksSiege(long now, long capturedAt,
