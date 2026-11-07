@@ -31,6 +31,17 @@ class TriggerIsolationTests(unittest.TestCase):
         self.assertEqual(m.count,1,"Duplicate decision deduplicated")
         self.assertIn("need improved siege",m.matches[0]["entry"])
 
+    def test_named_recon_decision_phase(self):
+        m=AdaptiveMonitor({"kind":"decision_blocker_contains",
+            "phase":"FOREIGN_RECON_FINANCIAL_REJECTION","text":"relations"})
+        m._read_decision(dict(BLOCKER,phase="WAR_DECLARATION_READINESS"))
+        self.assertEqual(m.count,0,"War policy cannot satisfy reconnaissance trigger")
+        m._read_decision({"type":"DECISION_EVALUATION",
+            "phase":"FOREIGN_RECON_FINANCIAL_REJECTION","kingdom":"Greenwarden",
+            "defender":"Saharim","npcVirtualTime":360000,
+            "reason":"relations too high for war declaration"})
+        self.assertEqual(m.count,1,"Named real decision phase must be monitored")
+
     def test_war_probe_only_reacts_to_real_pair_reentry(self):
         m=AdaptiveMonitor({"kind":"war_redeclared_after_strategic_peace"})
         m._read_history(WAR)
