@@ -159,6 +159,16 @@ final class CiPhysicalDiplomacyAudit {
             checkTarget(ours,hostile,true,"recruited soldier vs declared foreign enemy");
             checkTarget(ours,taggedEnemy,true,"recruited soldier vs tag-only custom enemy");
             checkDamage(taggedEnemy,ours,true,"real damage allowed against tag-only custom enemy");
+            // Target existed while an external war was lawful. The same
+            // physical soldier must stop attacking immediately after peace.
+            ours.setTarget(hostile);
+            verify(ours.getTarget()==hostile,"Enemy soldier target not acquired before ceasefire");
+            DiplomacyManager.makePeace(server,a,c,0L);
+            checkDamage(hostile,ours,false,"ceasefire blocks existing target damage");
+            verify(ours.getTarget()==null,
+                "Enemy target must be cleared after ceasefire");
+            verify(DiplomacyManager.declareWar(server,a,c,true),
+                "CI must be able to resume a real declared war after ceasefire");
             checkDamage(hostile,ours,true,"physical enemy soldier damage");
             verify(DiplomacyManager.declareWar(server,b,c,true),
                 "Second faction must be able to declare real foreign hostility");
