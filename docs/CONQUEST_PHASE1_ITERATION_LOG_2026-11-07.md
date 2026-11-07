@@ -50,3 +50,27 @@ The second seed's history count (40 `CONQUEST SACK` decisions) and treasury ledg
 3. Recheck *annexation* choices: currently too rare to conclude economic and military tradeoffs are properly captured, but avoid per-type quotas.
 4. If no organic liberation arises, create a targeted saved-world scenario exercising historical founder restoration rather than biasing AI to force an artificial event.
 5. Test exact same source on multiple different seeds and at longer horizons before promoting to the next **experimental** vassalage phase.
+
+
+## Iteration 2 observed (360/360 real Minecraft cycles, seed 713317)
+
+[Run 42350531211](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42350531211) **PASSED** and uploaded detailed STANDARD decision evaluations:
+
+- 64 `CONQUEST_OUTCOME_EVALUATION` traces; 54 `CONQUEST_OUTCOME_APPLIED` transitions: **47 Sack, 6 Raze, 1 Annex, 0 Liberate**. No all-options transaction failures.
+- Actual sack treasury transfers are balanced at **2,739 emeralds debit and 2,739 credit**. This is a real economic redistribution, not minted loot.
+- `Greenwell Keep` exposed an additional severe bug: Mournhollow, Greenwarden and Ashenreach alternated sacking the **same holding**, overwriting `lastSacker` and bypassing the original per-attacker recovery lockout. Some repeated sacks occurred only **0.3–0.5 economic cycles apart**.
+- In 63/64 evaluations the original projected incremental annex net was negative (median approximately -22); annexation was rarely selected because the scoring undervalued funded occupation and strategic forward staging. **Do not enforce a numeric annexation quota**; score real operating runway, local productivity and the new frontline opportunities.
+- These were genuine failures of decision quality, despite passing engine and treasury audits.
+
+## Iteration 4: corrected cross-kingdom raid memory and annex value
+
+**Pinned candidate source** `5ee1941289288d390cc2417f838074a4dc110788`.
+
+- Reworked the sack candidate list to remove `SACK` for **any attacker** during a given holding's six-cycle raid-recovery window, rather than comparing only against `lastSacker`. Actual sack mutation rechecks the global clock to prevent stale-decision bypass.
+- Reweighted ANNEX only using grounded incremental cashflow, treasury runway, productive income, and a count of real remaining enemy positions materially closer to the new forward holding. Empty isolated captures remain risky when actual costs and nearby opposing forces are high.
+- Kept the mandatory feasible ANNEX fallback; retained distinct RAZE and original-founder LIBERATE options. No outcome quota or guaranteed annexation.
+- Added pure-Java policy tests for sustainable forward holdings and multi-raider raid exclusion.
+- Launched [360-cycle seed 713317](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42351718344) and [360-cycle seed 583579](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42351772865) on the **same exact candidate source**.
+- **The iteration is not accepted until both full Minecraft artifacts have been examined**, including globally keyed repeated sacks and post-conquest military/economic state.
+
+These tests must not be confused with the original two 360-cycle runs or the earlier K3 baseline; the pinned gameplay source differs intentionally.
