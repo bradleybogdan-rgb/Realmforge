@@ -1,0 +1,64 @@
+# Realmforge Siege Lab — exploratory simulator v0.1
+
+A **reproducible, editable, headless** siege test environment for exploring red-banner KOTH, chunk-by-chunk breach, temporary siege engineering, mob placement, and failure cases.
+
+**This is an initial model, not the production siege AI and not an actual Minecraft simulation.** It represents a troop group as a cohort, models collision at an 8-block navigation-cell resolution by default, ignores vertical collision, and uses simple combat/capture math. A production Java adapter and instrumented NeoForge server tests are the next gates. Do not draw conclusions about actual BannerPath soldier behavior or Minecraft server TPS from these results.
+
+## Run
+
+Requires Python 3.10+ and only the standard library.
+
+```bash
+python siege_lab.py --scenario scenarios/open_field.json --runs 50 --seed 42 --out reports/open
+python siege_lab.py --scenario scenarios/wall_and_pit.json --runs 50 --seed 42 --out reports/walls
+python fuzz.py --seeds 100 --start-seed 1000 --out reports/fuzz
+python -m unittest discover -s tests -v
+```
+
+The `--seed` controls deterministic combat losses; successive runs use seed+i. The fuzz generator creates different maps, budgets, compositions, defenders, and wild mobs from each seed.
+
+## Author any scenario
+
+Create a JSON file with `claim_radius` (12 means 25×25 chunks), `cells_per_chunk` (2 means 8-block navigation cells), `attack_edge`, `max_ticks`, `capture_ticks`, `engineering_budget`, `siege_weapon_budget`, `terrain` shapes and `groups`. Tile coordinates are **navigation-cell** coordinates, not block or chunk coordinates. The center core is chunk `(radius,radius)`.
+
+Example terrain definitions:
+
+```json
+{"type":"wall", "from":[10,10], "to":[40,10]}
+{"type":"pit", "shape":"circle", "center":[23,31], "radius":4}
+{"type":"lava", "shape":"perimeter", "from":[12,12], "to":[35,35]}
+{"type":"trap", "at":[22,40]}
+```
+
+Valid tile types: `ground`, `wall`, `pit`, `lava`, `water`, `trap`, `rubble`, `unbreakable`. Later terrain items overwrite earlier ones, allowing cut-through gates and deliberate gaps.
+
+Example groups:
+
+```json
+{"id":"attacker-1", "side":"attacker", "type":"knight", "count":80, "power":1.25, "at":[25,49]}
+{"id":"wall-guard", "side":"defender", "type":"archer", "count":40, "power":0.9, "behavior":"hold", "at":[25,30]}
+{"id":"wildlife", "side":"hostile", "type":"spider", "count":20, "power":0.7, "at":[35,33]}
+```
+
+`side` is attacker/defender/hostile/neutral. `behavior` can be hold or intercept; `mobility` can be ground, flying, or aquatic. `type` is an arbitrary label, allowing composition comparisons. The current mock only uses `power`, `count`, `side`, `mobility` and `behavior` mechanically; troop types are not yet differentiated by equipment, reach, speed, or attacks.
+
+## Invariants and outputs
+
+- Attackers may walk through any **reachable** enemy chunk, regardless of ownership. They must place a real mock red banner at a navigable cell before KOTH starts.
+- Banner KOTH covers the surrounding **3×3 chunks** for troop influence, but success breaches **only the flagged chunk**.
+- Flags must form a cardinally adjacent breach chain from the outer border to the center white banner. Diagonal adjacency is insufficient.
+- Siege weapons can demolish walls in unbreached chunks. Engineering can alter walls, pits, lava, and water **only inside breached chunks**. `unbreakable` cannot be modified.
+- Terrain changes are made to a private copy of the scenario and can be replayed. This does **not** prove Minecraft block-entity/chest restoration.
+
+Each run writes `runs.csv`, `summary.json`, `events.jsonl`, and `replay.json`; fuzz runs additionally write `runs.json`, a summary and complete failing-seed replays in `failures/<seed>/`.
+
+Metrics include outcome, capture count, excess breaches above shortest edge-to-center chain, casualty counts, siege demolitions, engineering operations, and path-search nodes expanded. Failure seeds are reproducible and must not be discarded when the AI changes.
+
+## Roadmap and acceptance gates
+
+1. **v0.1 model (this folder):** open field, walls, pits, lava, traps, units/mobs, flags, engineer actions, fuzzing, replay, regression tests.
+2. **Shared Java planner:** isolate production commander decisions behind terrain, units and flags interfaces; have mock and actual NeoForge consume identical strategic decisions. Replace cohort mock with per-entity collision tests, verticality, line of sight and real troop behaviors.
+3. **NeoForge headless test driver:** spawn structures and real regiments, instrument entity position/stuck events, enforce claim protections and restore inventories/chunks across crashes/restarts.
+4. **Adaptive regression:** fixed benchmark seeds and random adversarial cases; compare baseline vs candidate on same scenarios, record regressions and performance on real JVM server.
+
+Do **not** claim broad Minecraft siege reliability based solely on v0.1 mock victories.
