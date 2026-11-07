@@ -22,6 +22,7 @@ from pathlib import Path
 
 from server_smoke import BOOT_PATTERN, ROOT, rcon_command, stop_process_tree
 from adaptive_monitor import AdaptiveMonitor
+from outcome_probe import summarize as outcome_scorecard
 
 OUT = ROOT / "ci-results" / "strategic-simulation"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -232,6 +233,13 @@ def run(cycles, timeout, seed):
         event_path=trace_dir/"EVENT_TIMELINE.jsonl"
         if not event_path.is_file() or event_path.stat().st_size<300:
             raise AssertionError("Actual game event timeline missing/empty")
+        # Real outcomes, not synthetic scoring: no extra simulation or AI work.
+        with event_path.open("r",encoding="utf-8") as stream:
+            scorecard=outcome_scorecard(stream,stats)
+        (OUT/"OUTCOME_SCORECARD.json").write_text(
+            json.dumps(scorecard,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+        result["outcome_metrics"]=scorecard["metrics"]
+        log("Player-relevant simulation consequences:",result["outcome_metrics"])
         dest=OUT/"realmforge-trace"
         shutil.copytree(trace_dir,dest,dirs_exist_ok=True)
         result["trace_dir_relative"]=str(dest.relative_to(ROOT))
