@@ -121,7 +121,7 @@ def summarize(events, report=None):
     suspect=[item for item in suspect
         if repeats[(tuple(item["pair"]),item["attacker"],item["objective"])]>=2
         and completed>=item["redeclaration_cycle"]+6
-        and not any(item["peace_cycle"]<=cycle<=item["redeclaration_cycle"]+6
+        and not any(cycle>=item["peace_cycle"]
             for cycle in captured_by_pair[tuple(item["pair"])] )]
     kingdoms={}
     for name in sorted(set(first)|set(last)):
