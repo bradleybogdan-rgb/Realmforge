@@ -77,6 +77,8 @@ class AdaptiveMonitor:
             if self.text.lower() in entry.lower():
                 self._record(("history", tick, entry), kingdom, tick, entry)
             return
+        if self.kind != "war_redeclared_after_strategic_peace":
+            return
         peace = re.search(r"POLITICS STRATEGIC PEACE:.*?with ([^;]+)", entry)
         if peace:
             pair = tuple(sorted((kingdom.lower(), peace.group(1).strip().lower())))
