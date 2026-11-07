@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -91,9 +92,10 @@ final class CiPhysicalDiplomacyAudit {
             Zombie secondHostile=EntityType.ZOMBIE.create(level);
             Wolf wolfA=EntityType.WOLF.create(level);
             Wolf wolfB=EntityType.WOLF.create(level);
-            // Vanilla zombie stood in for a future custom soldier: no owner
-            // interface, no HYW adapter, only the public realm UUID tag.
-            Zombie taggedSibling=EntityType.ZOMBIE.create(level);
+            // Vanilla sheep and zombie stand in for arbitrary future custom
+            // passive AND hostile mobs: no owner or HYW interface, only a
+            // persistent kingdom UUID membership tag.
+            Sheep taggedSibling=EntityType.SHEEP.create(level);
             Zombie taggedEnemy=EntityType.ZOMBIE.create(level);
             verify(ours!=null&&sibling!=null&&neutral!=null&&hostile!=null
                 &&secondHostile!=null&&wolfA!=null&&wolfB!=null
@@ -195,7 +197,7 @@ final class CiPhysicalDiplomacyAudit {
             checkDamage(sibling,ours,true,"formerly allied soldiers now hostile");
 
             String verdict="CI_PHYSICAL_RELATIONS PASS actualEntities=9"+
-                " soldiers=5 ownedWolves=2 taggedCustomRepresentatives=2"+
+                " soldiers=5 ownedWolves=2 taggedCustomRepresentatives=2 (sheep+zombie)"+
                 " siblingAlliance=true neutralSafe=true"+
                 " enemyTargetAndDamage=true independenceLossOfAlly=true"+
                 " independenceWarDamage=true HYW_RUNTIME="+
