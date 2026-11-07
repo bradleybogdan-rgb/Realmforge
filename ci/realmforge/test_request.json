@@ -1,13 +1,12 @@
 {
-  "source_sha": "cf8680440f52990f931b42fc56a5921e831e7ecf",
-  "cycles": 300,
-  "seed": 713317,
-  "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experiment H targeted 300-cycle real server regression on failed campaign same-target reentry",
-  "stop_on": {
-    "kind": "war_redeclared_after_strategic_peace",
-    "min_occurrences": 2,
-    "min_cycles": 60,
-    "check_every_cycles": 10
+  "source_sha": "b1cb8da53490f7e8afcf9a3f7d2fa046eb7a2e1b",
+  "cycles": 20,
+  "seed": 583579,
+  "scenario": "occupation_garrison",
+  "purpose": "Identical real NeoForge quickstart and production occupation transfer / rebalanceGarrisons A/B fixture: expected {\"before\":10,\"solvent\":10,\"distress\":5}. Restore original game state before 20 true economic cycles.",
+  "expected_occupation": {
+    "before": 10,
+    "solvent": 10,
+    "distress": 5
   }
 }
