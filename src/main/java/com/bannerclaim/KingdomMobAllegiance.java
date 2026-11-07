@@ -19,13 +19,13 @@ import net.minecraft.world.entity.player.Player;
  * New modded units can simply call mark(entity, stableKingdomId) when recruited
  * or summoned. They do NOT need to implement any HYW-specific interfaces.
  */
-final class KingdomMobAllegiance {
+public final class KingdomMobAllegiance {
     static final String KINGDOM_ID="BannerClaimKingdomId";
     static final String RECRUIT_OWNER="BannerClaimMobOwner";
     static final String GARRISON_OWNER="BannerClaimGarrisonOwner";
     private KingdomMobAllegiance(){}
 
-    static void mark(Entity entity,UUID kingdomId){
+    public static void mark(Entity entity,UUID kingdomId){
         if(entity==null)return;
         if(kingdomId==null)entity.getPersistentData().remove(KINGDOM_ID);
         else entity.getPersistentData().putUUID(KINGDOM_ID,kingdomId);
@@ -48,7 +48,7 @@ final class KingdomMobAllegiance {
         return HywMobOrders.isHyw(entity)?HywMobOrders.owner(entity):null;
     }
 
-    static String kingdom(MinecraftServer server,Entity entity){
+    public static String kingdom(MinecraftServer server,Entity entity){
         if(server==null||entity==null)return "";
         UUID owner=owner(entity);
         if(owner!=null){
@@ -59,7 +59,10 @@ final class KingdomMobAllegiance {
         UUID id=entity.getPersistentData().getUUID(KINGDOM_ID);
         for(var entry:NpcKingdomManager.state(server).kingdoms.entrySet())
             if(entry.getValue().kingdomId.equals(id))return "npc:"+entry.getKey();
-        return DiplomacyManager.playerKingdomForId(server,id);
+        // A soldier/tame owned by a PLAYER must not remain in an old player
+        // kingdom after that owner leaves or transfers. Live ownership is
+        // authoritative; a tag-only custom mob has no such owner to override.
+        return owner==null?DiplomacyManager.playerKingdomForId(server,id):"";
     }
 
     static UUID stableKingdomId(MinecraftServer server,UUID owner){
