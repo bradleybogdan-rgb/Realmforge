@@ -202,13 +202,12 @@ def run(cycles):
         report["fixtureSha256"]=hash_world(FIXTURE)
         trace("Prepared one persisted eight-kingdom Minecraft world: "+report["fixtureSha256"])
         results=[]
-        for mode in ["sync","async"]:
+        for mode in ["sync","sync_repeat","async"]:
             results.append(scenario(mode,cycles))
         report["modes"]={v["mode"]:v for v in results}
-        report["identicalStartKingdoms"]=(results[0]["initialKingdomStateSha256"]==
-            results[1]["initialKingdomStateSha256"])
-        report["identicalEndKingdoms"]=(results[0]["finalStateSha256"]==
-            results[1]["finalStateSha256"])
+        report["identicalStartKingdoms"]=(len({v["initialKingdomStateSha256"] for v in results})==1)
+        report["identicalEndKingdoms"]=(results[0]["finalStateSha256"]==results[2]["finalStateSha256"])
+        report["baselineSyncRepeatFinalEqual"]=(results[0]["finalStateSha256"]==results[1]["finalStateSha256"])
         report["result"]="PASSED"
         trace("MATCHED WORLD A/B PASSED; identical initial snapshot = "+str(report["identicalStartKingdoms"]))
     except Exception as error:
