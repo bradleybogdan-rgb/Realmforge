@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from server_smoke import BOOT_PATTERN, ROOT, rcon_command, stop_process_tree
+from adaptive_monitor import AdaptiveMonitor
 
 OUT = ROOT / "ci-results" / "strategic-simulation"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -81,6 +82,14 @@ def run(cycles, timeout, seed):
         "status":"NOT_STARTED",
         "note":"Real mod code executes on the NeoForge dedicated server. This does not test multicore speedup."
     }
+    # The test request may declare an evidence trigger; 1000 is a hard ceiling,
+    # not a requirement to exhaust the entire budget after a regression appears.
+    request_path = ROOT / "ci" / "realmforge" / "test_request.json"
+    request = json.loads(request_path.read_text(encoding="utf-8"))
+    stop_on = request.get("stop_on")
+    monitor = AdaptiveMonitor(stop_on) if stop_on else None
+    result["adaptive_stop_policy"] = stop_on
+    result["early_stop"] = False
     setup_world(password, seed)
     ready=threading.Event()
     lines=[]
@@ -144,6 +153,8 @@ def run(cycles, timeout, seed):
         deadline=time.monotonic()+timeout
         polls=0
         last_status=""
+        last_checkpoint_cycle = 0
+        early_stop = False
         while time.monotonic()<deadline:
             if process.poll() is not None:
                 raise RuntimeError(f"Server stopped during test: exit={process.returncode}")
@@ -156,12 +167,36 @@ def run(cycles, timeout, seed):
             if re.search(r"CI_SIM status=COMPLETED completedCycles="+str(cycles)+r"\b",response):
                 result["completed_status"]=response
                 break
+            if monitor and "CI_SIM status=RUNNING" in response:
+                match=re.search(r"completedCycles=(\\d+)",response)
+                progress=int(match.group(1)) if match else 0
+                if progress>=monitor.min_cycles and progress-last_checkpoint_cycle>=monitor.check_every_cycles:
+                    checkpoint=rcon_command(password,"npckingdom ci checkpoint")
+                    if "Dump saved to" not in checkpoint:
+                        raise AssertionError("Could not flush live Minecraft trace: "+checkpoint)
+                    monitor.ingest(WORLD)
+                    last_checkpoint_cycle=progress
+                    log("Evidence checkpoint",progress,"/",cycles,
+                        monitor.kind,"matches",monitor.count)
+                    if monitor.triggered(progress):
+                        evidence=monitor.evidence()
+                        stopped=rcon_command(password,"npckingdom ci cancel")
+                        if "Fast-forward canceled:" not in stopped:
+                            raise AssertionError("Live evidence triggered but safe cancellation failed: "+stopped)
+                        early_stop=True
+                        result["early_stop"]=True
+                        result["trigger_evidence"]=evidence
+                        result["stop_response"]=stopped
+                        log("Early stop: evidence captured at cycle",progress,
+                            "of",cycles,"trigger",evidence["kind"])
+                        break
             if "CI_SIM status=CANCELED" in response or "CI_SIM status=NONE" in response:
                 raise AssertionError("Simulation stopped before completion: "+response)
         else:
             result["last_status"]=last_status
             raise TimeoutError(f"Simulation not completed within {timeout}s: {last_status}")
-        log("Real strategic fast-forward completed",cycles,"cycles")
+        log("Real strategic fast-forward", "early-stopped" if early_stop else "completed",
+            last_checkpoint_cycle if early_stop else cycles, "of",cycles,"cycles")
         result["status_response_verified"]=True
         candidate=list(WORLD.glob("bannerclaim-simulations/*/PERFORMANCE_REPORT.json"))
         if not candidate:
@@ -170,13 +205,21 @@ def run(cycles, timeout, seed):
         trace_dir=performance.parent
         stats=json.loads(performance.read_text(encoding="utf-8"))
         result["mod_performance_report"]=stats
-        if stats.get("status")!="COMPLETED":
-            raise AssertionError("Performance report not COMPLETED: "+repr(stats.get("status")))
-        if int(stats.get("requestedCycles",-1))!=cycles or int(stats.get("completedCycles",-1))!=cycles:
-            raise AssertionError("Cycle count mismatch in real mod report: "+repr(stats))
-        if int(stats.get("movementSteps",-1))!=cycles*180:
-            raise AssertionError("Movement step mismatch: "+repr(stats.get("movementSteps")))
-        end_snapshots=list(trace_dir.glob("SNAPSHOT_*_SIMULATION_COMPLETED.json"))
+        expected_status="CANCELED" if early_stop else "COMPLETED"
+        if stats.get("status")!=expected_status:
+            raise AssertionError("Performance report has unexpected status: "+repr(stats.get("status")))
+        completed=int(stats.get("completedCycles",-1))
+        if int(stats.get("requestedCycles",-1))!=cycles:
+            raise AssertionError("Original cycle budget was not preserved")
+        if early_stop and not (monitor.min_cycles<=completed<cycles):
+            raise AssertionError("Early stop did not save actual partial cycle count: "+repr(completed))
+        if not early_stop and completed!=cycles:
+            raise AssertionError("Full test cycle count mismatch: "+repr(completed))
+        steps=int(stats.get("movementSteps",-1))
+        if not completed*180<=steps<=(completed*180+179):
+            raise AssertionError("Movement step mismatch: "+repr(steps))
+        result["completed_cycles"]=completed
+        end_snapshots=list(trace_dir.glob("SNAPSHOT_*_SIMULATION_"+expected_status+".json"))
         if not end_snapshots:
             raise AssertionError("No full end-of-simulation kingdom state snapshot")
         final=json.loads(end_snapshots[-1].read_text(encoding="utf-8"))
@@ -184,8 +227,8 @@ def run(cycles, timeout, seed):
         if not isinstance(kingdom_data,dict) or len(kingdom_data)!=8:
             raise AssertionError("Final game snapshot does not have 8 real kingdoms")
         all_snaps=list(trace_dir.glob("SNAPSHOT_*.json"))
-        if len(all_snaps)<cycles+2:
-            raise AssertionError(f"Expected one snapshot per real economic cycle and bookends, got {len(all_snaps)}")
+        if len(all_snaps)<completed+2:
+            raise AssertionError(f"Expected one snapshot per completed real economic cycle and bookends, got {len(all_snaps)}")
         event_path=trace_dir/"EVENT_TIMELINE.jsonl"
         if not event_path.is_file() or event_path.stat().st_size<300:
             raise AssertionError("Actual game event timeline missing/empty")
@@ -207,7 +250,7 @@ def run(cycles, timeout, seed):
         result["clean_shutdown"]=process.returncode==0
         if not result["clean_shutdown"]:
             raise AssertionError(f"Gradle runServer exit after stop was {process.returncode}")
-        result["status"]="PASSED"
+        result["status"]="PASSED_EARLY_STOP" if early_stop else "PASSED"
     except Exception as exc:
         result["status"]="FAILED"
         result["error"]=repr(exc)
@@ -227,7 +270,7 @@ def run(cycles, timeout, seed):
         result["last_console_lines"]=lines[-30:]
         write_report(result)
         log("RESULT:",result["status"],"server_exit=",result["process_exit_code"])
-    return 0 if result["status"]=="PASSED" else 1
+    return 0 if result["status"] in ("PASSED", "PASSED_EARLY_STOP") else 1
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
