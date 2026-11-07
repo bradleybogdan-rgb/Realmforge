@@ -3123,6 +3123,194 @@ public final class NpcKingdomManager {
         invalidateGeopoliticalGeometry();s.setDirty();return true;
     }
 
+    /** Result of one server-validated player siege choice. Never a UI-only reward. */
+    record PlayerConquestResult(boolean applied,String message) {}
+    private static PlayerConquestResult playerConquestRejected(String reason){
+        return new PlayerConquestResult(false,reason);
+    }
+    private static String playerConquestTargetKey(Territory holding){
+        return holding.dimension+":"+holding.x+":"+holding.y+":"+holding.z;
+    }
+    private static int playerConquestLoot(Kingdom defender,Territory holding) {
+        int premium=0;
+        for(HoldingInfrastructure.Building building:holding.infrastructure.buildings()) {
+            if(building.category()==HoldingInfrastructure.Category.ADMIN
+                &&building.tier()>=2&&"treasury".equals(building.charter()))
+                premium+=building.tier()==3?75:45;
+            if(building.category()==HoldingInfrastructure.Category.MARKET
+                &&building.tier()>=2)
+                premium+=building.tier()==3?40:25;
+            if(building.category()==HoldingInfrastructure.Category.FARMS
+                &&building.tier()>=2&&"tenants".equals(building.charter()))
+                premium+=building.tier()==3?25:15;
+        }
+        return ConquestOutcomePolicy.sackLoot(defender.treasury,
+            holding.infrastructure.effect("income"),rawHoldingIncome(defender),
+            holding.infrastructure.buildings().size(),premium,0);
+    }
+    /** The same strict physical NPC claim and noncapital eligibility apply
+     * before a player may stage a conquest decision after securing its core. */
+    static boolean playerConquestEligible(MinecraftServer server,UUID attacker,
+                                           String dimension,int x,int y,int z) {
+        if(!DiplomacyManager.hasKingdom(server,attacker))return false;
+        for(Kingdom defender:state(server).kingdoms.values())
+            for(int i=1;i<defender.territories.size();i++){
+                Territory hold=defender.territories.get(i);
+                if(!hold.claimed||!hold.dimension.equals(dimension)
+                    ||hold.x!=x||hold.y!=y||hold.z!=z)continue;
+                ResourceLocation id=ResourceLocation.tryParse(dimension);
+                if(id==null)return false;
+                ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+                return level!=null&&ClaimEvents.npcHoldingExists(level,
+                    new BlockPos(x,y,z),defender.name);
+            }
+        return false;
+    }
+    /** A compact, read-only preview. Real loot is recalculated at commit. */
+    static java.util.Map<String,Object> playerConquestPreview(ServerPlayer player,
+                                            String dimension,int x,int y,int z){
+        for(Kingdom defender:state(player.server).kingdoms.values())
+            for(int i=1;i<defender.territories.size();i++){
+                Territory hold=defender.territories.get(i);
+                if(!hold.claimed||!hold.dimension.equals(dimension)
+                    ||hold.x!=x||hold.y!=y||hold.z!=z)continue;
+                return java.util.Map.of(
+                    "defender",defender.name,"hold",hold.name,
+                    "estimatedSackLoot",ConquestOutcomePolicy.sackCooldownActive(
+                        simulationNow(player.server),hold.lastSackedAt)
+                        ?0:playerConquestLoot(defender,hold),
+                    "infrastructureBuildings",hold.infrastructure.buildings().size(),
+                    "capital",false);
+            }
+        return java.util.Map.of();
+    }
+    /**
+     * Apply the winner's explicit decision to the same saved NPC claim,
+     * national treasury and army home-index structures that NPC conquests use.
+     * A player has no NPC-style national treasury; actual loot goes to one of
+     * their kingdom's *existing* saved holding balances, never inventory or
+     * a synthetic NPC kingdom. No outcome gives free garrison soldiers.
+     */
+    static PlayerConquestResult resolvePlayerConquest(ServerPlayer player,
+            String dimension,int x,int y,int z,String requested) {
+        MinecraftServer server=player.server;
+        if(!DiplomacyManager.hasKingdom(server,player.getUUID()))
+            return playerConquestRejected("Join a real player kingdom before taking a conquest decision.");
+        ConquestOutcomePolicy.Outcome choice;
+        try{choice=ConquestOutcomePolicy.Outcome.valueOf(requested);}
+        catch(IllegalArgumentException error){
+            return playerConquestRejected("Choose ANNEX, SACK, or RAZE.");
+        }
+        State state=state(server);
+        Kingdom defender=null;Territory hold=null;int index=-1;
+        for(Kingdom candidate:state.kingdoms.values()){
+            for(int i=1;i<candidate.territories.size();i++){
+                Territory c=candidate.territories.get(i);
+                if(c.claimed&&c.dimension.equals(dimension)
+                    &&c.x==x&&c.y==y&&c.z==z){
+                    defender=candidate;hold=c;index=i;break;
+                }
+            }
+            if(defender!=null)break;
+        }
+        if(defender==null||hold==null||index<=0)
+            return playerConquestRejected("The enemy noncapital holding no longer exists.");
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return playerConquestRejected("The target dimension is invalid.");
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null||!ClaimEvents.npcHoldingExists(level,new BlockPos(x,y,z),defender.name))
+            return playerConquestRejected("The real saved NPC claim no longer matches.");
+        String playerRealm=DiplomacyManager.kingdomForOwner(server,player.getUUID());
+        String site=hold.name;
+        if(choice==ConquestOutcomePolicy.Outcome.ANNEX){
+            if(!ClaimEvents.transferNpcHoldingToPlayer(server,dimension,x,y,z,
+                    defender.name,player.getUUID(),hold.infrastructure.serialize()))
+                return playerConquestRejected("Could not safely transfer the exact NPC claim to your kingdom.");
+            int before=defender.territories.size();
+            clearOldHoldingGuards(server,defender,hold);
+            removeLostHolding(defender,hold,index);
+            defender.warWeariness=Math.min(100,defender.warWeariness+
+                fatigue(defender,holdingLossWeariness(before)));
+            KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
+            KingdomDistinctions.record(server,playerRealm,"HOLD_GAIN");
+            record(defender,"CONQUEST Lost "+site+" to player kingdom "+playerRealm+
+                "; real claim transferred, no troops or emeralds minted");
+            WorldChronicle.publish(server,"Conquest",playerRealm,defender.name,dimension,x,z,
+                playerRealm+" annexes "+site,
+                "A player kingdom has taken control of the real saved enemy claim.",
+                "Original NPC kingdom lost a holding; defending units were not transferred.",3);
+            invalidateGeopoliticalGeometry();state.setDirty();
+            return new PlayerConquestResult(true,"Annexed "+site+
+                " as an actual player-owned holding; no troops or treasury emeralds were minted.");
+        }
+        if(choice==ConquestOutcomePolicy.Outcome.RAZE){
+            if(!ClaimEvents.relinquishNpcHoldingForRecovery(server,dimension,x,z,
+                    defender.name,hold.name,hold.sizeChunks))
+                return playerConquestRejected("Razing refused: claim deletion is no longer safe.");
+            int before=defender.territories.size();
+            clearOldHoldingGuards(server,defender,hold);
+            removeLostHolding(defender,hold,index);
+            outcomeWeariness(server,defender,site,before,true);
+            KingdomDistinctions.record(server,"npc:"+defender.name.toLowerCase(Locale.ROOT),"HOLD_LOSS");
+            record(defender,"CONQUEST "+site+" razed by player kingdom "+playerRealm);
+            WorldChronicle.publish(server,"Conquest",playerRealm,defender.name,dimension,x,z,
+                playerRealm+" razes "+site,
+                "The NPC claim and its investment have been destroyed.",
+                "No land or money was given to the victors. Physical ruins remain.",3);
+            invalidateGeopoliticalGeometry();state.setDirty();
+            return new PlayerConquestResult(true,"Razed "+site+
+                ". The enemy claim and its military deployment site are gone; no free resources were created.");
+        }
+        if(ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),hold.lastSackedAt))
+            return playerConquestRejected("This holding is still recovering from an earlier sack.");
+        int loot=playerConquestLoot(defender,hold);
+        if(loot>0&&!ClaimEvents.canCreditPlayerKingdomHolding(server,player.getUUID(),loot))
+            return playerConquestRejected("Your kingdom needs an existing holding treasury with room to receive the actual loot.");
+        HoldingInfrastructure.Building target=null;
+        int biggest=Integer.MIN_VALUE;
+        for(HoldingInfrastructure.Building b:hold.infrastructure.buildings()){
+            if(b.category()==HoldingInfrastructure.Category.FORT
+                &&!ConquestOutcomePolicy.fortDamageKeepsClaimValid(hold.sizeChunks,b.tier()))
+                continue;
+            int value=HoldingInfrastructure.effect(b,"income")*8+
+                b.tier()*30+HoldingInfrastructure.effect(b,"fortification")*2;
+            if(value>biggest){biggest=value;target=b;}
+        }
+        if(loot<=0&&target==null)
+            return playerConquestRejected("No real treasury funds or infrastructure remain worth sacking.");
+        if(loot>0) {
+            if(!ClaimEvents.creditPlayerKingdomHolding(server,player.getUUID(),loot))
+                return playerConquestRejected("The receiving player holding treasury changed before settlement.");
+            defender.treasury=KingdomSimulationDebugger.emeraldChange(defender,
+                defender.treasury-loot,"PLAYER_CONQUEST_SACK_DEBIT");
+        }
+        String damage="none";
+        if(target!=null){
+            damage=target.title();
+            if(target.tier()>1)
+                hold.infrastructure.restore(target.category(),target.tier()-1,
+                    target.tier()==2?"":target.charter());
+            else hold.infrastructure.demolition(target.category());
+            hold.lastInfrastructureDemolitionTick=simulationNow(server);
+            hold.lastInfrastructureDemolishedCategory=target.category().name();
+        }
+        hold.garrisonSoldiers=0;hold.garrisonRoster.clear();
+        hold.npcSiegeAttacker="";hold.npcSiegeProgress=0;
+        hold.lastSackedAt=simulationNow(server);hold.lastSacker=playerRealm;
+        outcomeWeariness(server,defender,site,defender.territories.size(),false);
+        record(defender,"CONQUEST "+site+" sacked by player kingdom "+playerRealm+
+            "; treasury debited "+loot+" actual emeralds; damaged "+damage);
+        WorldChronicle.publish(server,"Conquest",playerRealm,defender.name,dimension,x,z,
+            playerRealm+" sacks "+site,
+            "A player kingdom plundered the holding without changing ownership.",
+            "Transferred "+loot+" existing NPC treasury emeralds into an actual player "+
+                "holding balance and damaged "+damage+".",3);
+        state.setDirty();
+        return new PlayerConquestResult(true,"Sacked "+site+": transferred "+loot+
+            " real emeralds to your kingdom's holding treasury, damaged "+damage+
+            "; the NPC retains ownership.");
+    }
+
     /** A newly captured hold is not invulnerable. An attacking company must
      * defeat an organized defending field force that actually holds the
      * approaches before reopening a siege. Defenders never join as garrison. */
