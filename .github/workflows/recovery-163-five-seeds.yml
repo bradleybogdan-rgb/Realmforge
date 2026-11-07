@@ -1,0 +1,137 @@
+name: Realmforge 1.6.3 - Five Real Minecraft 1000-Cycle Seeds
+
+on:
+  push:
+    branches:
+      - testing/recovery-163-five-seeds
+    paths:
+      - '.github/workflows/recovery-163-five-seeds.yml'
+      - 'ci/realmforge/five_seed_request.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: realmforge-recovery-five-seeds-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  kingdom-economy:
+    name: "Real NeoForge 1000-cycle seed ${{ matrix.seed }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [424242, 901191, 713317, 119933, 583579]
+    steps:
+      - name: Check out isolated test harness
+        uses: actions/checkout@v4
+        with:
+          path: lab
+
+      - name: Verify pinned gameplay source and matrix inputs
+        id: request
+        env:
+          MATRIX_SEED: ${{ matrix.seed }}
+        run: |
+          python3 - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          req=json.loads(Path('lab/ci/realmforge/five_seed_request.json').read_text())
+          sha=req['source_sha']; cycles=req['cycles']; seeds=req['seeds']
+          seed=int(os.environ['MATRIX_SEED'])
+          assert re.fullmatch(r'[0-9a-f]{40}',sha), 'source SHA not pinned'
+          assert cycles==1000, 'this suite requires exactly 1000 cycles'
+          assert seeds==[424242,901191,713317,119933,583579], 'seed matrix mismatch'
+          assert seed in seeds
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write(f'sha={sha}\ncycles={cycles}\n')
+          print(f'PINNED source={sha} cycles={cycles} seed={seed}')
+          PY
+
+      - name: Check out exact gameplay revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.request.outputs.sha }}
+          path: target
+
+      - name: Verify checkout and inject disposable CI controls
+        run: |
+          set -eu
+          cd target
+          test "$(git rev-parse HEAD)" = "${{ steps.request.outputs.sha }}"
+          mkdir -p ci/realmforge
+          cp ../lab/ci/realmforge/server_smoke.py ../lab/ci/realmforge/run_simulation.py ci/realmforge/
+          python3 ../lab/ci/realmforge/inject_ci_commands.py src/main/java/com/bannerclaim/NpcKingdomManager.java
+          python3 -m py_compile ci/realmforge/server_smoke.py ci/realmforge/run_simulation.py
+          mkdir -p ci-results/strategic-simulation
+          git rev-parse HEAD > ci-results/strategic-simulation/source-commit.txt
+          printf '%s\n' "${{ matrix.seed }}" > ci-results/strategic-simulation/seed.txt
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build production game logic and audits
+        working-directory: target
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace build 2>&1 | tee ci-results/strategic-simulation/gradle-build.log
+
+      - name: Record exact JAR hash
+        working-directory: target
+        run: |
+          shopt -s nullglob
+          jars=(build/libs/realmforge*.jar)
+          if [ "${#jars[@]}" -lt 1 ]; then
+            echo 'No built Realmforge JAR'
+            exit 1
+          fi
+          sha256sum "${jars[@]}" > ci-results/strategic-simulation/built-jars.sha256
+
+      - name: Run 1000 real Minecraft accelerated strategic cycles
+        working-directory: target
+        env:
+          REALMFORGE_TARGET_SHA: ${{ steps.request.outputs.sha }}
+        run: |
+          python3 ci/realmforge/run_simulation.py --cycles 1000 --seed ${{ matrix.seed }} --timeout 2900
+
+      - name: Summarize result
+        if: always()
+        env:
+          SOURCE_SHA: ${{ steps.request.outputs.sha }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          f=Path('target/ci-results/strategic-simulation/test-result.json')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              out.write(f"### Recovery seed {os.environ['SEED']}\n\n")
+              out.write(f"Pinned gameplay source: `{os.environ.get('SOURCE_SHA','unavailable')}`\n\n")
+              if f.is_file():
+                  obj=json.loads(f.read_text())
+                  for key in ('status','seed','requested_cycles','simulation_report_verified','trace_snapshots','clean_shutdown','elapsed_total_seconds','error'):
+                      out.write(f"- {key}: {obj.get(key,'n/a')}\n")
+              else:
+                  out.write('No completed simulation JSON available; inspect build log.\n')
+          PY
+
+      - name: Preserve all game snapshots and timeline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "realmforge-recovery-163-${{ matrix.seed }}-${{ github.run_id }}"
+          path: |
+            target/ci-results/strategic-simulation/
+            target/run/logs/latest.log
+            target/run/crash-reports/
+          retention-days: 30
+          if-no-files-found: warn
