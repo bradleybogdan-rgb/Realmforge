@@ -9,7 +9,7 @@ def build_fake(seed):
     result={}
     for i,name in enumerate(NAMES):
         uid=stable_uuid(seed,name)
-        result[uid]=(f'{{culture:"test_{i}",'
+        result[uid]=(f'{{ai:1b,culture:"test_{i}",'
             f'decisionHistory:["Quickstart established {name} Founding Hold at {100*i}, {-40*i}"],'
             f'name:"{name}",personality:"pragmatic",'
             f'primaryType:"militant_order",secondaryType:"conquerors"}}')
