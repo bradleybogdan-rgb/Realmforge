@@ -68,9 +68,10 @@ jobs:
       - name: Add disposable RCON test controls to target working copy
         run: |
           mkdir -p target/ci/realmforge
-          cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py lab/ci/realmforge/adaptive_monitor.py lab/ci/realmforge/outcome_probe.py lab/ci/realmforge/test_request.json target/ci/realmforge/
+          cp lab/ci/realmforge/server_smoke.py lab/ci/realmforge/run_simulation.py lab/ci/realmforge/adaptive_monitor.py lab/ci/realmforge/outcome_probe.py lab/ci/realmforge/test_adaptive_monitor.py lab/ci/realmforge/test_request.json target/ci/realmforge/
           python3 lab/ci/realmforge/inject_ci_commands.py target/src/main/java/com/bannerclaim/NpcKingdomManager.java
           python3 -m py_compile target/ci/realmforge/server_smoke.py target/ci/realmforge/run_simulation.py target/ci/realmforge/adaptive_monitor.py target/ci/realmforge/outcome_probe.py
+          python3 target/ci/realmforge/test_adaptive_monitor.py -v
           # Source edits above are local only to this disposable CI worker.
           (cd target && git status --short)
 
