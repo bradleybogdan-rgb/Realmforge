@@ -2,7 +2,7 @@
 
 **Realmforge** (formerly **Banner Claims**) is a Minecraft **1.21.1 / NeoForge** source project for kingdom management, political territories, military regiments, villages and holdings.
 
-This repository is a **source preview**, not a proven binary release. Its source snapshot is the November 3, 2026 territory-and-fortifications preview. It has not been verified by a full NeoForge compilation or in-game test during the rebrand/cleanup.
+This repository's current **strategic development baseline is K3 (November 7, 2026)**, promoted from pinned gameplay source `b6ce325aba8cb4039ba0e3684b1fbc66627ae832`. Five isolated real NeoForge CI runs compiled the tested source and completed 360 strategic cycles apiece. This is a **tested development baseline, not a fully validated binary release**; player/client behavior, save migration and longer regression gates remain open. See [K3 strategic development baseline](docs/STRATEGIC_DEVELOPMENT_BASELINE_K3_2026-11-07.md).
 
 ## Quick start
 
@@ -35,9 +35,9 @@ The visible name is **Realmforge**, but the **internal mod ID is still `bannercl
 
 ## GitHub source baseline
 
-The complete cleaned source and 1,000-cycle analysis have been imported to this private [Realmforge repository](https://github.com/bradleybogdan-rgb/Realmforge) on `main`. Two regiment tactical test stubs omitted by a broad ignore rule were restored, and that rule was corrected.
+The original cleaned November 3 source snapshot and historical 1,000-cycle analysis were imported into this private [Realmforge repository](https://github.com/bradleybogdan-rgb/Realmforge) on `main`. On November 7, the tested K3 strategic recovery source became the new development baseline. The **previous `main`** is preserved as [`baseline/realmforge-pre-k3-2026-11-07`](https://github.com/bradleybogdan-rgb/Realmforge/tree/baseline/realmforge-pre-k3-2026-11-07).
 
-See [BASELINE_STATUS.md](BASELINE_STATUS.md) for the exact source snapshot, upload verification, and outstanding build/testing caveats. Future updates can be committed during development sessions; changes in local working copies still require a Git commit and push. No background auto-sync is enabled.
+See [the current K3 baseline and five-run evidence](docs/STRATEGIC_DEVELOPMENT_BASELINE_K3_2026-11-07.md) for exact source identity, outcomes, and remaining risks. [BASELINE_STATUS.md](BASELINE_STATUS.md) describes the **historical import baseline**, not the latest strategic implementation. Future work still requires explicit commits; no general background auto-sync is enabled.
 
 ## Historical development notes
 
@@ -45,4 +45,4 @@ This cleaned release excludes older phase-by-phase notes, outdated Windows build
 
 ## 1,000-cycle battlefield simulation follow-up
 
-The later November 4 strategic simulation was reviewed **after** this source snapshot was created. Its analysis, implementation-status notes, and tactical screenshots are preserved in [`docs/simulations/2026-11-04_1000_cycles/`](docs/simulations/2026-11-04_1000_cycles/). **This is documentary evidence only:** the simulation-derived gameplay fixes are not verified as applied to this November 3 codebase. Do not treat this package as the most up-to-date patched build without comparing the user's working source.
+The November 4 simulation analysis, implementation-status notes, and tactical screenshots remain preserved in [`docs/simulations/2026-11-04_1000_cycles/`](docs/simulations/2026-11-04_1000_cycles/). They are **historical reference evidence**; later November 7 K3 changes were verified independently using five real headless NeoForge 360-cycle runs. The separate November 5 `1.6.0` compiled-JAR lineage has not been claimed fully equivalent to this source, especially for optional native map/troop UI.
