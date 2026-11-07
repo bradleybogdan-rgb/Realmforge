@@ -1,12 +1,12 @@
 {
   "source_sha": "9ddac4ff27cd1d39b95451b1ab68fca5de6640a8",
   "cycles": 12,
-  "seed": 20261123,
+  "seed": 20261124,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/capital_same_tick_two_invaders.json",
   "deterministic_start": true,
-  "capital_race_first": "Saharim",
-  "purpose": "Real NeoForge 1.21.1 server-thread atomic last-capital settlement contention: Saharim and Eastfold are genuine separate warring kingdoms with real saved virtual companies. Both attempt Khazrad's one real registered last capital during the exact same Minecraft tick using the actual production vassalizeLastCapital method. Assert one valid submission, loser rejected, original subject UUID/capital/treasuries/company rosters intact, valid persisted graph and no double tribute. Does not simulate physical siege battles.",
+  "capital_race_first": "Eastfold",
+  "purpose": "Reverse same-tick contested last-capital settlement in actual NeoForge dedicated server. Eastfold claims first, Saharim submits second, both with real live saved companies and concurrent wars; only the first may become liege. Exact treasury and original capital ID/ownership conserved, no repeated submission or phantom soldiers. No physical battle simulation.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 5,
