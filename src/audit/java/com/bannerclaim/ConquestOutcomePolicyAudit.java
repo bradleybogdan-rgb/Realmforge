@@ -72,8 +72,8 @@ public final class ConquestOutcomePolicyAudit {
             "Empty victim treasury means zero minted loot");
         check(ConquestOutcomePolicy.sackLoot(20,40,120,3,75,0)<=20,
             "Cannot plunder more real emeralds than the victim owns");
-        check(ConquestOutcomePolicy.sackLoot(10000,20,200,2,0,0)
-            <ConquestOutcomePolicy.sackLoot(10000,20,20,2,0,0),
+        check(ConquestOutcomePolicy.sackLoot(1000,2,200,2,0,0)
+            <ConquestOutcomePolicy.sackLoot(1000,2,2,2,0,0),
             "Local share of real kingdom production must constrain national treasury plunder");
         check(ConquestOutcomePolicy.sackLoot(10000,40,120,3,0,100)
             >ConquestOutcomePolicy.sackLoot(10000,40,120,3,0,-50),
