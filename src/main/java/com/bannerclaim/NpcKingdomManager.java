@@ -4148,6 +4148,9 @@ public final class NpcKingdomManager {
                     repairNpcArcher(entity);
                     try{entity.getClass().getMethod("setOwnerUUID",UUID.class).invoke(entity,ClaimEvents.npcOwnerId(k.name));}
                     catch(ReflectiveOperationException ignored){}
+                    // Generic kingdom-ID membership survives a realm rename
+                    // and works for future non-HYW custom soldiers too.
+                    KingdomMobAllegiance.mark(entity,k.kingdomId);
                     entity.getPersistentData().putString(GARRISON_TAG,key);
                     entity.getPersistentData().putInt(SLOT_TAG,slot);
                     ACTIVE_GARRISON_UNITS.put(entity.getUUID(),key);
@@ -4209,6 +4212,7 @@ public final class NpcKingdomManager {
                 UUID owner=ClaimEvents.npcOwnerId(kingdom.name);
                 try{entity.getClass().getMethod("setOwnerUUID",UUID.class).invoke(entity,owner);}catch(ReflectiveOperationException ignored){}
                 if(!siegeWeapon(id))equipNpcSoldier(entity,scroll);
+                KingdomMobAllegiance.mark(entity,kingdom.kingdomId);
                 entity.getPersistentData().putString(PHYSICAL_TAG,p.id);
                 entity.getPersistentData().putInt(SLOT_TAG,slot);
                 if(slot<p.unitSpecs.size()){
