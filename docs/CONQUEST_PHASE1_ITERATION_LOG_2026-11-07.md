@@ -85,3 +85,33 @@ These tests must not be confused with the original two 360-cycle runs or the ear
 - The **cross-attacker loophole remained**: two holdings were sacked by different attacking kingdoms 1.30 and 3.37 cycles after the previous sack, both inside the intended six-cycle recovery period. This is the direct regression target of iteration 4.
 - Military/economic simulation remained live. This is not yet an accepted phase and does not prove v4 correct.
 
+
+## Iteration 4 verified (two real 360-cycle worlds, same pinned gameplay SHA)
+
+**Pinned tested gameplay source:** `5ee1941289288d390cc2417f838074a4dc110788`.
+
+| Verified evidence | 713317 | 583579 |
+| --- | ---: | ---: |
+| GitHub Actions | [42351718344](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42351718344) | [42351772865](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42351772865) |
+| Completed game-native cycles | 360 / 360 | 360 / 360 |
+| ANNEX | 15 | 50 |
+| SACK | 0 | 2 |
+| RAZE | 0 | 3 |
+| LIBERATE | 0 | 0 |
+| Applied choices / evaluations | 15 / 15 | 55 / 55 |
+| Failed outcome transactions | 0 | 0 |
+| Any sacks within six cycles of another sack of the same hold | 0 | 0 |
+| Treasury reconciliation discrepancies | 0 | 0 |
+| Real treasury sack debit / credit | 0 / 0 | -113 / +113 |
+
+Every workflow build and server run passed with clean shutdown. Structured `EVENT_TIMELINE.jsonl`, `test-result.json`, `TREASURY_LEDGER.jsonl`, and `TREASURY_RECONCILIATION.json` were checked in the downloaded GitHub artifacts.
+
+**Mechanics improved:** The alternating-raider repeat-sack loop was no longer detected. Resource transfer balanced; no claim transaction failures were logged. No artificial outcome quota was imposed.
+
+**New decision-quality question:** ANNEX was chosen **65 out of 70** times, despite a negative projected incremental annex operating net in **54 out of 70** evaluated conquests (10 of 15 and 44 of 55 respectively). Note that net operating cost can be acceptable if a forward base buys military strategic value, supports recovery of ancestral holdings or enables sustainable future growth. **Do not automatically label every negative-net capture irrational**, but investigate whether the choice formula overvalues available treasury runway and short-range staging against long-term garrison costs and counterattack risk.
+
+**Observed recaptures:** Some exact holdings changed hands repeatedly, including one holding captured 13 times in seed 583579; this may be a genuine contested front, not necessarily an AI decision loop. Follow capture-to-recapture intervals, garrison transfers, whether the same strategic situation recurs with no material improvement, and the total costs.
+
+**Phase 1 remains unaccepted.** Next investigation should ask whether alternative outcomes can win under *actually advantageous* game-world circumstances without forcing their occurrence, with long-horizon economic and battlefield consequences.
+
+**Player parity / UI acceptance revised:** The first version is still an NPC-only siege transaction prototype. A player-facing contextual choice and identical server-authoritative outcome/accounting rules are **required before declaring Phase 1 feature-complete** (not deferred until after all vassal phases). See [UX guideline #16](https://github.com/bradleybogdan-rgb/Realmforge/issues/16); [Xaero's World Map influence overlay #15](https://github.com/bradleybogdan-rgb/Realmforge/issues/15) remains deferred.
