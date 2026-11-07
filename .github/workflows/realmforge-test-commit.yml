@@ -3,10 +3,10 @@ name: Realmforge Lab - Test Pinned Development Commit
 on:
   push:
     branches:
-      - testing/realmforge-i-recon-economic-240
+      - testing/realmforge-i2-recon-counterfactual-240
     paths:
       - 'ci/realmforge/test_request.json'
-      - '.github/workflows/realmforge-test-commit.yml'
+      # Request file alone triggers CI: editing this workflow must not spawn a stale run.
   workflow_dispatch:
 
 permissions:
