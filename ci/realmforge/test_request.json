@@ -1,9 +1,9 @@
 {
-  "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 65,
+  "source_sha": "dc1151cd4249c63c980babc92fed090f54dd0bea",
+  "cycles": 80,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
   "deterministic_start": true,
-  "purpose": "Custom 65-cycle real NeoForge conquest test: financially distressed high-war-weariness aggressor, wealthy developed neighbouring defender, shared real economic ledger; compare sack/raze choices, no gameplay override."
+  "purpose": "Bankrupt and exhausted frontier attacker vs rich developed defender, Stage2 conquest and diplomacy; 80 actual Minecraft economic cycles."
 }
