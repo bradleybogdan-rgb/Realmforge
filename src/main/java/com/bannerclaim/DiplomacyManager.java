@@ -538,8 +538,14 @@ public final class DiplomacyManager {
         // harm a different kingdom's members; neutral and allied are protected.
         if(server!=null && KingdomMobAllegiance.affiliated(server,attacker)
             && KingdomMobAllegiance.affiliated(server,event.getEntity())
-            && !KingdomMobAllegiance.hostile(server,attacker,event.getEntity()))
+            && !KingdomMobAllegiance.hostile(server,attacker,event.getEntity())){
             event.setCanceled(true);
+            // An army that was already aiming at a former enemy must release
+            // its target when a peace or feudal alliance takes effect. This
+            // covers native mod soldiers and tames outside regiment updates.
+            if(attacker instanceof net.minecraft.world.entity.Mob mob
+                &&mob.getTarget()==event.getEntity())mob.setTarget(null);
+        }
     }
     @SubscribeEvent public void onCommands(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("kingdomrelation").requires(source->source.hasPermission(2))
