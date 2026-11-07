@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "name": "Funded NPC subject — verify 15pct recurring surplus tribute",
+  "name": "Hostile yet legally subordinate kingdom: no liege offensive opportunities",
   "template": "operations",
   "operations": [
     [
@@ -41,6 +41,12 @@
       "subject",
       "Khazrad",
       "Saharim"
+    ],
+    [
+      "relation",
+      "Khazrad",
+      "Saharim",
+      -95
     ]
   ]
 }
