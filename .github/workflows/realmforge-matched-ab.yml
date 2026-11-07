@@ -1,0 +1,92 @@
+name: Realmforge Async v1 - Same World Controlled A/B
+
+on:
+  push:
+    branches:
+      - performance/async-snapshot-v1-20261107
+    paths:
+      - '.github/workflows/realmforge-matched-ab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matched-world-performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact experimental branch
+        uses: actions/checkout@v4
+
+      - name: Check out pinned test-only NeoForge adapter
+        uses: actions/checkout@v4
+        with:
+          ref: 14184c3a9a80ab6156426c2a75c1d320cc811ec8
+          path: _simulation_lab
+
+      - name: Prepare disposable CI-only simulation commands
+        run: |
+          mkdir -p ci/realmforge
+          cp _simulation_lab/ci/realmforge/server_smoke.py ci/realmforge/
+          python3 _simulation_lab/ci/realmforge/inject_ci_commands.py src/main/java/com/bannerclaim/NpcKingdomManager.java
+          python3 -m py_compile ci/realmforge/paired_ab.py ci/realmforge/server_smoke.py
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile mod and run all audits
+        run: |
+          set -o pipefail
+          mkdir -p ci-results/paired-ab
+          bash ./gradlew --no-daemon --stacktrace build 2>&1 | tee ci-results/paired-ab/gradle-build.log
+          sha256sum build/libs/realmforge*.jar | tee ci-results/paired-ab/built-jars.sha256
+
+      - name: Run sequential and async from the exact same saved Minecraft world
+        run: python3 ci/realmforge/paired_ab.py --cycles 100
+
+      - name: Assert both runs completed and report captured
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('ci-results/paired-ab/paired-ab-summary.json')
+          d=json.loads(p.read_text())
+          assert d['result']=='PASSED',d
+          a=d['modes']['sync'];b=d['modes']['async']
+          assert a['fixtureSha256']==b['fixtureSha256']==d['fixtureSha256']
+          for mode,m in [('sync',a),('async',b)]:
+              assert m['status']=='COMPLETED' and m['shutdown']=='CLEAN'
+              assert m['kingdoms']==8 and m['snapshots']>=102
+              assert m['performance']['completedCycles']==100
+              assert m['performance']['movementSteps']==18000
+              assert m['io']['outstanding']==0 and m['io'].get('error') is None
+              if mode=='sync':assert m['io']['backgroundCompleted']==0
+              else:assert m['io']['backgroundCompleted']>=101
+          print('Same fixture:',d['fixtureSha256'])
+          print('Initial kingdom-state parity:',d['identicalStartKingdoms'])
+          for mode,m in [('sync',a),('async',b)]:
+              p=m['performance'];sub=p['subsystems']
+              print(mode,'serverThreadCpuMs=',p['serverThreadCpuMs'],
+                    'mainThreadSnapshotMs=',sub['ECONOMIC_DEBUGGER_SNAPSHOT']['totalMs'],
+                    'submitMs=',sub['LOGGER_SNAPSHOT_SUBMIT']['totalMs'],
+                    'workerCpuMs=',m['io']['workerCpuMs'])
+          PY
+
+      - name: Preserve both Minecraft runs and fixture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realmforge-async-v1-matched-world-${{ github.run_id }}
+          path: |
+            ci-results/paired-ab/
+            run/logs/latest.log
+            run/crash-reports/
+          retention-days: 30
+          if-no-files-found: warn
