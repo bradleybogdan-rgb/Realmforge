@@ -100,8 +100,11 @@ public final class MobUnitBridge {
             mob.getBoundingBox().inflate(16.0),other->other!=mob && other.isAlive())) {
             if(allies(level.getServer(),mob,candidate))continue;
             UUID theirOwner=affiliation(candidate);
-            boolean enemy=candidate instanceof Monster ||
-                (theirOwner!=null && DiplomacyManager.hostileOwners(level.getServer(),owner(mob),theirOwner));
+            // A recruited monster is a soldier first, a Monster second.
+            // Never auto-attack an owned neutral/zombie merely for its species.
+            boolean enemy=theirOwner!=null
+                ? DiplomacyManager.hostileOwners(level.getServer(),affiliation(mob),theirOwner)
+                : candidate instanceof Monster;
             if(!enemy)continue;
             double d=mob.distanceToSqr(candidate);
             if(d<nearest){nearest=d;best=candidate;}
@@ -593,43 +596,45 @@ public final class MobUnitBridge {
         if(a==null||b==null)return false;
         return a.equals(b)||DiplomacyManager.alliedOwners(server,a,b);
     }
-    private static UUID affiliation(Entity entity){
+    /** Resolve actual combat allegiance for enlisted recruits, native HYW soldiers,
+     * player avatars, owned tames and other vanilla/modded OwnableEntity followers.
+     * HYW stores its owner on BaseCombatEntity, NOT our recruited-mob NBT. */
+    static UUID affiliation(Entity entity){
+        if(entity==null)return null;
         UUID recruited=owner(entity);
         if(recruited!=null)return recruited;
         if(entity instanceof net.minecraft.world.entity.player.Player player)return player.getUUID();
-        if(entity instanceof net.minecraft.world.entity.OwnableEntity owned)return owned.getOwnerUUID();
-        return null;
+        if(entity instanceof net.minecraft.world.entity.OwnableEntity owned){
+            UUID id=owned.getOwnerUUID();
+            if(id!=null)return id;
+        }
+        return HywMobOrders.isHyw(entity)?HywMobOrders.owner(entity):null;
     }
+    /** Applies to physically spawned native HYW soldiers, enlisted mobs and
+     * ordinary owned tames/followers, not just our NBT-recruited creatures.
+     * Wild monsters remain valid defensive targets; owned monster species do
+     * not bypass the kingdom's effective alliance/war relationship. */
     @SubscribeEvent public static void target(LivingChangeTargetEvent event){
         if(!(event.getEntity() instanceof Mob mob)||mob.level().isClientSide())return;
-        if(owner(mob)==null){
-            // HYW soldiers must recognize allied recruited vanilla mobs too; allegiance
-            // must work in both directions, not only on the vanilla creature's AI.
-            if(event.getNewAboutToBeSetTarget() instanceof LivingEntity other && owner(other)!=null
-                && HywMobOrders.isHyw(mob)) {
-                UUID soldierOwner=HywMobOrders.owner(mob), recruitOwner=owner(other);
-                if(soldierOwner!=null && (soldierOwner.equals(recruitOwner)
-                    || DiplomacyManager.alliedOwners(mob.getServer(),soldierOwner,recruitOwner)))
-                    event.setCanceled(true);
+        if(!(event.getNewAboutToBeSetTarget() instanceof LivingEntity other))return;
+        UUID own=affiliation(mob),adversary=affiliation(other);
+        if(own==null)return;
+        if(adversary!=null){
+            if(own.equals(adversary)
+                ||DiplomacyManager.alliedOwners(mob.getServer(),own,adversary)
+                ||!DiplomacyManager.hostileOwners(mob.getServer(),own,adversary)){
+                // Diplomatically neutral, treaty-bound and sibling soldiers
+                // are not automatic physical targets, even if one is a zombie.
+                event.setCanceled(true);
+                return;
             }
-            return;
         }
-        if(event.getNewAboutToBeSetTarget() instanceof LivingEntity other){
-            // An explicitly commanded attack is allowed against non-allied neutrals.
-            Deque<DirectOrder> individual=UNIT_ORDERS.get(mob.getUUID());
-            DirectOrder order=individual==null?null:individual.peekFirst();
-            if(order!=null && order.kind()==HywMobOrders.Kind.ATTACK
-                && other.getUUID().equals(order.targetId()) && !allies(mob.getServer(),mob,other))return;
-            DirectOrder squad=ORDERS.get(patrolId(mob));
-            if(squad!=null && squad.kind()==HywMobOrders.Kind.ATTACK
-                && other.getUUID().equals(squad.targetId()) && !allies(mob.getServer(),mob,other))return;
-            UUID adversary=affiliation(other), own=owner(mob);
-            boolean friendly=allies(mob.getServer(),mob,other);
-            boolean civilian=adversary==null && !(other instanceof Monster) && mob.getLastHurtByMob()!=other;
-            boolean neutralFaction=adversary!=null && !DiplomacyManager.hostileOwners(mob.getServer(),own,adversary)
-                && mob.getLastHurtByMob()!=other;
-            if(friendly||civilian||neutralFaction)event.setCanceled(true);
-        }
+        // Native HYW, wolves and external OwnableEntity mobs retain their own
+        // combat goals for genuinely hostile foes and wild monsters.
+        if(owner(mob)==null)return;
+        // An enlisted mob cannot independently aggro neutral civilians.
+        if(adversary==null&&!(other instanceof Monster)
+            &&mob.getLastHurtByMob()!=other)event.setCanceled(true);
     }
 
     static void tick(ServerLevel level,UUID owner,Collection<UUID> ids,int destinationX,int destinationZ,boolean marching){
