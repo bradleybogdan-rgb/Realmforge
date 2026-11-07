@@ -1,0 +1,86 @@
+name: Realmforge Recovery - Promote Full CI Evidence to Private Release
+
+on:
+  push:
+    branches:
+      - testing/recovery-163-five-seeds
+    paths:
+      - 'ci/realmforge/promote_request.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  promote-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify explicit archive request
+        id: request
+        run: |
+          python3 - <<'PY'
+          import json,os,re
+          r=json.load(open('ci/realmforge/promote_request.json'))
+          assert type(r.get('run_id')) is int and r['run_id']>0
+          assert re.fullmatch('[0-9a-f]{40}',r['source_sha'])
+          assert re.fullmatch('[A-Za-z0-9._-]+',r['release_tag'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              for k in ('run_id','source_sha','release_tag'):
+                  f.write(f'{k}={r[k]}\n')
+          PY
+      - name: Download real NeoForge five-seed artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.request.outputs.run_id }}
+        run: |
+          mkdir -p evidence expanded
+          gh run download "$RUN_ID" --repo "${{ github.repository }}" --dir expanded
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,tarfile,hashlib
+          raw=Path('expanded')
+          dirs=sorted(x for x in raw.iterdir() if x.is_dir())
+          if len(dirs)!=5:raise SystemExit('Expected 5 complete artifacts, found '+str(len(dirs)))
+          manifest={'kind':'realmforge_real_neo_5x1000_archive','artifacts':[]}
+          for directory in dirs:
+              results=list(directory.rglob('test-result.json'))
+              if len(results)!=1:raise SystemExit('Missing exact per-seed result: '+directory.name)
+              result=json.loads(results[0].read_text())
+              if (result.get('status')!='PASSED' or result.get('requested_cycles')!=1000
+                  or not result.get('simulation_report_verified') or not result.get('clean_shutdown')):
+                  raise SystemExit('Invalid run result: '+directory.name+' '+str(result.get('status')))
+              if result.get('git_sha')!='${{ steps.request.outputs.source_sha }}':
+                  raise SystemExit('Source SHA mismatch: '+directory.name)
+              seed=int(result['seed'])
+              output=Path('evidence')/('recovery-163B-seed-'+str(seed)+'-full-trace.tar.gz')
+              with tarfile.open(output,'w:gz') as f:
+                  for path in sorted(directory.rglob('*')):
+                      if path.is_file():
+                          f.add(path,arcname=str(path.relative_to(directory)))
+              b=output.read_bytes()
+              manifest['artifacts'].append({'seed':seed,'file':output.name,'sha256':hashlib.sha256(b).hexdigest(),
+                  'bytes':len(b),'completed_cycles':1000,'gameplay_sha':result['git_sha'],'ci_harness_sha':result.get('harness_sha')})
+          if {x['seed'] for x in manifest['artifacts']}!={424242,901191,713317,119933,583579}:
+              raise SystemExit('Seed coverage mismatch')
+          Path('evidence/manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          PY
+          sha256sum evidence/* | tee evidence/sha256sum.txt
+      - name: Create immutable prerelease of raw simulation evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.request.outputs.release_tag }}
+          SHA: ${{ steps.request.outputs.source_sha }}
+          RUN_ID: ${{ steps.request.outputs.run_id }}
+        run: |
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo 'Release tag already exists; refuse to overwrite evidence.'
+            exit 1
+          fi
+          gh release create "$TAG" evidence/* --repo "${{ github.repository }}" \
+            --target "$SHA" --prerelease \
+            --title "Realmforge 1.6.3 B — five 1000-cycle real Minecraft traces (archive)" \
+            --notes "Private historical CI evidence only; NOT an approved gameplay release. Each artifact contains full KingdomSimulationDebugger traces. Source: $SHA. CI workflow run: https://github.com/${{ github.repository }}/actions/runs/$RUN_ID. See manifest.json for seeds and checksums."
+          gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets | map({name,size})'
