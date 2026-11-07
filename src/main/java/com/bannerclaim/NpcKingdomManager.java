@@ -2679,6 +2679,9 @@ public final class NpcKingdomManager {
         HoldingInfrastructure.Building mostValuable=null;
         int biggest=Integer.MIN_VALUE;
         for(HoldingInfrastructure.Building b:hold.infrastructure.buildings()){
+            if(b.category()==HoldingInfrastructure.Category.FORT
+                &&!ConquestOutcomePolicy.fortDamageKeepsClaimValid(hold.sizeChunks,b.tier()))
+                continue; // Physical claim size cannot exceed its remaining fort tier.
             int v=HoldingInfrastructure.effect(b,"income")*8+
                 b.tier()*30+HoldingInfrastructure.effect(b,"fortification")*2;
             if(v>biggest){biggest=v;mostValuable=b;}
