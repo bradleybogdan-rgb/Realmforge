@@ -108,6 +108,51 @@ def main(path):
             " treasury="+treasuryBefore+"->"+k.treasury);
     }
 
+    // Disposable garrison fixture: real roster-preserving occupation transfer
+    // followed by the production portfolio planner. Restore original kingdom
+    // from NBT before any normal real-world strategic cycles begin.
+    private static int ciOccupationGarrisonFixture(CommandSourceStack source){
+        MinecraftServer server=source.getServer();State s=state(server);
+        Kingdom k=s.kingdoms.get("saharim");
+        if(k==null||k.territories.size()!=1||warActive(server,s,k))
+            throw new IllegalStateException("Occupation fixture requires fresh Saharim starting capital");
+        CompoundTag prior=k.save();
+        try{
+            Territory home=k.territories.get(0);
+            Territory held=new Territory("CI Recovered Border Fort",home.dimension,
+                home.x+16000,home.z+16000);
+            held.claimed=true;held.garrisonLevel=1;
+            held.recentlyCapturedAt=simulationNow(server);
+            List<NpcPatrol> victors=new ArrayList<>();
+            for(int i=0;i<2;i++){
+                NpcPatrol patrol=new NpcPatrol("CI Capturing Army "+i,home,0,composition(k));
+                generateRoster(k,patrol);patrol.strength=patrol.roster.size();
+                patrol.reconcileSoldierIds();
+                victors.add(patrol);
+            }
+            int detached=occupationDetachment(server,s,k,held,victors);
+            if(detached!=10||held.garrisonSoldiers!=10)
+                throw new IllegalStateException("Actual production occupation failed: "+detached);
+            k.territories.add(held);
+            // A kingdom is at war, but the newly secured holding is outside
+            // immediate attack range. Baseline policy recognizes it as a rear
+            // holding and quickly fires real occupation guards despite solvency.
+            rebalanceGarrisons(server,s,k,true,false);
+            int solvent=held.garrisonSoldiers;
+            int solventTarget=held.garrisonPolicyTarget;
+            // Same real policy, forced financial stress with no local attackers.
+            // Protected survivors must become available for genuine necessary cuts.
+            rebalanceGarrisons(server,s,k,true,true);
+            int distress=held.garrisonSoldiers;
+            return reply(source,"CI_OCCUPATION_GARRISON PASS before=10 solvent="+solvent+
+                " solventTarget="+solventTarget+" distress="+distress+
+                " roster_survivors_removed_from_army="+detached);
+        }finally{
+            s.kingdoms.put(lower(k),Kingdom.load(prior));
+            s.setDirty();
+        }
+    }
+
     static int quickstart(CommandSourceStack src){
 ''', 'CI home muster scenario')
     once('      e.getDispatcher().register(root);\n',
@@ -117,6 +162,8 @@ def main(path):
           root.then(Commands.literal("ci")
               .then(Commands.literal("home-withdraw-fixture").executes(c->safe(c.getSource(),()->
                   ciHomeWithdrawFixture(c.getSource()))))
+              .then(Commands.literal("occupation-garrison-fixture").executes(c->safe(c.getSource(),()->
+                  ciOccupationGarrisonFixture(c.getSource()))))
               .then(Commands.literal("quickstart").executes(c->safe(c.getSource(),()->
                   quickstartAt(c.getSource(),0,0))))
               .then(Commands.literal("start").then(Commands.argument("cycles",IntegerArgumentType.integer(1,1000))
