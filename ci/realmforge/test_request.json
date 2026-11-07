@@ -1,7 +1,7 @@
 {
-  "source_sha": "f413e768aeb687d4984e3e6e1a3833575e612769",
-  "cycles": 1000,
+  "source_sha": "23b4fc31e086e93038187baadab4ff8cbf7dfb35",
+  "cycles": 300,
   "seed": 901191,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "1000-cycle real NeoForge strategic persistence regression on 1.6.3 recovery-B, nonbaseline seed, no source modification"
+  "purpose": "Experimental Variant C: stale military-feasibility evidence must not prevent peace and economic recovery; compare with B seed 901191"
 }
