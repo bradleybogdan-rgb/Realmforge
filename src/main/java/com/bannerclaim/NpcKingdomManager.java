@@ -6503,6 +6503,22 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     ||!reachableKingdoms(owner,target,1536)||mobileStrength(owner)<10)continue;
                 int comparison=Math.abs(mobileStrength(owner)-mobileStrength(target));
                 if(comparison>Math.max(10,mobileStrength(owner))&&!war)continue;
+                // Paid intelligence only discounts uncertainty in the SAME real
+                // opening-campaign readiness evaluator that decides declarations.
+                // Without a current war or a launchable, politically permitted
+                // campaign, repeating a 100-emerald purchase every few cycles
+                // simply consumes the surplus needed for farms and new holdings.
+                // A live war retains the normal intelligence option.
+                if(!war){
+                    BorderWarReadiness readiness=borderWarReadiness(server,s,owner,target,relations);
+                    if(!readiness.ready()){
+                        KingdomSimulationDebugger.decision(server,"FOREIGN_RECON_FINANCIAL_REJECTION",owner,
+                            "target",target.name,"reason",readiness.reason(),
+                            "treasury",owner.treasury,"reserve",reserve,
+                            "cost",100,"alternative","retain real treasury for productive investment");
+                        continue;
+                    }
+                }
                 owner.treasury=KingdomSimulationDebugger.emeraldChange(owner,(owner.treasury - (100)),"NpcKingdomManager.java:6172");
                 ForeignRecon report=new ForeignRecon(lower(owner),lower(target),now+6L*36000L,
                     mobileStrength(target),target.territories.size(),target.treasury);
