@@ -83,11 +83,31 @@ public final class NpcEdictAudit {
         require(Math.abs(loss-normal*.75)<.00001,"Martial Law loss reduction incorrect");
         c.target="Other:objective";k.edicts.put(NpcEdicts.Policy.DECISIVE_CAMPAIGN,c);
         var enemy=new NpcKingdomManager.Kingdom("Other");
+        var enemyCapital=new NpcKingdomManager.Territory("Enemy capital",t.dimension,200,0);
+        enemyCapital.claimed=true;
+        var objective=new NpcKingdomManager.Territory("Objective",t.dimension,400,0);
+        objective.claimed=true;
+        var unrelated=new NpcKingdomManager.Territory("Other site",t.dimension,600,0);
+        unrelated.claimed=true;
+        enemy.territories.add(enemyCapital);
+        enemy.territories.add(objective);
+        enemy.territories.add(unrelated);
         Class<?>[] targetTypes={NpcKingdomManager.Kingdom.class,NpcKingdomManager.Kingdom.class,NpcKingdomManager.Territory.class};
-        require((Boolean)call("permittedObjective",targetTypes,k,enemy,t),"Funded objective not permitted");
-        var unrelated=new NpcKingdomManager.Territory("Other site",t.dimension,200,0);
+        require((Boolean)call("permittedObjective",targetTypes,k,enemy,objective),
+            "Funded legitimate enemy objective not permitted");
         require((Boolean)call("permittedObjective",targetTypes,k,enemy,unrelated),
             "Decisive Campaign improperly blocks independent military objectives");
+        require(!(Boolean)call("permittedObjective",targetTypes,k,enemy,t),
+            "Attacker-owned holding was treated as a legitimate enemy objective");
+        require(!(Boolean)call("permittedObjective",targetTypes,k,enemy,enemyCapital),
+            "Enemy capital permitted while another enemy holding survives");
+        enemy.territories.remove(unrelated);
+        enemy.territories.remove(objective);
+        require((Boolean)call("permittedObjective",targetTypes,k,enemy,enemyCapital),
+            "Independent last capital should be a lawful submission objective");
+        enemy.overlordId=UUID.randomUUID().toString();
+        require(!(Boolean)call("permittedObjective",targetTypes,k,enemy,enemyCapital),
+            "Protected subject capital was treated as an independent conquest objective");
         k.edicts.clear();c.benefit=true;c.partner="alpha|beta";
         k.edicts.put(NpcEdicts.Policy.MERCHANT_COMPACT,c);
         require((Boolean)call("compactPartner",new Class<?>[]{NpcKingdomManager.Kingdom.class,String.class},k,"ALPHA"),

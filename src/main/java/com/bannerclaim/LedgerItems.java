@@ -10,6 +10,8 @@ public final class LedgerItems {
     public static final DeferredItem<Item> LEDGER = ITEMS.register("claim_ledger", () -> new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<BlockItem> NOTICE_BOARD = ITEMS.register("notice_board",
         () -> new BlockItem(NoticeBoardBlocks.NOTICE_BOARD.get(), new Item.Properties()));
+    public static final DeferredItem<Item> HERALDIC_PATTERN = ITEMS.register("heraldic_pattern",
+        () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> MOB_CONTRACT=ITEMS.register("mob_contract",
         ()->new MobContractItem(new Item.Properties().stacksTo(1)));
     private LedgerItems() {}
