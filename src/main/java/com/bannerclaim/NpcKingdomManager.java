@@ -2802,9 +2802,11 @@ public final class NpcKingdomManager {
         }
     }
 
-    /** Protection obligation: when an NPC subject faces an actual foreign
-     * war, the liege considers joining via the EXISTING lawful declaration
-     * system. It never spawns units or bypasses active diplomatic treaties. */
+    /** Feudal obligations are reciprocal *defense*, not a blank cheque for
+     * offensive wars. The saved initial war aggressor determines who was
+     * attacked; neither direction bypasses actual treaties, truce gates or
+     * mint-safe troop/treasury systems. A subject is never ordered into an
+     * offensive war its liege initiated. */
     private static void vassalProtectionCycle(MinecraftServer server,State s) {
         long now=simulationNow(server);
         for(Kingdom subject:s.kingdoms.values()) {
@@ -2813,10 +2815,14 @@ public final class NpcKingdomManager {
             if(subject.lastMilitaryObligationAt>=0&&now-subject.lastMilitaryObligationAt<
                 4L*VassalagePolicy.TRIBUTE_CYCLE_TICKS)continue;
             String sk="npc:"+subject.name.toLowerCase(Locale.ROOT);
+            String mk="npc:"+master.name.toLowerCase(Locale.ROOT);
+            boolean attempted=false;
+            // Original obligation: the overlord protects a subject actually
+            // attacked by a foreign kingdom (not a war the subject started).
             for(Kingdom threat:s.kingdoms.values())if(threat!=subject&&threat!=master) {
                 String tk="npc:"+threat.name.toLowerCase(Locale.ROOT);
-                String mk="npc:"+master.name.toLowerCase(Locale.ROOT);
                 if(!DiplomacyManager.isAtWar(server,sk,tk)
+                    ||!DiplomacyManager.initiatedWar(server,tk,sk)
                     ||DiplomacyManager.isAtWar(server,mk,tk))continue;
                 boolean joined=DiplomacyManager.declareWar(server,mk,tk,false);
                 subject.lastMilitaryObligationAt=now;
@@ -2828,6 +2834,31 @@ public final class NpcKingdomManager {
                         threat.name+" to defend subject "+subject.name);
                     record(subject,"FEUDAL PROTECTION: overlord "+master.name+
                         " entered defensive war against "+threat.name);
+                }
+                attempted=true;
+                s.setDirty();
+                break;
+            }
+            if(attempted)continue;
+            // Reciprocal obligation: a subject may defend its overlord only
+            // when a third party started the war against that overlord.
+            // Both diplomacy's lawful treaty gate and the four-cycle cooldown
+            // apply; we never transfer or manufacture soldiers or emeralds.
+            for(Kingdom threat:s.kingdoms.values())if(threat!=subject&&threat!=master) {
+                String tk="npc:"+threat.name.toLowerCase(Locale.ROOT);
+                if(!DiplomacyManager.isAtWar(server,mk,tk)
+                    ||!DiplomacyManager.initiatedWar(server,tk,mk)
+                    ||DiplomacyManager.isAtWar(server,sk,tk))continue;
+                boolean joined=DiplomacyManager.declareWar(server,sk,tk,false);
+                subject.lastMilitaryObligationAt=now;
+                KingdomSimulationDebugger.decision(server,"VASSAL_SUBJECT_DEFENSE_CALL",subject,
+                    "overlord",master.name,"threat",threat.name,
+                    "joinedWar",joined,"actualTroopsMinted",0);
+                if(joined){
+                    record(subject,"FEUDAL OBLIGATION: joined war against "+
+                        threat.name+" to defend overlord "+master.name);
+                    record(master,"FEUDAL OBLIGATION: subject "+subject.name+
+                        " joined defensive war against "+threat.name);
                 }
                 s.setDirty();
                 break;
