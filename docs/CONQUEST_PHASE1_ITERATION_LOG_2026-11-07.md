@@ -74,3 +74,14 @@ The second seed's history count (40 `CONQUEST SACK` decisions) and treasury ledg
 - **The iteration is not accepted until both full Minecraft artifacts have been examined**, including globally keyed repeated sacks and post-conquest military/economic state.
 
 These tests must not be confused with the original two 360-cycle runs or the earlier K3 baseline; the pinned gameplay source differs intentionally.
+
+## Iteration 3 verified (360/360 real Minecraft cycles, seed 583579)
+
+[Run 42351135193](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42351135193) **PASSED** with full structured standard telemetry. Pinned source: `0e1d68be93e0f254a923def006c032178511df77`.
+
+- **23 evaluated / 23 applied** outcome decisions: **5 Annex, 10 Sack, 8 Raze**, 0 Liberate and 0 all-options transaction failures.
+- Depleted-site treasury exploit was substantially reduced: first-seed v1 recorded 40 visible sacks including 34 of one holding, while this same-seed v3 recorded **10 total sacks**, distributed across more sites. Do not treat two differently evolving worlds as identical histories; compare the concrete repeated-depleted-site mechanism.
+- Sack ledger remained balanced at **-609 defender / +609 attacker emeralds**; decision-recorded treasury deltas had no violations and the old same-attacker immediate-resack detector reported zero problems.
+- The **cross-attacker loophole remained**: two holdings were sacked by different attacking kingdoms 1.30 and 3.37 cycles after the previous sack, both inside the intended six-cycle recovery period. This is the direct regression target of iteration 4.
+- Military/economic simulation remained live. This is not yet an accepted phase and does not prove v4 correct.
+
