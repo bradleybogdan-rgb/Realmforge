@@ -1,9 +1,8 @@
 {
   "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 80,
-  "seed": 713317,
-  "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
+  "cycles": 20,
+  "seed": 583579,
+  "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Real-server scenario lab smoke: deliberately stage two-on-one war, three neighbouring realms, garrison and troop imbalances, custom claims, currency and diplomacy; verify requested conditions before 80 real strategic cycles."
+  "purpose": "Control: verify scenario lab keeps ordinary 8-kingdom seeded Quickstart exactly unchanged and preserves original START fingerprint without any custom fixture; 20 real Minecraft cycles."
 }
