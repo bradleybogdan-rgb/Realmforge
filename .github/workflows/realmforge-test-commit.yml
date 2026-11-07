@@ -3,7 +3,7 @@ name: Realmforge Scenario Lab - Pinned Real Minecraft Source
 on:
   push:
     branches:
-      - testing/realmforge-integrated-sibling-war-guard-v1
+      - testing/realmforge-feudal-bloc-siblings-v1
     paths:
       # One explicit experiment request starts one server run. Editing the lab
       # workflow alone must not accidentally run a stale request.
@@ -206,6 +206,16 @@ jobs:
               print('CHECK joined-war phase',phase,'actual',seen,'required',minimum)
               if seen<minimum:
                   raise SystemExit(f'Phase {phase} joinedWar expected >= {minimum}, got {seen}')
+          forbidden=expected.get('forbidden_history_contains',[])
+          if forbidden:
+              for line in (root/'realmforge-trace/EVENT_TIMELINE.jsonl').open():
+                  event=json.loads(line)
+                  if event.get('type')!='HISTORY': continue
+                  entry=event.get('entry','')
+                  for phrase in forbidden:
+                      if phrase in entry:
+                          raise SystemExit(f'Forbidden historical hostility found: {phrase}: {entry}')
+              print('CHECK no forbidden historical hostility entries')
           print('All explicitly requested real-game assertions satisfied')
           PY
 
