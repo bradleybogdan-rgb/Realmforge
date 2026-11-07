@@ -1,9 +1,9 @@
 {
-  "source_sha": "cf8680440f52990f931b42fc56a5921e831e7ecf",
-  "cycles": 300,
+  "source_sha": "e33c5e4a330ccc6fc68f1bdfcab3be3ec74f60c5",
+  "cycles": 360,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Experiment H targeted 300-cycle real server regression on failed campaign same-target reentry",
+  "purpose": "Candidate 02 360 real NeoForge cycles, real acquisitions and economics on combined F-G-H-I-J line. Director v2 only early-stops on two same-aggressor same-holding reattacks after distinct no-objective strategic peaces; known earlier false positives cannot stop this run.",
   "stop_on": {
     "kind": "war_redeclared_after_strategic_peace",
     "min_occurrences": 2,
