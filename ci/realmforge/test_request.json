@@ -1,8 +1,8 @@
 {
-  "source_sha": "0e1d68be93e0f254a923def006c032178511df77",
+  "source_sha": "5ee1941289288d390cc2417f838074a4dc110788",
   "cycles": 360,
-  "seed": 583579,
+  "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
   "deterministic_start": true,
-  "purpose": "Phase 1 v3 causal regression: previously Aeloria sacked Barrowredrock Fort 34 times (33 no building damage). No empty holding treasury loot, legal fort footprint, real claim validation, choice scores and full ledger. Seed 583579, 360 real NeoForge cycles."
+  "purpose": "Conquest phase1 v4: regression of alternating-raider sacks and rational funded forward-base annexation; evaluate full choices in standard trace and treasury/holding deltas on actual Minecraft 1.21.1 NeoForge for 360 cycles."
 }
