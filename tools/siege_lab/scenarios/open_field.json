@@ -1,0 +1,15 @@
+{
+  "name": "open_field_25x25",
+  "claim_radius": 12,
+  "cells_per_chunk": 2,
+  "max_ticks": 1400,
+  "capture_ticks": 8,
+  "attack_edge": "south",
+  "engineering_budget": 40,
+  "siege_weapon_budget": 20,
+  "groups": [
+    {"id":"attack-infantry","side":"attacker","type":"infantry","count":110,"power":1.1,"behavior":"assault","at":[25,49]},
+    {"id":"defend-archers","side":"defender","type":"archers","count":30,"power":1.1,"behavior":"hold","at":[26,24]},
+    {"id":"defend-infantry","side":"defender","type":"infantry","count":30,"power":1.0,"behavior":"intercept","at":[20,20]}
+  ]
+}
