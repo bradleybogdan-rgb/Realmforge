@@ -1,9 +1,9 @@
 {
-  "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 65,
+  "source_sha": "dc1151cd4249c63c980babc92fed090f54dd0bea",
+  "cycles": 80,
   "seed": 583579,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/border_cluster_12_funded.json",
   "deterministic_start": true,
-  "purpose": "Funded mature-neighbour test, 8x12 holdings, 192 real productive investments, high starting reserves, and two bilateral wars. 65 actual NeoForge strategic cycles; compare against bare-border insolvency confound."
+  "purpose": "Border-contact 8x12 fully funded realm stress against Stage2, 80 actual Minecraft economic cycles."
 }
