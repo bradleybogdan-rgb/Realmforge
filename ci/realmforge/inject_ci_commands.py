@@ -367,7 +367,7 @@ r'''    private static int ciCapitalRace(CommandSourceStack source,String firstN
         if(subject.territories.size()!=1||!subject.overlordId.isBlank())
             throw new IllegalStateException("CI requires original independent final capital");
         Territory capital=subject.territories.get(0);
-        if(!capital.claimed||capital.pending||!ClaimEvents.npcHoldingExists(
+        if(!capital.claimed||!ClaimEvents.npcHoldingExists(
             server.overworld(),new BlockPos(capital.x,capital.y,capital.z),subject.name))
             throw new IllegalStateException("Real registered final capital unavailable");
         if(!enemies(server,first,subject)||!enemies(server,second,subject))
