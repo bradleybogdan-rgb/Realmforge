@@ -5,8 +5,15 @@
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/zero_cash_productive_12.json",
   "deterministic_start": true,
-  "purpose": "Control: zero-treasury kingdoms with preexisting productive 12-hold infrastructure. Inspect whether real passive surplus recovers emeralds, to contrast 160-cycle 32-hold bare insolvency. No phantom money.",
+  "purpose": "80-cycle identical real-NeoForge productive zero-cash scenario replay. Assert chronological feudal integrity warnings=0 even after legal independence and re-vassalization; verify actual tribute conservation and saved UUID graph. Pinned gameplay source unchanged.",
   "assertions": {
-    "min_initial_holdings": 96
+    "min_initial_holdings": 96,
+    "max_metrics": {
+      "feudal_integrity_warnings": 0
+    },
+    "min_metrics": {
+      "tribute_settlement_reviews": 1,
+      "capital_vassalizations": 1
+    }
   }
 }
