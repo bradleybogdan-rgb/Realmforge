@@ -1,7 +1,7 @@
 {
-  "source_sha": "d7b5339a583269af03be15872051dcaf9206d29e",
+  "source_sha": "79a45cc26cd9d45df98cb93e7735819b0a63a8ec",
   "cycles": 300,
-  "seed": 901191,
+  "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world",
-  "purpose": "Isolated 300-cycle real NeoForge B/C/D same seed posture thrashing regression; emergency entry immediate, exit posture-lock protected"
+  "purpose": "Real NeoForge 300-cycle Variant E regression: emergency posture lock + safe at-home MUSTER demobilization during peaceful economic recovery; watch for loops and threatened troop loss"
 }
