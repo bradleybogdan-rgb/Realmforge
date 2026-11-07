@@ -77,6 +77,21 @@ public final class NpcKingdomStabilityAudit {
             "Expired occupation must return to the normal strategic garrison target");
         check(NpcKingdomStability.protectRecentOccupationGarrison(14,10,10,true,true,false)==10,
             "Occupation target must honor real capacity");
+        check(NpcKingdomStability.occupationGarrisonHysteresisThreatened(
+            true,true,true,false,0,false),
+            "Solvent wartime occupation must honor the real surviving detachment");
+        check(!NpcKingdomStability.occupationGarrisonHysteresisThreatened(
+            true,true,true,true,0,false),
+            "Unthreatened recent holding cannot ignore genuine treasury stress");
+        check(!NpcKingdomStability.occupationGarrisonHysteresisThreatened(
+            true,true,false,false,0,false),
+            "Long-ended occupation cannot freeze peacetime garrison goals during distant wars");
+        check(NpcKingdomStability.occupationGarrisonHysteresisThreatened(
+            true,true,false,false,10,true),
+            "Actual nearby attackers override rear-policy savings after occupation");
+        check(NpcKingdomStability.occupationGarrisonHysteresisThreatened(
+            true,false,false,false,0,false),
+            "Ordinary uncaptured holding preserves established wartime hysteresis");
         System.out.println("Phase 16.2 stability audit passed: proactive economics, strategic garrisons, failed-war hysteresis and emergency exceptions");
     }
 }
