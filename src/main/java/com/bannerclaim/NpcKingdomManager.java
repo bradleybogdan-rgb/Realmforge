@@ -5721,7 +5721,12 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 "opponent",defender.name,"reviewAvailable",reviewed,
                 "reviewAgeTicks",reviewed?age:null,"actionable",actionable,
                 "source","Latest actual campaign eligibility review");
-        return !reviewed || actionable;
+        // An outdated or absent operational review is NOT affirmative evidence
+        // that a future attack remains viable. Otherwise a stranded war with
+        // zero current objectives can suppress recovery and diplomacy forever.
+        // The peace loop separately requires several consecutive deadlock cycles
+        // and checks active engagements / mobilizing objectives before settling.
+        return reviewed && actionable;
     }
     /** A war is not stalled while troops are fighting or committed companies
      * are making actual progress. Only then assess the objective-level costs. */
