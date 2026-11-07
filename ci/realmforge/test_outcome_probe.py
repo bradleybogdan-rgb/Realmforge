@@ -110,6 +110,50 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertTrue({"repeat_submission","capital_not_preserved",
                          "tribute_balance_mismatch","tribute_wrong_liege"}<=kinds)
 
+    def test_lawful_independence_allows_repeat_submission_with_balanced_tribute(self):
+        # Same kingdom legitimately submits twice, with a negotiated release
+        # separating the obligations. Old tribute cannot be assessed against
+        # the later liege; the real 80-cycle productive replay exercises this.
+        events=[
+            {"type":"DECISION_EVALUATION","phase":"VASSALIZATION_APPLIED",
+             "seq":1,"cycle":3,"kingdom":"Eastfold","subject":"Khazrad",
+             "capitalTransferred":False},
+            {"type":"DECISION_EVALUATION","phase":"VASSAL_TRIBUTE_SETTLEMENT",
+             "seq":2,"kingdom":"Khazrad","overlord":"Eastfold","paid":2,"unpaid":0,
+             "subjectTreasuryBefore":200,"subjectTreasuryAfter":198,
+             "overlordTreasuryBefore":300,"overlordTreasuryAfter":302},
+            {"type":"DECISION_EVALUATION","phase":"VASSAL_INDEPENDENCE_NEGOTIATED",
+             "seq":3,"kingdom":"Khazrad","formerOverlord":"Eastfold"},
+            {"type":"DECISION_EVALUATION","phase":"VASSALIZATION_APPLIED",
+             "seq":4,"cycle":8,"kingdom":"Saharim","subject":"Khazrad",
+             "capitalTransferred":False},
+            {"type":"DECISION_EVALUATION","phase":"VASSAL_TRIBUTE_SETTLEMENT",
+             "seq":5,"kingdom":"Khazrad","overlord":"Saharim","paid":3,"unpaid":0,
+             "subjectTreasuryBefore":190,"subjectTreasuryAfter":187,
+             "overlordTreasuryBefore":100,"overlordTreasuryAfter":103},
+            {"type":"DECISION_EVALUATION","phase":"VASSAL_REBELLION_DECLARED",
+             "seq":6,"kingdom":"Khazrad","formerOverlord":"Saharim"},
+            {"type":"DECISION_EVALUATION","phase":"VASSALIZATION_APPLIED",
+             "seq":7,"cycle":11,"kingdom":"Saharim","subject":"Khazrad",
+             "capitalTransferred":False}]
+        result=summarize([json.dumps(e)+"\n" for e in events],{"completedCycles":12})
+        self.assertEqual(result["metrics"]["capital_vassalizations"],3)
+        self.assertEqual(result["metrics"]["tribute_emeralds_paid"],5)
+        self.assertEqual(result["metrics"]["feudal_integrity_warnings"],0)
+
+    def test_wrong_liege_during_active_fealty_is_still_detected(self):
+        events=[
+            {"type":"DECISION_EVALUATION","phase":"VASSALIZATION_APPLIED",
+             "seq":1,"cycle":3,"kingdom":"Eastfold","subject":"Khazrad",
+             "capitalTransferred":False},
+            {"type":"DECISION_EVALUATION","phase":"VASSAL_TRIBUTE_SETTLEMENT",
+             "seq":2,"kingdom":"Khazrad","overlord":"Saharim","paid":1,"unpaid":0,
+             "subjectTreasuryBefore":200,"subjectTreasuryAfter":199,
+             "overlordTreasuryBefore":300,"overlordTreasuryAfter":301}]
+        result=summarize([json.dumps(e)+"\n" for e in events],{"completedCycles":4})
+        self.assertIn("tribute_wrong_liege",
+            {warning["kind"] for warning in result["feudal_integrity_warnings"]})
+
     def test_insufficient_followup_does_not_claim_deadlock(self):
         sample=[war(10),peace(15),war(21),peace(25),war(32)]
         self.assertEqual(score(sample,33),0)
