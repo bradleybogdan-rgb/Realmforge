@@ -1,9 +1,9 @@
 {
   "source_sha": "6e297c3b3bc7343363bb8b0b57341dfa4ca9c5ee",
-  "cycles": 35,
-  "seed": 424242,
+  "cycles": 25,
+  "seed": 424243,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/vassalage_existing_subject.json",
+  "scenario_file": "ci/realmforge/scenarios/vassalage_defensive_call.json",
   "deterministic_start": true,
-  "purpose": "Stage 2 real positive-surplus tribute: predefined one-hop vassal Khazrad to Saharim, two real stocked treasuries, productive saved capital, 35 economic cycles; prove treasury debits+credits and no minted money."
+  "purpose": "Stage 2 defense: direct NPC subject attacked by independent third realm, overlord should enter lawful war if not treaty blocked, no free soldiers, trace VASSAL_PROTECTION_CALL and no cycles of repetitive declarations, 25 real NeoForge cycles."
 }
