@@ -153,7 +153,7 @@ def run(cycles, timeout, seed):
                 raise AssertionError("Real production occupation fixture failed: "+fixture)
             expected=request.get("expected_occupation",{})
             for field, wanted in expected.items():
-                observed=re.search(r"\\b"+re.escape(field)+r"=(\\d+)\\b",fixture)
+                observed=re.search(r"\b"+re.escape(field)+r"=(\d+)\b",fixture)
                 if not observed or int(observed.group(1))!=wanted:
                     raise AssertionError(
                         f"Occupation fixture {field} should be {wanted}, returned "+fixture)
