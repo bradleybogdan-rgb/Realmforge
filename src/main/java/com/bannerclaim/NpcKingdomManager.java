@@ -2565,12 +2565,31 @@ public final class NpcKingdomManager {
             holding.infrastructure.effect("income"),
             holding.infrastructure.buildings().size(),mod(attacker,"loot"));
         Kingdom founder=eligibleLiberationFounder(server,s,attacker,defender,holding);
+        // An isolated first conquest may open a real forward campaign.
+        // Count reachable hostile objectives materially closer to this site
+        // than to any existing holding; do not pretend distance alone is bad.
+        int improvedFrontierTargets=0;
+        for(Kingdom enemy:s.kingdoms.values())if(enemy!=attacker&&enemies(server,attacker,enemy))
+            for(Territory target:enemy.territories)if(target!=holding&&target.claimed
+                &&target.dimension.equals(holding.dimension)){
+                long newDistance=distSq(holding.x,holding.z,target.x,target.z);
+                if(newDistance>2048L*2048L)continue;
+                long oldDistance=Long.MAX_VALUE;
+                for(Territory home:attacker.territories)if(home.claimed
+                    &&home.dimension.equals(target.dimension))
+                    oldDistance=Math.min(oldDistance,distSq(home.x,home.z,target.x,target.z));
+                if(oldDistance!=Long.MAX_VALUE
+                    &&Math.sqrt(oldDistance)-Math.sqrt(newDistance)>=512.0)
+                    improvedFrontierTargets++;
+            }
+        boolean sackRecovery=ConquestOutcomePolicy.sackCooldownActive(
+            simulationNow(server),holding.lastSackedAt);
         var facts=new ConquestOutcomePolicy.Facts(annexNet,currentNet,attacker.treasury,
             defender.treasury,holding.infrastructure.effect("income"),investment,
             blocks,nearbyEnemy,nearbyVictors,attackerForce,defenderForce,loot,
             ancestral(attacker,holding),founder!=null,pref(attacker,"risk"),
-            pref(attacker,"opportunity"),pref(attacker,"reclaim"),true);
-        var choices=ConquestOutcomePolicy.rank(facts);
+            pref(attacker,"opportunity"),pref(attacker,"reclaim"),true,improvedFrontierTargets);
+        var choices=ConquestOutcomePolicy.rank(facts,!sackRecovery);
         KingdomSimulationDebugger.decision(server,"CONQUEST_OUTCOME_EVALUATION",attacker,
             "hold",holding.name,"dimension",holding.dimension,"x",holding.x,"z",holding.z,
             "cycle",simulationNow(server)/36000L,
@@ -2578,6 +2597,7 @@ public final class NpcKingdomManager {
             "annexEstimatedNetPerCycle",annexNet,"currentNetPerCycle",currentNet,
             "defenderTreasury",defender.treasury,"availableSackLoot",loot,
             "infrastructureInvestment",investment,"nearbyHostileSoldiers",nearbyEnemy,
+            "improvedFrontierTargets",improvedFrontierTargets,"sackRecoveryActive",sackRecovery,
             "eligibleLiberationFounder",founder==null?"NONE":founder.name,
             "choices",choices.stream().map(c->java.util.Map.of(
                 "choice",c.outcome().name(),"score",c.value(),"reason",c.why())).toList());
@@ -2667,8 +2687,8 @@ public final class NpcKingdomManager {
      * One real infrastructure investment suffers direct repair/rebuild cost. */
     private static boolean sackHolding(MinecraftServer server,State s,Kingdom attacker,
             Kingdom defender,Territory hold,NpcPatrol victor,int plannedLoot){
-        if(!hold.claimed || ConquestOutcomePolicy.sackCooldownActive(simulationNow(server),hold.lastSackedAt)
-            &&hold.lastSacker.equalsIgnoreCase(attacker.name))return false;
+        if(!hold.claimed || ConquestOutcomePolicy.sackCooldownActive(
+            simulationNow(server),hold.lastSackedAt))return false;
         ResourceLocation ownerDim=ResourceLocation.tryParse(hold.dimension);
         if(ownerDim==null)return false;
         ServerLevel ownerLevel=server.getLevel(ResourceKey.create(Registries.DIMENSION,ownerDim));
