@@ -53,6 +53,19 @@ final class NpcKingdomStability {
         return Math.max(0, Math.min(cap, target));
     }
 
+    /** A wartime conquest commits REAL surviving roster soldiers to occupation.
+     * Do not immediately dismiss those soldiers just because the new fort is
+     * slightly outside a static frontier-radius threshold. Genuine fiscal stress
+     * still permits cuts; this grants no free soldiers or combat invulnerability.
+     * Normal strategic garrison policies resume after the occupation window. */
+    static int protectRecentOccupationGarrison(int desired, int capacity, int stationed,
+            boolean recentlyCaptured, boolean atWar, boolean financialStress) {
+        int cap=Math.max(0, capacity);
+        int target=Math.max(0,Math.min(cap,desired));
+        if (!recentlyCaptured || !atWar || financialStress) return target;
+        return Math.max(target, Math.min(cap, Math.min(10, Math.max(0, stationed))));
+    }
+
     /** No cyclical repurchase in structurally negative economies. A real siege
      * emergency may spend reserves only when several cycles remain affordable. */
     static int garrisonPurchaseAllowance(int treasury, int reserve, int income,
