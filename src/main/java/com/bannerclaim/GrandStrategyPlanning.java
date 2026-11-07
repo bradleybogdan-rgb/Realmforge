@@ -31,6 +31,17 @@ final class GrandStrategyPlanning {
             &&!"DESPERATE DEFENSE".equals(incumbent))return true;
         return isEmergencyPosture(proposed)&&!isEmergencyPosture(incumbent);
     }
+    /** A completed withdrawal is not an active retreat. A paid, uncommitted
+     * home reserve may stand down during genuine peaceful stagnation, but not
+     * while travelling, disorganized, following a saved mission or threatened.
+     * Callers perform the world, combat and campaign checks independently. */
+    static boolean recoveryStandDownAllowed(String order,boolean recovery,boolean atWar,
+            boolean homeDimension,boolean nearHome,boolean uncommitted,
+            boolean retreatFinished,boolean targetAtHome){
+        if(!recovery||atWar||!homeDimension||!nearHome||!uncommitted)return false;
+        if("MUSTER".equals(order))return true;
+        return "WITHDRAW".equals(order)&&retreatFinished&&targetAtHome;
+    }
     /** Mobilization is an investment. Short peace intervals do not justify
      * paying the recruitment cost again on the next declaration. */
     static boolean peacetimeStandDownAllowed(long now,long lastWarObserved){

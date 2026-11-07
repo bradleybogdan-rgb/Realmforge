@@ -7963,13 +7963,21 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(p.strength<=0||p.deployed||p.reliefSortie||engaged(server,s,p)
                 ||!p.objectiveKey.isBlank()
                 ||"OFFENSIVE".equals(p.order)
+
                 ||"RELIEF".equals(p.order)||"ASSIST".equals(p.order)
-                ||"WITHDRAW".equals(p.order)||"RETURN".equals(p.order))continue;
+                ||"RETURN".equals(p.order))continue;
             Territory home=p.home>=0&&p.home<k.territories.size()?k.territories.get(p.home):null;
             if(home==null||!home.claimed)continue;
-            if("MUSTER".equals(p.order)&&!(recovery&&!war
-                &&home.dimension.equals(p.dimension)&&p.savedOrder.isBlank()
-                &&distSq(home.x,home.z,p.x,p.z)<=192L*192L))continue;
+            if("MUSTER".equals(p.order)||"WITHDRAW".equals(p.order)){
+                boolean allowed=GrandStrategyPlanning.recoveryStandDownAllowed(
+                    p.order,recovery,war,home.dimension.equals(p.dimension),
+                    distSq(home.x,home.z,p.x,p.z)<=192L*192L,
+                    p.savedOrder.isBlank()&&p.assistAllyId.isBlank()&&!p.battlefieldRetreating,
+                    now>=p.retreatUntil&&p.disorganizedStacks==0&&
+                        distSq(p.x,p.z,p.targetX,p.targetZ)<=24L*24L,
+                    distSq(home.x,home.z,p.targetX,p.targetZ)<=24L*24L);
+                if(!allowed)continue;
+            }
             if(holdingThreat(server,s,k,home).attackers()>0)continue;
             if(hostileStrengthNear(server,s,k,p.dimension,p.x,p.z,800L*800L)>0)continue;
             long distance=rearDistance(server,s,k,p.dimension,p.x,p.z,war);
