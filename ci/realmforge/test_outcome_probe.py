@@ -59,6 +59,28 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertEqual(result["metrics"]["occupation_garrison_target_soldier_delta"],4)
         self.assertEqual(result["occupation_protection_examples"][0]["existingSoldiers"],10)
 
+    def test_real_feudal_events_not_misreported_as_zero_conquest(self):
+        def decision(phase, seq, **facts):
+            return json.dumps(dict(type="DECISION_EVALUATION",phase=phase,seq=seq,
+                npcVirtualTime=24*36000,**facts))+"\\n"
+        events=[
+            decision("CONQUEST_OUTCOME_APPLIED",1,kingdom="Eastfold",
+                defender="Khazrad",hold="Khazrad CI Hold 1",outcome="RAZE"),
+            decision("VASSALIZATION_APPLIED",2,kingdom="Eastfold",
+                subject="Khazrad",capital="Khazrad Founding Hold",
+                capitalTransferred=False,cycle=24),
+            decision("VASSAL_TRIBUTE_SETTLEMENT",3,kingdom="Khazrad",
+                overlord="Eastfold",paid=1,unpaid=0),
+            decision("VASSAL_TRIBUTE_SETTLEMENT",4,kingdom="Khazrad",
+                overlord="Eastfold",paid=1,unpaid=0)]
+        metrics=summarize(events,{"completedCycles":25})["metrics"]
+        self.assertEqual(metrics["conquests"],0) # captures retain their original definition
+        self.assertEqual(metrics["razed_holdings"],1)
+        self.assertEqual(metrics["capital_vassalizations"],1)
+        self.assertEqual(metrics["tribute_settlement_reviews"],2)
+        self.assertEqual(metrics["tribute_emeralds_paid"],2)
+        self.assertEqual(metrics["tribute_emeralds_unpaid"],0)
+
     def test_insufficient_followup_does_not_claim_deadlock(self):
         sample=[war(10),peace(15),war(21),peace(25),war(32)]
         self.assertEqual(score(sample,33),0)
