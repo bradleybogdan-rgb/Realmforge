@@ -1,9 +1,9 @@
 {
   "source_sha": "b148ac8e6f4024043eeddc12e74fc4ae85a8e1b9",
-  "cycles": 100,
+  "cycles": 120,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
-  "scenario_file": "ci/realmforge/scenarios/poor_frontier.json",
+  "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
   "deterministic_start": true,
-  "purpose": "100-cycle real NeoForge poor-frontier war scenario pinned to latest isolated Heraldic Pattern fix; verify actual conquest and feudal outcomes, recipe parsing success, and HYW optional relation sync warning behavior in wartime."
+  "purpose": "120-cycle real NeoForge two independent aggressors vs one defended kingdom: check duplicate-capital submission race, correct unique overlord UUID, no subject independent war, no simultaneous double tribute, treasury conservation and no phantom companies."
 }
