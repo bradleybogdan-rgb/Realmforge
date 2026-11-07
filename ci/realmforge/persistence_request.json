@@ -1,0 +1,6 @@
+{
+  "source_sha": "e33c5e4a330ccc6fc68f1bdfcab3be3ec74f60c5",
+  "cycles": 20,
+  "seed": 713317,
+  "purpose": "Production warOpeningMemory persisted via actual quickstart, dirty SavedData, save-all flush, full NeoForge process termination/restart, read same memory, then execute 20 real strategic cycles and verify final NBT."
+}
