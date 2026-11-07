@@ -3089,16 +3089,17 @@ public final class NpcKingdomManager {
                     // Capturing the holding applies the single territory-scaled loss event.
                     s.setDirty();
                     if(garrison<=0 && target.npcSiegeProgress>=target.sizeChunks*100){
-                        if(capture(server,s,attacker,defender,target,p)){
+                        ConquestOutcomePolicy.Outcome resolved=
+                            resolveConquest(server,s,attacker,defender,target,p);
+                        if(resolved!=null){
                             PatrolManager.logNpcWarfare(key,battleDisplayName(p.id)+" vs "+target.name,
-                                "Holding captured by "+attacker.name);
-                            int loot=percent(30,mod(attacker,"loot"));
-                            attacker.treasury=KingdomSimulationDebugger.emeraldChange(attacker,(Math.min(1000000,attacker.treasury+loot)),"NpcKingdomManager.java:2806");
-                            record(attacker,"COMBAT Won holding battle at "+target.name+"; +"+loot+" emeralds");
+                                "Siege victory: "+resolved.name()+" by "+attacker.name);
+                            record(attacker,"COMBAT Won holding battle at "+target.name+
+                                "; resolution "+resolved.name()+"; no minted conquest emeralds");
                             s.setDirty();
                         }else{
                             // Preserve the breached state, but never pay loot or claim victory
-                            // until ownership transfer actually succeeds.
+                            // until a real saved-claim outcome transaction succeeds.
                             target.garrisonSoldiers=garrison;
                             s.setDirty();
                         }
