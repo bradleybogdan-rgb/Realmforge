@@ -454,7 +454,7 @@ public final class PatrolManager {
         return result;
     }
     private static int totalModifier(MinecraftServer server,State state,Patrol p) {
-        return p.veterans.level+roleModifier(p)+(isEncamped(p)?2:0)+troopBonus(p,opponents(server,state,p))+supportModifier(server,state,p);
+        return p.veterans.commandLevel()+roleModifier(p)+(isEncamped(p)?2:0)+troopBonus(p,opponents(server,state,p))+supportModifier(server,state,p);
     }
     private static String combatInfo(MinecraftServer server,State state,Patrol p) {
         int die=(p.role==Role.STEALTH || p.role==Role.SUPPORT)?10:20;
@@ -1181,10 +1181,11 @@ public final class PatrolManager {
                 if(slots.isEmpty())continue;
                 int casualtySlot=slots.get(server.overworld().random.nextInt(slots.size()));
                 if(casualtySlot!=loser.veterans.heroSlot)loser.veterans.fallenStack=(CompoundTag)loser.troops.get(casualtySlot).save(server.registryAccess());
+                heroCasualty(server,loser,casualtySlot);
                 loser.veterans.lostSlot(casualtySlot,false);loser.troops.set(casualtySlot,ItemStack.EMPTY);
                 if(victor==defender&&count(loser)>0&&victor.veterans.counterLoss(key)>0){
                     for(int extra=0;extra<loser.troops.size();extra++)if(!loser.troops.get(extra).isEmpty()){
-                        if(!loser.veterans.preventVirtualCasualty(key,count(loser))){loser.veterans.lostSlot(extra,false);loser.troops.set(extra,ItemStack.EMPTY);}break;
+                        if(!loser.veterans.preventVirtualCasualty(key,count(loser))){heroCasualty(server,loser,extra);loser.veterans.lostSlot(extra,false);loser.troops.set(extra,ItemStack.EMPTY);}break;
                     }
                 }
                 battleLog(key,attacker.name+" vs "+defender.name,
@@ -1257,6 +1258,7 @@ public final class PatrolManager {
                     if(playerPatrol.veterans.preventVirtualCasualty(key,count(playerPatrol))){s.setDirty();continue;}
                     int casualtySlot=slots.get(server.overworld().random.nextInt(slots.size()));
                     if(casualtySlot!=playerPatrol.veterans.heroSlot)playerPatrol.veterans.fallenStack=(CompoundTag)playerPatrol.troops.get(casualtySlot).save(server.registryAccess());
+                    heroCasualty(server,playerPatrol,casualtySlot);
                     playerPatrol.veterans.lostSlot(casualtySlot,false);playerPatrol.troops.set(casualtySlot,ItemStack.EMPTY);
                     s.setDirty();
                     battleLog(key,playerPatrol.name+" vs "+NpcKingdomManager.battleDisplayName(npc.id),
@@ -1370,6 +1372,7 @@ public final class PatrolManager {
                         if(world!=null){var entity=world.getEntity(activeId);if(entity!=null)entity.discard();}
                     }
                 }
+                heroCasualty(server,p,slot);
                 p.veterans.lostSlot(slot,false);p.troops.set(slot,ItemStack.EMPTY);
             }
             if(lost>0){
@@ -1429,6 +1432,72 @@ public final class PatrolManager {
         final Map<Integer,UUID> active = new HashMap<>();
         Patrol(UUID owner,String name) { this.owner=owner; this.name=name; for(int i=0;i<10;i++) troops.add(ItemStack.EMPTY); }
     }
+    /** Snapshot a single soldier's identity and editable equipment BEFORE a
+     * roster casualty removes it. No effect on ordinary unit deaths. */
+    private static void heroCasualty(MinecraftServer server,Patrol patrol,int slot){
+        if(slot<0||slot>=patrol.troops.size()||!patrol.veterans.heroAlive()
+            ||patrol.veterans.heroSlot!=slot)return;
+        patrol.reconcileSoldierIds();
+        FactionBlueprints.UnitSpec spec=slot<patrol.unitSpecs.size()
+            ?patrol.unitSpecs.get(slot):null;
+        if(spec==null){
+            ItemStack stack=patrol.troops.get(slot);
+            String id=stack.isEmpty()?"hundred_years_war:scroll_warrior":
+                BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            spec=new FactionBlueprints.UnitSpec(id);
+        }
+        HeroRecovery.fall(server,patrol.veterans,slot,patrol.owner,"",
+            patrol.dimension,patrol.x,patrol.z,spec,patrol.soldierIds.get(slot),
+            patrol.troops.get(slot));
+    }
+
+    /** Returning heroes are real, individually identified survivors: one
+     * soldier in a new stationed company, never free rank replenishment. */
+    static boolean returnHero(MinecraftServer server,CompoundTag entry){
+        if(!entry.hasUUID("owner")||!entry.hasUUID("soldier"))return true;
+        PlayerHoldingConstruction.Project destination=null;
+        double nearest=Double.MAX_VALUE;
+        for(PlayerHoldingConstruction.Project project:PlayerHoldingConstruction.projects(server)){
+            if(!project.complete||!project.owner.equals(entry.getUUID("owner"))
+                ||!project.site.dimension.equals(entry.getString("dimension")))continue;
+            try{MilitaryHoldingSecurity.requireSecure(server,project.owner,
+                project.site.dimension,project.site.x,project.site.z);}
+            catch(RuntimeException unsafe){continue;}
+            double distance=Math.hypot(project.site.x-entry.getInt("x"),
+                project.site.z-entry.getInt("z"));
+            if(distance<nearest){nearest=distance;destination=project;}
+        }
+        if(destination==null)return false;
+        State state=state(server);
+        int owned=0;
+        for(Patrol patrol:state.patrols)if(patrol.owner.equals(destination.owner))owned++;
+        if(owned>=64)return false;
+        RegimentVeterancy hero=RegimentVeterancy.load(entry.getCompound("hero"));
+        FactionBlueprints.UnitSpec spec;
+        try{spec=FactionBlueprints.GSON.fromJson(entry.getString("spec"),FactionBlueprints.UnitSpec.class);}
+        catch(RuntimeException malformed){spec=null;}
+        if(spec==null||spec.item==null||spec.item.isBlank())
+            spec=new FactionBlueprints.UnitSpec("hundred_years_war:scroll_warrior");
+        Patrol returned=new Patrol(destination.owner,"Recovered "+hero.heroName);
+        returned.dimension=destination.site.dimension;
+        returned.x=destination.site.x;returned.z=destination.site.z;
+        returned.y=server.overworld().getSeaLevel();
+        returned.targetX=returned.x;returned.targetY=returned.y;returned.targetZ=returned.z;
+        returned.order=Order.ENCAMP;
+        returned.stationedAt=stationKey(returned.dimension,returned.x,returned.z);
+        for(int i=0;i<10;i++)returned.unitSpecs.add(spec.copy());
+        ItemStack preserved=entry.contains("stack",Tag.TAG_COMPOUND)
+            ?ItemStack.parseOptional(server.registryAccess(),entry.getCompound("stack"))
+            :doctrineScroll(spec.item,server.overworld());
+        if(preserved.isEmpty())return false;
+        returned.troops.set(0,preserved.copyWithCount(1));
+        returned.reconcileSoldierIds();returned.soldierIds.set(0,entry.getUUID("soldier"));
+        returned.veterans=hero;hero.heroSlot=0;hero.rebuilding=true;
+        returned.ledgerEquipped=true;
+        state.patrols.add(returned);state.setDirty();
+        return true;
+    }
+
     private static final class State extends SavedData {
         final List<Patrol> patrols = new ArrayList<>();
         final List<BattleZone> savedZones = new ArrayList<>();
@@ -1675,7 +1744,7 @@ public final class PatrolManager {
             row.addProperty("hero", patrol.veterans.heroName);
             row.addProperty("heroTrait", patrol.veterans.heroTrait);
             row.addProperty("heroAbility", patrol.veterans.traitDescription());
-            row.addProperty("veteranRollBonus", patrol.veterans.level);
+            row.addProperty("veteranRollBonus", patrol.veterans.commandLevel());
             row.addProperty("soldierHealthBonus", patrol.veterans.level * 2);
             row.addProperty("soldierDamageBonus", patrol.veterans.level);
             row.addProperty("roleRollBonus", roleModifier(patrol));
@@ -2069,6 +2138,69 @@ public final class PatrolManager {
         return (intoGarrison?"Transferred to garrison: ":"Returned to regiment: ")+count+
             " individual soldier(s) between "+name+" and "+h.site.name+" (Garrison "+tier+")";
     }
+    /** Field-regiment soldier transfers use the same persisted individual
+     * identities, scroll stacks, editable UnitSpecs and veterancy as garrisons.
+     * The two owned companies must be co-located, idle and unthreatened. */
+    static String transferBetweenRegiments(ServerPlayer player,String fromName,String toName,
+                                           int requested,int selectedSlot){
+        if(fromName.equals(toName))throw new IllegalArgumentException("Choose two different regiments");
+        if(requested<1||requested>50)throw new IllegalArgumentException("Transfer 1–50 soldiers at a time");
+        if(selectedSlot<0||selectedSlot>50)throw new IllegalArgumentException("Source slot must be 0–50");
+        State saved=state(player.server);
+        Patrol donor=get(saved,player.getUUID(),fromName);
+        Patrol recipient=get(saved,player.getUUID(),toName);
+        if(donor==null||recipient==null)throw new IllegalArgumentException("Both regiments must be yours");
+        for(Patrol patrol:java.util.List.of(donor,recipient)){
+            position(player.server,patrol);
+            if(patrol.marching||inCombat(player.server,saved,patrol))
+                throw new IllegalArgumentException("Both regiments must be stationary and out of combat");
+            if(MilitaryHoldingSecurity.isBlockaded(player.server,player.getUUID(),
+                patrol.dimension,patrol.x,patrol.z))
+                throw new IllegalArgumentException("Cannot transfer while enemies are within 12 chunks");
+            if(patrol.deployed){
+                virtualize(player.server,patrol);
+                position(player.server,patrol);
+                if(patrol.marching||inCombat(player.server,saved,patrol))
+                    throw new IllegalArgumentException("Regiment became engaged during transfer");
+            }
+            ensureWorkshopRoster(patrol,saved);
+            patrol.reconcileSoldierIds();
+        }
+        long dx=(long)donor.x-recipient.x,dz=(long)donor.z-recipient.z;
+        if(!donor.dimension.equals(recipient.dimension)||dx*dx+dz*dz>32L*32L)
+            throw new IllegalArgumentException("Move both regiments within 32 blocks of one another");
+        java.util.List<Integer> source=new java.util.ArrayList<>();
+        java.util.List<Integer> vacant=new java.util.ArrayList<>();
+        for(int i=0;i<donor.troops.size();i++)
+            if(!donor.troops.get(i).isEmpty()&&i!=donor.veterans.heroSlot)source.add(i);
+        for(int i=0;i<recipient.troops.size();i++)
+            if(recipient.troops.get(i).isEmpty())vacant.add(i);
+        if(selectedSlot>0){
+            if(requested!=1)throw new IllegalArgumentException("Choose one soldier for a slot transfer");
+            int slot=selectedSlot-1;
+            if(!source.contains(slot))throw new IllegalArgumentException("Source soldier slot is empty or reserved for a hero");
+            source.clear();source.add(slot);
+        }
+        int count=Math.min(requested,Math.min(source.size(),vacant.size()));
+        if(count==0)throw new IllegalArgumentException("No eligible soldiers or empty destination slots");
+        for(int i=0;i<count;i++){
+            int from=source.get(i),to=vacant.get(i);
+            recipient.troops.set(to,donor.troops.get(from));
+            recipient.soldierIds.set(to,donor.soldierIds.get(from));
+            recipient.soldierVeteranLevels.set(to,donor.soldierVeteranLevels.get(from));
+            recipient.soldierVeteranExperience.set(to,donor.soldierVeteranExperience.get(from));
+            recipient.unitSpecs.set(to,donor.unitSpecs.get(from).copy());
+            donor.troops.set(from,ItemStack.EMPTY);
+            donor.soldierIds.set(from,UUID.randomUUID());
+            donor.soldierVeteranLevels.set(from,0);
+            donor.soldierVeteranExperience.set(from,0);
+            // Keep donor's doctrine template for future paid replacements.
+        }
+        saved.setDirty();snapshot(player);
+        return "Transferred "+count+" existing soldier(s) from "+fromName+" to "+toName+
+            "; equipment, identity, customization and experience preserved";
+    }
+
     /** Purchase replacements at a friendly holding. Refit never resurrects fallen soldiers. */
     static String resupplyRegiment(ServerPlayer player,String name){
         State saved=state(player.server);
@@ -2695,6 +2827,7 @@ public final class PatrolManager {
             if(!entity.getUUID().equals(p.active.get(slot)))return;
             boolean heroFell=p.veterans.heroAlive()&&slot==p.veterans.heroSlot;
             if(slot!=p.veterans.heroSlot)p.veterans.fallenStack=(CompoundTag)p.troops.get(slot).save(level.getServer().registryAccess());
+            heroCasualty(level.getServer(),p,slot);
             p.veterans.lostSlot(slot,false);
             p.troops.set(slot,ItemStack.EMPTY);p.active.remove(slot);state.setDirty();
             if(heroFell)for(var survivor:p.active.entrySet()){

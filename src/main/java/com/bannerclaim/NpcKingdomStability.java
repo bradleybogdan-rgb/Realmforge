@@ -53,13 +53,41 @@ final class NpcKingdomStability {
         return Math.max(0, Math.min(cap, target));
     }
 
+    /** A wartime conquest commits REAL surviving roster soldiers to occupation.
+     * Do not immediately dismiss those soldiers just because the new fort is
+     * slightly outside a static frontier-radius threshold. Genuine fiscal stress
+     * still permits cuts; this grants no free soldiers or combat invulnerability.
+     * Normal strategic garrison policies resume after the occupation window. */
+    static int protectRecentOccupationGarrison(int desired, int capacity, int stationed,
+            boolean recentlyCaptured, boolean atWar, boolean financialStress) {
+        int cap=Math.max(0, capacity);
+        int target=Math.max(0,Math.min(cap,desired));
+        if (!recentlyCaptured || !atWar || financialStress) return target;
+        return Math.max(target, Math.min(cap, Math.min(10, Math.max(0, stationed))));
+    }
+
+    /** Keep pre-existing wartime hysteresis for ordinary holdings, but an
+     * occupation detachment must not be frozen forever at its initial target.
+     * Once the existing three-cycle occupation expires, peaceful rear reviews
+     * can resume even if a distant war is still ongoing. Genuine nearby threats
+     * always override savings. Financial distress may review earlier. */
+    static boolean occupationGarrisonHysteresisThreatened(boolean atWar,
+            boolean hasBeenCaptured, boolean recentOccupation, boolean strained,
+            int localAttackers, boolean imminent) {
+        if(imminent||localAttackers>0)return true;
+        if(hasBeenCaptured&&(!recentOccupation||strained))return false;
+        return atWar;
+    }
+
     /** No cyclical repurchase in structurally negative economies. A real siege
      * emergency may spend reserves only when several cycles remain affordable. */
     static int garrisonPurchaseAllowance(int treasury, int reserve, int income,
             int recurringExpenses, int unitPrice, boolean imminent, int availableNeed) {
         if (unitPrice <= 0 || availableNeed <= 0) return 0;
         int net = income - recurringExpenses;
-        if (net <= 0 && !imminent) return 0;
+        // Peaceful recruitment must be payable from the recurring surplus,
+        // not by slowly emptying the productive-investment reserve.
+        if (net < unitPrice && !imminent) return 0;
         int runwayReserve = Math.max(0, -net) * (imminent ? 3 : 6);
         int protectedCash = Math.max(reserve, Math.min(1500, recurringExpenses * (imminent ? 1 : 2)));
         int cash = Math.max(0, treasury - protectedCash - runwayReserve);
@@ -76,6 +104,26 @@ final class NpcKingdomStability {
         if (immediateHomelandThreat && weariness < 75 && treasury >= 400 && recurringNet >= 0)
             return false;
         return true;
+    }
+
+    /** A failed siege must not be relaunched simply because a short truce ended.
+     * Same-target reopening needs a genuine one-company improvement in BOTH
+     * local siege margin and wider field balance. New objectives and fresh
+     * homeland incursions remain actionable; no artificial force is granted. */
+    static boolean repeatWarOpeningAllowed(boolean sameTarget, boolean newHomelandIncursion,
+            int earlierLocalMargin, int newLocalMargin,
+            int earlierFieldMargin, int newFieldMargin) {
+        if (!sameTarget || newHomelandIncursion) return true;
+        return (long)newLocalMargin - earlierLocalMargin >= 10L
+            && (long)newFieldMargin - earlierFieldMargin >= 10L;
+    }
+
+    /** In peacetime the only simulated value of the 100-emerald report is
+     * lowering campaign uncertainty. Buy it solely if it flips an actually
+     * legal opening from blocked to launchable; information is not a buff. */
+    static boolean reconPurchaseChangesWarReadiness(boolean readyWithoutRecon,
+            boolean readyWithRecon) {
+        return !readyWithoutRecon && readyWithRecon;
     }
 
     /** Newly occupied territory is not magically invulnerable. Only organized

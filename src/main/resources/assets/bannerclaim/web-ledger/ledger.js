@@ -124,6 +124,33 @@ function renderConstructionManager(){
    const controls=E('div','button-group');controls.append(establish.root,btn('Select construction site on Xaero Map',()=>action('establish_hold',{name:establish.input.value}),'gold'));
    panel.append(controls);
  } else panel.append(info('Only your kingdom leader may found new holdings.'));
+ // Field-regiment transfers are available without a holding, but only within
+ // 32 blocks. Show actual eligible pairs rather than arbitrary distant names.
+ const companies=world.companies||[];
+ const fieldPairs=[];
+ for(const from of companies)for(const to of companies){
+   if(from.name===to.name||from.marching||to.marching||from.inCombat||to.inCombat
+     ||from.dimension!==to.dimension)continue;
+   const dx=Number(from.x)-Number(to.x),dz=Number(from.z)-Number(to.z);
+   if(dx*dx+dz*dz<=32*32)fieldPairs.push({from,to});
+ }
+ if(fieldPairs.length){
+   const transferPanel=section('Field Regiment Workshop',fieldPairs.length+' nearby pairs');
+   const options=fieldPairs.map((p,i)=>String(i));
+   const pair=selectField('Nearby regiment pair',options,options[0],
+      n=>fieldPairs[Number(n)].from.name+' → '+fieldPairs[Number(n)].to.name);
+   const amount=field('Soldiers (1–50)','1','1');amount.input.type='number';amount.input.min='1';amount.input.max='50';
+   const slot=field('Source soldier slot (0 = batch)','0','0');slot.input.type='number';slot.input.min='0';slot.input.max='50';
+   const submit=btn('Transfer selected soldiers',()=>{
+      const chosen=fieldPairs[Number(pair.select.value)];if(!chosen)return;
+      const chosenSlot=Number(slot.input.value)||0;
+      action('regiment_transfer',{name:chosen.from.name,recipient:chosen.to.name,
+         count:chosenSlot>0?1:Number(amount.input.value)||1,slot:chosenSlot});
+   },'secondary compact');
+   transferPanel.append(info('Both regiments must be yours, stationary, out of battle, within 32 blocks, and free of enemies within 12 chunks. Soldier identity, scrolls, equipment and experience survive.'));
+   transferPanel.append(pair.root,amount.root,slot.root,submit);
+   panel.append(transferPanel);
+ }else if(companies.length>=2)panel.append(info('Move two friendly regiments within 32 blocks to enable field transfers.'));
  if(!projects.length){panel.append(E('div','empty','No newly managed holdings or construction projects yet. Existing older banner claims are preserved.'));content.append(panel);return;}
  projects.forEach(p=>{
    const block=section(p.name,p.completed?'Completed Holding':'Under Construction');
@@ -667,7 +694,7 @@ async function renderAdmin(){
     left.append(btn(adminData.simulationEnabled?'Pause NPC Simulation':'Resume NPC Simulation',()=>sendAdmin('simulation'),'gold full'));
     left.append(btn('Refresh Snapshot',async()=>{adminData=await request('/api/admin/state');render();},'secondary full'));
     left.append(rule(),E('h3','subheading','Experiment Setup'),E('p','muted','Quickstart creates eight NPC kingdoms through the existing generation command; it is not reversible from this interface.'),btn('Quickstart Eight Kingdoms',()=>sendAdmin('quickstart','',0,'','Generate eight NPC kingdoms in this world?'),'danger full'));
-    const right=section('Debugging & Simulation Runs');const cycles=field('Fast-forward economic cycles (1–999)','30','30');right.append(cycles.root);
+    const right=section('Debugging & Simulation Runs');const cycles=field('Fast-forward economic cycles (1–1,000,000)','30','30');right.append(cycles.root);
     right.append(btn('Run Fast-forward',()=>sendAdmin('debug_sim_start','',0,cycles.input.value,'Start a simulation run?'),'gold full'));
     right.append(btn('Cancel Fast-forward',()=>sendAdmin('debug_sim_cancel'),'secondary'),btn('Status',()=>sendAdmin('debug_sim_status'),'secondary'));
     right.append(rule(),E('h3','subheading','Simulation Recorder'),btn('Start Recording',()=>sendAdmin('debug_record_start'),'secondary'),btn('Stop Recording',()=>sendAdmin('debug_record_stop'),'secondary'),btn('Dump Debug Log',()=>sendAdmin('debug_dump'),'secondary'));

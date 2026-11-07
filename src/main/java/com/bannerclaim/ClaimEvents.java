@@ -1059,6 +1059,29 @@ public class ClaimEvents {
         return true;
     }
 
+    /** Recovery-only contraction of the *same* NPC-owned saved claim. The banner,
+     * ownership, buildings, and historical identity remain unchanged; blocks are
+     * never deleted or loaded. Caller must first enforce military/garrison safety.
+     * Player-owned and admin claims cannot be affected by this operation. */
+    static boolean shrinkNpcHolding(MinecraftServer server,String dimension,int x,int z,
+                                    String kingdom,String holding,int expectedSize,int nextSize){
+        if(nextSize<3||nextSize>=expectedSize||expectedSize>12)return false;
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null)return false;
+        ClaimData data=data(level);
+        for(Claim claim:data.claims)if(!claim.adminPoi
+                &&claim.dimension.equals(dimension)&&claim.x==x&&claim.z==z
+                &&claim.owner.equals(npcOwnerId(kingdom))&&claim.name.equals(holding)
+                &&claim.sizeChunks==expectedSize){
+            claim.sizeChunks=nextSize;
+            data.setDirty();
+            return true;
+        }
+        return false;
+    }
+
     private static boolean canResizeHolding(ServerLevel level,Claim target,int nextSize){
         if(nextSize<=target.sizeChunks||nextSize>12)return false;
         int minX=(target.x>>4)-nextSize/2,maxX=minX+nextSize-1;
@@ -1163,6 +1186,34 @@ public class ClaimEvents {
         boolean changed=d.claims.removeIf(c->c.dimension.equals(dimension)&&c.x==x&&c.z==z
             &&c.owner.equals(npcOwnerId(kingdom))&&!c.adminPoi);
         if(changed)d.setDirty();
+    }
+
+    /** Strictly scoped, no-refund removal of a bankrupt NPC's remote claim.
+     * A historical physical tower is deliberately left untouched: no chunks
+     * load and no player blocks are erased. Actual claim deletion is atomic.
+     */
+    static boolean relinquishNpcHoldingForRecovery(MinecraftServer server,String dimension,int x,int z,
+            String kingdom,String holding,int expectedSize){
+        ResourceLocation id=ResourceLocation.tryParse(dimension);
+        if(id==null)return false;
+        ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
+        if(level==null)return false;
+        ClaimData d=data(level);Claim target=null;
+        for(Claim claim:d.claims)if(!claim.adminPoi&&claim.dimension.equals(dimension)
+                &&claim.x==x&&claim.z==z&&claim.owner.equals(npcOwnerId(kingdom))
+                &&claim.name.equals(holding)&&claim.sizeChunks==expectedSize){
+            target=claim;break;
+        }
+        if(target==null)return false;
+        // Protect all other present claims, including player and admin claims,
+        // inside the footprint that would become unclaimed.
+        int minX=minChunkX(target),maxX=maxChunkX(target);
+        int minZ=minChunkZ(target),maxZ=maxChunkZ(target);
+        for(Claim other:d.claims)if(other!=target&&other.dimension.equals(dimension)
+                &&minX<=maxChunkX(other)&&maxX>=minChunkX(other)
+                &&minZ<=maxChunkZ(other)&&maxZ>=minChunkZ(other))return false;
+        if(!d.claims.remove(target))return false;
+        d.setDirty();return true;
     }
 
     /** Remove only the exact NPC-owned Holding at its saved banner core. Never remove a player's claim. */

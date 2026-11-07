@@ -503,6 +503,12 @@ public final class LedgerWebBridge {
             JsonObject reply=new JsonObject();reply.addProperty("message","Close the Ledger, open Xaero World Map, and left-click where "+name+" should be built. Right-click cancels.");
             return GSON.toJson(reply);
         }
+        if(operation.equals("regiment_transfer")){
+            String result=PatrolManager.transferBetweenRegiments(player,
+                string(data,"name",32),string(data,"recipient",32),
+                number(data,"count"),number(data,"slot"));
+            JsonObject reply=new JsonObject();reply.addProperty("message",result);return GSON.toJson(reply);
+        }
         if(operation.equals("regiment_station")||operation.equals("regiment_unstation")
             ||operation.equals("garrison_transfer")){
             String company=string(data,"name",32);
