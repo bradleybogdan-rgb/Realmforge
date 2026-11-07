@@ -66,6 +66,19 @@ final class NpcKingdomStability {
         return Math.max(target, Math.min(cap, Math.min(10, Math.max(0, stationed))));
     }
 
+    /** Keep pre-existing wartime hysteresis for ordinary holdings, but an
+     * occupation detachment must not be frozen forever at its initial target.
+     * Once the existing three-cycle occupation expires, peaceful rear reviews
+     * can resume even if a distant war is still ongoing. Genuine nearby threats
+     * always override savings. Financial distress may review earlier. */
+    static boolean occupationGarrisonHysteresisThreatened(boolean atWar,
+            boolean hasBeenCaptured, boolean recentOccupation, boolean strained,
+            int localAttackers, boolean imminent) {
+        if(imminent||localAttackers>0)return true;
+        if(hasBeenCaptured&&(!recentOccupation||strained))return false;
+        return atWar;
+    }
+
     /** No cyclical repurchase in structurally negative economies. A real siege
      * emergency may spend reserves only when several cycles remain affordable. */
     static int garrisonPurchaseAllowance(int treasury, int reserve, int income,
