@@ -1,9 +1,9 @@
 {
-  "source_sha": "4effb58a2236db5ea603a89495f0131e50cde546",
+  "source_sha": "8d657c20043dcb505d9936fe0d5a15c641d49ecf",
   "cycles": 20,
   "seed": 424242,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/vassalage_existing_subject.json",
   "deterministic_start": true,
-  "purpose": "Targeted V2 feudal intent regression: directly saved Khazrad subject of Saharim with severe hostile diplomatic score -95, verify normal political opportunity target to liege remains blank and never declares war; continue tribute transfers normally."
+  "purpose": "Stage2 V3 canonical siege gate in shared campaign selector plus no offensive liege intent, strongly hostile direct vassal, real payback from true treasury, 20 genuine NeoForge cycles."
 }
