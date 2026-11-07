@@ -41,7 +41,7 @@ class WarConsequenceTests(unittest.TestCase):
         purchase=history(5,"Aeloria",
             "FOREIGN RECONNAISSANCE of Mournhollow: paid 100 emeralds; observed 10 soldiers")
         rejected=json.dumps({"type":"DECISION_EVALUATION","phase":"FOREIGN_RECON_VALUE_REJECTION",
-            "kingdom":"Aeloria","target":"Mournhollow","npcVirtualTime":6*36000})+"\\n"
+            "kingdom":"Aeloria","target":"Mournhollow","npcVirtualTime":6*36000})+"\n"
         result=summarize([purchase,purchase,rejected,rejected],{"completedCycles":10})
         metrics=result["metrics"]
         self.assertEqual(metrics["paid_foreign_reconnaissance_actions"],1)
