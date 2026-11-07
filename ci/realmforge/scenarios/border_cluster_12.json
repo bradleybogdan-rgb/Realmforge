@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "name": "Eight realms: twelve holdings each, near-border test",
+  "template": "cluster_grid",
+  "holdings_per_kingdom": 12,
+  "spacing_blocks": 640,
+  "hold_columns": 4,
+  "kingdoms_per_row": 4,
+  "origin": [
+    20008,
+    20008
+  ],
+  "starting_treasury": 2000,
+  "starting_growth": 300,
+  "companies_per_capital": 2,
+  "after_setup": [
+    [
+      "relation",
+      "Saharim",
+      "Eastfold",
+      -70
+    ],
+    [
+      "war",
+      "Saharim",
+      "Eastfold"
+    ],
+    [
+      "relation",
+      "Khazrad",
+      "Grukmar",
+      -70
+    ],
+    [
+      "war",
+      "Khazrad",
+      "Grukmar"
+    ]
+  ]
+}
