@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Report player-relevant consequences from the REAL Minecraft recorder.
+
+This never reimplements the game, creates artificial state or decides AI policy.
+Potential churn is diagnostic only: a flag is not proof of a gameplay deadlock.
+"""
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+from pathlib import Path
+
+WAR=re.compile(r"^POLITICS WAR DECLARED: (.+?) attacked (.+?) over (.+?)(?: \(|;|$)")
+PEACE=re.compile(r"^POLITICS STRATEGIC PEACE: .*? with ([^;]+)")
+CAPTURE=re.compile(r"^CONQUEST Captured (.*?) from ([^;]+?)(?:;|$)")
+
+def summarize(events, report=None):
+    wars, peaces, captures = {}, {}, {}
+    builds, infrastructure, recruits, disbands = {}, {}, {}, {}
+    first, last, holds = {}, {}, {}
+    for line in events:
+        if not line.strip():
+            continue
+        event=json.loads(line)
+        kind=event.get("type")
+        if kind=="KINGDOM_CHANGE":
+            kingdom=event.get("kingdom","")
+            state=event.get("state",{})
+            if kingdom and isinstance(state,dict):
+                first.setdefault(kingdom,state)
+                last[kingdom]=state
+        elif kind=="HOLD_CHANGE":
+            holds[(event.get("kingdom"),event.get("holdIndex"))]=event.get("state",{})
+        if kind!="HISTORY" or event.get("category")!="decisions":
+            continue
+        entry=event.get("entry","")
+        owner=event.get("kingdom","")
+        tick=int(event.get("npcVirtualTime",0))
+        cycle=tick//36000
+        m=WAR.match(entry)
+        if m:
+            attacker,defender,objective=m.groups()
+            pair=tuple(sorted((attacker.lower(),defender.lower())))
+            local=re.search(r"\((\d+) free vs (\d+) required",entry)
+            wars.setdefault((pair,tick),{"cycle":cycle,"attacker":attacker,
+                "defender":defender,"pair":pair,"objective":objective,
+                "local_margin":int(local.group(1))-int(local.group(2)) if local else None})
+            continue
+        m=PEACE.match(entry)
+        if m:
+            pair=tuple(sorted((owner.lower(),m.group(1).strip().lower())))
+            peaces.setdefault((pair,tick),{"cycle":cycle,"pair":pair})
+            continue
+        m=CAPTURE.match(entry)
+        if m:
+            target,previous=m.groups()
+            key=(owner.lower(),target.strip().lower(),previous.strip().lower(),tick)
+            captures.setdefault(key,{"cycle":cycle,"new_owner":owner,
+                "old_owner":previous.strip(),"holding":target.strip()})
+            continue
+        for prefix,destination in (
+            ("CONSTRUCTION COMPLETE:",builds),
+            ("ECONOMY INFRASTRUCTURE:",infrastructure),
+            ("ECONOMY MOBILIZATION:",recruits),
+            ("ECONOMY DEMOBILIZATION:",disbands)):
+            if entry.startswith(prefix):
+                destination.setdefault((owner,tick,entry),
+                    {"cycle":cycle,"kingdom":owner,"entry":entry[:350]})
+                break
+
+    by_pair=defaultdict(list)
+    for item in wars.values():
+        by_pair[item["pair"]].append(("war",item["cycle"],item))
+    for item in peaces.values():
+        by_pair[item["pair"]].append(("peace",item["cycle"],item))
+    for item in captures.values():
+        pair=tuple(sorted((item["old_owner"].lower(),item["new_owner"].lower())))
+        by_pair[pair].append(("capture",item["cycle"],item))
+    suspect=[]
+    for pair,timeline in by_pair.items():
+        timeline.sort(key=lambda row:(row[1],{"capture":0,"peace":1,"war":2}[row[0]]))
+        earlier=None
+        peace_cycle=None
+        captured=False
+        for kind,cycle,item in timeline:
+            if kind=="capture":
+                captured=True
+            elif kind=="peace":
+                peace_cycle=cycle
+                captured=False
+            elif kind=="war":
+                if peace_cycle is not None and earlier is not None and not captured:
+                    old_margin=earlier["local_margin"]
+                    new_margin=item["local_margin"]
+                    if (item["objective"]==earlier["objective"]
+                            and (old_margin is None or new_margin is None
+                                 or new_margin<old_margin+10)):
+                        suspect.append({"pair":pair,"peace_cycle":peace_cycle,
+                            "redeclaration_cycle":cycle,"objective":item["objective"],
+                            "local_margin_before":old_margin,
+                            "local_margin_after":new_margin,
+                            "warning":"Same target, no intervening capture, no improved local siege margin; inspect field forces and battle losses before calling this a deadlock"})
+                earlier=item
+                peace_cycle=None
+                captured=False
+    kingdoms={}
+    for name in sorted(set(first)|set(last)):
+        a=first.get(name,{})
+        b=last.get(name,{})
+        kingdoms[name]={
+            "treasury_start":a.get("treasury"),"treasury_end":b.get("treasury"),
+            "growth_start":a.get("growth"),"growth_end":b.get("growth"),
+            "posture_end":b.get("posture"),
+            "latest_claimed_holdings":sum(bool(v.get("claimed"))
+                for (holder,_),v in holds.items() if holder==name)}
+    return {
+        "kind":"realmforge-real-minecraft-outcome-probe-v1",
+        "source":"production KingdomSimulationDebugger EVENT_TIMELINE.jsonl",
+        "metrics":{
+            "war_declarations":len(wars),"strategic_peaces":len(peaces),
+            "conquests":len(captures),"hold_construction_completions":len(builds),
+            "infrastructure_investments":len(infrastructure),
+            "mobilizations":len(recruits),"demobilizations":len(disbands),
+            "suspected_same_target_war_churn":len(suspect)},
+        "suspected_war_churn_evidence":suspect[:40],
+        "kingdoms":kingdoms,
+        "runtime":{key:report.get(key) for key in (
+            "status","requestedCycles","completedCycles","cyclesPerRealSecond",
+            "movementSteps")} if isinstance(report,dict) else None,
+        "client_ui_verified":False,
+        "player_visibility_note":"Territorial and army consequences use real game state; a headless server cannot prove HUD, map, LOD, dialogue, UI discoverability or player interaction."
+    }
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("timeline",type=Path)
+    parser.add_argument("--performance",type=Path)
+    parser.add_argument("--output",type=Path)
+    args=parser.parse_args()
+    performance=json.loads(args.performance.read_text()) if args.performance else None
+    with args.timeline.open("r",encoding="utf-8") as stream:
+        data=summarize(stream,performance)
+    output=args.output or args.timeline.parent/"OUTCOME_SCORECARD.json"
+    output.write_text(json.dumps(data,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    print(json.dumps(data["metrics"],indent=2))
+    print("Saved",output)
+
+if __name__=="__main__":
+    main()
