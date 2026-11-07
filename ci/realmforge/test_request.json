@@ -1,9 +1,9 @@
 {
   "source_sha": "dba617ff806e03820818164b084c8be999298283",
-  "cycles": 80,
+  "cycles": 10,
   "seed": 713317,
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/two_vs_one.json",
   "deterministic_start": true,
-  "purpose": "Real-server scenario lab smoke: deliberately stage two-on-one war, three neighbouring realms, garrison and troop imbalances, custom claims, currency and diplomacy; verify requested conditions before 80 real strategic cycles."
+  "purpose": "Scenario lab v2 source-neutral scenario identity regression, same two-versus-one fixture and seed as successful 80-cycle V1; verify separated scenario_sha256 and execution_sha256 on 10 real NeoForge cycles."
 }
