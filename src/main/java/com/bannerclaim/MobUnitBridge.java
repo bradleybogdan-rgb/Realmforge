@@ -615,6 +615,12 @@ public final class MobUnitBridge {
         if(!(event.getNewAboutToBeSetTarget() instanceof LivingEntity other))return;
         MinecraftServer server=mob.getServer();
         if(server==null||!KingdomMobAllegiance.affiliated(server,mob))return;
+        // A physical NPC battlefield has ONE target authority: its general.
+        // Native HYW goal selection may execute attacks but cannot redirect a
+        // regiment onto an unassigned enemy, even if that enemy is hostile.
+        if(!BannerAI.generalAllowsTarget(mob,other)){
+            event.setCanceled(true);return;
+        }
         if(KingdomMobAllegiance.affiliated(server,other)){
             if(!KingdomMobAllegiance.hostile(server,mob,other))
                 event.setCanceled(true);
