@@ -23,7 +23,7 @@ def validate(trace):
     if not (1 <= trace.get("width", 0) <= 512 and 1 <= trace.get("depth", 0) <= 512):
         raise ValueError("invalid battlefield dimensions")
     if any(not isinstance(f, dict) or not isinstance(f.get("entities"), list)
-           or (len(f.get("wall", [])) != trace["width"] and len(f.get("terrain", [])) != trace["width"] * trace["depth"]) for f in trace["frames"]):
+           or (len(f.get("wall", [])) != trace["width"] and len(f.get("terrain", [])) != trace["width"] * trace["depth"] and not (trace.get("terrain_scan") and isinstance(f.get("terrain_updates"), list))) for f in trace["frames"]):
         raise ValueError("invalid entity/wall observation snapshots")
     return trace
 
