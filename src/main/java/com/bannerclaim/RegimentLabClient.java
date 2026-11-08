@@ -412,7 +412,7 @@ public final class RegimentLabClient {
             if(!mc.level.hasChunkAt(target))continue;
             // Preview uses exactly the columns, rows and facing sent to the server.
             var fake=new RegimentSyncPayload.Entry(c.id(),c.name(),x+.5,y,z+.5,c.soldiers(),
-                c.shared(),p.facing(),p.columns(),p.rows(),c.role(),c.formation());
+                c.shared(),p.facing(),p.columns(),p.rows(),c.role(),c.formation(),c.heraldry());
             dragGhosts.add(new Ghost(c,fake,target,p.columns(),p.facing()));
         }
     }
