@@ -857,7 +857,7 @@ public final class RegimentLabClient {
             int width=Math.max(2,(int)Math.round(worldWidth*projection/depth));
             int height=Math.max(3,(int)Math.round(worldHeight*projection/depth));
             if(screenX+width/2<0 ||screenX-width/2>gw
-                ||screenY+height<0 ||screenY>gh)continue;
+                ||screenY<0 ||screenY-height>gh)continue;
             // A raycast is only necessary for a banner actually projected
             // onto the player's screen. Offscreen units cost no world probe.
             var hit=mc.level.clip(new ClipContext(
