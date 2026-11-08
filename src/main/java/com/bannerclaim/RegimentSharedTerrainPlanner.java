@@ -108,7 +108,10 @@ final class RegimentSharedTerrainPlanner {
         int count=Math.max(1,(int)Math.ceil(distance*2));
         int lastX=(int)Math.floor(x),lastZ=(int)Math.floor(z);
         int lastY=RegimentGroundHeight.near(level,lastX,lastZ,y);
-        if(lastY==Integer.MIN_VALUE)return false;
+        // A roof/wall top several blocks above the actual virtual feet is
+        // not a valid starting surface. Never steer from inside solid wall
+        // geometry by silently switching to its walkable roof height.
+        if(lastY==Integer.MIN_VALUE || Math.abs(lastY-y)>1.25)return false;
         for(int i=1;i<=count;i++){
             double t=i/(double)count;
             int px=(int)Math.floor(x+(nextX-x)*t);
@@ -153,6 +156,9 @@ final class RegimentSharedTerrainPlanner {
         goalX=Math.max(startX-radius,Math.min(startX+radius,goalX));
         goalZ=Math.max(startZ-radius,Math.min(startZ+radius,goalZ));
         int h=RegimentGroundHeight.near(level,startX*GRID,startZ*GRID,sy);
-        return h==Integer.MIN_VALUE?null:new Search(level,startX,startZ,goalX,goalZ,h,radius,budget);
+        // Do not seed A* on an unreachable wall roof when the regiment is
+        // physically below it. BannerAI must first re-anchor in valid space.
+        return h==Integer.MIN_VALUE || Math.abs(h-sy)>1.25?null
+            :new Search(level,startX,startZ,goalX,goalZ,h,radius,budget);
     }
 }
