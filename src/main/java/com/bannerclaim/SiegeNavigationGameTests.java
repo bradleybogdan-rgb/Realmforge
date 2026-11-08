@@ -59,7 +59,7 @@ public final class SiegeNavigationGameTests {
         helper.runAtTickTime(360,()->BannerAI.labOrder(key,back,true));
         int[] samples={0},collapsed={0},overlapped={0};
         helper.onEachTick(()->{
-            int tick=helper.getTick();
+            long tick=helper.getTick();
             if(tick%10!=0)return;
             // Only stable straight stretches after each corner is completed.
             boolean northLeg=tick>=75&&tick<150;
