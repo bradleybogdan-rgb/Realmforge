@@ -81,9 +81,11 @@ dialog{max-width:450px;width:calc(100% - 30px);border:1px solid #bca17b;border-r
 .heraldry-division.heraldry-chevron{
  clip-path:polygon(0 0,100% 0,100% 38%,50% 70%,0 38%);
  background:var(--heraldry-accent)}
-.heraldry-charge{position:relative;z-index:2;text-align:center;font-family:Georgia,'Times New Roman',serif;
- font-size:63px;font-weight:bold;line-height:1;text-shadow:0 2px 3px #0006;
- -webkit-text-stroke:.4px #0005}
+.heraldry-charge{position:relative;z-index:2;display:grid;
+ grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));
+ width:78px;height:78px;filter:drop-shadow(0 2px 2px #0007)}
+.heraldry-pixel{display:block;width:100%;height:100%;background:transparent}
+.heraldry-pixel.lit{box-shadow:inset 0 0 0 .2px #0002}
 .heraldry-border{position:absolute;z-index:3;inset:5px 5px 14px;border:5px solid transparent;pointer-events:none}
 .heraldry-caption{font-family:Georgia,serif;font-size:1rem;color:#513820;line-height:1.45}
 .heraldry-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
