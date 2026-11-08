@@ -77,7 +77,20 @@ function groupRoster(frame){
  }
  return [...groups.values()];
 }
-function refreshInitial(){initialCounts={};for(const e of entityList(frames()[0])){if(e.role==='projectile')continue;const k=groupKey(e);initialCounts[k]=(initialCounts[k]||0)+1}}
+let observedRoster=new Map();
+function refreshInitial(){
+ initialCounts={};observedRoster=new Map();
+ // Build the persistent roster from UUIDs actually seen in physical samples.
+ // Never infer unobserved troops or manufacture initial strength.
+ for(const frame of frames())for(const e of entityList(frame)){
+  if(e.role==='projectile')continue;
+  const k=groupKey(e);
+  if(!observedRoster.has(k))observedRoster.set(k,{key:k,entities:new Map(),firstTick:frame.tick});
+  const g=observedRoster.get(k);
+  if(!g.entities.has(e.id))g.entities.set(e.id,e);
+ }
+ for(const [k,g] of observedRoster)initialCounts[k]=g.entities.size;
+}
 function shortType(type){return String(type||'unknown').split(':').at(-1).replaceAll('_',' ')}
 function weaponSummary(g){return [...g.types].map(([type,count])=>count+'× '+shortType(type)).join(', ')}
 function roleGlyph(e){return e.role==='artillery'?'◆':e.role==='crew'?'⚒':e.role==='defender'?'■':e.role==='attacker'?'▲':'·'}
@@ -85,18 +98,29 @@ function groupColor(e){return colors[e.role]||'#ddd'}
 function selectGroup(key){selectedGroup=selectedGroup===key?null:key;draw()}
 function renderRoster(fr){
  const host=$('groupRoster');host.replaceChildren();const search=$('rosterSearch').value.trim().toLowerCase();
- for(const g of groupRoster(fr)){
-  const summary=weaponSummary(g), label=groupName(g.key), match=(label+' '+g.key+' '+summary+' '+g.entities.map(e=>e.id+' '+e.display_name).join(' ')).toLowerCase();
+ const active=new Map(groupRoster(fr).map(g=>[g.key,g]));
+ for(const [key,history] of observedRoster){
+  const g=active.get(key),live=g?.entities||[],all=[...history.entities.values()];
+  const types=new Map();for(const e of live)types.set(e.type,(types.get(e.type)||0)+1);
+  const composition=[...types].map(([type,count])=>count+'× '+shortType(type)).join(', ')||'no surviving observed entities';
+  const initialTypes=new Map();for(const e of all)initialTypes.set(e.type,(initialTypes.get(e.type)||0)+1);
+  const initialComposition=[...initialTypes].map(([type,count])=>count+'× '+shortType(type)).join(', ');
+  const first=live[0]||all[0],label=groupName(key);
+  const match=(label+' '+key+' '+composition+' '+initialComposition+' '+all.map(e=>e.id+' '+e.display_name).join(' ')).toLowerCase();
   if(search&&!match.includes(search))continue;
-  const b=document.createElement('button');b.className='event'+(selectedGroup===g.key?' current':'');
-  const first=g.entities[0],current=g.entities.length,initial=initialCounts[g.key]??current;
-  b.textContent=roleGlyph(first)+' '+label+' · '+current+'/'+initial+' observed · '+summary;
-  b.style.borderLeft='4px solid '+groupColor(first);b.onclick=()=>selectGroup(g.key);host.append(b);
+  const b=document.createElement('button');b.className='event'+(selectedGroup===key?' current':'');
+  b.textContent=roleGlyph(first)+' '+label+' · '+live.length+'/'+all.length+' observed unique entities · '+composition;
+  b.title='Observed at any sampled time: '+initialComposition+'; first seen tick '+history.firstTick;
+  b.style.borderLeft='4px solid '+groupColor(first);b.onclick=()=>selectGroup(key);host.append(b);
  }
- $('groupDetail').textContent=selectedGroup?'Selected: '+groupName(selectedGroup)+' · exact type/count and positions are observed; orders and regiment membership are NOT recorded.':'Capture-list groups are not verified BannerAI regiments. Exact HYW entity types and counts shown below; no orders are inferred.';
+ if(selectedGroup){
+  const history=observedRoster.get(selectedGroup),live=active.get(selectedGroup)?.entities||[];
+  const member=live[0]||[...history?.entities.values()||[]][0];
+  const provenance=member?.group_provenance||'capture-list group, not verified regiment';
+  const order=member?.order||'no verified order recorded';
+  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+provenance+' · order: '+order+'. Strength denominator counts unique observed UUIDs, not an asserted spawn roster.';
+ }else $('groupDetail').textContent='Roster persists after casualties. Strength denominators are unique UUIDs observed across frames, not fabricated starting troop counts. Exact recorded HYW types are shown for every group.';
 }
-function locate(role,frame){return entityList(frame).find(e=>e.role===role)}
-function viewport(){const W=canvas.width,H=canvas.height,N=d?.width||15,D=d?.depth||24,S=Math.min(W/N,H/D)*zoom;return {W,H,N,D,S,ox:(W-S*N)/2+panX,oz:(H-S*D)/2+panZ}}
 function draw(){
 const {W,H,N,D,S,ox,oz}=viewport(),fr=current();
 $('zoomValue').textContent=Math.round(zoom*100)+'%';
