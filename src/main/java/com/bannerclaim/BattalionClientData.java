@@ -23,6 +23,9 @@ final class BattalionClientData {
         slots.clear();
         for(var slot:snapshot.slots())if(slot.number()>=1&&slot.number()<=6)
             slots.put(slot.number(),slot);
+        var screen=net.minecraft.client.Minecraft.getInstance().screen;
+        if(screen instanceof RegimentWheelScreen wheel)wheel.refreshBattalionLabels();
+        if(screen instanceof MapRegimentOrdersScreen orders)orders.refreshBattalionLabels();
     }
     static void clear(){activeSlot=1;slots.clear();}
 }
