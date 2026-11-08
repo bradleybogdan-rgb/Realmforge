@@ -63,7 +63,7 @@ public final class SiegeNavigationGameTests {
                 Math.cos(heading-Math.PI/2)))<.08,
                 "Regiment must turn toward dragged final facing, heading="+heading);
             BannerFlowLayout layout=BannerFlowLayout.build("wedge",2,10);
-            long close=0;
+            long close=0,properFacing=0;
             for(int i=0;i<units.size();i++){
                 Vindicator mob=units.get(i);
                 helper.assertTrue(mob.isAlive(),"Drag formation member missing "+i);
@@ -72,7 +72,12 @@ public final class SiegeNavigationGameTests {
                     landing.getX()+.5,landing.getZ()+.5,heading,
                     offset.side(),offset.depth());
                 if(Math.hypot(mob.getX()-aim.x(),mob.getZ()-aim.z())<3.0)close++;
+                if(Math.abs(net.minecraft.util.Mth.wrapDegrees(
+                    mob.getYRot()+90.0f))<22.0f)properFacing++;
             }
+            helper.assertTrue(properFacing>=8,
+                "At least 8 soldiers must FACE the dragged eastward direction: "
+                +properFacing+"/10");
             helper.assertTrue(close>=8,
                 "Drag must physically fill selected wedge formation; "+close+"/10 near correct slots"
                 +" "+BannerAI.navigationDebug(key));
