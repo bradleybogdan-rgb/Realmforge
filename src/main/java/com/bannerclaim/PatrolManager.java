@@ -3212,8 +3212,13 @@ public final class PatrolManager {
                 forces.add(new RegimentBattlefieldGeneral.Force("npc:"+p.id,
                     ownerOf(kingdom),p.deployedUnits.values(),true,withdrawing,siegeFlag!=null));
             }
-            if(forces.size()>=2)
+            if(forces.size()>=2){
+                // Physical NPC and player regiments both share ONE commander
+                // path budget; only NPC target orders are AI-selected.
+                for(RegimentBattlefieldGeneral.Force force:forces)
+                    BannerAI.markBattlefieldPath(force.key);
                 RegimentBattlefieldGeneral.command(level,zone.x,zone.z,forces);
+            }
         }
     }
 
