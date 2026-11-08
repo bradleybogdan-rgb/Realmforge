@@ -214,22 +214,29 @@ def summarize(events, report=None):
             subject=event.get("kingdom")
             former=event.get("formerOverlord")
             successor=event.get("newOverlord")
+            valid_succession=True
             if not subject or not former or not successor or subject==successor or former==successor:
+                valid_succession=False
                 feudal_warnings.append({"kind":"invalid_liege_succession",
                     "subject":subject,"former":former,"new":successor})
             if (event.get("capitalTransferred") is not False
                 or event.get("actualTroopsMinted")!=0
                 or event.get("emeraldsTransferred")!=0):
+                valid_succession=False
                 feudal_warnings.append({"kind":"succession_created_resources_or_transferred_capital",
                     "subject":subject})
             if subject in explicitly_released and subject not in known_lieges:
+                valid_succession=False
                 feudal_warnings.append({"kind":"succession_after_recorded_release",
                     "subject":subject,"recorded_former_liege":former})
             if subject in known_lieges and known_lieges[subject]!=former:
+                valid_succession=False
                 feudal_warnings.append({"kind":"succession_wrong_former_liege",
                     "subject":subject,"recorded":former,
                     "expected":known_lieges[subject]})
-            if subject and successor:
+            # An invalid event must not rewrite the audit's relationship
+            # baseline or conceal a subsequent wrong-recipient tribute.
+            if valid_succession:
                 known_lieges[subject]=successor
                 explicitly_released.discard(subject)
             continue
