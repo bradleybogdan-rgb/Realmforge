@@ -1,0 +1,58 @@
+name: Realmforge Physical Regiment Wall-Corner GameTests
+on:
+  push:
+    branches:
+      - 'fix/regiment-wall-corner-*'
+    paths:
+      - 'src/main/java/com/bannerclaim/BannerAI.java'
+      - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
+      - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
+      - '.github/workflows/regiment-corner-physical.yml'
+  pull_request:
+    paths:
+      - 'src/main/java/com/bannerclaim/BannerAI.java'
+      - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
+      - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
+      - '.github/workflows/regiment-corner-physical.yml'
+  workflow_dispatch:
+
+jobs:
+  physical-wall-corner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Run live NeoForge navigation GameTests with actual spawned mobs and solid walls
+        run: chmod +x gradlew && ./gradlew --no-daemon runGameTestServer
+      - name: Summarize physical corner fixture results
+        if: always()
+        run: |
+          grep -riE 'ten_soldiers_round_solid_wall_corner|Corner march:|GameTest failed|GameTest passed|Failed test|Game tests are done' run/logs run-gametest/logs build/reports 2>/dev/null | tail -n 130 || true
+      - name: Upload live server logs and game test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: physical-regiment-wall-corner-logs
+          path: |
+            run/logs/**
+            run-gametest/logs/**
+            build/reports/**
+          if-no-files-found: warn
+          retention-days: 14

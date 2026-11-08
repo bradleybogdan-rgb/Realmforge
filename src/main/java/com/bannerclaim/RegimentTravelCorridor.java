@@ -2,120 +2,92 @@ package com.bannerclaim;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.Iterator;
 
-/**
- * Shared, bounded arc-length history for a regiment's traveling centerline.
- * Soldiers follow parallel lanes along this history rather than chasing
- * positions obtained by rotating a rigid rectangle around the current anchor.
- *
- * Pure geometry: terrain collision and pathfinding are handled by BannerAI.
- */
+/** Bounded real-travel history shared by the entire regiment. Cache the arc
+ * length index once per center step, making repeated soldier target samples
+ * logarithmic rather than full 520-block history scans. */
 final class RegimentTravelCorridor {
-    record Point(double x, double z) {}
-    record Pose(double x, double z, double forwardX, double forwardZ) {}
-
-    private final Deque<Point> history = new ArrayDeque<>(); // newest first
-    private static final int MAX_POINTS = 2600;
-    private static final double MAX_LENGTH = 520.0;
+    record Point(double x,double z) {}
+    record Pose(double x,double z,double forwardX,double forwardZ) {}
+    private final Deque<Point> history=new ArrayDeque<>();
+    private static final int MAX_POINTS=2600;
+    private static final double MAX_LENGTH=520.0;
     private double length;
+    private Point[] indexed;
+    private double[] arc;
 
-    void reset(double x, double z, double forwardX, double forwardZ) {
-        history.clear();
-        length = 0;
-        double norm = Math.max(1.0e-6, Math.hypot(forwardX, forwardZ));
-        forwardX /= norm;
-        forwardZ /= norm;
-        // Seed the path behind the regiment so back ranks have targets before
-        // the first few blocks of travel. This is not entity teleportation.
-        for (int i = 0; i <= 130; i++) {
-            history.addLast(new Point(x - forwardX * i * 4.0, z - forwardZ * i * 4.0));
-        }
-        length = 520.0;
+    void reset(double x,double z,double forwardX,double forwardZ){
+        history.clear();length=0;indexed=null;arc=null;
+        double norm=Math.max(1e-6,Math.hypot(forwardX,forwardZ));
+        forwardX/=norm;forwardZ/=norm;
+        // Seed only the starting formation's footprint: don't fabricate an
+        // entire 520-block straight route that soldiers can never traverse.
+        for(int i=0;i<=32;i++)history.addLast(
+            new Point(x-forwardX*i*2.0,z-forwardZ*i*2.0));
+        length=64.0;
     }
-
-    void record(double x, double z) {
-        if (history.isEmpty()) { reset(x, z, 0, 1); return; }
-        Point newest = history.peekFirst();
-        double ds = Math.hypot(x - newest.x, z - newest.z);
-        if (ds < 0.04) return;
-        // A discontinuous external relocation resets the route, rather than
-        // manufacturing an enormous segment through intervening geometry.
-        if (ds > 6) {
-            Pose direction = behind(0.25);
-            reset(x, z, direction.forwardX, direction.forwardZ);
-            return;
+    void record(double x,double z){
+        if(history.isEmpty()){reset(x,z,0,1);return;}
+        Point newest=history.peekFirst();
+        double ds=Math.hypot(x-newest.x,z-newest.z);
+        if(ds<.04)return;
+        if(ds>6){Pose heading=behind(.25);reset(x,z,heading.forwardX,heading.forwardZ);return;}
+        history.addFirst(new Point(x,z));length+=ds;
+        while(history.size()>MAX_POINTS||length>MAX_LENGTH+.10){
+            Point removed=history.removeLast(),prior=history.peekLast();
+            if(prior!=null)length-=Math.hypot(removed.x-prior.x,removed.z-prior.z);
         }
-        history.addFirst(new Point(x, z));
-        length += ds;
-        while (history.size() > MAX_POINTS || length > MAX_LENGTH + 0.1) {
-            Point removed = history.removeLast();
-            Point prior = history.peekLast();
-            if (prior != null) length -= Math.hypot(removed.x - prior.x, removed.z - prior.z);
-        }
+        indexed=null;arc=null;
     }
-
-    /** Interpolate an arc-length position; no individual Minecraft route search. */
-    private Point positionBehind(double distance) {
-        if(history.isEmpty())return new Point(0,0);
-        Iterator<Point> it=history.iterator();
-        Point near=it.next();
-        double remaining=Math.max(0,distance);
-        while(it.hasNext()){
-            Point far=it.next();
-            double span=Math.hypot(near.x-far.x,near.z-far.z);
-            if(span>1.0e-7){
-                if(remaining<=span){
-                    double t=remaining/span;
-                    return new Point(near.x+(far.x-near.x)*t,
-                                     near.z+(far.z-near.z)*t);
-                }
-                remaining-=span;
-            }
-            near=far;
-        }
-        return near;
+    private void ensureIndex(){
+        if(indexed!=null)return;
+        indexed=history.toArray(new Point[0]);
+        arc=new double[indexed.length];
+        for(int i=1;i<indexed.length;i++)
+            arc[i]=arc[i-1]+Math.hypot(indexed[i].x-indexed[i-1].x,
+                indexed[i].z-indexed[i-1].z);
     }
-
-    Pose behind(double distance) {
-        Point position=positionBehind(distance);
-        // Derive the lane direction over two blocks of travel. Taking the
-        // derivative over an interval eliminates sharp sideways slot jumps at
-        // an A* waypoint corner without smoothing across a solid wall.
+    private Point positionBehind(double distance){
+        ensureIndex();
+        if(indexed.length==0)return new Point(0,0);
+        if(indexed.length==1)return indexed[0];
+        distance=Math.max(0,distance);
+        if(distance>=arc[arc.length-1])return indexed[indexed.length-1];
+        int low=0,high=arc.length-1;
+        while(high-low>1){
+            int mid=(low+high)>>>1;
+            if(arc[mid]<distance)low=mid;else high=mid;
+        }
+        double gap=arc[high]-arc[low];
+        if(gap<1e-8)return indexed[high];
+        double t=(distance-arc[low])/gap;
+        return new Point(indexed[low].x+(indexed[high].x-indexed[low].x)*t,
+            indexed[low].z+(indexed[high].z-indexed[low].z)*t);
+    }
+    Pose behind(double distance){
+        Point here=positionBehind(distance);
         Point ahead=positionBehind(Math.max(0,distance-.8));
-        Point back=positionBehind(distance+.8);
-        double dx=ahead.x-back.x,dz=ahead.z-back.z;
-        double length=Math.hypot(dx,dz);
-        if(length<1.0e-6) return new Pose(position.x,position.z,0,1);
-        return new Pose(position.x,position.z,dx/length,dz/length);
+        Point behind=positionBehind(distance+.8);
+        double dx=ahead.x-behind.x,dz=ahead.z-behind.z;
+        double d=Math.hypot(dx,dz);
+        return d<1e-6?new Pose(here.x,here.z,0,1):
+            new Pose(here.x,here.z,dx/d,dz/d);
     }
-
-    /** Nearest progress behind the leading anchor, in path arc-length.
-     * Sample sparsely for bounded cost; an exact estimate is unnecessary for
-     * smooth catch-up and costs less than independent mob navigation.
-     */
+    /** Rare reattachment projection, not a per-tick soldier path search. */
     double nearestDistanceBehind(double x,double z,double searchLimit){
-        Iterator<Point> it=history.iterator();
-        if(!it.hasNext())return 0;
-        Point prev=it.next();double traveled=0,bestAlong=0,best=Double.POSITIVE_INFINITY;
-        int count=0;
-        while(it.hasNext() && traveled<searchLimit){
-            Point next=it.next();
-            double dx=next.x-prev.x,dz=next.z-prev.z;
-            double ds=Math.hypot(dx,dz);
-            if(ds>1.0e-6){
-                double u=Math.max(0,Math.min(1,((x-prev.x)*dx+(z-prev.z)*dz)/(ds*ds)));
-                double px=prev.x+dx*u,pz=prev.z+dz*u;
-                double d2=(x-px)*(x-px)+(z-pz)*(z-pz);
-                if(d2<best){best=d2;bestAlong=traveled+u*ds;}
-            }
-            traveled+=ds;prev=next;
-            // Record points are spaced ~0.2 blocks; 240 steps covers a few
-            // dozen blocks, keeping the query strictly bounded.
-            if(++count>=240)break;
+        ensureIndex();
+        if(indexed.length<2)return 0;
+        double best=Double.POSITIVE_INFINITY,bestBehind=0;
+        for(int i=1;i<indexed.length && arc[i-1]<searchLimit;i++){
+            Point a=indexed[i-1],b=indexed[i];
+            double dx=b.x-a.x,dz=b.z-a.z,dist2=dx*dx+dz*dz;
+            if(dist2<1e-12)continue;
+            double u=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/dist2));
+            double px=a.x+u*dx,pz=a.z+u*dz;
+            double error=(x-px)*(x-px)+(z-pz)*(z-pz);
+            if(error<best){best=error;bestBehind=arc[i-1]+u*(arc[i]-arc[i-1]);}
         }
-        return bestAlong;
+        return bestBehind;
     }
-
-    int recordedPoints() { return history.size(); }
+    int recordedPoints(){return history.size();}
 }

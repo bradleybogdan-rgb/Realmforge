@@ -212,10 +212,10 @@ final class BannerAI {
         return c!=null&&formationEligible(c,kind);
     }
     private static final int WINDOW=49, HALF=24;
-    private static final double SPEED=0.17;
-    // NPC virtual travel advances ~24 blocks per 200 ticks; player virtual
-    // travel uses the same 2.4 blocks/second baseline. Match both when loaded.
-    private static final double CAMPAIGN_MARCH_SPEED=0.12;
+    private static final double SPEED=0.29;
+    // Loaded physical company movement uses BannerFlow's brisk leader pace.
+    // Keep virtual/campaign synchronization under separate validation.
+    private static final double CAMPAIGN_MARCH_SPEED=0.24;
     // Performance pass knobs: revert individually without changing combat rules.
     private static boolean IDLE_SLEEP_ENABLED=true;
     private static final int IDLE_POLL_TICKS=10; // 2 Hz formation maintenance once settled
@@ -317,6 +317,7 @@ final class BannerAI {
             +",corridor_ticks="+corridorTravelTicks+",temporary_compression_ticks="+compressedTravelTicks
             +",assisted_climb_ticks="+assistedClimbTicks
             +",physical_lag_reroutes="+physicalReplans
+            +",corner_follow_recoveries="+COMPANIES.values().stream().mapToLong(c->c.cornerSoldierRecoveries).sum()
             +",routed_regiment_ticks="+routedTicks
             +",route_transitions="+routeTransitions
             +",rallies="+rallies
@@ -334,10 +335,36 @@ final class BannerAI {
             +PatrolManager.extraPerformanceStatus()
             +",lab_controller_ms="+(labControllerNanos/1_000_000.0);
     }
+    /** On-demand only, so physical GameTest failures report genuine A*
+     * waypoints and virtual center state without enabling hot-loop logging. */
+    static String navigationDebug(String key){
+        Company c=COMPANIES.get(key);
+        if(c==null)return "regiment not registered: "+key;
+        String route=c.route.isEmpty()?"none":("next="+
+            c.route.get(Math.min(c.waypointIndex,c.route.size()-1))+
+            ",last="+c.route.get(c.route.size()-1)+",length="+c.route.size());
+        return "center="+c.center+",target="+c.targetX+","+c.targetZ+
+            ",route="+route+",routeIndex="+c.waypointIndex+
+            ",search="+(c.terrainSearch==null?"none":
+                "expanded="+c.terrainSearch.expanded+",radius="+c.terrainSearch.radius+
+                ",budget="+c.terrainSearch.budget+",goal="+
+                c.terrainSearch.goalX+","+c.terrainSearch.goalZ)+
+            ",retry="+c.retryAt+",probeFailures="+c.probeFailures+
+            ",physicalDelay="+c.physicallyDelayedTicks+
+            ",cornerRecoveries="+c.cornerSoldierRecoveries+
+            ",stalledTroops="+c.motion.values().stream()
+                .filter(m->m.noGainWindows>0).count()+
+            ",centerNoProgressWindows="+c.centerNoProgressWindows+
+            ",sharedRescueSearch="+(c.rejoinSearch==null?"none":
+                c.rejoinSearch.expanded+"/"+c.rejoinSearch.budget)+
+            ",sharedRescueWaypoints="+c.rejoinRoute.size()+
+            ",arrivedAt="+c.arrivedAt+
+            ",compression="+c.compressionBlend+",travelBlend="+c.travelBlend;
+    }
     private BannerAI(){}
 
     private record OrderWaypoint(Vec3 position,Double heading){}
-    private static final class Company {
+    static final class Company {
         final ServerLevel level;
         final NavigableMap<Integer,UUID> slots=new TreeMap<>();
         UUID[] orderedSlots=new UUID[0];
@@ -398,14 +425,20 @@ final class BannerAI {
         double travelBlend,compressionBlend,compressionTarget;
         // Distance, not time: rear ranks must clear a constriction before expanding.
         double compressionPassageRemaining;
-        long lastCompressionSample;
+        long lastCompressionSample,arrivedAt;
+        // A single budgeted rescue route for physically separated troops.
+        // Ordinary formations never request it; no independent A* per soldier.
+        RegimentSharedTerrainPlanner.Search rejoinSearch;
+        List<Pos> rejoinRoute=List.of();
+        long rejoinRetryAt,rejoinRouteExpiresAt;
+        double rejoinStartY,rejoinGoalX,rejoinGoalZ;
         int originalCount,columns,rows;
         RegimentFormationKernel.Bounds bounds;
         boolean initialized;
         int nextProbe,probeFailures,curvedTicks,smallSteers;
-        int stalled,replans,anchorSwitches,turnTicks;
+        int stalled,centerNoProgressWindows,replans,anchorSwitches,turnTicks;
         int physicallyDelayedTicks,physicalRouteFailures;
-        long centerReanchors,blockedCenterSegments;
+        long centerReanchors,blockedCenterSegments,cornerSoldierRecoveries;
         final Map<UUID,MotionSample> motion=new HashMap<>();
         final Map<UUID,RegimentLocalAvoidance.State> avoidance=new HashMap<>();
         int nudgeStarts,nudgeTicks;
@@ -466,13 +499,17 @@ final class BannerAI {
                 cachedSlotSide[i]=coordinate[0];cachedSlotBack[i]=coordinate[1];
             }
         }
-        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;}
+        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;arrivedAt=0;centerNoProgressWindows=0;rejoinSearch=null;rejoinRoute=List.of();rejoinRetryAt=0;}
         void abandonRoute(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;angularStep=0;}
     }
     private static final class MotionSample {
-        double x,z;
-        int stalled;
-        MotionSample(double x,double z){this.x=x;this.z=z;}
+        double x,z,cornerX,cornerZ,progressX,progressZ,progressError;
+        int stalled,noGainWindows;
+        long cornerUntil,cornerNextSample,cornerProbeAt,progressWindowAt,
+             recoveryPauseUntil,nextAvoidanceFlip;
+        MotionSample(double x,double z){
+            this.x=x;this.z=z;this.progressX=x;this.progressZ=z;
+        }
     }
     static void clearSession(){profileTicks=profileNanos=profileCombatTicks=profileMembers=profileLastReport=0;
         tacticalFrames=tacticalDecisions=tacticalContacts=tacticalPursuits=tacticalRefreshes=0;
@@ -793,10 +830,15 @@ final class BannerAI {
         // Nonbattlefield/Lab regiments retain their ordinary bounded route
         // computation. No independent per-soldier A* searches are introduced.
         java.util.List<RegimentSharedTerrainPlanner.Search> fieldSearches=new java.util.ArrayList<>();
-        for(Company company:COMPANIES.values())
+        for(Company company:COMPANIES.values()){
             if(company.terrainSearch!=null
                 && company.level.getGameTime()<=company.battlefieldRouteExpires)
                 fieldSearches.add(company.terrainSearch);
+            // Straggler rescue shares the SAME global round-robin budget as
+            // battlefield A*: at most four 80-node slices for every regiment
+            // combined, never an unbounded search per stranded soldier.
+            if(company.rejoinSearch!=null)fieldSearches.add(company.rejoinSearch);
+        }
         RegimentBattlefieldGeneral.advancePaths(fieldSearches);
         for(Iterator<Map.Entry<String,Company>> it=COMPANIES.entrySet().iterator();it.hasNext();){
             var entry=it.next();
@@ -1006,25 +1048,60 @@ final class BannerAI {
         double remaining=Math.hypot(goalX-cx,goalZ-cz);
         boolean atDestination=remaining<(c.manualOverride?.48:1.7);
         if(atDestination && !c.queuedOrders.isEmpty()){
-            OrderWaypoint next=c.queuedOrders.removeFirst();
-            c.finalHeading=next.heading();
-            faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
-            setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
-            atDestination=false;advancing=true;
+            // The virtual center can reach the marker while half the ranks
+            // are still rounding the wall or climbing back down. Waiting for
+            // a physical quorum prevents the next waypoint from yanking
+            // their formation slots to the far side of another obstacle.
+            // A finite timeout prevents the order queue from freezing if a
+            // minority remains separated; they retain shared recovery.
+            int physicallyHere=0;
+            for(Mob member:soldiers)if(member.isAlive()
+                && Math.hypot(goalX-member.getX(),goalZ-member.getZ())<6.0)
+                physicallyHere++;
+            long waiting=c.arrivedAt==0?0:c.level.getGameTime()-c.arrivedAt;
+            if(RegimentDetourRecoveryPolicy.queuedWaypointReady(
+                soldiers.size(),physicallyHere,waiting)){
+                OrderWaypoint next=c.queuedOrders.removeFirst();
+                c.finalHeading=next.heading();
+                faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
+                setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
+                atDestination=false;advancing=true;
+            }
         }
         if(!advancing || atDestination){
             if(c.finalHeading==null)c.angularStep=0;
             if(!c.route.isEmpty() || c.pending || c.terrainSearch!=null)c.abandonRoute();
         }
         long now=c.level.getGameTime();
+        // The virtual center may finish long before troops finish negotiating
+        // the structure. Track that separately from the company's move order.
+        if(atDestination && advancing){
+            if(c.arrivedAt==0)c.arrivedAt=now;
+        }else c.arrivedAt=0;
         if(c.lastProgressTick==0){c.lastProgressTick=now;c.progressX=cx;c.progressZ=cz;}
+        tickRejoinSearch(c,soldiers,now,contact);
         if(advancing && !atDestination && now-c.lastProgressTick>=STALL_CHECK_TICKS){
-            if(!c.pending&&!c.route.isEmpty()&&Math.hypot(cx-c.progressX,cz-c.progressZ)<STALL_DISTANCE){
-                // Immediately probe the leading edge/corners. Do not keep trying
-                // identical center-based detours while the regiment is blocked.
-                c.stalled++;c.replans++;c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
-                c.abandonRoute();c.retryAt=now+1;
-            }
+            double travel=Math.hypot(cx-c.progressX,cz-c.progressZ);
+            // Separate actual lack of center travel from the number of A*
+            // replans. A clear route and a stuck formation are different.
+            c.centerNoProgressWindows=travel<STALL_DISTANCE
+                ?Math.min(12,c.centerNoProgressWindows+1):0;
+            if(!c.pending&&!c.route.isEmpty()&&travel<STALL_DISTANCE){
+                c.stalled++;
+                // Rank congestion does not invalidate the A* centerline. Only
+                // replan when the next center waypoint is actually obstructed,
+                // allowing the physical soldier catch-up path to work.
+                Pos waypoint=c.route.get(Math.min(c.waypointIndex,c.route.size()-1));
+                boolean open=RegimentSharedTerrainPlanner.clearCenterSegment(
+                    c.level,cx,cz,c.center.y,waypoint.x()+.5,waypoint.z()+.5);
+                if(!open){
+                    c.replans++;c.probeFailures++;c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
+                    c.abandonRoute();c.retryAt=now+1;
+                }else{
+                    c.compressionPassageRemaining=Math.max(c.compressionPassageRemaining,
+                        Math.max(12.0,c.rows*1.4+8));
+                }
+            }else if(travel>=STALL_DISTANCE)c.stalled=0;
             c.progressX=cx;c.progressZ=cz;c.lastProgressTick=now;
         }
         if(advancing && !atDestination && c.terrainSearch!=null){
@@ -1034,9 +1111,18 @@ final class BannerAI {
             if(c.terrainSearch.complete){
                 var search=c.terrainSearch;
                 c.terrainSearch=null;c.pending=false;
-                if(search.route.size()>0){
-                    c.route=search.route;c.waypointIndex=0;c.probeFailures=0;
-                    c.retryAt=now+10;
+                if(!search.route.isEmpty()){
+                    Pos end=search.route.get(search.route.size()-1);
+                    double before=Math.hypot(c.targetX-cx,c.targetZ-cz);
+                    double after=Math.hypot(c.targetX-end.x()-.5,c.targetZ-end.z()-.5);
+                    if(!search.goalReached && after>before-1.5){
+                        // A budget-limited "closest" node beside a long wall is
+                        // not an actual detour. Expand the next shared search.
+                        probeFailed(c,now);
+                    }else{
+                        c.route=search.route;c.waypointIndex=0;c.probeFailures=0;
+                        c.retryAt=now+10;
+                    }
                 }else probeFailed(c,now);
             }
         }
@@ -1051,6 +1137,14 @@ final class BannerAI {
             while(c.waypointIndex<c.route.size()-1){
                 Pos point=c.route.get(c.waypointIndex);
                 if(Math.hypot(point.x()+.5-cx,point.z()+.5-cz)>.78)break;
+                // Proximity is NOT permission to discard a required corner!
+                // Even a 0.5-block waypoint can be the last clear position
+                // before a 90-degree turn around the end of an intact wall.
+                // Without this check the regiment repeatedly cuts the corner,
+                // rejects that blocked segment and forgets the entire path.
+                Pos after=c.route.get(c.waypointIndex+1);
+                if(!RegimentSharedTerrainPlanner.clearCenterSegment(
+                    c.level,cx,cz,c.center.y,after.x()+.5,after.z()+.5))break;
                 c.waypointIndex++;
             }
             int chosen=-1;
@@ -1068,7 +1162,7 @@ final class BannerAI {
             }else{
                 // The grid route is stale or a corner is physically blocked.
                 // Never use a straight-line fallback through the obstruction.
-                c.blockedCenterSegments++;
+                c.blockedCenterSegments++;c.probeFailures++;
                 c.abandonRoute();c.retryAt=now+1;
             }
         }
@@ -1169,8 +1263,20 @@ final class BannerAI {
             moveStep*=allowance;
             if(c.physicallyDelayedTicks>=STALL_CHECK_TICKS && !c.pending){
                 c.physicalRouteFailures++;
-                c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
-                c.abandonRoute();c.retryAt=now+1;
+                // A good centerline MUST survive ordinary formation lag at a
+                // wall. Destroying it every 12 ticks leaves soldiers no shared
+                // path around the corner and causes endless wall-side replans.
+                // Instead narrow ranks and let delayed soldiers target the
+                // validated planned route. Stale center steps still trigger
+                // the actual collision-safe reroute below.
+                if(!c.route.isEmpty() && c.waypointIndex<c.route.size()){
+                    c.compressionPassageRemaining=Math.max(
+                        c.compressionPassageRemaining,Math.max(16.0,c.rows*1.4+12));
+                }else{
+                    c.probeFailures++;
+                    c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
+                    c.abandonRoute();c.retryAt=now+1;
+                }
                 c.physicallyDelayedTicks=0;
             }
         }
@@ -1179,7 +1285,7 @@ final class BannerAI {
             if(!RegimentSharedTerrainPlanner.clearCenterSegment(
                 c.level,cx,cz,c.center.y,destinationX,destinationZ)){
                 moveStep=0;destinationX=cx;destinationZ=cz;
-                c.blockedCenterSegments++;
+                c.blockedCenterSegments++;c.probeFailures++;
                 c.abandonRoute();c.retryAt=now+1;
             }
         }
@@ -1204,7 +1310,7 @@ final class BannerAI {
             }else{
                 // No phantom progression through an untraversable center column.
                 moveStep=0;destinationX=cx;destinationZ=cz;
-                c.abandonRoute();c.retryAt=now+1;
+                c.probeFailures++;c.abandonRoute();c.retryAt=now+1;
             }
         }
         // The corridor is an actual history of BannerAI's virtual center;
@@ -1240,11 +1346,20 @@ final class BannerAI {
                 }
             }
             if(c.compressionPassageRemaining>0){
-                compressionGoal=1.0;
-                // Only physical center movement consumes the distance. Waiting
-                // at a wall never silently expires the narrow formation.
-                c.compressionPassageRemaining=Math.max(0,
-                    c.compressionPassageRemaining-moveStep);
+                // A moving company keeps the narrowed lanes for their actual
+                // corridor length. At a completed order the center has no
+                // more distance to consume, so taper the squeeze while
+                // stragglers recover instead of locking it forever.
+                compressionGoal=atDestination
+                    ?RegimentDetourRecoveryPolicy.arrivalCompression(
+                        Math.max(0,now-c.arrivedAt),true)
+                    :RegimentDetourRecoveryPolicy.obstructedCompression(
+                        c.centerNoProgressWindows);
+                if(atDestination && compressionGoal<=0){
+                    c.compressionPassageRemaining=0;c.compressionTarget=0;
+                }else if(!atDestination)
+                    c.compressionPassageRemaining=Math.max(0,
+                        c.compressionPassageRemaining-moveStep);
             }else compressionGoal=c.compressionTarget;
         }else if(!advancing || contact || atDestination){
             c.compressionTarget=0;
@@ -1257,13 +1372,18 @@ final class BannerAI {
         if(advancing && !atDestination && c.corridorActive){
             RegimentTravelCorridor.Pose trailing=c.corridor.behind(4.0);
             double dot=forwardX*trailing.forwardX()+forwardZ*trailing.forwardZ();
-            if(dot<.985)travelGoal=Math.min(.85,(1-dot)*2.5+.15);
+            if(dot<.90)travelGoal=1.0; // sharp corners: trailing ranks must follow the traveled lane
+            else if(dot<.985)travelGoal=Math.min(.85,(1-dot)*2.5+.15);
         }
         travelGoal=Math.max(travelGoal,c.compressionBlend);
         c.travelBlend=approachBlend(c.travelBlend,travelGoal,.07);
         if(c.compressionBlend>.1)compressedTravelTicks++;
         if(c.travelBlend>.1)corridorTravelTicks++;
-        if(atDestination && c.travelBlend<.001)c.corridorActive=false;
+        // Once the center arrives, maintain the traveled lane until the
+        // lagging *physical* ranks also arrive. Otherwise they lose their only
+        // safe shared corner route exactly when they need it most.
+        if(atDestination && c.travelBlend<.001 && c.inRanksThisTick>=soldiers.size())
+            c.corridorActive=false;
         c.corridorPoses.clear();
         int[] vacantAhead=c.vacantRanks;
         Arrays.fill(vacantAhead,0);
@@ -1312,6 +1432,9 @@ final class BannerAI {
                 // Compress onto two to four lanes only while crossing constrained
                 // ground; original dragged formation remains fully malleable.
                 int lanes=Math.max(2,Math.min(c.columns,(int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
+                // Narrow temporarily, but retain separate lanes. Forcing
+                // all soldiers into one corridor point caused pile-ups on
+                // ledge tops when half of the troops were already climbing.
                 double narrowedSide=((original%lanes)-(lanes-1)*.5)*1.4;
                 int narrowRows=(c.originalCount+lanes-1)/lanes;
                 double narrowedBack=((original/lanes)-(narrowRows-1)*.5)*1.4;
@@ -1359,6 +1482,14 @@ final class BannerAI {
                 continue;
             }
             FORMATION_CONTROLLED.add(id);
+            // BannerFlow: the regiment owns ONE shared A* centerline. Ground
+            // infantry no longer run the legacy fixed-slot chase/recovery loop.
+            // Native combatants, mounted engineers, flyers and oversized mobs
+            // took their dedicated branches above, unchanged.
+            if(BannerFlowController.follow(c,m,x,z,original,side,now)){
+                m.fallDistance=0;
+                continue;
+            }
             // A planted soldier already at its slot needs no ground sampler,
             // local motion tracker, block probes, or repeated navigation stop.
             double restingErrorSq=m.distanceToSqr(x,m.getY(),z);
@@ -1397,8 +1528,124 @@ final class BannerAI {
             if(error>1.7 && (moved<.035 || m.horizontalCollision))
                 sample.stalled=Math.min(100,sample.stalled+1);
             else sample.stalled=0;
+            // A soldier can shuffle along a wall forever without making
+            // progress toward a reachable waypoint. Sample its net travel and
+            // target error in coarse 28-tick windows (not per-tick distance).
+            // Legitimate long shared-route detours may initially move AWAY from
+            // the final formation slot, so measure their actual travel too.
+            double progressError=sample.cornerUntil>now
+                ?Math.hypot(sample.cornerX-m.getX(),sample.cornerZ-m.getZ())
+                :error;
+            if(sample.progressWindowAt==0){
+                sample.progressWindowAt=now;
+                sample.progressError=progressError;
+                sample.progressX=m.getX();sample.progressZ=m.getZ();
+            }else if(now-sample.progressWindowAt>=28){
+                double netTravel=Math.hypot(m.getX()-sample.progressX,
+                    m.getZ()-sample.progressZ);
+                boolean gaining=RegimentDetourRecoveryPolicy.progressing(
+                    sample.progressError,progressError,netTravel,
+                    sample.cornerUntil>now);
+                sample.noGainWindows=error>2.0 && !gaining
+                    ?Math.min(8,sample.noGainWindows+1):0;
+                sample.progressWindowAt=now;sample.progressError=progressError;
+                sample.progressX=m.getX();sample.progressZ=m.getZ();
+                if(sample.noGainWindows>=2 && sample.cornerUntil>now){
+                    // A route target that fails for two full samples is not
+                    // actually rescuing this soldier. Release it and let
+                    // local edge-following try a different side for a while.
+                    sample.cornerUntil=now;
+                    sample.recoveryPauseUntil=now+56;
+                }
+            }
+            if(sample.noGainWindows>0 && error>2.0)
+                sample.stalled=Math.max(sample.stalled,7);
+            // Act before a soldier physically stalls: stepped walls can let
+            // the front rank drift onto a battlement while rear slots remain
+            // trapped below. Sample only stragglers near a *known* constriction,
+            // at most once per eight ticks per soldier. The test checks actual
+            // feet/head clearance to their desired slot, not entity proximity.
+            if(c.marching && !contact && c.corridorActive
+                && now>=sample.recoveryPauseUntil
+                && error>1.7 && now>=sample.cornerProbeAt){
+                sample.cornerProbeAt=now+8+(original%3);
+                if(!RegimentSharedTerrainPlanner.clearCenterSegment(
+                    c.level,m.getX(),m.getZ(),m.getY(),x,z)){
+                    sample.cornerUntil=Math.max(sample.cornerUntil,now+30);
+                    sample.cornerNextSample=now; // immediately try shared waypoints
+                }
+            }
+            // A trailing soldier may face a wall even after its regiment center
+            // has arrived. Recover along the SHARED traveled path,
+            // not an independent per-soldier pathfinder or a random wall side.
+            // One bounded projection at most every six ticks per affected unit.
+            if(c.marching && !contact && c.corridorActive && sample.stalled>=5
+                && now>=sample.recoveryPauseUntil)
+                sample.cornerUntil=Math.max(sample.cornerUntil,now+32);
+            if(c.marching && !contact && c.corridorActive && sample.cornerUntil>now
+                && error>1.35){
+                if(now>=sample.cornerNextSample || Math.hypot(
+                    sample.cornerX-m.getX(),sample.cornerZ-m.getZ())<.55){
+                    RegimentCornerFollower.ClearSegment clear=
+                        (ax,az,bx2,bz2)->RegimentSharedTerrainPlanner.clearCenterSegment(
+                            c.level,ax,az,m.getY(),bx2,bz2);
+                    // The planned path leads the company around an obstacle
+                    // *before* its virtual center gets there; the recorded path
+                    // then handles soldiers left behind after the corner.
+                    var recovery=RegimentCornerFollower.planned(
+                        c.route,c.waypointIndex,m.getX(),m.getZ(),x,z,clear);
+                    if(recovery==null)recovery=RegimentCornerFollower.next(c.corridor,
+                        // Long wall detours may leave a soldier hundreds of
+                        // blocks behind. The corridor itself is capped at 520
+                        // blocks; only stalled troops perform this projection.
+                        m.getX(),m.getZ(),x,z,520.0,clear);
+                    sample.cornerNextSample=now+6;
+                    if(recovery!=null){
+                        sample.cornerX=recovery.x();sample.cornerZ=recovery.z();
+                        c.cornerSoldierRecoveries++;
+                    }else sample.cornerUntil=now;
+                }
+                if(sample.cornerUntil>now){
+                    x=sample.cornerX;z=sample.cornerZ;
+                    error=Math.hypot(x-m.getX(),z-m.getZ());
+                    c.avoidance.remove(uid); // corridor takes priority over wall-side nudges
+                }
+            }
+            // For a separated cluster whose direct access to the recorded
+            // centerline is blocked, use ONE shared budgeted rescue path. A
+            // soldier still only follows short collision-checked waypoints.
+            if(c.marching && !contact && !c.rejoinRoute.isEmpty()
+                && Math.abs(m.getY()-c.rejoinStartY)<1.8
+                && error>1.35 && (sample.noGainWindows>0
+                    || sample.cornerUntil>now)){
+                RegimentCornerFollower.ClearSegment clear=
+                    (ax,az,bx2,bz2)->RegimentSharedTerrainPlanner.clearCenterSegment(
+                        c.level,ax,az,m.getY(),bx2,bz2);
+                var regroup=RegimentCornerFollower.rejoin(c.rejoinRoute,
+                    m.getX(),m.getZ(),x,z,clear);
+                if(regroup!=null){
+                    x=regroup.x();z=regroup.z();
+                    error=Math.hypot(x-m.getX(),z-m.getZ());
+                    sample.cornerX=x;sample.cornerZ=z;
+                    sample.cornerUntil=now+36;
+                    sample.cornerNextSample=now+6;
+                    c.avoidance.remove(uid);
+                    c.cornerSoldierRecoveries++;
+                }
+            }
+            // A validated shared-route catch-up waypoint has priority over
+            // independent wall-edge nudging. Don't undo the path correction
+            // by starting avoidance again on the very same tick.
+            boolean sharedCatchup=sample.cornerUntil>now
+                && c.corridorActive && c.marching && !contact && error>1.35;
             RegimentLocalAvoidance.State steer=c.avoidance.get(uid);
-            if(steer==null && sample.stalled>=7 && (now+original)%12==0){
+            if(steer!=null && sample.noGainWindows>=2 && now>=sample.nextAvoidanceFlip){
+                // Rotating or shuffling against the same wall is not progress.
+                // Periodically try the opposite edge without performing A*.
+                steer.side=-steer.side;steer.cachedTicks=0;
+                steer.failedSteps=0;sample.nextAvoidanceFlip=now+60;
+            }
+            if(steer==null && !sharedCatchup && sample.stalled>=7 && (now+original)%12==0){
                 steer=RegimentLocalAvoidance.start(m);
                 c.avoidance.put(uid,steer);c.nudgeStarts++;
             }
@@ -1586,14 +1833,16 @@ final class BannerAI {
             double side=((slot%c.columns)-(c.columns-1)*.5)*1.4;
             double back=((slot/c.columns)-(c.rows-1)*.5)*1.4;
             if(c.compressionBlend>.01 && c.corridorActive){
-                // Forward-lag checks must match the LONGER two-lane formation.
-                // Comparing compressed soldiers to their old wide slots
-                // incorrectly classifies them as blocked and freezes the center.
+                // Apply exactly the same narrowing geometry to lag accounting
+                // as to the soldier slots. Lateral slot error during a wheel
+                // must not look like an immobile regiment.
                 int lanes=Math.max(2,Math.min(c.columns,
                     (int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
                 int narrowRows=(c.originalCount+lanes-1)/lanes;
                 double narrowBack=((slot/lanes)-(narrowRows-1)*.5)*1.4;
+                double narrowSide=((slot%lanes)-(lanes-1)*.5)*1.4;
                 back+=(narrowBack-back)*c.compressionBlend;
+                side+=(narrowSide-side)*c.compressionBlend;
             }
             double sx=c.center.x+side*lx-back*fx;
             double sz=c.center.z+side*lz-back*fz;
@@ -1605,14 +1854,62 @@ final class BannerAI {
                 if(sample!=null && sample.stalled>=6)stuckBehind++;
             }
         }
-        if(checked<3)return 1.0;
-        // A normal about-face temporarily reassigns many slots; slow, don't
-        // deadlock. A physical wall blocks nearly everybody and triggers reroute.
-        if(stuckBehind*3>=checked)return 0.0;
-        if(farBehind*3>=checked*2)return .15;
-        if(farBehind*2>=checked)return .45;
-        if(farBehind*3>=checked)return .75;
-        return 1.0;
+        // Only actual centerline block collision may stop a regiment.
+        // Being out of formation is not the same thing as being unable to
+        // navigate: let the leader keep moving, with a bounded slow-down,
+        // so obstructed troops can join the cleared terrain ahead.
+        return RegimentCohesionAdvance.fraction(checked,farBehind,stuckBehind);
+    }
+
+    /**
+     * One extra incremental A* ONLY when a company has visibly stranded
+     * troops on a different accessible part/elevation of a fortification.
+     * One shared rescue path per company, included in the global four-search
+     * round-robin scheduler, and no new chunk loads. Normally the recorded company
+     * corridor handles catch-up without any new search at all.
+     */
+    private static void tickRejoinSearch(Company c,List<Mob> soldiers,long now,boolean contact){
+        if(!c.marching || contact || !c.corridorActive){
+            c.rejoinSearch=null;c.rejoinRoute=List.of();return;
+        }
+        if(!c.rejoinRoute.isEmpty() && (now>c.rejoinRouteExpiresAt
+            || Math.hypot(c.center.x-c.rejoinGoalX,c.center.z-c.rejoinGoalZ)>12.0)){
+            c.rejoinRoute=List.of();
+        }
+        if(c.rejoinSearch!=null){
+            // Advanced by RegimentBattlefieldGeneral.advancePaths() in the
+            // one global four-search budget. Never tick independently here.
+            if(c.rejoinSearch.complete){
+                var search=c.rejoinSearch;
+                c.rejoinSearch=null;
+                // A partial route ending on the same wall is not a rescue.
+                if(search.goalReached && !search.route.isEmpty()){
+                    c.rejoinRoute=search.route;
+                    c.rejoinRouteExpiresAt=now+1200;
+                }else c.rejoinRetryAt=now+100;
+            }
+        }
+        if(c.rejoinSearch!=null || !c.rejoinRoute.isEmpty()
+            || now<c.rejoinRetryAt || Math.floorMod(now+c.idlePhase,12)!=0)
+            return;
+        for(Mob mob:soldiers){
+            if(!mob.isAlive() || mob.isPassenger() || c.nativeCombatants.contains(mob.getUUID())
+                || MobUnitBridge.hasFlightController(mob))continue;
+            MotionSample sample=c.motion.get(mob.getUUID());
+            if(sample==null || sample.noGainWindows<2)continue;
+            if(Math.hypot(mob.getX()-c.center.x,mob.getZ()-c.center.z)<4.0)
+                continue;
+            var route=RegimentSharedTerrainPlanner.begin(c.level,
+                mob.getX(),mob.getZ(),mob.getY(),
+                c.center.x,c.center.z,true);
+            c.rejoinRetryAt=now+120;
+            if(route!=null){
+                c.rejoinSearch=route;
+                c.rejoinStartY=mob.getY();
+                c.rejoinGoalX=c.center.x;c.rejoinGoalZ=c.center.z;
+            }
+            return; // one bounded rescue attempt, not one for each lagging mob
+        }
     }
 
     /** Upper-shelf support must be physical and near the marching edge. */
@@ -1645,21 +1942,36 @@ final class BannerAI {
         c.anchorOffsetX=0;c.anchorOffsetZ=0;
         int baseX=Mth.floor(cx),baseZ=Mth.floor(cz);
         int floor=RegimentGroundHeight.near(c.level,baseX,baseZ,c.center.y);
-        if(floor==Integer.MIN_VALUE){
-            // A virtual center can end up *inside* a trunk even while the
-            // surrounding real soldiers are standing safely. Recover the
-            // virtual anchor to the closest open patch; no soldier teleports.
+        if(floor==Integer.MIN_VALUE || Math.abs(floor-c.center.y)>1.25){
+            // The wall-top can be standable THREE BLOCKS above an army's feet.
+            // This does not make the center *inside the wall* a valid starting
+            // cell. Reject incompatible elevations and recover the virtual
+            // center to ground reachable from its last known traveled lane.
+            // Soldiers never teleport or phase through any wall.
+            var previous=c.corridor.behind(2.0);
+            boolean havePrevious=c.corridorActive
+                && Math.hypot(previous.x()-cx,previous.z()-cz)<8.0;
             double best=Double.POSITIVE_INFINITY;
             int foundX=0,foundZ=0,foundY=0;
-            for(int radius=1;radius<=3;radius++)for(int ox=-radius;ox<=radius;ox++)
-                for(int oz=-radius;oz<=radius;oz++){
-                    if(Math.max(Math.abs(ox),Math.abs(oz))!=radius)continue;
-                    int x=baseX+ox,z=baseZ+oz;
-                    int y=RegimentGroundHeight.near(c.level,x,z,c.center.y);
-                    if(y==Integer.MIN_VALUE||Math.abs(y-c.center.y)>1.25)continue;
-                    double score=ox*ox+oz*oz+0.10*Math.hypot(c.targetX-x,c.targetZ-z);
-                    if(score<best){best=score;foundX=x;foundZ=z;foundY=y;}
-                }
+            for(int pass=0;pass<(havePrevious?2:1);pass++){
+                for(int radius=1;radius<=3;radius++)for(int ox=-radius;ox<=radius;ox++)
+                    for(int oz=-radius;oz<=radius;oz++){
+                        if(Math.max(Math.abs(ox),Math.abs(oz))!=radius)continue;
+                        int x=baseX+ox,z=baseZ+oz;
+                        int y=RegimentGroundHeight.near(c.level,x,z,c.center.y);
+                        if(y==Integer.MIN_VALUE||Math.abs(y-c.center.y)>1.25)continue;
+                        if(havePrevious && pass==0
+                            && !RegimentSharedTerrainPlanner.clearCenterSegment(
+                                c.level,previous.x(),previous.z(),c.center.y,x+.5,z+.5))
+                            continue;
+                        double towardPrevious=havePrevious
+                            ?Math.hypot(x+.5-previous.x(),z+.5-previous.z()):0.0;
+                        double score=ox*ox+oz*oz+0.10*Math.hypot(c.targetX-x,c.targetZ-z)
+                            +towardPrevious*.35;
+                        if(score<best){best=score;foundX=x;foundZ=z;foundY=y;}
+                    }
+                if(Double.isFinite(best))break;
+            }
             if(!Double.isFinite(best)){probeFailed(c,now);return;}
             c.center=new Vec3(foundX+.5,foundY,foundZ+.5);
             c.corridor.reset(c.center.x,c.center.z,Math.sin(c.heading),Math.cos(c.heading));
@@ -1667,7 +1979,7 @@ final class BannerAI {
             cx=c.center.x;cz=c.center.z;
         }
         RegimentSharedTerrainPlanner.Search search=RegimentSharedTerrainPlanner.begin(
-            c.level,cx,cz,c.center.y,c.targetX,c.targetZ);
+            c.level,cx,cz,c.center.y,c.targetX,c.targetZ,c.probeFailures>0);
         if(search==null){probeFailed(c,now);return;}
         c.terrainSearch=search;c.pending=true;c.route=List.of();c.waypointIndex=0;
         c.retryAt=now+10;

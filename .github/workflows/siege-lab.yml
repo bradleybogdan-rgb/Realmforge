@@ -3,9 +3,20 @@ on:
   push:
     branches:
       - 'feat/siege-lab-*'
+      - 'fix/regiment-wall-corner-*'
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
+      - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
+      - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
+      - 'src/main/java/com/bannerclaim/BannerAI.java'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
       - 'src/main/java/com/bannerclaim/PatrolManager.java'
       - 'src/main/java/com/bannerclaim/BannerClaim.java'
@@ -13,6 +24,16 @@ on:
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
+      - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
+      - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
+      - 'src/main/java/com/bannerclaim/BannerAI.java'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
       - 'src/main/java/com/bannerclaim/PatrolManager.java'
       - 'src/main/java/com/bannerclaim/BannerClaim.java'
@@ -65,5 +86,40 @@ jobs:
           mkdir -p build/bannerpath-siege-audit
           javac -d build/bannerpath-siege-audit src/main/java/dev/bannerpath/core/Grid.java src/main/java/dev/bannerpath/core/RouteFinder.java tools/siege_lab/physical/BannerPathSiegeRouteAudit.java
           java -cp build/bannerpath-siege-audit dev.bannerpath.core.BannerPathSiegeRouteAudit
+      - name: Audit real regiment wall-corner follower (pure production logic)
+        run: |
+          mkdir -p build/regiment-corner-audit
+          javac -d build/regiment-corner-audit src/main/java/dev/bannerpath/core/Grid.java src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/RegimentCornerFollower.java tools/siege_lab/physical/RegimentCornerFollowerAudit.java
+          java -cp build/regiment-corner-audit com.bannerclaim.RegimentCornerFollowerAudit
+      - name: Audit nonblocking shared-regiment movement policy
+        run: |
+          mkdir -p build/regiment-cohesion-audit
+          javac -d build/regiment-cohesion-audit src/main/java/com/bannerclaim/RegimentCohesionAdvance.java tools/siege_lab/physical/RegimentCohesionAdvanceAudit.java
+          java -cp build/regiment-cohesion-audit com.bannerclaim.RegimentCohesionAdvanceAudit
+      - name: Audit long-detour progress and release policy
+        run: |
+          mkdir -p build/regiment-detour-audit
+          javac -d build/regiment-detour-audit src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java tools/siege_lab/physical/RegimentDetourRecoveryAudit.java
+          java -cp build/regiment-detour-audit com.bannerclaim.RegimentDetourRecoveryAudit
+      - name: Audit indexed BannerFlow path history
+        run: |
+          mkdir -p build/bannerflow-corridor-audit
+          javac -d build/bannerflow-corridor-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java tools/siege_lab/physical/BannerFlowCorridorAudit.java
+          java -cp build/bannerflow-corridor-audit com.bannerclaim.BannerFlowCorridorAudit
+      - name: Audit BannerFlow formation preservation on open terrain
+        run: |
+          mkdir -p build/bannerflow-regroup-audit
+          javac -d build/bannerflow-regroup-audit src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java tools/siege_lab/physical/BannerFlowRegroupAudit.java
+          java -cp build/bannerflow-regroup-audit com.bannerclaim.BannerFlowRegroupAudit
+      - name: Build testable NeoForge mod jar
+        run: chmod +x gradlew && ./gradlew --no-daemon jar
+      - name: Upload installable Realmforge mod jar
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realmforge-regiment-cohesion-test-jar
+          path: build/libs/*.jar
+          if-no-files-found: warn
+          retention-days: 14
       - name: Compile actual NeoForge instrumentation (not a physical siege test)
         run: chmod +x gradlew && ./gradlew --no-daemon compileJava
