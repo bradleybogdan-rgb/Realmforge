@@ -212,10 +212,10 @@ final class BannerAI {
         return c!=null&&formationEligible(c,kind);
     }
     private static final int WINDOW=49, HALF=24;
-    private static final double SPEED=0.17;
-    // NPC virtual travel advances ~24 blocks per 200 ticks; player virtual
-    // travel uses the same 2.4 blocks/second baseline. Match both when loaded.
-    private static final double CAMPAIGN_MARCH_SPEED=0.12;
+    private static final double SPEED=0.29;
+    // Loaded physical company movement uses BannerFlow's brisk leader pace.
+    // Keep virtual/campaign synchronization under separate validation.
+    private static final double CAMPAIGN_MARCH_SPEED=0.24;
     // Performance pass knobs: revert individually without changing combat rules.
     private static boolean IDLE_SLEEP_ENABLED=true;
     private static final int IDLE_POLL_TICKS=10; // 2 Hz formation maintenance once settled
