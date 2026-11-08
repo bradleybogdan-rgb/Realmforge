@@ -9,7 +9,7 @@
   "require_engineer_team": true,
   "engineering_budget": 18,
   "siege_weapon_budget": 25,
-  "description": "Illustrative explicit block_damage_enabled on springald battery (models HYW F4 V + a subsequent targeted order). Nest of Bees is represented as anti-personnel only. Stats are mock assumptions, NOT measured actual HYW balance.",
+  "description": "NPC kingdom-controlled artillery automatically has demolition mode on when its weapon profile supports siege_damage. Nest of Bees remains anti-personnel. All statistics are illustrative mock assumptions, NOT authentic HYW balance.",
   "unit_profiles": {
     "hundred_years_war:warrior": {
       "role": "infantry",
@@ -150,7 +150,8 @@
           "unit": "hundred_years_war:spear_man",
           "count": 10
         }
-      ]
+      ],
+      "controller": "npc_kingdom"
     },
     {
       "id": "cavalry-company",
@@ -166,7 +167,8 @@
           "unit": "hundred_years_war:mounted_lancer",
           "count": 20
         }
-      ]
+      ],
+      "controller": "npc_kingdom"
     },
     {
       "id": "artillery-battery",
@@ -187,7 +189,7 @@
           "count": 5
         }
       ],
-      "block_damage_enabled": true
+      "controller": "npc_kingdom"
     },
     {
       "id": "ranged-support",
@@ -203,7 +205,8 @@
           "unit": "hundred_years_war:archer",
           "count": 30
         }
-      ]
+      ],
+      "controller": "npc_kingdom"
     },
     {
       "id": "wall-guards",
@@ -223,7 +226,8 @@
           "unit": "hundred_years_war:spear_man",
           "count": 24
         }
-      ]
+      ],
+      "controller": "npc_kingdom"
     },
     {
       "id": "mounted-reaction",
@@ -239,7 +243,8 @@
           "unit": "hundred_years_war:mounted_lancer",
           "count": 12
         }
-      ]
+      ],
+      "controller": "npc_kingdom"
     },
     {
       "id": "zombie-horde",
