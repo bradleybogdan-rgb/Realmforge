@@ -28,7 +28,9 @@ import net.minecraft.world.phys.Vec3;
 final class RegimentBattlefieldGeneral {
     private RegimentBattlefieldGeneral(){}
 
-    static final double SIGHT_RADIUS = BattlefieldMath.ENTRY_RADIUS;
+    // The field is 8 chunks in radius, thus two opposite edges are 16
+    // chunks apart. An unblocked field-wide view may span that diameter.
+    static final double SIGHT_RADIUS = BattlefieldMath.ENTRY_RADIUS*2;
     private static final double SIGHT_RADIUS_SQ = SIGHT_RADIUS * SIGHT_RADIUS;
 
     /** Only actual entities, never virtual strength or generated stand-ins. */
@@ -83,8 +85,18 @@ final class RegimentBattlefieldGeneral {
     private static boolean visible(ServerLevel level,Mob observer,LivingEntity candidate){
         if(observer.distanceToSqr(candidate)>SIGHT_RADIUS_SQ)return false;
         if(!level.hasChunkAt(candidate.blockPosition()))return false;
-        return level.clip(new ClipContext(observer.getEyePosition(),
-            candidate.getEyePosition(),ClipContext.Block.COLLIDER,
+        // Never force-load unobserved intermediate chunks just to find an
+        // enemy. The real physical battlefield is the only source of sight.
+        Vec3 from=observer.getEyePosition(),to=candidate.getEyePosition();
+        int checks=Math.max(1,(int)Math.ceil(from.distanceTo(to)/4.0));
+        for(int i=0;i<=checks;i++){
+            double t=i/(double)checks;
+            int cx=(int)Math.floor(from.x+(to.x-from.x)*t)>>4;
+            int cz=(int)Math.floor(from.z+(to.z-from.z)*t)>>4;
+            if(!level.hasChunk(cx,cz))return false;
+        }
+        return level.clip(new ClipContext(from,
+            to,ClipContext.Block.COLLIDER,
             ClipContext.Fluid.NONE,observer)).getType()==HitResult.Type.MISS;
     }
 
