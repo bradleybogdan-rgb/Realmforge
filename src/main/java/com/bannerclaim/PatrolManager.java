@@ -3107,81 +3107,197 @@ public final class PatrolManager {
         }
         return true;
     }
+    /**
+     * Native targeting declares physical engagement links. Virtual combat needs
+     * no soldier-level targets: it declares lightweight links from the same
+     * combat ranges used to resolve virtual casualties. NPC-to-NPC virtual
+     * targeting uses each company's nearest hostile regiment, just as the
+     * virtual kingdom combat resolver does.
+     */
+    private static List<PhysicalBattlezone> engagementGroups(MinecraftServer server,
+            List<PhysicalBattlezone> battlezones,long now){
+        Map<String,Patrol> players=new LinkedHashMap<>();
+        Map<String,NpcKingdomManager.NpcPatrol> npcs=new LinkedHashMap<>();
+        Map<String,NpcKingdomManager.Kingdom> npcOwners=new HashMap<>();
+        Map<String,UUID> owners=new HashMap<>();
+        Map<String,String> dimensions=new HashMap<>();
+        Map<String,int[]> positions=new HashMap<>();
+        Map<UUID,String> soldierCompany=new HashMap<>();
+        for(PhysicalBattlezone zone:battlezones){
+            for(Patrol p:zone.players){
+                String key="p:"+p.id;
+                players.put(key,p);owners.put(key,p.owner);
+                dimensions.put(key,p.dimension);positions.put(key,new int[]{p.x,p.z});
+                if(p.deployed)for(UUID soldier:p.active.values())soldierCompany.put(soldier,key);
+            }
+            for(int i=0;i<zone.npcs.size();i++){
+                NpcKingdomManager.NpcPatrol p=zone.npcs.get(i);
+                NpcKingdomManager.Kingdom kingdom=zone.npcOwners.get(i);
+                String key="n:"+p.id;
+                npcs.put(key,p);npcOwners.put(key,kingdom);
+                owners.put(key,ownerOf(kingdom));
+                dimensions.put(key,p.dimension);positions.put(key,new int[]{p.x,p.z});
+                if(p.deployed)for(UUID soldier:p.deployedUnits.values())soldierCompany.put(soldier,key);
+            }
+        }
+        Map<String,String> nearestNpc=new HashMap<>();
+        Map<String,Double> nearestNpcDistance=new HashMap<>();
+        for(PhysicalBattlezone zone:battlezones){
+            List<String> participants=new ArrayList<>();
+            for(Patrol p:zone.players)participants.add("p:"+p.id);
+            for(NpcKingdomManager.NpcPatrol p:zone.npcs)participants.add("n:"+p.id);
+            for(int i=0;i<participants.size();i++)for(int j=i+1;j<participants.size();j++){
+                String a=participants.get(i),b=participants.get(j);
+                if(!dimensions.get(a).equals(dimensions.get(b))
+                    ||!hostile(server,owners.get(a),owners.get(b)))continue;
+                int[] aa=positions.get(a),bb=positions.get(b);
+                double dx=(double)aa[0]-bb[0],dz=(double)aa[1]-bb[1];
+                double distanceSq=dx*dx+dz*dz;
+                Patrol pa=players.get(a),pb=players.get(b);
+                NpcKingdomManager.NpcPatrol na=npcs.get(a),nb=npcs.get(b);
+                boolean physicalA=pa!=null?pa.deployed:na.deployed;
+                boolean physicalB=pb!=null?pb.deployed:nb.deployed;
+                // Native AI can temporarily lose a target during close combat;
+                // nearby enemies must not split during that moment.
+                if(physicalA&&physicalB){
+                    if(distanceSq<=32.0*32.0)ENGAGEMENTS.observe(a,b,now);
+                    continue;
+                }
+                if(na!=null&&nb!=null){
+                    if(distanceSq>128.0*128.0)continue;
+                    if(distanceSq<nearestNpcDistance.getOrDefault(a,Double.MAX_VALUE)){
+                        nearestNpc.put(a,b);nearestNpcDistance.put(a,distanceSq);
+                    }
+                    if(distanceSq<nearestNpcDistance.getOrDefault(b,Double.MAX_VALUE)){
+                        nearestNpc.put(b,a);nearestNpcDistance.put(b,distanceSq);
+                    }
+                    continue;
+                }
+                double range;
+                if(pa!=null&&pb!=null){
+                    range=Math.min(128.0,Math.max(engagementChunks(pa),engagementChunks(pb))*16.0);
+                    if(!spotted(pa,pb)&&!spotted(pb,pa))continue;
+                }else{
+                    Patrol p=pa!=null?pa:pb;
+                    range=Math.min(128.0,effectiveSightChunks(p)*16.0);
+                }
+                if(distanceSq<=range*range)ENGAGEMENTS.observe(a,b,now);
+            }
+        }
+        for(var entry:nearestNpc.entrySet())ENGAGEMENTS.observe(entry.getKey(),entry.getValue(),now);
+        // Read native targets only from registered soldier UUIDs. No entity
+        // world scans, new targeting AI, or forced movement orders.
+        Map<String,ServerLevel> levels=new HashMap<>();
+        for(var entry:soldierCompany.entrySet()){
+            String attacker=entry.getValue();
+            String dimension=dimensions.get(attacker);
+            ServerLevel level=levels.get(dimension);
+            if(level==null){
+                ResourceLocation dim=ResourceLocation.tryParse(dimension);
+                level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+                if(level==null)continue;
+                levels.put(dimension,level);
+            }
+            Entity entity=level.getEntity(entry.getKey());
+            if(!(entity instanceof Mob mob)||!mob.isAlive())continue;
+            LivingEntity target=mob.getTarget();
+            if(target==null||!target.isAlive())continue;
+            String defender=soldierCompany.get(target.getUUID());
+            if(defender!=null&&!attacker.equals(defender)
+                &&dimensions.get(attacker).equals(dimensions.get(defender))
+                &&hostile(server,owners.get(attacker),owners.get(defender)))
+                ENGAGEMENTS.observe(attacker,defender,now);
+        }
+        Set<String> active=new LinkedHashSet<>(players.keySet());
+        active.addAll(npcs.keySet());
+        List<PhysicalBattlezone> groups=new ArrayList<>();
+        for(Set<String> component:ENGAGEMENTS.components(active,now)){
+            String first=component.iterator().next();
+            int[] at=positions.get(first);
+            String id="engagement:"+UUID.nameUUIDFromBytes(String.join("|",component)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            PhysicalBattlezone group=new PhysicalBattlezone(id,dimensions.get(first),at[0],at[1]);
+            for(String member:component){
+                Patrol player=players.get(member);
+                if(player!=null)group.players.add(player);
+                else{
+                    group.npcs.add(npcs.get(member));
+                    group.npcOwners.add(npcOwners.get(member));
+                }
+            }
+            groups.add(group);
+        }
+        return groups;
+    }
+    private static boolean engagementObserverNearby(MinecraftServer server,
+            PhysicalBattlezone group,int radius){
+        ResourceLocation dim=ResourceLocation.tryParse(group.dimension);
+        ServerLevel level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+        if(level==null)return false;
+        double radiusSq=(double)radius*radius;
+        for(ServerPlayer viewer:level.players()){
+            for(Patrol p:group.players){
+                double dx=viewer.getX()-p.x,dz=viewer.getZ()-p.z;
+                if(dx*dx+dz*dz<=radiusSq)return true;
+            }
+            for(NpcKingdomManager.NpcPatrol p:group.npcs){
+                double dx=viewer.getX()-p.x,dz=viewer.getZ()-p.z;
+                if(dx*dx+dz*dz<=radiusSq)return true;
+            }
+        }
+        return false;
+    }
+    private static boolean engagementPinned(PhysicalBattlezone group){
+        for(Patrol p:group.players)
+            if(RegimentChunkloadTest.isPinned("player:"+p.id))return true;
+        for(NpcKingdomManager.NpcPatrol p:group.npcs)
+            if(RegimentChunkloadTest.isPinned("npc:"+p.id))return true;
+        return false;
+    }
+    private static boolean anyPhysical(PhysicalBattlezone group){
+        for(Patrol p:group.players)if(p.deployed)return true;
+        for(NpcKingdomManager.NpcPatrol p:group.npcs)if(p.deployed)return true;
+        return false;
+    }
     private static void updatePhysicalBattlezones(MinecraftServer server,State state,List<List<Patrol>> battles){
         if(physicalBattleServer!=server){
-            DEPLOYED_BATTLEZONES.clear();PLAYER_BATTLEZONE_SELECTION.clear();
+            DEPLOYED_BATTLEZONES.clear();ENGAGEMENTS.clear();
             NPC_BATTLEZONE_MEMBERS.clear();PLAYER_BATTLEZONE_MEMBERS.clear();
             BATTLE_DEPLOY_RETRY.clear();physicalBattleServer=server;
         }
         List<PhysicalBattlezone> available=availableBattlezones(server,state,battles);
-        Map<String,PhysicalBattlezone> candidates=new LinkedHashMap<>();
-        for(PhysicalBattlezone zone:available)candidates.put(zone.key,zone);
-        Map<UUID,String> choices=new HashMap<>();
-        for(ServerPlayer player:server.getPlayerList().getPlayers()){
-            PhysicalBattlezone best=null;
-            double bestDist=BATTLE_ZONE_RADIUS*BATTLE_ZONE_RADIUS;
-            String dim=player.level().dimension().location().toString();
-            for(PhysicalBattlezone zone:available){
-                if(!dim.equals(zone.dimension))continue;
-                double dx=player.getX()-zone.x,dz=player.getZ()-zone.z;
-                double distance=dx*dx+dz*dz;
-                if(distance<=bestDist){best=zone;bestDist=distance;}
-            }
-            // A small preference for the current battlefield avoids rapid
-            // switching when two independent eight-chunk zones overlap.
-            String old=PLAYER_BATTLEZONE_SELECTION.get(player.getUUID());
-            PhysicalBattlezone previous=candidates.get(old);
-            if(previous!=null&&dim.equals(previous.dimension)){
-                double dx=player.getX()-previous.x,dz=player.getZ()-previous.z;
-                double previousDist=dx*dx+dz*dz;
-                if(previousDist<=BATTLE_ZONE_RADIUS*BATTLE_ZONE_RADIUS
-                    &&(best==null||previousDist<=bestDist+256))best=previous;
-            }
-            if(best!=null)choices.put(player.getUUID(),best.key);
-        }
-        PLAYER_BATTLEZONE_SELECTION.clear();PLAYER_BATTLEZONE_SELECTION.putAll(choices);
-        Set<String> wanted=new HashSet<>(choices.values());
-        // The OP-only chunkload test can keep an already physical battlefield
-        // materialized even when every player flies outside normal activation.
-        for(PhysicalBattlezone zone:available){
-            boolean pinned=false;
-            for(Patrol patrol:zone.players)if(RegimentChunkloadTest.isPinned("player:"+patrol.id))pinned=true;
-            for(NpcKingdomManager.NpcPatrol patrol:zone.npcs)
-                if(RegimentChunkloadTest.isPinned("npc:"+patrol.id))pinned=true;
-            if(pinned)wanted.add(zone.key);
-        }
-        // Virtualize only unobserved/ended zones. A changing participant
-        // roster does NOT reset an observed battle or reposition its soldiers.
-        for(var iterator=DEPLOYED_BATTLEZONES.entrySet().iterator();iterator.hasNext();){
-            var entry=iterator.next();
-            PhysicalBattlezone latest=candidates.get(entry.getKey());
-            if(!wanted.contains(entry.getKey())||latest==null){
-                virtualizeWholeBattle(server,entry.getValue());iterator.remove();
-            }
-        }
-        // A previously free-roaming physical company may have entered a new
-        // battle before the scheduler saw it. If nobody is observing that
-        // battlefield, all its participants must return to virtual combat.
-        for(PhysicalBattlezone zone:available)if(!wanted.contains(zone.key))
-            virtualizeWholeBattle(server,zone);
         long now=server.overworld().getGameTime();
-        for(PhysicalBattlezone zone:available){
-            if(!wanted.contains(zone.key))continue;
-            PhysicalBattlezone deployed=DEPLOYED_BATTLEZONES.get(zone.key);
-            // Roster changes add the arriving companies in place. They do not
-            // despawn every soldier already fighting in this Battlefield.
-            if(deployed!=null && deployed.rosterKey().equals(zone.rosterKey())
-                && wholeBattleDeployed(server,zone))continue;
-            if(now<BATTLE_DEPLOY_RETRY.getOrDefault(zone.key,0L))continue;
-            if(deployWholeBattle(server,zone)){
-                DEPLOYED_BATTLEZONES.put(zone.key,zone);
-                BATTLE_DEPLOY_RETRY.remove(zone.key);
-            }else{
-                DEPLOYED_BATTLEZONES.remove(zone.key);
-                BATTLE_DEPLOY_RETRY.put(zone.key,now+100L);
+        List<PhysicalBattlezone> groups=engagementGroups(server,available,now);
+        DEPLOYED_BATTLEZONES.clear();
+        Set<String> current=new HashSet<>();
+        for(PhysicalBattlezone group:groups){
+            current.add(group.key);
+            boolean active=anyPhysical(group);
+            // Physicalization is measured from actual regiment locations,
+            // NOT from the moving Battlefield's eight-chunk center.
+            int distance=active?DEACTIVATE_DISTANCE:ACTIVATE_DISTANCE;
+            if(!engagementPinned(group)&&!engagementObserverNearby(server,group,distance)){
+                if(active)virtualizeWholeBattle(server,group);
+                BATTLE_DEPLOY_RETRY.remove(group.key);
+                continue;
             }
+            if(wholeBattleDeployed(server,group)){
+                DEPLOYED_BATTLEZONES.put(group.key,group);
+                BATTLE_DEPLOY_RETRY.remove(group.key);
+                continue;
+            }
+            if(now<BATTLE_DEPLOY_RETRY.getOrDefault(group.key,0L)){
+                // No physical-versus-virtual pair while a linked participant
+                // is waiting for its terrain/roster to be spawnable.
+                if(active)virtualizeWholeBattle(server,group);
+                continue;
+            }
+            if(deployWholeBattle(server,group)){
+                DEPLOYED_BATTLEZONES.put(group.key,group);
+                BATTLE_DEPLOY_RETRY.remove(group.key);
+            }else BATTLE_DEPLOY_RETRY.put(group.key,now+100L);
         }
-        BATTLE_DEPLOY_RETRY.keySet().retainAll(candidates.keySet());
+        BATTLE_DEPLOY_RETRY.keySet().retainAll(current);
     }
 
     private static void recoverPlayerRegiments(MinecraftServer server,State state){
