@@ -418,6 +418,7 @@ public final class SiegeHywGameTests {
                     // Approach from precisely the opening's column so the
                     // path test examines the actual created corridor.
                     goal[0] = helper.absolutePos(new BlockPos(x, 1, 22));
+                    trace.setGoal(x, 22);
                     BlockPos staging = helper.absolutePos(new BlockPos(x, 1, 12));
                     warrior.moveTo(staging.getX() + .5, staging.getY(), staging.getZ() + .5, 0, 0);
                     warrior.setPersistenceRequired();
