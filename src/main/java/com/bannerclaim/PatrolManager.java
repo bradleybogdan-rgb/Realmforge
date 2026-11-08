@@ -3002,53 +3002,6 @@ public final class PatrolManager {
         }
         return zones;
     }
-    private static final class BattleSlot {
-        final Patrol player;
-        final NpcKingdomManager.NpcPatrol npc;
-        final NpcKingdomManager.Kingdom kingdom;
-        final int x,z;
-        BattleSlot(Patrol player,NpcKingdomManager.NpcPatrol npc,
-                NpcKingdomManager.Kingdom kingdom,int x,int z){
-            this.player=player;this.npc=npc;this.kingdom=kingdom;this.x=x;this.z=z;
-        }
-    }
-    private static List<BattleSlot> staging(PhysicalBattlezone zone,MinecraftServer server){
-        List<BattleSlot> slots=new ArrayList<>();
-        if(zone.players.isEmpty()&&zone.npcs.isEmpty())return slots;
-        // The field is not an arena. Materialize at each company's CURRENT
-        // virtual coordinates, not a temporary battle layout at the center.
-        // This preserves an advancing/retreating army's true position.
-        if(zone.key.startsWith("field:")){
-            for(Patrol p:zone.players)slots.add(new BattleSlot(p,null,null,p.x,p.z));
-            for(int i=0;i<zone.npcs.size();i++){
-                NpcKingdomManager.NpcPatrol n=zone.npcs.get(i);
-                slots.add(new BattleSlot(null,n,zone.npcOwners.get(i),n.x,n.z));
-            }
-            return slots;
-        }
-        UUID first=!zone.players.isEmpty()?zone.players.get(0).owner:ownerOf(zone.npcOwners.get(0));
-        List<Patrol> leftPlayers=new ArrayList<>(),rightPlayers=new ArrayList<>();
-        List<Integer> leftNpcs=new ArrayList<>(),rightNpcs=new ArrayList<>();
-        for(Patrol p:zone.players)(DiplomacyManager.alliedOwners(server,first,p.owner)?leftPlayers:rightPlayers).add(p);
-        for(int i=0;i<zone.npcs.size();i++)
-            (DiplomacyManager.alliedOwners(server,first,ownerOf(zone.npcOwners.get(i)))?leftNpcs:rightNpcs).add(i);
-        for(int side=0;side<2;side++){
-            List<Patrol> ps=side==0?leftPlayers:rightPlayers;
-            List<Integer> ns=side==0?leftNpcs:rightNpcs;
-            int total=ps.size()+ns.size();
-            for(int index=0;index<total;index++){
-                int column=index%6,row=index/6;
-                int x=zone.x+(column-2)*18;
-                int z=zone.z+(side==0?-24-row*20:24+row*20);
-                if(index<ps.size())slots.add(new BattleSlot(ps.get(index),null,null,x,z));
-                else{
-                    int n=ns.get(index-ps.size());
-                    slots.add(new BattleSlot(null,zone.npcs.get(n),zone.npcOwners.get(n),x,z));
-                }
-            }
-        }
-        return slots;
-    }
     private static boolean canDeployBattlePlayer(MinecraftServer server,Patrol p,int baseX,int baseZ){
         ResourceLocation dim=ResourceLocation.tryParse(p.dimension);
         if(dim==null||count(p)<=0)return false;
@@ -3087,35 +3040,42 @@ public final class PatrolManager {
             if(p.deployed)NpcKingdomManager.virtualizeBattleCompany(server,p);
     }
     private static boolean deployWholeBattle(MinecraftServer server,PhysicalBattlezone zone){
-        List<BattleSlot> slots=staging(zone,server);
-        if(slots.isEmpty())return false;
-        // Preflight every roster and every formation slot before spawning even one soldier.
-        for(BattleSlot slot:slots){
-            if(slot.player!=null){
-                if(!canDeployBattlePlayer(server,slot.player,slot.x,slot.z)){
-                    virtualizeWholeBattle(server,zone);return false;
-                }
-            }else if(!NpcKingdomManager.canDeployBattleCompany(server,slot.npc,slot.x,slot.z)){
+        if(zone.players.isEmpty() && zone.npcs.isEmpty())return false;
+        // A Battlefield is not an arena: each company materializes where its
+        // campaign/battlefield movement actually brought it. Never place forces
+        // on artificial sides of a holding or teleport existing physical soldiers.
+        // Preflight only virtual companies. Live formations keep their entity UUIDs,
+        // coordinates and orders when reinforcements join the same battle.
+        for(Patrol p:zone.players)if(!p.deployed
+            &&!canDeployBattlePlayer(server,p,p.x,p.z)){
+            virtualizeWholeBattle(server,zone);return false;
+        }
+        for(NpcKingdomManager.NpcPatrol p:zone.npcs)if(!p.deployed
+            &&!NpcKingdomManager.canDeployBattleCompany(server,p,p.x,p.z)){
+            virtualizeWholeBattle(server,zone);return false;
+        }
+        for(Patrol p:zone.players)if(!p.deployed){
+            ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,
+                ResourceLocation.parse(p.dimension)));
+            if(level==null){virtualizeWholeBattle(server,zone);return false;}
+            pauseForCombat(server,p);
+            int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,p.x,p.z);
+            spawn(server,p,p.x,y,p.z,1,0,0,1);
+            if(!p.deployed||p.active.size()!=count(p)){
                 virtualizeWholeBattle(server,zone);return false;
             }
         }
-        // All preflights passed: remove any old independent physical companies,
-        // then deploy the whole battle. A failure rolls back every participant.
-        virtualizeWholeBattle(server,zone);
-        for(BattleSlot slot:slots){
-            if(slot.player!=null){
-                Patrol p=slot.player;
-                pauseForCombat(server,p);
-                int y=server.getLevel(ResourceKey.create(Registries.DIMENSION,
-                    ResourceLocation.parse(p.dimension))).getHeight(
-                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,slot.x,slot.z);
-                spawn(server,p,slot.x,y,slot.z,1,0,0,1);
-                if(!p.deployed||p.active.size()!=count(p)){
-                    virtualizeWholeBattle(server,zone);return false;
-                }
-            }else if(!NpcKingdomManager.deployBattleCompany(server,slot.kingdom,slot.npc,slot.x,slot.z)){
+        for(int i=0;i<zone.npcs.size();i++){
+            NpcKingdomManager.NpcPatrol p=zone.npcs.get(i);
+            if(p.deployed)continue;
+            if(!NpcKingdomManager.deployBattleCompany(server,zone.npcOwners.get(i),p,p.x,p.z)){
                 virtualizeWholeBattle(server,zone);return false;
             }
+        }
+        // Keep physical/virtual combat mutually exclusive until the battlefield
+        // commander supports mixed materialization safely.
+        if(!wholeBattleDeployed(server,zone)){
+            virtualizeWholeBattle(server,zone);return false;
         }
         return true;
     }
@@ -3190,9 +3150,7 @@ public final class PatrolManager {
         for(var iterator=DEPLOYED_BATTLEZONES.entrySet().iterator();iterator.hasNext();){
             var entry=iterator.next();
             PhysicalBattlezone latest=candidates.get(entry.getKey());
-            if(!wanted.contains(entry.getKey())||latest==null
-                ||!entry.getValue().rosterKey().equals(latest.rosterKey())
-                ||!wholeBattleDeployed(server,entry.getValue())){
+            if(!wanted.contains(entry.getKey())||latest==null){
                 virtualizeWholeBattle(server,entry.getValue());iterator.remove();
             }
         }
@@ -3203,12 +3161,20 @@ public final class PatrolManager {
             virtualizeWholeBattle(server,zone);
         long now=server.overworld().getGameTime();
         for(PhysicalBattlezone zone:available){
-            if(!wanted.contains(zone.key)||DEPLOYED_BATTLEZONES.containsKey(zone.key)
-                ||now<BATTLE_DEPLOY_RETRY.getOrDefault(zone.key,0L))continue;
+            if(!wanted.contains(zone.key))continue;
+            PhysicalBattlezone deployed=DEPLOYED_BATTLEZONES.get(zone.key);
+            // Roster changes add the arriving companies in place. They do not
+            // despawn every soldier already fighting in this Battlefield.
+            if(deployed!=null && deployed.rosterKey().equals(zone.rosterKey())
+                && wholeBattleDeployed(server,zone))continue;
+            if(now<BATTLE_DEPLOY_RETRY.getOrDefault(zone.key,0L))continue;
             if(deployWholeBattle(server,zone)){
                 DEPLOYED_BATTLEZONES.put(zone.key,zone);
                 BATTLE_DEPLOY_RETRY.remove(zone.key);
-            }else BATTLE_DEPLOY_RETRY.put(zone.key,now+100L);
+            }else{
+                DEPLOYED_BATTLEZONES.remove(zone.key);
+                BATTLE_DEPLOY_RETRY.put(zone.key,now+100L);
+            }
         }
         BATTLE_DEPLOY_RETRY.keySet().retainAll(candidates.keySet());
     }
