@@ -34,6 +34,10 @@ final class SiegePhysicalTrace {
     private final JsonObject document = new JsonObject();
     private final JsonArray frames = new JsonArray();
     private final JsonArray events = new JsonArray();
+    // Verified assignment from the actual physical GameTest. Never infer
+    // formation membership from capture role, proximity or entity type.
+    private record RegimentIdentity(String id,String name) {}
+    private final java.util.Map<java.util.UUID,RegimentIdentity> regiments = new java.util.HashMap<>();
     private boolean finished;
     private final String scenario;
     private final int width;
@@ -77,6 +81,12 @@ final class SiegePhysicalTrace {
         note(0, "test_started", "Actual physical HYW GameTest: " + scenario);
     }
 
+    /** Registers the fixture's actual regiment membership before recording. */
+    void registerRegiment(String key,String displayName,java.util.Collection<? extends Entity> roster) {
+        for(Entity entity:roster)if(entity!=null)
+            regiments.put(entity.getUUID(),new RegimentIdentity(key,displayName));
+    }
+
     void setGoal(int x, int z) {
         document.addProperty("objective_x", x);
         document.addProperty("objective_z", z);
@@ -103,6 +113,14 @@ final class SiegePhysicalTrace {
             : role.equals("attacker") ? "Assault Infantry - " + shortType
             : role.equals("defender") ? "Garrison - " + shortType : "Projectile - " + shortType);
         out.addProperty("id", entity.getUUID().toString());
+        RegimentIdentity membership=regiments.get(entity.getUUID());
+        if(membership!=null){
+            out.addProperty("regiment_id",membership.id());
+            out.addProperty("regiment_name",membership.name());
+            out.addProperty("regiment_label",membership.name());
+            out.addProperty("group_provenance","verified physical GameTest roster");
+        }
+        // Fallback capture-list group for legacy and unassigned entities.
         // These IDs identify observed capture-list groups, not inferred BannerAI regiment membership.
         // Native weapon type is always retained, including mixed artillery rosters.
         if (!role.equals("projectile")) {
@@ -110,7 +128,7 @@ final class SiegePhysicalTrace {
                 : role.equals("defender") ? "observed-defenders"
                 : role.equals("artillery") ? "observed-artillery" : "observed-crew";
             out.addProperty("observed_group_id", group);
-            out.addProperty("group_provenance", "capture-list role; not verified BannerAI regiment assignment");
+            if(membership==null)out.addProperty("group_provenance", "capture-list role; not verified BannerAI regiment assignment");
         }
         out.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         out.addProperty("x", Math.round((entity.getX() - origin.getX()) * 100.0) / 100.0);
