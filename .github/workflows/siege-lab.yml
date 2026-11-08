@@ -29,6 +29,8 @@ jobs:
           python-version: '3.11'
       - name: Regression audits
         run: python -m unittest discover -s tools/siege_lab/tests -v
+      - name: Validate real physical viewer regrouping syntax
+        run: python tools/siege_lab/physical/check_viewer_syntax.py
       - name: Open field simulation
         run: python tools/siege_lab/siege_lab.py --scenario tools/siege_lab/scenarios/open_field.json --runs 10 --seed 42 --trace --out build/siege-lab/open
       - name: Obstacle simulation
