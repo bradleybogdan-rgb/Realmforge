@@ -4297,6 +4297,9 @@ public final class NpcKingdomManager {
                     else ACTIVE_GARRISON_UNITS.remove(entity.getUUID());
                 }catch(ReflectiveOperationException|IllegalArgumentException ignored){}
             }
+            // NPC-owned artillery uses native HYW demolition mode by default.
+            // Non-breaching weapons and player regiments are unaffected.
+            if(!slots.isEmpty())RegimentArtilleryCrew.ensureNpcDestructionMode(level,slots);
             // Defending HYW garrison troops advance toward the active capture
             // point; otherwise they would remain outside its control radius.
             if(siegeFlag!=null && !slots.isEmpty())
@@ -4379,6 +4382,7 @@ public final class NpcKingdomManager {
         p.deployed=true;
         if(p.deployed){
             if("battery".equals(p.formation))RegimentArtilleryCrew.assign(level,p.deployedUnits);
+            RegimentArtilleryCrew.ensureNpcDestructionMode(level,p.deployedUnits);
             BannerAI.register("npc:"+p.id,level,p.deployedUnits.values(),p.targetX,p.targetZ);
             BannerAI.labFormation("npc:"+p.id,p.formation);
             BannerAI.refresh("npc:"+p.id,p.targetX,p.targetZ,
@@ -4428,6 +4432,7 @@ public final class NpcKingdomManager {
         int[] objective=ClaimEvents.npcSiegeFlagForCompany(server,kingdom.name,p.dimension,p.x,p.z);
         if(complete&&objective!=null){
             if("battery".equals(p.formation))RegimentArtilleryCrew.assign(level,p.deployedUnits);
+            RegimentArtilleryCrew.ensureNpcDestructionMode(level,p.deployedUnits);
             BannerAI.register("npc:"+p.id,level,p.deployedUnits.values(),objective[0],objective[1]);
             BannerAI.labFormation("npc:"+p.id,p.formation);}
         else BannerAI.unregister("npc:"+p.id);
@@ -4489,6 +4494,7 @@ public final class NpcKingdomManager {
             // as a single transaction; individual NPC proximity logic must not interfere.
             if(PatrolManager.isNpcBattlezoneParticipant(p.id)){
                 if(p.deployed){
+                    RegimentArtilleryCrew.ensureNpcDestructionMode(level,p.deployedUnits);
                     double sx=0,sz=0;int n=0;
                     for(UUID id:p.deployedUnits.values()){
                         Entity soldier=level.getEntity(id);
@@ -4505,6 +4511,7 @@ public final class NpcKingdomManager {
                 continue;
             }
             if(p.deployed){
+                RegimentArtilleryCrew.ensureNpcDestructionMode(level,p.deployedUnits);
                 // The map and proximity checks track the *physical* soldiers as they march.
                 // Never advance them virtually while players are watching.
                 if(!inBattle){
