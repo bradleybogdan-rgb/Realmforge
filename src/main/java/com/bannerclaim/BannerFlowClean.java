@@ -1,0 +1,275 @@
+package com.bannerclaim;
+
+import dev.bannerpath.core.Grid.Pos;
+import java.util.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Clean-slate BannerFlow.
+ *
+ * BannerAI supplies orders, the roster and combat authorization. NOTHING in
+ * BannerAI's historical rigid wheel, compressed slots, or straggler-recovery
+ * chain is consulted here. This class alone plans and moves a marching
+ * regiment: one incremental center route, path-relative columns/rows, normal
+ * Minecraft terrain collision. No teleportation and no per-entity A*.
+ *
+ * First milestone deliberately does not include artificial pushing, old
+ * avoidance cooldowns, or a second turn solver. A genuine blockage pauses
+ * the affected body; the entire unit does not chase a displaced fixed slot.
+ */
+final class BannerFlowClean {
+    private BannerFlowClean() {}
+    private static final double ROW_SPACING=1.40, COLUMN_SPACING=1.40;
+    private static final double NORMAL_SPEED=.29, CAMPAIGN_SPEED=.24;
+    private static final WeakHashMap<BannerAI.Company, State> STATES=new WeakHashMap<>();
+
+    private static final class Walker {
+        double targetX,targetZ;
+        long retryAt;
+        boolean obstructed;
+    }
+    static final class State {
+        boolean initialized,active;
+        int destinationX,destinationZ,waypoint,failedSearches;
+        boolean manual;
+        double headX,headY,headZ,headingX,headingZ;
+        List<Pos> route=List.of();
+        RegimentSharedTerrainPlanner.Search search;
+        RegimentTravelCorridor traveled=new RegimentTravelCorridor();
+        long retryAt,arrivedAt;
+        final Map<UUID,Walker> walkers=new HashMap<>();
+        long obstacleChecks,successfulSteps,blockedSteps;
+        int lastInRanks;
+    }
+    /** Read-only access for the existing *global*, four-search scheduler. */
+    static RegimentSharedTerrainPlanner.Search pending(BannerAI.Company c){
+        State state=STATES.get(c);
+        return state==null?null:state.search;
+    }
+    static void forget(BannerAI.Company c){STATES.remove(c);}
+    private static double goalX(BannerAI.Company c){return c.manualOverride?c.targetX+.5:c.targetX;}
+    private static double goalZ(BannerAI.Company c){return c.manualOverride?c.targetZ+.5:c.targetZ;}
+
+    private static void init(BannerAI.Company c,State s){
+        Vec3 center=c.center;
+        s.headX=center.x;s.headY=center.y;s.headZ=center.z;
+        s.headingX=Math.sin(c.heading);s.headingZ=Math.cos(c.heading);
+        double norm=Math.max(.0001,Math.hypot(s.headingX,s.headingZ));
+        s.headingX/=norm;s.headingZ/=norm;
+        s.traveled.reset(s.headX,s.headZ,s.headingX,s.headingZ);
+        s.initialized=true;
+        s.destinationX=c.targetX;s.destinationZ=c.targetZ;s.manual=c.manualOverride;
+    }
+    private static void newOrder(BannerAI.Company c,State s){
+        s.destinationX=c.targetX;s.destinationZ=c.targetZ;s.manual=c.manualOverride;
+        // Preserve the ACTUAL traveled path on turns and queued orders.
+        // Never manufacture a rigid rotation or teleport a soldier.
+        s.route=List.of();s.search=null;s.waypoint=0;s.retryAt=0;
+        s.failedSearches=0;s.arrivedAt=0;
+    }
+    private static void requestRoute(BannerAI.Company c,State s,long now){
+        if(now<s.retryAt||s.search!=null)return;
+        s.search=RegimentSharedTerrainPlanner.begin(c.level,
+            s.headX,s.headZ,s.headY,goalX(c),goalZ(c),s.failedSearches>0);
+        s.retryAt=now+20;
+        if(s.search==null){
+            s.failedSearches++;
+            s.retryAt=now+30;
+        }
+    }
+    private static void advanceHead(BannerAI.Company c,State s,long now,boolean contact){
+        double gx=goalX(c),gz=goalZ(c);
+        if(!c.marching || contact || c.broken){
+            s.search=null;s.route=List.of();
+            return;
+        }
+        double remaining=Math.hypot(gx-s.headX,gz-s.headZ);
+        if(remaining<.65){
+            if(s.arrivedAt==0)s.arrivedAt=now;
+            s.search=null;s.route=List.of();
+            return;
+        }
+        s.arrivedAt=0;
+        if(s.search!=null && s.search.complete){
+            var finished=s.search;
+            s.search=null;
+            if(finished.route.isEmpty()){
+                s.failedSearches++;
+                s.retryAt=now+Math.min(50,10+s.failedSearches*5);
+            }else{
+                // A partial A* solution can make safe physical progress
+                // toward a later search. Do not treat it as arrival.
+                s.route=finished.route;s.waypoint=0;
+                s.failedSearches=finished.goalReached?0:1;
+            }
+        }
+        if(s.route.isEmpty()){
+            requestRoute(c,s,now);
+            return;
+        }
+        while(s.waypoint<s.route.size()-1){
+            Pos node=s.route.get(s.waypoint);
+            if(Math.hypot(node.x()+.5-s.headX,node.z()+.5-s.headZ)>.62)break;
+            Pos next=s.route.get(s.waypoint+1);
+            if(!RegimentSharedTerrainPlanner.clearCenterSegment(c.level,
+                s.headX,s.headZ,s.headY,next.x()+.5,next.z()+.5))break;
+            s.waypoint++;
+        }
+        Pos node=s.route.get(Math.min(s.waypoint,s.route.size()-1));
+        double tx=node.x()+.5,tz=node.z()+.5;
+        double dx=tx-s.headX,dz=tz-s.headZ,dist=Math.hypot(dx,dz);
+        if(s.waypoint==s.route.size()-1 && remaining<4.0 &&
+            RegimentSharedTerrainPlanner.clearCenterSegment(c.level,
+                s.headX,s.headZ,s.headY,gx,gz)){
+            dx=gx-s.headX;dz=gz-s.headZ;dist=Math.hypot(dx,dz);
+        }
+        if(dist<.08){
+            if(s.waypoint==s.route.size()-1){
+                s.route=List.of();s.retryAt=now+1;
+            }else s.waypoint++;
+            return;
+        }
+        double stride=Math.min(dist,c.campaignRegiment?CAMPAIGN_SPEED:NORMAL_SPEED);
+        double nx=s.headX+dx/dist*stride,nz=s.headZ+dz/dist*stride;
+        if(!RegimentSharedTerrainPlanner.clearCenterSegment(c.level,
+            s.headX,s.headZ,s.headY,nx,nz)){
+            s.route=List.of();s.waypoint=0;s.failedSearches++;s.retryAt=now+3;
+            return;
+        }
+        int bx=(int)Math.floor(nx),bz=(int)Math.floor(nz);
+        int floor=RegimentGroundHeight.near(c.level,bx,bz,s.headY);
+        if(floor==Integer.MIN_VALUE || floor-s.headY>3.05 ||
+            s.headY-floor>3.10 ||
+            (floor-s.headY>1.25 && !RegimentSharedTerrainPlanner.assistedSlope(
+                c.level,(int)Math.floor(s.headX),(int)Math.floor(s.headZ),bx,bz,
+                (int)Math.floor(s.headY),floor))){
+            s.route=List.of();s.waypoint=0;s.failedSearches++;s.retryAt=now+3;
+            return;
+        }
+        s.headX=nx;s.headZ=nz;s.headY=floor;
+        s.headingX=dx/dist;s.headingZ=dz/dist;
+        s.traveled.record(nx,nz);
+        if(s.waypoint==s.route.size()-1 && Math.hypot(tx-nx,tz-nz)<.55){
+            s.route=List.of();s.retryAt=now+1;
+        }
+    }
+    private static boolean shortClear(ServerLevel level,Mob soldier,
+                                      double x,double z,double tx,double tz){
+        double dist=Math.hypot(tx-x,tz-z);
+        if(dist<.1)return true;
+        double d=Math.min(dist,8.0);
+        return RegimentSharedTerrainPlanner.clearCenterSegment(level,x,z,soldier.getY(),
+            x+(tx-x)*d/dist,z+(tz-z)*d/dist);
+    }
+    private static boolean step(ServerLevel level,Mob mob,double tx,double tz){
+        double dx=tx-mob.getX(),dz=tz-mob.getZ(),distance=Math.hypot(dx,dz);
+        if(distance<.1)return true;
+        double stride=Math.min(distance,Math.min(.56,.30+distance*.045));
+        double vx=dx/distance*stride,vz=dz/distance*stride;
+        int bx=(int)Math.floor(mob.getX()+vx),bz=(int)Math.floor(mob.getZ()+vz);
+        int floor=RegimentGroundHeight.near(level,bx,bz,mob.getY());
+        if(floor==Integer.MIN_VALUE || floor-mob.getY()>3.05 ||
+            mob.getY()-floor>3.25)return false;
+        if(floor-mob.getY()>1.35 && !RegimentSharedTerrainPlanner.assistedSlope(
+            level,(int)Math.floor(mob.getX()),(int)Math.floor(mob.getZ()),
+            bx,bz,(int)Math.floor(mob.getY()),floor))return false;
+        return RegimentFormationKernel.moveWithTerrainStep(level,mob,vx,vz,floor);
+    }
+    /**
+     * Normal terrain: each soldier retains a distinct column on their own
+     * row of the shared path, including through turns. Only a genuine block
+     * obstruction may narrow that individual lane. There are NO per-soldier
+     * route searches, no rigid turning and no recovery-to-moving-slot loops.
+     */
+    private static double[] target(BannerAI.Company c,State s,Mob mob,
+                                   int ordinal,int width,Walker walker,long now){
+        int row=ordinal/width,col=ordinal%width;
+        double behind=row*ROW_SPACING+.5;
+        double side=(col-(width-1)*.5)*COLUMN_SPACING;
+        RegimentTravelCorridor.Pose pose=s.traveled.behind(behind);
+        double x=pose.x()+pose.forwardZ()*side;
+        double z=pose.z()-pose.forwardX()*side;
+        if(shortClear(c.level,mob,mob.getX(),mob.getZ(),x,z)){
+            walker.obstructed=false;walker.targetX=x;walker.targetZ=z;
+            return new double[]{x,z};
+        }
+        s.obstacleChecks++;
+        // Find a short, locally reachable point on the SAME history, not
+        // another pathfinder, and never silently walk through a wall.
+        if(now>=walker.retryAt){
+            for(double distance:new double[]{behind+2,behind+4,behind+7,behind+10,behind+15,behind+22}){
+                RegimentTravelCorridor.Pose old=s.traveled.behind(distance);
+                for(double squeeze:new double[]{1.0,.5,0.0}){
+                    double tx=old.x()+old.forwardZ()*side*squeeze;
+                    double tz=old.z()-old.forwardX()*side*squeeze;
+                    if(Math.hypot(tx-mob.getX(),tz-mob.getZ())<.4)continue;
+                    if(shortClear(c.level,mob,mob.getX(),mob.getZ(),tx,tz)){
+                        walker.targetX=tx;walker.targetZ=tz;
+                        walker.obstructed=true;walker.retryAt=now+8;
+                        return new double[]{tx,tz};
+                    }
+                }
+            }
+            walker.retryAt=now+8;
+        }
+        walker.obstructed=true;
+        return new double[]{walker.targetX,walker.targetZ};
+    }
+    static final class Result {
+        final boolean arrived;
+        final int inRanks;
+        Result(boolean arrived,int inRanks){this.arrived=arrived;this.inRanks=inRanks;}
+    }
+    static Result tick(BannerAI.Company c,List<Mob> soldiers,boolean contact,long now){
+        State s=STATES.computeIfAbsent(c,ignored->new State());
+        if(!s.initialized)init(c,s);
+        if(s.destinationX!=c.targetX||s.destinationZ!=c.targetZ||s.manual!=c.manualOverride)
+            newOrder(c,s);
+        advanceHead(c,s,now,contact);
+        c.center=new Vec3(s.headX,s.headY,s.headZ);
+        c.heading=Math.atan2(s.headingX,s.headingZ);
+        c.angularStep=0;
+        int inRanks=0,width=Math.max(1,c.columns);
+        Set<UUID> alive=new HashSet<>();
+        for(int i=0;i<c.orderedSlots.length;i++){
+            UUID id=c.orderedSlots[i];
+            if(id==null||c.confirmedCasualties.contains(id))continue;
+            var entity=c.level.getEntity(id);
+            if(!(entity instanceof Mob mob)||!mob.isAlive())continue;
+            alive.add(id);
+            if(mob.isPassenger()||c.nativeCombatants.contains(id))continue;
+            Walker walker=s.walkers.computeIfAbsent(id,ignored->new Walker());
+            double[] aim=target(c,s,mob,i,width,walker,now);
+            if(mob.distanceToSqr(aim[0],mob.getY(),aim[1])<9.0)inRanks++;
+            if(MobUnitBridge.hasFlightController(mob)){
+                RegimentMobMovement.followFlying(c.level,mob,aim[0],aim[1]);
+            }else if(mob.getBbWidth()>1.6||mob.getBbHeight()>3.2){
+                RegimentMobMovement.followLarge(c.level,mob,aim[0],aim[1],(now+i)%20==0);
+            }else{
+                BannerAI.markFlowControlled(id);
+                if(!mob.getNavigation().isDone())mob.getNavigation().stop();
+                if(step(c.level,mob,aim[0],aim[1])){
+                    s.successfulSteps++;
+                    BannerAI.faceFlowSoldier(mob,aim[0]-mob.getX(),aim[1]-mob.getZ());
+                }else s.blockedSteps++;
+                mob.fallDistance=0;
+            }
+            c.formationIndividualTicks++;
+        }
+        s.walkers.keySet().retainAll(alive);
+        s.lastInRanks=inRanks;c.inRanksThisTick=inRanks;
+        boolean at=Math.hypot(goalX(c)-s.headX,goalZ(c)-s.headZ)<.65;
+        return new Result(at,inRanks);
+    }
+    static String debug(BannerAI.Company c){
+        State s=STATES.get(c);
+        if(s==null)return "flow=uninitialized";
+        return "flow=head("+s.headX+","+s.headZ+")"
+            +",routeNodes="+s.route.size()+",waypoint="+s.waypoint
+            +",pending="+(s.search!=null)+",members="+s.walkers.size()
+            +",inRanks="+s.lastInRanks+",obstacleChecks="+s.obstacleChecks
+            +",moves="+s.successfulSteps+",blocked="+s.blockedSteps;
+    }
+}
