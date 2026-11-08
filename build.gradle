@@ -65,6 +65,11 @@ neoForge {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // The visible developer client can replay the same *real HYW*
+            // siege fixture as the headless GameTest server. This switch is
+            // opt-in so ordinary client launches never try to run HYW tests.
+            systemProperty 'realmforge.siege.requireHyw',
+                providers.gradleProperty('siegeHywRuntime').map { it.toString() }.getOrElse('false')
         }
 
         server {
