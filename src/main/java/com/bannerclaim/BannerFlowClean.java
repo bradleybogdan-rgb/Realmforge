@@ -43,6 +43,8 @@ final class BannerFlowClean {
         boolean obstructed,openClear;
         int ordinal=-1,stalledWindows,nudgeSide=1;
         double sampleX,sampleZ,sampleDistance,nudgeX,nudgeZ;
+        // Continuous facing survives new orders: no last-step snap to final yaw.
+        double facingAngle=Double.NaN;
         BannerFlowLayout.Offset slot;
         void assign(int member,BannerFlowLayout layout){
             if(slot==null || ordinal!=member){
@@ -500,19 +502,31 @@ final class BannerFlowClean {
                     if(s.firstPhysicalMoveAt==0 &&
                         Math.hypot(towardX,towardZ)>.15)
                         s.firstPhysicalMoveAt=now;
-                    // Once settled at the dragged deployment, face the
-                    // regiment's requested battle direction rather than the
-                    // last half-block shuffle into a row/column position.
-                    if(arrived && s.arrivalBlend>.8 &&
-                        Math.hypot(ax-mob.getX(),az-mob.getZ())<.8)
-                        BannerAI.faceFlowSoldier(mob,s.headingX,s.headingZ);
-                    else BannerAI.faceFlowSoldier(mob,towardX,towardZ);
+                    // Facing is handled below, even when this tick is a
+                    // stationary or collision-blocked step. Do not snap yaw.
                 }else{
                     s.blockedSteps++;
                     walker.openClear=false;
                     walker.nextOpenProbe=now+1;
                     walker.retryAt=now+1;
                 }
+                // Begin turning while closing the last few blocks of a
+                // deployment. Do NOT interpolate slot positions: they remain
+                // precisely where the blue ghost put them.
+                double travelFacing=Math.hypot(towardX,towardZ)>.12
+                    ?Math.atan2(towardX,towardZ)
+                    :Math.atan2(s.headingX,s.headingZ);
+                double desiredFacing=s.arrivalBlend>0
+                    ?BannerFlowLayout.arrivalFacing(travelFacing,
+                        Math.atan2(s.headingX,s.headingZ),
+                        Math.hypot(ax-mob.getX(),az-mob.getZ()))
+                    :travelFacing;
+                if(!Double.isFinite(walker.facingAngle))
+                    walker.facingAngle=travelFacing;
+                walker.facingAngle=BannerFlowLayout.approachHeading(
+                    walker.facingAngle,desiredFacing,Math.toRadians(9));
+                BannerAI.faceFlowSoldier(mob,
+                    Math.sin(walker.facingAngle),Math.cos(walker.facingAngle));
                 mob.fallDistance=0;
             }
             c.formationIndividualTicks++;
