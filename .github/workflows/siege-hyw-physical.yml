@@ -5,6 +5,8 @@ on:
       - 'feat/siege-lab-*'
     paths:
       - 'src/main/java/com/bannerclaim/SiegeHywGameTests.java'
+      - 'src/main/java/com/bannerclaim/SiegeFullBattlefieldGameTests.java'
+      - 'src/main/resources/data/bannerclaim/structure/siege_field_24_chunks.nbt'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'build.gradle'
       - 'tools/siege_lab/physical/**'
