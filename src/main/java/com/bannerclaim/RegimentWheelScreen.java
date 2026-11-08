@@ -15,6 +15,9 @@ public final class RegimentWheelScreen extends Screen {
     RegimentWheelScreen(){super(Component.literal("Regiment Orders"));}
     private String page="main";
 
+    void refreshBattalionLabels(){
+        if(page.equals("battalions")||page.equals("slots"))rebuildWidgets();
+    }
     private void open(String target){
         page=target;
         if(page.equals("battalions"))BattalionClientData.request();
