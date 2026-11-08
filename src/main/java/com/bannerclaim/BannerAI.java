@@ -1727,21 +1727,36 @@ final class BannerAI {
         c.anchorOffsetX=0;c.anchorOffsetZ=0;
         int baseX=Mth.floor(cx),baseZ=Mth.floor(cz);
         int floor=RegimentGroundHeight.near(c.level,baseX,baseZ,c.center.y);
-        if(floor==Integer.MIN_VALUE){
-            // A virtual center can end up *inside* a trunk even while the
-            // surrounding real soldiers are standing safely. Recover the
-            // virtual anchor to the closest open patch; no soldier teleports.
+        if(floor==Integer.MIN_VALUE || Math.abs(floor-c.center.y)>1.25){
+            // The wall-top can be standable THREE BLOCKS above an army's feet.
+            // This does not make the center *inside the wall* a valid starting
+            // cell. Reject incompatible elevations and recover the virtual
+            // center to ground reachable from its last known traveled lane.
+            // Soldiers never teleport or phase through any wall.
+            var previous=c.corridor.behind(2.0);
+            boolean havePrevious=c.corridorActive
+                && Math.hypot(previous.x()-cx,previous.z()-cz)<8.0;
             double best=Double.POSITIVE_INFINITY;
             int foundX=0,foundZ=0,foundY=0;
-            for(int radius=1;radius<=3;radius++)for(int ox=-radius;ox<=radius;ox++)
-                for(int oz=-radius;oz<=radius;oz++){
-                    if(Math.max(Math.abs(ox),Math.abs(oz))!=radius)continue;
-                    int x=baseX+ox,z=baseZ+oz;
-                    int y=RegimentGroundHeight.near(c.level,x,z,c.center.y);
-                    if(y==Integer.MIN_VALUE||Math.abs(y-c.center.y)>1.25)continue;
-                    double score=ox*ox+oz*oz+0.10*Math.hypot(c.targetX-x,c.targetZ-z);
-                    if(score<best){best=score;foundX=x;foundZ=z;foundY=y;}
-                }
+            for(int pass=0;pass<(havePrevious?2:1);pass++){
+                for(int radius=1;radius<=3;radius++)for(int ox=-radius;ox<=radius;ox++)
+                    for(int oz=-radius;oz<=radius;oz++){
+                        if(Math.max(Math.abs(ox),Math.abs(oz))!=radius)continue;
+                        int x=baseX+ox,z=baseZ+oz;
+                        int y=RegimentGroundHeight.near(c.level,x,z,c.center.y);
+                        if(y==Integer.MIN_VALUE||Math.abs(y-c.center.y)>1.25)continue;
+                        if(havePrevious && pass==0
+                            && !RegimentSharedTerrainPlanner.clearCenterSegment(
+                                c.level,previous.x(),previous.z(),c.center.y,x+.5,z+.5))
+                            continue;
+                        double towardPrevious=havePrevious
+                            ?Math.hypot(x+.5-previous.x(),z+.5-previous.z()):0.0;
+                        double score=ox*ox+oz*oz+0.10*Math.hypot(c.targetX-x,c.targetZ-z)
+                            +towardPrevious*.35;
+                        if(score<best){best=score;foundX=x;foundZ=z;foundY=y;}
+                    }
+                if(Double.isFinite(best))break;
+            }
             if(!Double.isFinite(best)){probeFailed(c,now);return;}
             c.center=new Vec3(foundX+.5,foundY,foundZ+.5);
             c.corridor.reset(c.center.x,c.center.z,Math.sin(c.heading),Math.cos(c.heading));
