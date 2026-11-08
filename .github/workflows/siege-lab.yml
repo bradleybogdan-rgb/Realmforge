@@ -99,6 +99,11 @@ jobs:
           mkdir -p build/regiment-detour-audit
           javac -d build/regiment-detour-audit src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java tools/siege_lab/physical/RegimentDetourRecoveryAudit.java
           java -cp build/regiment-detour-audit com.bannerclaim.RegimentDetourRecoveryAudit
+      - name: Audit indexed BannerFlow path history
+        run: |
+          mkdir -p build/bannerflow-corridor-audit
+          javac -d build/bannerflow-corridor-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java tools/siege_lab/physical/BannerFlowCorridorAudit.java
+          java -cp build/bannerflow-corridor-audit com.bannerclaim.BannerFlowCorridorAudit
       - name: Build testable NeoForge mod jar
         run: chmod +x gradlew && ./gradlew --no-daemon jar
       - name: Upload installable Realmforge mod jar
