@@ -29,7 +29,7 @@ class PhysicalOverheadReplayTests(unittest.TestCase):
         output = render(sample(), template)
         self.assertIn('"realmforge.siege.physical.replay.v1"', output)
         self.assertIn('"wall_blocks_remaining":58', output)
-        self.assertIn(r"\\u003cevent>", output)
+        self.assertIn(r"\u003cevent>", output)
         self.assertNotIn("__PHYSICAL_TRACE_JSON__", output)
 
     def test_rejects_abstract_or_fabricated_empty_traces(self):
