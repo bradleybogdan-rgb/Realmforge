@@ -202,7 +202,7 @@ class WarConsequenceTests(unittest.TestCase):
     def test_succession_after_observed_release_is_not_inherited_fealty(self):
         def event(seq, phase, **facts):
             return json.dumps(dict(type="DECISION_EVALUATION",seq=seq,
-                phase=phase,npcVirtualTime=seq*36000,**facts))+"\\n"
+                phase=phase,npcVirtualTime=seq*36000,**facts))+"\n"
         sample=[
             event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
                   subject="Grukmar",capitalTransferred=False),
@@ -222,7 +222,7 @@ class WarConsequenceTests(unittest.TestCase):
             phase="VASSAL_OVERLORD_SUCCESSION",kingdom="Grukmar",
             formerOverlord="Khazrad",newOverlord="Eastfold",
             capitalTransferred=False,actualTroopsMinted=0,
-            emeraldsTransferred=0))+"\\n"]
+            emeraldsTransferred=0))+"\n"]
         result=summarize(sample,{"completedCycles":2})
         self.assertEqual(result["metrics"]["feudal_integrity_warnings"],0)
 
