@@ -15,6 +15,14 @@ public final class RegimentDetourRecoveryAudit {
             "long safe detours may initially move away from the final slot");
         check(!RegimentDetourRecoveryPolicy.progressing(8,10,.3,true),
             "a stalled corridor follower is not rescued merely by jitter");
+        check(!RegimentDetourRecoveryPolicy.queuedWaypointReady(10,6,0),
+            "virtual checkpoint must not skip ahead while four soldiers are behind");
+        check(RegimentDetourRecoveryPolicy.queuedWaypointReady(10,7,0),
+            "physical quorum must release a queued checkpoint");
+        check(RegimentDetourRecoveryPolicy.queuedWaypointReady(10,1,160),
+            "finite fallback must keep queued tasks from freezing indefinitely");
+        check(RegimentDetourRecoveryPolicy.queuedWaypointReady(0,0,0),
+            "empty regiment must not hold waypoint queue hostage");
         check(RegimentDetourRecoveryPolicy.obstructedCompression(0)==1.0,
             "ordinary movement must preserve narrow bottleneck lanes");
         check(RegimentDetourRecoveryPolicy.obstructedCompression(4)<0.5,
