@@ -7,7 +7,8 @@ on:
       - 'src/main/java/com/bannerclaim/SiegeHywGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'build.gradle'
-      - 'tools/siege_lab/physical/inspect_hyw_api.sh'
+      - 'tools/siege_lab/physical/**'
+      - 'src/main/java/com/bannerclaim/SiegePhysicalTrace.java'
       - '.github/workflows/siege-hyw-physical.yml'
   workflow_dispatch:
 
@@ -27,13 +28,20 @@ jobs:
       - name: Inspect native HYW projectile and terrain toggle API (read-only)
         if: always()
         run: bash tools/siege_lab/physical/inspect_hyw_api.sh
-      - name: Upload diagnostics (no HYW jar included)
+      - name: Build 2D overhead replay from real physical GameTest JSON
+        if: always()
+        run: |
+          python tools/siege_lab/physical/render_trace.py \
+            --out build/reports/siege-physical/physical_siege_replay.html
+      - name: Upload diagnostics and interactive physical siege replay (no HYW jar)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: actual-hyw-gametest-logs
+          name: actual-hyw-physical-overhead-replay
           path: |
             run/logs/**
             run-gametest/logs/**
             build/reports/**
+            run/**/realmforge-siege-replays/*.json
+            run-gametest/**/realmforge-siege-replays/*.json
           retention-days: 14
