@@ -27,4 +27,36 @@ final class RegimentArtilleryCrew {
             }
         }
     }
+
+    /**
+     * NPC kingdom artillery keeps HYW's native terrain-destruction/siege mode
+     * enabled at all times. Only HYW weapons that actually expose the native
+     * siege toggle are affected: anti-personnel artillery (e.g. Nest of Bees)
+     * retains its normal attack behavior. Claim explosion permissions are
+     * still enforced separately by ClaimEvents; this does not grant griefing.
+     *
+     * Call ONLY from NpcKingdomManager, never from player-owned PatrolManager.
+     * Reassert after orders/reloads because HYW may reset a weapon's mode.
+     */
+    static int ensureNpcDestructionMode(ServerLevel level, Map<Integer,UUID> slots) {
+        int enabled=0;
+        for(UUID id:slots.values()){
+            Entity weapon=level.getEntity(id);
+            if(weapon==null||!weapon.isAlive())continue;
+            var key=net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(weapon.getType());
+            if(!"hundred_years_war".equals(key.getNamespace())
+                ||RegimentTypes.category(key.getPath())!=RegimentTypes.Role.ARTILLERY
+                ||key.getPath().contains("siege_engineer"))continue;
+            try {
+                var isEnabled=weapon.getClass().getMethod("isSiegeModeEnabled");
+                var setEnabled=weapon.getClass().getMethod("setSiegeModeEnabled",boolean.class);
+                if(!Boolean.TRUE.equals(isEnabled.invoke(weapon)))setEnabled.invoke(weapon,true);
+                if(Boolean.TRUE.equals(isEnabled.invoke(weapon)))enabled++;
+            }catch(ReflectiveOperationException|LinkageError ignored){
+                // Not all artillery has block-destruction mode. Do not change
+                // anti-personnel attack behavior or invent a fallback mode.
+            }
+        }
+        return enabled;
+    }
 }
