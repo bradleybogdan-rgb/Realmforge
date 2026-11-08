@@ -5,6 +5,9 @@ public class RegimentDeploymentMathTest {
         var plans=RegimentDeploymentMath.layout(units,ax,az,bx,bz,reverse);
         if(plans.size()!=units.size())throw new AssertionError("unit count");
         double dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
+        // Once the column cap is reached, drag excess expands the gaps.
+        double gap=RegimentDeploymentMath.effectiveGap(units.size(),len,
+            RegimentDeploymentMath.maxTotalWidth(units));
         double along=0;
         for(int i=0;i<units.size();i++){
             var plan=plans.get(i);
@@ -18,7 +21,7 @@ public class RegimentDeploymentMathTest {
             double flz=plan.z()-uz*halfWidth+Math.cos(plan.facing())*halfDepth;
             double alongActual=(flx-ax)*ux+(flz-az)*uz;
             if(Math.abs(alongActual-along)>1e-8 || Math.abs((flx-ax)*uz-(flz-az)*ux)>1e-8)throw new AssertionError("not anchored in front corner");
-            along+=plan.columns()*1.4+RegimentDeploymentMath.REGIMENT_GAP;
+            along+=plan.columns()*1.4+gap;
         }
     }
     public static void main(String[] args){
@@ -53,6 +56,37 @@ public class RegimentDeploymentMathTest {
             var plans=RegimentDeploymentMath.layout(four,0,0,d,0,false);
             System.out.println("4 x 100, drag="+d+" blocks: "+plans.stream().map(p->p.columns()+"x"+p.rows()).toList());
         }
-        System.out.println("PASS: "+count+" randomized multi-regiment layouts, width/depth caps, front-corner anchor, mirror/rotation");
+        // An overlong drag preserves the first regiment's anchor and its
+        // soldier spacing. Only the distance between regiments increases.
+        var pair=List.of(new RegimentDeploymentMath.Unit(100),
+            new RegimentDeploymentMath.Unit(100));
+        double max=RegimentDeploymentMath.maxTotalWidth(pair);
+        var packed=RegimentDeploymentMath.layout(pair,0,0,max,0,false);
+        var spread=RegimentDeploymentMath.layout(pair,0,0,max+40,0,false);
+        if(Math.abs(spread.get(0).x()-packed.get(0).x())>1e-8)
+            throw new AssertionError("first regiment moved away from drag anchor");
+        if(Math.abs(spread.get(1).x()-packed.get(1).x()-40)>1e-8)
+            throw new AssertionError("excess drag should widen inter-regiment gap");
+        for(int i=0;i<2;i++)if(spread.get(i).columns()!=packed.get(i).columns()
+            || spread.get(i).rows()!=packed.get(i).rows())
+            throw new AssertionError("spreading must not stretch an individual regiment");
+        var alone=List.of(new RegimentDeploymentMath.Unit(100));
+        double aloneMax=RegimentDeploymentMath.maxTotalWidth(alone);
+        var singleA=RegimentDeploymentMath.layout(alone,0,0,aloneMax,0,false).get(0);
+        var singleB=RegimentDeploymentMath.layout(alone,0,0,aloneMax+50,0,false).get(0);
+        if(Math.abs(singleA.x()-singleB.x())>1e-8)
+            throw new AssertionError("single regiment must not drift beyond its width cap");
+        // A mixed infantry + archer selection must also respond when there
+        // is only one infantry regiment in the frontline.
+        var mixed=List.of(
+            new RegimentDeploymentMath.Unit(100,RegimentTypes.Role.INFANTRY),
+            new RegimentDeploymentMath.Unit(100,RegimentTypes.Role.ARCHER));
+        double mixedMax=RegimentDeploymentMath.maxTotalWidth(mixed);
+        var mixedA=RegimentDeploymentMath.layout(mixed,0,0,mixedMax,0,false);
+        var mixedB=RegimentDeploymentMath.layout(mixed,0,0,mixedMax+30,0,false);
+        if(Math.abs(mixedA.get(0).x()-mixedB.get(0).x())>1e-8
+            || Math.abs(mixedB.get(1).x()-mixedA.get(1).x()-30)>1e-8)
+            throw new AssertionError("mixed-role formations must spread laterally");
+        System.out.println("PASS: "+count+" randomized multi-regiment layouts, width/depth caps, front-corner anchor, mirror/rotation and capped-width spreading");
     }
 }
