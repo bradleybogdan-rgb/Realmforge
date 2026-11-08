@@ -110,13 +110,13 @@ public final class PatrolMapClick {
                                 if(Math.abs(tx)>=29999984||Math.abs(tz)>=29999984)continue;
                                 String name=stripPatrolLabel(regiment.name());
                                 PacketDistributor.sendToServer(new PatrolPacket(order,name,dimension,tx,y,tz));
-                                addDestination(name,tx,y,tz);
+                                if(!order.equals("patrol_close"))addDestination(name,tx,y,tz);
                             }
                             if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
                                 order+": "+selectedGroup.size()+" regiment(s) ordered as a group"),true);
                         }else{
                             PacketDistributor.sendToServer(new PatrolPacket(order,selected,dimension,x,y,z));
-                            if(!holdingPending)addDestination(selected,x,y,z);
+                            if(!holdingPending&&!order.equals("patrol_close"))addDestination(selected,x,y,z);
                             if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
                                 holdingPending?"Requested construction of "+selected+" at "+x+", "+z+" — server validating cost and clearance"
                                     :order+": "+selected+" to "+x+", "+z),true);
