@@ -41,4 +41,6 @@ The Siege Lab abstract mock now requires explicit `block_damage_enabled: true` o
 
 - [GameTest run 42432465187](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42432465187): 7/7 tests passed with real HYW loaded; native infantry walked through real wall gap.
 - [GameTest run 42432817595](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42432817595): 8/8 passed, including real HYW springald/siege engineer native seating and introspection.
-- Actual cannon V-equivalent mode, fresh target, and **unscripted** cannon wall destruction are newly added **separate tests** and must be judged by their own CI results, not assumed to pass because earlier experiments did.
+- [GameTest run 42433269102](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42433269102): 9/9 required tests passed including actual HYW cannon siege-mode toggle (V equivalent), mounted crew and fresh targeted-area order.
+- [GameTest run 42433322977](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/42433322977): **10/10 passed**, real crewed HYW cannon targeted a stone wall and **removed 8 of its 42 blocks without any test-scripted demolition**. This establishes native terrain destruction in the isolated world.
+- A further chained GameTest is under development: stop bombardment only after a two-block-high gap exists, then order a native HYW warrior across the actual gap and verify individual passage. Do **not** infer passability from block damage until this test passes.
