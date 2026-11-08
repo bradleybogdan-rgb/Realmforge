@@ -3145,8 +3145,8 @@ public final class PatrolManager {
                 if(RegimentChunkloadTest.isPinned("npc:"+patrol.id))pinned=true;
             if(pinned)wanted.add(zone.key);
         }
-        // Strict order: virtualize unobserved or changed zones BEFORE any new
-        // zone is materialized. Another player's observation keeps a zone loaded.
+        // Virtualize only unobserved/ended zones. A changing participant
+        // roster does NOT reset an observed battle or reposition its soldiers.
         for(var iterator=DEPLOYED_BATTLEZONES.entrySet().iterator();iterator.hasNext();){
             var entry=iterator.next();
             PhysicalBattlezone latest=candidates.get(entry.getKey());
