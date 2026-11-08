@@ -39,9 +39,10 @@ final class BannerFlowClean {
 
     private static final class Walker {
         double targetX,targetZ;
-        long retryAt,nextOpenProbe;
+        long retryAt,nextOpenProbe,progressAt,nudgeUntil,nextNudgeAt;
         boolean obstructed,openClear;
-        int ordinal=-1;
+        int ordinal=-1,stalledWindows,nudgeSide=1;
+        double sampleX,sampleZ,sampleDistance,nudgeX,nudgeZ;
         BannerFlowLayout.Offset slot;
         void assign(int member,BannerFlowLayout layout){
             if(slot==null || ordinal!=member){
@@ -62,7 +63,8 @@ final class BannerFlowClean {
         boolean routeProvisional;
         final Map<UUID,Walker> walkers=new HashMap<>();
         BannerFlowLayout layout;
-        long obstacleChecks,successfulSteps,blockedSteps,earlyMoves;
+        long obstacleChecks,successfulSteps,blockedSteps,earlyMoves,
+             recoveryStarts,recoveryMoves;
         int lastInRanks;
     }
     /** Read-only access for the existing *global*, four-search scheduler. */
@@ -92,6 +94,10 @@ final class BannerFlowClean {
         s.route=List.of();s.search=null;s.waypoint=0;s.retryAt=0;
         s.routeProvisional=false;s.nextPrefixProbe=0;
         s.failedSearches=0;s.arrivedAt=0;
+        for(Walker walker:s.walkers.values()){
+            walker.nudgeUntil=0;walker.stalledWindows=0;
+            walker.progressAt=0;walker.nextOpenProbe=0;
+        }
     }
     private static void requestRoute(BannerAI.Company c,State s,long now){
         if(now<s.retryAt||s.search!=null)return;
@@ -302,6 +308,76 @@ final class BannerFlowClean {
         }
         walker.obstructed=true;
     }
+    /**
+     * Short, physical recovery only for soldiers that have stopped making
+     * progress for two 20-tick windows. Nothing repositions the entity.
+     * A soldier may slip around a tree, use the shared traveled corridor,
+     * or simply wait for the terrain to clear. No individual A*.
+     */
+    private static BannerFlowNudge.Point recover(BannerAI.Company c,State state,
+            Mob mob,Walker walker,double desiredX,double desiredZ,long now){
+        double x=mob.getX(),z=mob.getZ();
+        double error=Math.hypot(desiredX-x,desiredZ-z);
+        if(walker.progressAt==0){
+            walker.progressAt=now;
+            walker.sampleX=x;walker.sampleZ=z;walker.sampleDistance=error;
+            walker.nudgeSide=(walker.ordinal&1)==0?1:-1;
+            return null;
+        }
+        if(now-walker.progressAt>=20){
+            double moved=Math.hypot(x-walker.sampleX,z-walker.sampleZ);
+            boolean stuck=BannerFlowNudge.stalled(moved,walker.sampleDistance,error);
+            walker.stalledWindows=stuck
+                ?Math.min(8,walker.stalledWindows+1)
+                :Math.max(0,walker.stalledWindows-2);
+            walker.progressAt=now;
+            walker.sampleX=x;walker.sampleZ=z;walker.sampleDistance=error;
+            if(walker.stalledWindows==0 && shortClear(
+                    c.level,mob,x,z,desiredX,desiredZ)){
+                walker.nudgeUntil=0;
+            }
+        }
+        if(walker.nudgeUntil>now){
+            if(Math.hypot(walker.nudgeX-x,walker.nudgeZ-z)>.7)
+                return new BannerFlowNudge.Point(walker.nudgeX,walker.nudgeZ);
+            walker.nudgeUntil=0;
+        }
+        if(walker.stalledWindows<2 || now<walker.nextNudgeAt)return null;
+        walker.nextNudgeAt=now+20;
+        if(walker.stalledWindows>=3)walker.nudgeSide=-walker.nudgeSide;
+        // Try shallow bypass first; a tree or fence post generally needs
+        // only 2-3 blocks of lateral freedom. The opposite side follows
+        // on the next recovery attempt if the chosen side doesn't progress.
+        for(double angle:new double[]{.48,.88,1.25,1.60,2.05}){
+            var candidate=BannerFlowNudge.around(
+                x,z,desiredX,desiredZ,walker.nudgeSide,angle,2.8);
+            if(shortClear(c.level,mob,x,z,candidate.x(),candidate.z())){
+                walker.nudgeX=candidate.x();walker.nudgeZ=candidate.z();
+                walker.nudgeUntil=now+18;state.recoveryStarts++;
+                return candidate;
+            }
+        }
+        // For an actual separated straggler, rejoin a nearby *known*
+        // traversed centerline segment. Reproject only after repeated
+        // stalls; do not scan history every marching tick.
+        double along=state.traveled.nearestDistanceBehind(x,z,520);
+        double side=walker.slot==null?0:walker.slot.side();
+        for(double advance:new double[]{3.5,1.8,.0,-2.0,-4.0,-7.0}){
+            var pose=state.traveled.behind(Math.max(0,along-advance));
+            for(double scale:new double[]{1.0,.5,0.0}){
+                var target=BannerFlowSlots.target(pose,side,scale);
+                double distance=Math.hypot(target.x()-x,target.z()-z);
+                if(distance<.8||distance>8.5)continue;
+                if(shortClear(c.level,mob,x,z,target.x(),target.z())){
+                    walker.nudgeX=target.x();walker.nudgeZ=target.z();
+                    walker.nudgeUntil=now+28;state.recoveryStarts++;
+                    return new BannerFlowNudge.Point(target.x(),target.z());
+                }
+            }
+        }
+        return null; // Do not teleport, force through a wall or walk off a cliff.
+    }
+
     static final class Result {
         final boolean arrived;
         final int inRanks;
@@ -342,6 +418,13 @@ final class BannerFlowClean {
             target(c,s,mob,i,width,walker,now);
             double ax=walker.targetX,az=walker.targetZ;
             if(mob.distanceToSqr(ax,mob.getY(),az)<9.0)inRanks++;
+            if(!mob.isPassenger() && !c.nativeCombatants.contains(id)
+                && !MobUnitBridge.hasFlightController(mob)){
+                BannerFlowNudge.Point nudge=recover(c,s,mob,walker,ax,az,now);
+                if(nudge!=null){
+                    ax=nudge.x();az=nudge.z();s.recoveryMoves++;
+                }
+            }
             if(MobUnitBridge.hasFlightController(mob)){
                 RegimentMobMovement.followFlying(c.level,mob,ax,az);
             }else if(mob.getBbWidth()>1.6||mob.getBbHeight()>3.2){
@@ -379,6 +462,8 @@ final class BannerFlowClean {
             +",frontage="+(s.layout==null?0:s.layout.columns)
             +",settling="+s.arrivalBlend
             +",inRanks="+s.lastInRanks+",obstacleChecks="+s.obstacleChecks
-            +",moves="+s.successfulSteps+",blocked="+s.blockedSteps;
+            +",moves="+s.successfulSteps+",blocked="+s.blockedSteps
+            +",recoveryStarts="+s.recoveryStarts
+            +",recoveryMoves="+s.recoveryMoves;
     }
 }
