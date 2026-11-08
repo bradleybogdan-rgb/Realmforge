@@ -53,11 +53,15 @@ final class RegimentCornerFollower {
         // Try a short look-ahead along the *traveled* path before falling back
         // to the nearest projection. The long look-ahead may cut through a
         // convex wall corner, so every candidate is collision checked.
-        for(double advance:new double[]{2.8,1.6,.75,0.0,-1.5}) {
+        // A long detour can leave the old formation slot on the other side
+        // of an intact wall. Try a few positions immediately ahead and back
+        // along the actual traversed centerline, never a straight shortcut.
+        for(double advance:new double[]{5.0,3.0,1.6,.75,0.0,-1.5,-3.5,-6.0,-9.0}) {
             double distance=Math.max(0,behind-advance);
             RegimentTravelCorridor.Pose pose=corridor.behind(distance);
             double remaining=Math.hypot(pose.x()-soldierX,pose.z()-soldierZ);
-            if(remaining<.48||remaining>9.0)continue;
+            // clearCenterSegment() itself caps checks at 12 blocks.
+            if(remaining<.48||remaining>11.8)continue;
             if(clearance.clear(soldierX,soldierZ,pose.x(),pose.z()))
                 return new Target(pose.x(),pose.z(),distance);
         }
