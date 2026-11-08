@@ -395,6 +395,11 @@ final class BannerAI {
         /** Live only for operator-controlled lab tests, never overrides deployed diplomacy. */
         final Set<UUID> authorizedEnemies=new HashSet<>();
         final ArrayDeque<OrderWaypoint> queuedOrders=new ArrayDeque<>();
+        // Ephemeral Regiment Lab route history. Campaign regiments persist their
+        // route in PatrolManager and feed one destination at a time instead.
+        final List<OrderWaypoint> loopWaypoints=new ArrayList<>();
+        int loopIndex=-1;
+        boolean looping;
         Double finalHeading;
         boolean manualOverride,attackMove;
         final boolean laboratory;
@@ -659,13 +664,26 @@ final class BannerAI {
             labFormation(key,action);return;
         }
         if(action.equals("hold")||action.equals("reform")||action.equals("regroup")){
-            c.queuedOrders.clear();c.finalHeading=null;c.broken=false;
+            c.queuedOrders.clear();c.loopWaypoints.clear();c.loopIndex=-1;
+            c.looping=false;c.attackMove=false;c.finalHeading=null;c.broken=false;
             c.integrity=Math.max(c.integrity,60.0);
             setOrder(c,Mth.floor(c.center==null?c.targetX:c.center.x),
                 Mth.floor(c.center==null?c.targetZ:c.center.z),false,true);
         }else if(action.equals("attack")){c.attackMove=true;}
         else if(action.equals("peace")){c.attackMove=false;}
-        else if(action.equals("move")||action.startsWith("move@")
+        else if(action.equals("patrol_close")){
+            if(c.loopWaypoints.size()<2)return;
+            OrderWaypoint start=c.loopWaypoints.get(0);
+            if(!RegimentRouteMath.isLoopClosure((int)start.position().x,(int)start.position().z,
+                destination.getX(),destination.getZ(),c.loopWaypoints.size()))return;
+            c.looping=true;
+            if(!c.marching && c.queuedOrders.isEmpty()){
+                c.loopIndex=0;
+                faceMovementOrder(c,(int)start.position().x,(int)start.position().z);
+                setOrder(c,(int)start.position().x,(int)start.position().z,true,true);
+            }
+        }else if(action.equals("move")||action.startsWith("move@")
+                ||action.equals("attack_move")||action.startsWith("attack_move@")
                 ||action.equals("queue")||action.startsWith("queue@")){
             Double heading=null;
             int separator=action.indexOf('@');
@@ -682,8 +700,22 @@ final class BannerAI {
             }catch(NumberFormatException ignored){}
             OrderWaypoint point=new OrderWaypoint(Vec3.atBottomCenterOf(destination),heading);
             if(action.startsWith("queue") && (c.marching || !c.queuedOrders.isEmpty())){
-                if(c.queuedOrders.size()<32)c.queuedOrders.addLast(point);
+                if(c.queuedOrders.size()<RegimentRouteMath.MAX_WAYPOINTS){
+                    c.queuedOrders.addLast(point);
+                    if(c.loopWaypoints.size()<RegimentRouteMath.MAX_WAYPOINTS)
+                        c.loopWaypoints.add(point);
+                    c.looping=false;
+                }
             }else{
+                if(!action.startsWith("queue")){
+                    c.loopWaypoints.clear();
+                    c.loopWaypoints.add(new OrderWaypoint(
+                        c.center==null?new Vec3(c.targetX+.5,destination.getY(),c.targetZ+.5):c.center,null));
+                    c.attackMove=action.startsWith("attack_move");
+                }
+                if(c.loopWaypoints.size()<RegimentRouteMath.MAX_WAYPOINTS)
+                    c.loopWaypoints.add(point);
+                c.loopIndex=c.loopWaypoints.size()-1;c.looping=false;
                 c.queuedOrders.clear();c.finalHeading=heading;
                 faceMovementOrder(c,destination.getX(),destination.getZ());
                 setOrder(c,destination.getX(),destination.getZ(),true,true);
@@ -961,10 +993,20 @@ final class BannerAI {
         boolean atDestination=remaining<(c.manualOverride?.48:1.7);
         if(atDestination && !c.queuedOrders.isEmpty()){
             OrderWaypoint next=c.queuedOrders.removeFirst();
+            c.loopIndex=Math.min(c.loopWaypoints.size()-1,c.loopIndex+1);
             c.finalHeading=next.heading();
             faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
             setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
             atDestination=false;advancing=true;
+        }else if(atDestination && c.looping && c.loopWaypoints.size()>=2){
+            int nextIndex=RegimentRouteMath.next(c.loopIndex,c.loopWaypoints.size(),true);
+            if(nextIndex>=0){
+                OrderWaypoint next=c.loopWaypoints.get(nextIndex);
+                c.loopIndex=nextIndex;c.finalHeading=next.heading();
+                faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
+                setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
+                atDestination=false;advancing=true;
+            }
         }
         if(!advancing || atDestination){
             if(c.finalHeading==null)c.angularStep=0;
