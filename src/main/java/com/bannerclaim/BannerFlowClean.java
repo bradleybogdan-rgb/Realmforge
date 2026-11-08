@@ -435,7 +435,13 @@ final class BannerFlowClean {
                 double towardX=ax-mob.getX(),towardZ=az-mob.getZ();
                 if(step(c.level,mob,ax,az)){
                     s.successfulSteps++;
-                    BannerAI.faceFlowSoldier(mob,towardX,towardZ);
+                    // Once settled at the dragged deployment, face the
+                    // regiment's requested battle direction rather than the
+                    // last half-block shuffle into a row/column position.
+                    if(arrived && s.arrivalBlend>.8 &&
+                        Math.hypot(ax-mob.getX(),az-mob.getZ())<.8)
+                        BannerAI.faceFlowSoldier(mob,s.headingX,s.headingZ);
+                    else BannerAI.faceFlowSoldier(mob,towardX,towardZ);
                 }else{
                     s.blockedSteps++;
                     walker.openClear=false;
