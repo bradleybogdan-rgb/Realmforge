@@ -14,5 +14,8 @@
   "item.bannerclaim.notice_board": "Village Noticeboard",
   "itemGroup.bannerclaim.banner_claims": "Realmforge",
   "item.bannerclaim.mob_contract": "Mob Contract",
-  "item.bannerclaim.heraldic_pattern": "Heraldic Pattern"
+  "item.bannerclaim.heraldic_pattern": "Heraldic Pattern",
+  "key.categories.bannerclaim": "Realmforge Command",
+  "key.bannerclaim.commander_toggle": "Commander View (Double-Tap)",
+  "key.bannerclaim.commander_browse": "Browse Regiments (Hold)"
 }
