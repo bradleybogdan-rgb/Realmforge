@@ -28,7 +28,7 @@ input[type=range]{width:100%;accent-color:#dbab64;cursor:pointer;margin:12px 0 2
 .unit{border-bottom:1px solid #344737;padding:9px 0}.unithead{display:flex;justify-content:space-between;align-items:center;gap:6px}.unit small{display:block;margin-top:4px;color:var(--dim)}
 .regimentEntry{border:1px solid #425b46;border-radius:7px;margin-top:8px;overflow:hidden;background:#1c2920}
 .regimentToggle{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#26382a;border:0;border-left:4px solid var(--gold);border-radius:0;padding:11px 9px;color:var(--cream)}
-.regimentToggle[aria-expanded="true"]{background:#354737}
+.regimentToggle[aria-expanded="true"]{background:#354737}.regimentToggle.selected{box-shadow:inset 0 0 0 1px var(--gold)}
 .regimentToggle .regimentArrow{font-size:15px;min-width:16px;color:var(--gold)}
 .regimentToggle .regimentInfo{flex:1;min-width:0}
 .regimentToggle .regimentName{font-weight:680;display:block}
@@ -113,12 +113,12 @@ function renderEntities(fr){
  const host=$('unitList');host.replaceChildren();
  const search=$('rosterSearch').value.trim().toLowerCase();
  for(const group of groupRoster(fr,true)){
-  if(selectedGroup&&group.key!==selectedGroup)continue;
+  // Keep the whole accordion visible while one regiment is highlighted.
   const label=group.name||groupName(group.key),summary=weaponSummary(group);
   const text=(label+' '+group.key+' '+summary+' '+group.entities.map(e=>(e.display_name||'')+' '+(e.id||'')+' '+(e.type||'')).join(' ')).toLowerCase();
   if(search&&!text.includes(search))continue;
   const entry=document.createElement('section');entry.className='regimentEntry';
-  const toggle=document.createElement('button');toggle.type='button';toggle.className='regimentToggle';
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='regimentToggle'+(selectedGroup===group.key?' selected':'');
   toggle.style.borderLeftColor=groupColor(group.entities[0]);
   const open=expandedGroups.has(group.key);
   toggle.setAttribute('aria-expanded',String(open));
