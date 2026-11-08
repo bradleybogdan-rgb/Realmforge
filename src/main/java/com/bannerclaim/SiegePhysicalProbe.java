@@ -25,6 +25,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
@@ -58,6 +62,12 @@ final class SiegePhysicalProbe {
         final Set<UUID> arrived = new HashSet<>();
         final Set<UUID> stalled = new HashSet<>();
         final Set<UUID> crossedPassage = new HashSet<>();
+        // Passive observations only. Never infer successful firing from an
+        // explosion that was not sourced to the native HYW entity.
+        final JsonArray projectileEvents = new JsonArray();
+        final JsonArray explosionEvents = new JsonArray();
+        final Set<Long> hywExplosionCandidates = new HashSet<>();
+        int nativeHywExplosions;
         final Map<UUID, Double> previousLongitudinal = new HashMap<>();
         UUID trialRegiment;
         BlockPos goal;
@@ -157,6 +167,8 @@ final class SiegePhysicalProbe {
             report.addProperty("unique_soldiers_reached_goal", arrived.size());
             report.addProperty("unique_soldiers_stalled", stalled.size());
             report.addProperty("unique_soldiers_crossed_midpoint_passage", crossedPassage.size());
+            report.addProperty("observed_projectile_spawns", projectileEvents.size());
+            report.addProperty("native_hyw_source_explosions", nativeHywExplosions);
             report.addProperty("passage_half_width_blocks", 4);
             report.addProperty("trial_all_reached_goal", trialRegiment != null && !trialMembers.isEmpty() && arrived.size() == trialMembers.size());
             report.addProperty("no_progress_to_goal_samples", noProgressSamples);
@@ -165,6 +177,7 @@ final class SiegePhysicalProbe {
             report.addProperty("dropped_samples", droppedSamples);
             if (goal != null) report.addProperty("goal", goal.toShortString());
             JsonArray changes = new JsonArray();
+            int nativeExplosionCorrelatedChanges = 0;
             for (Map.Entry<Long, String> entry : originalBlocks.entrySet()) {
                 BlockPos pos = BlockPos.of(entry.getKey());
                 if (!level.hasChunkAt(pos)) continue;
@@ -175,9 +188,15 @@ final class SiegePhysicalProbe {
                 block.addProperty("before", entry.getValue());
                 block.addProperty("after", after);
                 changes.add(block);
+                if (hywExplosionCandidates.contains(entry.getKey())) nativeExplosionCorrelatedChanges++;
             }
             report.addProperty("changed_blocks", changes.size());
+            report.addProperty("native_hyw_explosion_correlated_block_changes", nativeExplosionCorrelatedChanges);
+            report.addProperty("damage_attribution_limit",
+                "Candidate native explosion + observed block diff, NOT verified exclusive cannon provenance.");
             report.add("block_changes", changes);
+            report.add("projectile_events", projectileEvents);
+            report.add("explosion_events", explosionEvents);
             report.add("frames", frames);
             try {
                 Path folder = level.getServer().getWorldPath(LevelResource.ROOT).resolve("realmforge-siege-probes");
@@ -197,6 +216,63 @@ final class SiegePhysicalProbe {
                     PatrolManager.cleanupSiegeTrialPreset(level.getServer(), owner, trialRegiment);
                 }
             }
+        }
+    }
+
+    private static boolean nativeHyw(Entity entity) {
+        return entity != null && "hundred_years_war".equals(
+            BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace());
+    }
+
+    /** Passive server-side projectile observation; always zero overhead when no probe runs. */
+    @SubscribeEvent public static void onProjectileSpawn(EntityJoinLevelEvent event) {
+        if (ACTIVE.isEmpty() || !(event.getLevel() instanceof ServerLevel level)
+            || !(event.getEntity() instanceof Projectile projectile)) return;
+        Entity owner = projectile.getOwner();
+        for (Probe probe : ACTIVE.values()) {
+            if (probe.level != level || probe.projectileEvents.size() >= 128
+                || projectile.position().distanceToSqr(
+                    net.minecraft.world.phys.Vec3.atCenterOf(probe.blockSnapshotCenter))
+                    > (double)probe.radius * probe.radius) continue;
+            JsonObject shot = new JsonObject();
+            shot.addProperty("tick", level.getGameTime() - probe.started);
+            shot.addProperty("projectile_type",
+                BuiltInRegistries.ENTITY_TYPE.getKey(projectile.getType()).toString());
+            shot.addProperty("owner_type", owner == null ? "" :
+                BuiltInRegistries.ENTITY_TYPE.getKey(owner.getType()).toString());
+            shot.addProperty("native_hyw_projectile_or_owner", nativeHyw(projectile) || nativeHyw(owner));
+            shot.addProperty("x", projectile.getX());
+            shot.addProperty("y", projectile.getY());
+            shot.addProperty("z", projectile.getZ());
+            probe.projectileEvents.add(shot);
+        }
+    }
+
+    /** Candidate explosion provenance; final permitted block edits must be corroborated at save. */
+    @SubscribeEvent public static void onExplosion(ExplosionEvent.Detonate event) {
+        if (ACTIVE.isEmpty() || !(event.getLevel() instanceof ServerLevel level)) return;
+        Entity direct = event.getExplosion().getDirectSourceEntity();
+        Entity indirect = event.getExplosion().getIndirectSourceEntity();
+        boolean hyw = nativeHyw(direct) || nativeHyw(indirect);
+        for (Probe probe : ACTIVE.values()) {
+            if (probe.level != level || probe.explosionEvents.size() >= 128) continue;
+            int withinSnapshot = 0;
+            for (BlockPos pos : event.getAffectedBlocks()) {
+                if (!probe.originalBlocks.containsKey(pos.asLong())) continue;
+                withinSnapshot++;
+                if (hyw) probe.hywExplosionCandidates.add(pos.asLong());
+            }
+            if (withinSnapshot == 0) continue;
+            JsonObject entry = new JsonObject();
+            entry.addProperty("tick", level.getGameTime() - probe.started);
+            entry.addProperty("direct_entity_type", direct == null ? "" :
+                BuiltInRegistries.ENTITY_TYPE.getKey(direct.getType()).toString());
+            entry.addProperty("indirect_entity_type", indirect == null ? "" :
+                BuiltInRegistries.ENTITY_TYPE.getKey(indirect.getType()).toString());
+            entry.addProperty("native_hyw_source", hyw);
+            entry.addProperty("candidate_affected_snapshot_blocks", withinSnapshot);
+            probe.explosionEvents.add(entry);
+            if (hyw) probe.nativeHywExplosions++;
         }
     }
 
