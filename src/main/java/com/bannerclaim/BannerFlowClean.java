@@ -58,7 +58,8 @@ final class BannerFlowClean {
         List<Pos> route=List.of();
         RegimentSharedTerrainPlanner.Search search;
         RegimentTravelCorridor traveled=new RegimentTravelCorridor();
-        long retryAt,arrivedAt;
+        long retryAt,arrivedAt,nextPrefixProbe;
+        boolean routeProvisional;
         final Map<UUID,Walker> walkers=new HashMap<>();
         BannerFlowLayout layout;
         long obstacleChecks,successfulSteps,blockedSteps,earlyMoves;
@@ -89,6 +90,7 @@ final class BannerFlowClean {
         // Preserve the ACTUAL traveled path on turns and queued orders.
         // Never manufacture a rigid rotation or teleport a soldier.
         s.route=List.of();s.search=null;s.waypoint=0;s.retryAt=0;
+        s.routeProvisional=false;s.nextPrefixProbe=0;
         s.failedSearches=0;s.arrivedAt=0;
     }
     private static void requestRoute(BannerAI.Company c,State s,long now){
@@ -100,6 +102,23 @@ final class BannerFlowClean {
             s.failedSearches++;
             s.retryAt=now+30;
         }
+    }
+    /** Join the closest terrain-clear waypoint after walking an A* prefix.
+     * Only the first 24 nodes can match; we must not jump through obstacles.
+     */
+    private static int nearestForwardWaypoint(BannerAI.Company c,State s,List<Pos> route){
+        int result=-1;double best=Double.POSITIVE_INFINITY;
+        for(int i=0;i<Math.min(route.size(),24);i++){
+            Pos p=route.get(i);
+            double px=p.x()+.5,pz=p.z()+.5;
+            double d=Math.hypot(px-s.headX,pz-s.headZ);
+            if(d>5 || d>=best)continue;
+            if(RegimentSharedTerrainPlanner.clearCenterSegment(
+                c.level,s.headX,s.headZ,s.headY,px,pz)){
+                best=d;result=i;
+            }
+        }
+        return result;
     }
     private static void advanceHead(BannerAI.Company c,State s,long now,boolean contact){
         double gx=goalX(c),gz=goalZ(c);
@@ -117,14 +136,38 @@ final class BannerFlowClean {
         if(s.search!=null && s.search.complete){
             var finished=s.search;
             s.search=null;
+            s.routeProvisional=false;
             if(finished.route.isEmpty()){
+                s.route=List.of();
                 s.failedSearches++;
                 s.retryAt=now+Math.min(50,10+s.failedSearches*5);
             }else{
-                // A partial A* solution can make safe physical progress
-                // toward a later search. Do not treat it as arrival.
-                s.route=finished.route;s.waypoint=0;
+                // Earlier search slices may already have moved the company
+                // along its validated prefix. Join the completed route at
+                // the nearest accessible forward cell, never walk back
+                // through the original search's first waypoint.
+                s.route=finished.route;
+                s.waypoint=nearestForwardWaypoint(c,s,s.route);
+                if(s.waypoint<0){
+                    // The best A* route genuinely diverged while the leader
+                    // was moving. Replan at the leader's REAL current position.
+                    s.route=List.of();s.waypoint=0;s.retryAt=now+1;
+                }
                 s.failedSearches=finished.goalReached?0:1;
+            }
+        }
+        if(s.search!=null && !s.search.complete && now>=s.nextPrefixProbe
+            && (s.route.isEmpty() || s.waypoint>=s.route.size()-1)){
+            s.nextPrefixProbe=now+5;
+            // First 10 known-safe grid steps from the expanding A* tree.
+            // No greedy straight-line guess and no additional search.
+            List<Pos> preview=s.search.provisionalPrefix(10);
+            if(preview.size()>=2){
+                int resume=nearestForwardWaypoint(c,s,preview);
+                if(resume>=0){
+                    s.route=preview;s.waypoint=resume;
+                    s.routeProvisional=true;
+                }
             }
         }
         if(s.route.isEmpty()){
@@ -149,11 +192,13 @@ final class BannerFlowClean {
         }
         if(dist<.08){
             if(s.waypoint==s.route.size()-1){
-                s.route=List.of();s.retryAt=now+1;
+                s.route=List.of();s.waypoint=0;
+                if(!s.routeProvisional)s.retryAt=now+1;
             }else s.waypoint++;
             return;
         }
-        double stride=Math.min(dist,c.campaignRegiment?CAMPAIGN_SPEED:NORMAL_SPEED);
+        double stride=Math.min(dist,(c.campaignRegiment?CAMPAIGN_SPEED:NORMAL_SPEED)
+            *RegimentFormationRules.speed(c.formation));
         double nx=s.headX+dx/dist*stride,nz=s.headZ+dz/dist*stride;
         if(!RegimentSharedTerrainPlanner.clearCenterSegment(c.level,
             s.headX,s.headZ,s.headY,nx,nz)){
@@ -173,8 +218,10 @@ final class BannerFlowClean {
         s.headX=nx;s.headZ=nz;s.headY=floor;
         s.headingX=dx/dist;s.headingZ=dz/dist;
         s.traveled.record(nx,nz);
+        if(s.routeProvisional)s.earlyMoves++;
         if(s.waypoint==s.route.size()-1 && Math.hypot(tx-nx,tz-nz)<.55){
-            s.route=List.of();s.retryAt=now+1;
+            s.route=List.of();s.waypoint=0;
+            if(!s.routeProvisional)s.retryAt=now+1;
         }
     }
     private static boolean shortClear(ServerLevel level,Mob soldier,
@@ -325,6 +372,8 @@ final class BannerFlowClean {
         if(s==null)return "flow=uninitialized";
         return "flow=head("+s.headX+","+s.headZ+")"
             +",routeNodes="+s.route.size()+",waypoint="+s.waypoint
+            +",earlyPrefix="+s.routeProvisional
+            +",earlyMoves="+s.earlyMoves
             +",pending="+(s.search!=null)+",members="+s.walkers.size()
             +",formation="+(s.layout==null?"none":s.layout.formation)
             +",frontage="+(s.layout==null?0:s.layout.columns)
