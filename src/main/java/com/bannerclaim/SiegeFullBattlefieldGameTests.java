@@ -154,6 +154,71 @@ public final class SiegeFullBattlefieldGameTests {
         keys.add(key);
     }
 
+    // Live reinforcement bridge for the physical GameTest. This is deliberately
+    // scoped to the currently running test world, not the production kingdom AI.
+    private static final java.util.Map<ServerLevel,LiveSiege> LIVE = new java.util.IdentityHashMap<>();
+    private static final class LiveSiege {
+        final BlockPos origin;
+        final List<Mob> attackers, defenders;
+        final List<String> keys;
+        final SiegePhysicalTrace trace;
+        int attackerWaves, defenderWaves;
+        LiveSiege(BlockPos origin,List<Mob> attackers,List<Mob> defenders,
+                  List<String> keys,SiegePhysicalTrace trace){
+            this.origin=origin;this.attackers=attackers;this.defenders=defenders;
+            this.keys=keys;this.trace=trace;
+        }
+    }
+    static String reinforce(ServerLevel level,boolean attacker,String type,int count){
+        LiveSiege siege=LIVE.get(level);
+        if(siege==null)return "No active physical siege GameTest in this dimension.";
+        if(count<1||count>4)return "Choose 1 to 4 companies per command.";
+        if(!type.equals("infantry")&&!type.equals("archers"))return "Supported: infantry, archers.";
+        int wave=attacker?++siege.attackerWaves:++siege.defenderWaves;
+        int spawned=0;
+        for(int company=0;company<count;company++){
+            List<Mob> members=new ArrayList<>();
+            int lane=(wave+company)%3;
+            int x=184+lane*16;
+            int z=attacker?88-(company/3)*12:217+(company/3)*8;
+            for(int i=0;i<8;i++){
+                ResourceLocation id=ResourceLocation.fromNamespaceAndPath("hundred_years_war",
+                    type.equals("archers")?"archer":"warrior");
+                Entity entity=BuiltInRegistries.ENTITY_TYPE.get(id).create(level);
+                if(!(entity instanceof Mob mob))return "Missing HYW entity "+id;
+                BlockPos pos=siege.origin.offset(x+(i%4)*2,1,z+(i/4)*2);
+                if(!level.hasChunkAt(pos))return "Reinforcement staging chunk is not loaded.";
+                mob.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+                mob.setPersistenceRequired();
+                if(type.equals("archers"))mob.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.BOW));
+                if(level.addFreshEntity(mob)){
+                    members.add(mob);
+                    (attacker?siege.attackers:siege.defenders).add(mob);
+                }
+            }
+            if(!members.isEmpty()){
+                int goalZ=attacker?(type.equals("archers")?151:181):
+                    (type.equals("archers")?206:177);
+                commandRegiment(level,members,Vec3.atCenterOf(siege.origin.offset(x,1,goalZ)),
+                    siege.keys,siege.trace,(attacker?"Attacker":"Defender")+" "+type+" wave "+wave+"-"+company);
+                spawned++;
+            }
+        }
+        siege.trace.note(0,"reinforcement",
+            (attacker?"attacker":"defender")+" "+type+" companies="+spawned);
+        return "Deployed "+spawned+" HYW "+type+" companies to "+(attacker?"attacker":"defender")+
+            " staging; BannerAI has their initial lane orders.";
+    }
+    static String liveStatus(ServerLevel level){
+        LiveSiege siege=LIVE.get(level);
+        if(siege==null)return "No active physical siege GameTest in this dimension.";
+        long a=siege.attackers.stream().filter(Entity::isAlive).count();
+        long d=siege.defenders.stream().filter(Entity::isAlive).count();
+        return "Physical siege active: attackers alive="+a+", defenders alive="+d+
+            ", registered regiments="+siege.keys.size()+", waves="+siege.attackerWaves+
+            "/"+siege.defenderWaves+". GameTest ends after its fixed observation window.";
+    }
+
     @GameTest(template = "siege_field_24_chunks", timeoutTicks = 1800)
     public static void physical_full_12_chunk_radius_fortified_hold(GameTestHelper helper) {
         if (!Boolean.getBoolean("realmforge.siege.requireHyw")) {
@@ -248,6 +313,7 @@ public final class SiegeFullBattlefieldGameTests {
                 throw new IllegalStateException("Native HYW artillery command API mismatch at gun "+i,ex);
             }
         }
+        LIVE.put(level,new LiveSiege(origin,attackers,defenders,regimentKeys,trace));
         trace.registerRegiment("fixture:assault-battery","Assault Artillery Company (4 Cannons)",artillery);
         trace.note(0,"assault_started",
             "24 real HYW attackers, 24 real defenders, actual registered infantry/archer groups, four real mounted HYW cannons and four native engineers");
@@ -267,6 +333,7 @@ public final class SiegeFullBattlefieldGameTests {
             BannerClaim.LOGGER.info(
                 "PHYSICAL_FULL_FIELD_RESULT attackersAlive={} defendersAlive={} insideHold={} origin={} AI={}",
                 a, d, inside, origin, BannerAI.status());
+            LIVE.remove(level);
             for (String key : regimentKeys) BannerAI.unregister(key);
             attackers.forEach(Entity::discard);
             defenders.forEach(Entity::discard);
