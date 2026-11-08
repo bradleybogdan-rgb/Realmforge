@@ -180,7 +180,7 @@ public final class SiegeFullBattlefieldGameTests {
             List<Mob> members=new ArrayList<>();
             int lane=(wave+company)%3;
             int x=184+lane*16;
-            int z=attacker?88-(company/3)*12:217+(company/3)*8;
+            int z=attacker?56-(company/3)*12:217+(company/3)*8;
             for(int i=0;i<8;i++){
                 ResourceLocation id=ResourceLocation.fromNamespaceAndPath("hundred_years_war",
                     type.equals("archers")?"archer":"warrior");
@@ -239,6 +239,7 @@ public final class SiegeFullBattlefieldGameTests {
         trace.note(0, "claim_not_registered",
             "NPC siege capture/flag logic and KOTH radius NOT activated by this physical assault fixture");
 
+        // Start attackers two chunks farther from the fortress so the approach is observable.
         List<Mob> attackers = new ArrayList<>();
         List<Mob> defenders = new ArrayList<>();
         List<Mob> attackerInfantry = new ArrayList<>();
@@ -250,7 +251,7 @@ public final class SiegeFullBattlefieldGameTests {
         List<Entity> artillery = new ArrayList<>();
 
         for (int i = 0; i < 16; i++) {
-            Mob a = soldier(helper, level, origin, "warrior", 184 + (i % 8) * 4, 1, i < 8 ? 68 : 119);
+            Mob a = soldier(helper, level, origin, "warrior", 184 + (i % 8) * 4, 1, i < 8 ? 36 : 87);
             attackers.add(a);
             (i < 8 ? attackerReserve : attackerInfantry).add(a);
             Mob d = soldier(helper, level, origin, "warrior", 174 + (i % 8) * 8, 1, 178 + (i / 8) * 4);
@@ -258,7 +259,7 @@ public final class SiegeFullBattlefieldGameTests {
             defenderInfantry.add(d);
         }
         for (int i = 0; i < 8; i++) {
-            Mob a = soldier(helper, level, origin, "archer", 184 + (i % 8) * 4, 1, 108);
+            Mob a = soldier(helper, level, origin, "archer", 184 + (i % 8) * 4, 1, 76);
             attackers.add(a);
             attackerArchers.add(a);
             int x = i % 2 == 0 ? 160 : 239;
