@@ -41,6 +41,12 @@ public final class ClaimMapNetwork {
             (payload,context)->context.enqueueWork(()->RegimentRenderLOD.receiveRoster(payload)));
         registrar.playToClient(RegimentSyncPayload.TYPE,RegimentSyncPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(()->RegimentLabClient.receive(payload)));
+        registrar.playToServer(BattalionOrderPayload.TYPE,BattalionOrderPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(()->{
+                if(context.player() instanceof ServerPlayer player)BattalionManager.handle(player,payload);
+            }));
+        registrar.playToClient(BattalionSnapshotPayload.TYPE,BattalionSnapshotPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(()->BattalionClientData.receive(payload)));
         registrar.playToServer(RegimentCommandPayload.TYPE,RegimentCommandPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)RegimentCommandPayload.handle(player,payload);}));
         registrar.playToClient(MobF4SyncPayload.TYPE,MobF4SyncPayload.STREAM_CODEC,
