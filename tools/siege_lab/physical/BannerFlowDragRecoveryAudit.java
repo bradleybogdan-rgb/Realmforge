@@ -29,6 +29,27 @@ public final class BannerFlowDragRecoveryAudit {
                     -Math.hypot(q.x()-100,q.z()-120))<1e-8,
                 kind+" final facing should rotate its same formation offsets");
         }
+        // The preview renders (side*cos-depth*sin,
+        // -side*sin-depth*cos). The physical placement MUST use exactly
+        // those same fixed world targets at the ordered drag heading.
+        var previewLayout=BannerFlowLayout.build("wedge",10,50);
+        double angle=1.2345,centerX=123.5,centerZ=-42.5;
+        for(int i=0;i<50;i++){
+            var slot=previewLayout.at(i);
+            var actual=BannerFlowLayout.atHeading(
+                centerX,centerZ,angle,slot.side(),slot.depth());
+            double expectedX=centerX+slot.side()*Math.cos(angle)
+                -slot.depth()*Math.sin(angle);
+            double expectedZ=centerZ-slot.side()*Math.sin(angle)
+                -slot.depth()*Math.cos(angle);
+            check(Math.abs(actual.x()-expectedX)<1e-9
+                && Math.abs(actual.z()-expectedZ)<1e-9,
+                "Soldier "+i+" world target disagrees with the RMB drag ghost");
+            var repeat=BannerFlowLayout.atHeading(
+                centerX,centerZ,angle,slot.side(),slot.depth());
+            check(repeat.equals(actual),
+                "Deployment targets must NOT drift while soldiers fill ranks");
+        }
         var narrow=BannerFlowLayout.build("line",5,50);
         var wide=BannerFlowLayout.build("line",12,50);
         check(wide.at(11).side()-wide.at(0).side()>12.0,
