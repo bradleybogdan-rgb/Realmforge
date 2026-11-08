@@ -65,6 +65,12 @@ public final class RegimentCommandBridge {
                 ?"Regiment designated as rear-center reserve":"Regiment restored to its equipment-based deployment role"),true);
             return;
         }
+        if(!movement){
+            if(Set.of("hold","reform","regroup").contains(action))
+                PatrolManager.cancelCommanderRoute(player,order.company());
+            else if(action.equals("attack")||action.equals("peace"))
+                PatrolManager.commanderAttackMode(player,order.company(),action.equals("attack"));
+        }
         if(movement){
             if(!PatrolManager.commanderRoute(player,order.company(),action,target)){
                 player.displayClientMessage(Component.literal(
