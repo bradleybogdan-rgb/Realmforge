@@ -40,7 +40,8 @@ final class Heraldry {
         String[] parts=id.split(":",-1);
         if(parts.length!=6||!contains(DEVICES,parts[1])||!contains(COLORS,parts[2])
             ||!contains(COLORS,parts[3])
-            ||(!"none".equals(parts[4])&&!contains(COLORS,parts[4]))
+            ||(!"none".equals(parts[4])&&!"gold".equals(parts[4])
+                &&!contains(COLORS,parts[4]))
             ||!contains(LAYOUTS,parts[5]))return null;
         return new Design(parts[1],parts[2],parts[3],parts[4],parts[5]);
     }
