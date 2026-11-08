@@ -13,11 +13,9 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Real-server, disposable Minecraft physics tests. These do NOT simulate HYW
- * artillery, wall destruction, red-banner permissions or KOTH outcomes.
- *
- * The test actually spawns a Minecraft Mob, registers it under production
- * BannerAI / BannerPath, and checks physical movement through a wall opening.
+ * Isolated real-server navigation physics tests.
+ * The vanilla test is a control to distinguish bad test geometry from BannerAI.
+ * Neither controlled opening nor vanilla navigation is a real HYW siege attack.
  */
 @GameTestHolder(BannerClaim.MODID)
 @PrefixGameTestTemplate(false)
@@ -25,65 +23,76 @@ public final class SiegeNavigationGameTests {
     private SiegeNavigationGameTests() {}
 
     @GameTest(template = "siege_lane", timeoutTicks = 450)
-    public static void infantry_passes_existing_wall_gap(GameTestHelper helper) {
-        runCorridor(helper, false);
+    public static void vanilla_navigator_crosses_wall_gap(GameTestHelper helper) {
+        runCorridor(helper, false, false);
     }
 
     @GameTest(template = "siege_lane", timeoutTicks = 450)
-    public static void infantry_uses_newly_opened_wall_gap(GameTestHelper helper) {
-        runCorridor(helper, true);
+    public static void bannerai_infantry_crosses_wall_gap(GameTestHelper helper) {
+        runCorridor(helper, false, true);
     }
 
-    private static void runCorridor(GameTestHelper helper, boolean delayedOpening) {
+    @GameTest(template = "siege_lane", timeoutTicks = 450)
+    public static void bannerai_replans_after_wall_gap_opens(GameTestHelper helper) {
+        runCorridor(helper, true, true);
+    }
+
+    private static void runCorridor(GameTestHelper helper, boolean delayedOpening, boolean bannerAI) {
         ServerLevel level = helper.getLevel();
         BlockPos start = helper.absolutePos(new BlockPos(7, 1, 3));
         BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 20));
         BlockPos wall = helper.absolutePos(new BlockPos(7, 1, 12));
         if (delayedOpening) {
-            // This is a controlled TEST-FIXTURE block edit, not HYW artillery.
             for (int x = 7; x <= 8; x++) for (int y = 1; y <= 3; y++)
                 helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
         }
         Vindicator soldier = new Vindicator(EntityType.VINDICATOR, level);
         soldier.moveTo(start.getX() + .5, start.getY(), start.getZ() + .5, 0, 0);
         soldier.setPersistenceRequired();
-        helper.assertTrue(level.addFreshEntity(soldier), "Failed to spawn a real physical test soldier");
-        String key = "lab:gametest:" + soldier.getUUID();
+        helper.assertTrue(level.addFreshEntity(soldier), "Failed to spawn physical Minecraft soldier");
         Vec3 target = new Vec3(goal.getX() + .5, goal.getY(), goal.getZ() + .5);
         Vec3 origin = soldier.position();
         double dx = target.x - origin.x, dz = target.z - origin.z;
-        BannerAI.register(key, level, List.of(soldier.getUUID()), start.getX(), start.getZ(),
-            origin, Math.atan2(dx, dz));
-        BannerAI.labOrder(key, target, true);
-
-        // Check movement through the wall plane, not just the final destination.
-        boolean[] crossed = {false};
-        double length = Math.hypot(dx, dz);
-        double wallAlong = ((wall.getX() + .5 - origin.x) * dx
+        String key = "lab:gametest:" + soldier.getUUID();
+        if (bannerAI) {
+            BannerAI.register(key, level, List.of(soldier.getUUID()), start.getX(), start.getZ(),
+                origin, Math.atan2(dx, dz));
+            BannerAI.labOrder(key, target, true);
+        }
+        // The vanilla control deliberately does NOT use BannerAI.
+        final double length = Math.hypot(dx, dz);
+        final double wallAlong = ((wall.getX() + .5 - origin.x) * dx
             + (wall.getZ() + .5 - origin.z) * dz) / length;
+        boolean[] crossed = {false};
         double[] previous = {-1.0};
+        double[] maximumAdvance = {0.0};
         helper.onEachTick(() -> {
             if (!soldier.isAlive()) return;
+            if (!bannerAI && helper.getTick() % 20 == 0 && soldier.distanceToSqr(target) > 9)
+                soldier.getNavigation().moveTo(target.x, target.y, target.z, 1.05);
             double along = ((soldier.getX() - origin.x) * dx
                 + (soldier.getZ() - origin.z) * dz) / length;
+            maximumAdvance[0] = Math.max(maximumAdvance[0], along);
             double lateral = Math.abs((soldier.getX() - wall.getX() - .5) * dz
                 - (soldier.getZ() - wall.getZ() - .5) * dx) / length;
             if (previous[0] < wallAlong && along >= wallAlong && lateral <= 2.1)
                 crossed[0] = true;
             previous[0] = along;
         });
-        if (delayedOpening) {
-            helper.runAtTickTime(100, () -> {
-                for (int x = 7; x <= 8; x++) for (int y = 1; y <= 3; y++)
-                    helper.setBlock(new BlockPos(x, y, 12), Blocks.AIR);
-            });
-        }
+        if (delayedOpening) helper.runAtTickTime(100, () -> {
+            for (int x = 7; x <= 8; x++) for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.AIR);
+        });
         helper.succeedWhen(() -> {
-            helper.assertTrue(soldier.isAlive(), "Physicalized soldier died during the navigation test");
-            helper.assertTrue(crossed[0], "Soldier did not physically cross the wall opening");
+            helper.assertTrue(soldier.isAlive(), "Test soldier died in fixture");
+            helper.assertTrue(crossed[0],
+                "No wall-plane crossing: type=" + (bannerAI ? "BannerAI" : "vanilla") +
+                " pos=" + soldier.position() + " maxForward=" + maximumAdvance[0] +
+                " wallDistance=" + wallAlong + " navDone=" + soldier.getNavigation().isDone() +
+                (bannerAI ? " ai=" + BannerAI.status() : ""));
             helper.assertTrue(soldier.distanceToSqr(target) <= 9.0,
-                "Soldier has not actually reached the target beyond the wall");
-            BannerAI.unregister(key);
+                "Soldier crossed but did not reach target: pos=" + soldier.position());
+            if (bannerAI) BannerAI.unregister(key);
             soldier.discard();
         });
     }
