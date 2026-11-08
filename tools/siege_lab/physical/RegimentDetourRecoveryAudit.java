@@ -15,6 +15,10 @@ public final class RegimentDetourRecoveryAudit {
             "long safe detours may initially move away from the final slot");
         check(!RegimentDetourRecoveryPolicy.progressing(8,10,.3,true),
             "a stalled corridor follower is not rescued merely by jitter");
+        check(RegimentDetourRecoveryPolicy.obstructedCompression(0)==1.0,
+            "ordinary movement must preserve narrow bottleneck lanes");
+        check(RegimentDetourRecoveryPolicy.obstructedCompression(4)<0.5,
+            "repeated center stalls must relax permanent compression");
         check(RegimentDetourRecoveryPolicy.arrivalCompression(0,true)==1.0,
             "preserve lanes on immediate arrival while tail is crossing");
         check(RegimentDetourRecoveryPolicy.arrivalCompression(40,true)<1.0,
