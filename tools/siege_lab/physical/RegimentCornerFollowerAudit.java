@@ -32,6 +32,23 @@ public final class RegimentCornerFollowerAudit {
             "corner follower must never direct a soldier through the wall");
         check(Math.hypot(soldier.x()-5.3,soldier.z()-3.5)<9,
             "all recovery look-aheads must be short");
+        java.util.List<dev.bannerpath.core.Grid.Pos> planned=java.util.List.of(
+            new dev.bannerpath.core.Grid.Pos(5,1,3),
+            new dev.bannerpath.core.Grid.Pos(6,1,3),
+            new dev.bannerpath.core.Grid.Pos(6,1,4),
+            new dev.bannerpath.core.Grid.Pos(6,1,5),
+            new dev.bannerpath.core.Grid.Pos(6,1,6),
+            new dev.bannerpath.core.Grid.Pos(6,1,7),
+            new dev.bannerpath.core.Grid.Pos(5,1,7),
+            new dev.bannerpath.core.Grid.Pos(4,1,7),
+            new dev.bannerpath.core.Grid.Pos(3,1,7),
+            new dev.bannerpath.core.Grid.Pos(2,1,7),
+            new dev.bannerpath.core.Grid.Pos(1,1,7));
+        var lead=RegimentCornerFollower.planned(planned,2,5.3,3.5,0,10,
+            RegimentCornerFollowerAudit::clear);
+        check(lead!=null,"soldier must follow future regiment route even before center rounds wall");
+        check(clear(5.3,3.5,lead.x(),lead.z()),
+            "future route follower must never cut through an intact wall");
         check(RegimentCornerFollower.next(path,5.3,3.5,5.4,3.6,40,
             RegimentCornerFollowerAudit::clear)==null,
             "in-rank soldiers should never be redirected");
