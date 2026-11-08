@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -402,6 +403,10 @@ final class BannerAI {
         boolean looping;
         Double finalHeading;
         boolean manualOverride,attackMove;
+        UUID attackPursuitTarget;
+        int attackPursuitResumeX,attackPursuitResumeZ;
+        boolean attackPursuitResumeMarching,attackPursuitResumeManual;
+        long attackPursuitLastSeen;
         final boolean laboratory;
         boolean campaignRegiment;
         boolean broken;
@@ -665,12 +670,16 @@ final class BannerAI {
         }
         if(action.equals("hold")||action.equals("reform")||action.equals("regroup")){
             c.queuedOrders.clear();c.loopWaypoints.clear();c.loopIndex=-1;
-            c.looping=false;c.attackMove=false;c.finalHeading=null;c.broken=false;
+            c.looping=false;c.attackMove=false;c.attackPursuitTarget=null;
+            c.finalHeading=null;c.broken=false;
             c.integrity=Math.max(c.integrity,60.0);
             setOrder(c,Mth.floor(c.center==null?c.targetX:c.center.x),
                 Mth.floor(c.center==null?c.targetZ:c.center.z),false,true);
         }else if(action.equals("attack")){c.attackMove=true;}
-        else if(action.equals("peace")){c.attackMove=false;}
+        else if(action.equals("peace")){
+            c.attackMove=false;
+            resumeAttackMoveRoute(c);
+        }
         else if(action.equals("patrol_close")){
             if(c.loopWaypoints.size()<2)return;
             OrderWaypoint start=c.loopWaypoints.get(0);
@@ -708,6 +717,7 @@ final class BannerAI {
                 }
             }else{
                 if(!action.startsWith("queue")){
+                    c.attackPursuitTarget=null;
                     c.loopWaypoints.clear();
                     c.loopWaypoints.add(new OrderWaypoint(
                         c.center==null?new Vec3(c.targetX+.5,destination.getY(),c.targetZ+.5):c.center,null));
@@ -730,6 +740,60 @@ final class BannerAI {
         if(c==null)return;
         c.authorizedEnemies.clear();c.authorizedEnemies.addAll(opponents);c.wake();
     }
+    /** A single, bounded tactical detour for ATTACK MOVE only. The entire
+     * regiment follows one BannerPath centerline toward a native-authorized
+     * enemy. Individual infantry do not launch independent long-distance
+     * pathfinders and ordinary MOVE never changes destination for a target.
+     * Saved campaign waypoints remain in PatrolManager, untouched by detours.
+     */
+    private static void updateAttackMovePursuit(Company c,List<Mob> soldiers){
+        if(!c.attackMove||c.broken||!c.campaignRegiment||c.center==null){
+            if(c.attackPursuitTarget!=null)resumeAttackMoveRoute(c);
+            return;
+        }
+        long now=c.level.getGameTime();
+        if(now%10!=0)return;
+        LivingEntity preferred=null;
+        double best=96.0*96.0;
+        for(Mob soldier:soldiers){
+            LivingEntity candidate=soldier.getTarget();
+            if(candidate==null||!candidate.isAlive()||candidate.level()!=c.level
+                ||MobUnitBridge.allies(c.level.getServer(),soldier,candidate))continue;
+            double distance=candidate.distanceToSqr(c.center);
+            if(distance<best){preferred=candidate;best=distance;}
+        }
+        if(preferred!=null){
+            c.attackPursuitLastSeen=now;
+            if(c.attackPursuitTarget==null){
+                c.attackPursuitResumeX=c.targetX;c.attackPursuitResumeZ=c.targetZ;
+                c.attackPursuitResumeMarching=c.marching;
+                c.attackPursuitResumeManual=c.manualOverride;
+            }
+            c.attackPursuitTarget=preferred.getUUID();
+        }
+        if(c.attackPursuitTarget==null)return;
+        Entity tracked=c.level.getEntity(c.attackPursuitTarget);
+        if(!(tracked instanceof LivingEntity enemy)||!enemy.isAlive()
+            ||now-c.attackPursuitLastSeen>60){
+            resumeAttackMoveRoute(c);
+            return;
+        }
+        int tx=enemy.getBlockX(),tz=enemy.getBlockZ();
+        double dx=(double)tx-c.targetX,dz=(double)tz-c.targetZ;
+        // Replan only after meaningful enemy movement; an 8-block deadband
+        // avoids churning BannerPath every time the target sidesteps.
+        if(dx*dx+dz*dz>=64.0 || !c.marching){
+            faceMovementOrder(c,tx,tz);
+            setOrder(c,tx,tz,true,true);
+        }
+    }
+    private static void resumeAttackMoveRoute(Company c){
+        if(c.attackPursuitTarget==null)return;
+        c.attackPursuitTarget=null;
+        setOrder(c,c.attackPursuitResumeX,c.attackPursuitResumeZ,
+            c.attackPursuitResumeMarching,c.attackPursuitResumeManual);
+    }
+
     private static void setOrder(Company c,int x,int z,boolean marching,boolean manual){
         boolean changed=c.marching!=marching || c.targetX!=x || c.targetZ!=z;
         if(changed || manual!=c.manualOverride)c.wake();
@@ -767,6 +831,7 @@ final class BannerAI {
         // A new strategic destination explicitly releases that override.
         if(c.strategicX!=x || c.strategicZ!=z){
             c.strategicX=x;c.strategicZ=z;c.manualOverride=false;c.queuedOrders.clear();
+            c.attackPursuitTarget=null; // New strategic orders override an old enemy detour.
         }
         c.strategicMarching=marching;
         if(c.manualOverride)return;
@@ -979,6 +1044,7 @@ final class BannerAI {
         // HYW owns shield use in actual combat. Formation only controls positioning
         // and defensive combat rules; never force useItem() during the march.
         if(!c.nativeCombatants.isEmpty())profileCombatTicks++;
+        updateAttackMovePursuit(c,soldiers);
         double cx=c.center.x,cz=c.center.z;
         // The battle line stays planted when it makes physical contact. Rear ranks
         // continue correcting their slots instead of dropping into expensive
