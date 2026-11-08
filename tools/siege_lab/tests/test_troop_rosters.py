@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from siege_lab import Scenario, simulate
-from troop_models import load_profiles, lose
+from troop_models import load_profiles, lose, refresh
 
 
 class MixedRosterTests(unittest.TestCase):
@@ -50,7 +50,12 @@ class MixedRosterTests(unittest.TestCase):
     def test_ungunned_infantry_cannot_demolish_wall(self):
         wall=[{'type':'wall','from':[0,7],'to':[9,7]}]
         foot=simulate(self.basic(terrain=wall),123)
-        gun=simulate(self.basic(unit='hundred_years_war:springald',terrain=wall),123)
+        gun_scenario=self.basic(unit='hundred_years_war:springald',terrain=wall)
+        # A battery alone has no capture presence; attach real infantry to the test company.
+        gun_scenario.groups[0]['roster'].append(
+            {**gun_scenario.profiles['hundred_years_war:infantry'], 'count':12})
+        refresh(gun_scenario.groups[0])
+        gun=simulate(gun_scenario,123)
         self.assertEqual(foot['siege_demolitions'],0)
         self.assertGreater(gun['siege_demolitions'],0)
 
