@@ -379,7 +379,8 @@ public final class RegimentLab {
                 (BannerAI.routed(group.key())?"Routed":"Ready")+" "+(int)BannerAI.integrity(group.key())+"%]";
             entries.add(new RegimentSyncPayload.Entry(group.id,title,center.x,center.y,center.z,
                 alive,true,BannerAI.heading(group.key()),BannerAI.columns(group.key()),BannerAI.rows(group.key()),
-                group.role.name(),BannerAI.formation(group.key())));
+                group.role.name(),BannerAI.formation(group.key()),
+                group.hostile?"sable_wolf":DiplomacyManager.identity(player.server,player.getUUID(),"heraldry")));
         }
     }
 }

@@ -60,3 +60,34 @@ dialog{max-width:450px;width:calc(100% - 30px);border:1px solid #bca17b;border-r
 .bc-confirm-panel{width:min(480px,100%);background:#eee0c2;color:#30291e;border:3px double #997744;box-shadow:0 20px 80px #0009;border-radius:8px;padding:24px;font-family:Georgia,serif}
 .bc-confirm-panel h3{font-size:1.4rem;margin:0 0 15px}.bc-confirm-panel p{font-size:1rem;line-height:1.5;white-space:pre-wrap;margin:0 0 24px}.bc-confirm-panel .button-group{display:flex;justify-content:flex-end;gap:10px}
 
+/* Kingdom heraldry workshop: pure CSS, no external images or custom URLs. */
+.heraldry-editor{display:flex;flex-direction:column;gap:13px;margin:10px 0 12px}
+.heraldry-preview{display:flex;align-items:center;gap:19px;padding:16px;background:#e4d2b2;
+ border:1px solid #c7ac7e;border-radius:7px;min-height:177px}
+.heraldry-cloth{position:relative;flex:0 0 99px;width:99px;height:143px;
+ overflow:hidden;clip-path:polygon(0 0,100% 0,100% 91%,50% 100%,0 91%);
+ box-shadow:inset 0 0 15px #0003;display:grid;place-items:center}
+.heraldry-cloth:before{content:'';position:absolute;z-index:4;inset:0;
+ border-left:4px solid #ffffff26;border-top:3px solid #ffffff20;pointer-events:none}
+.heraldry-division{position:absolute;inset:0;z-index:1;opacity:.75}
+.heraldry-division.heraldry-split{background:linear-gradient(90deg,var(--heraldry-accent) 50%,transparent 50%)}
+.heraldry-division.heraldry-quartered{background:conic-gradient(from 0deg,
+ var(--heraldry-accent) 0 25%,transparent 25% 50%,var(--heraldry-accent) 50% 75%,transparent 75%)}
+.heraldry-division.heraldry-cross{
+ background:linear-gradient(90deg,transparent 41%,var(--heraldry-accent) 41% 59%,transparent 59%),
+ linear-gradient(0deg,transparent 43%,var(--heraldry-accent) 43% 57%,transparent 57%)}
+.heraldry-division.heraldry-diagonal{
+ background:linear-gradient(135deg,var(--heraldry-accent) 0 49%,transparent 50%)}
+.heraldry-division.heraldry-chevron{
+ clip-path:polygon(0 0,100% 0,100% 38%,50% 70%,0 38%);
+ background:var(--heraldry-accent)}
+.heraldry-charge{position:relative;z-index:2;display:grid;
+ grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));
+ width:78px;height:78px;filter:drop-shadow(0 2px 2px #0007)}
+.heraldry-pixel{display:block;width:100%;height:100%;background:transparent}
+.heraldry-pixel.lit{box-shadow:inset 0 0 0 .2px #0002}
+.heraldry-border{position:absolute;z-index:3;inset:5px 5px 14px;border:5px solid transparent;pointer-events:none}
+.heraldry-caption{font-family:Georgia,serif;font-size:1rem;color:#513820;line-height:1.45}
+.heraldry-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.heraldry-controls .field{min-width:0}
+@media(max-width:700px){.heraldry-controls{grid-template-columns:1fr}}

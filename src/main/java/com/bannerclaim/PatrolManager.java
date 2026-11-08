@@ -163,7 +163,8 @@ public final class PatrolManager {
                 ?RegimentTypes.dominant(rosterIds).name():p.deploymentDesignation;
             entries.add(new RegimentSyncPayload.Entry(p.id,p.name,x,y,z,mobs.size(),
                 RegimentCommandBridge.isShared(p.id),RegimentCommandBridge.heading(p.id),cols,rows,
-                category,BannerAI.formation(key)));
+                category,BannerAI.formation(key),
+                DiplomacyManager.identity(player.server,p.owner,"heraldry")));
         }
         return entries;
     }

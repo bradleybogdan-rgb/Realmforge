@@ -21,6 +21,7 @@ public final class BannerClaimCreativeTabs {
                 output.accept(LedgerItems.NOTICE_BOARD.get());
                 output.accept(LedgerItems.MOB_CONTRACT.get());
                 output.accept(LedgerItems.HERALDIC_PATTERN.get());
+                output.accept(LedgerItems.KINGDOM_BANNER.get());
             })
             .build());
 
