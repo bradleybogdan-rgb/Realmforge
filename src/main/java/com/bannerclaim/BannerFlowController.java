@@ -11,17 +11,32 @@ final class BannerFlowController {
     private BannerFlowController() {}
     private static final WeakHashMap<Mob,State> MEMBERS=new WeakHashMap<>();
     private static final class State {
-        boolean initialized,followingRoute,hasRouteTarget,edgeSteering;
+        boolean initialized,followingRoute,hasRouteTarget,edgeSteering,slotApproachClear;
         double targetX,targetZ,routeBehind,targetBehind,leaderX,leaderZ;
         double sampleX,sampleZ;
         int side,stalled;
-        long lastSample,expiry,nextReattach,changeSideAt;
+        long lastSample,expiry,nextReattach,changeSideAt,nextSlotProbe;
     }
     private static boolean clear(ServerLevel level,double x,double z,double y,double tx,double tz){
         double distance=Math.hypot(tx-x,tz-z);
         return distance<11.8 && RegimentSharedTerrainPlanner.clearCenterSegment(
             level,x,z,y,tx,tz);
     }
+    /**
+     * An unobstructed soldier must NOT be forced into a one-lane funnel just
+     * because its moving formation slot is more than twelve blocks away.
+     * Sample a short, collision-safe approach in that direction; recheck as
+     * it travels, so distant walls still cause a real corridor detour.
+     */
+    private static boolean slotApproachClear(ServerLevel level,
+                                             double x,double z,double y,
+                                             double slotX,double slotZ){
+        double dx=slotX-x,dz=slotZ-z,distance=Math.hypot(dx,dz);
+        if(distance<.08)return true;
+        double probe=BannerFlowRegroupPolicy.directProbeReach(distance);
+        return clear(level,x,z,y,x+dx/distance*probe,z+dz/distance*probe);
+    }
+
     private static boolean walk(ServerLevel level,Mob mob,double x,double y,double z,
                                 double tx,double tz){
         double dx=tx-x,dz=tz-z,distance=Math.hypot(dx,dz);
@@ -47,17 +62,25 @@ final class BannerFlowController {
     /** Lock a waypoint until reached or physically blocked; never re-project
      * toward an unrelated part of a curved route on a seven-tick timer. */
     private static void chooseRouteTarget(ServerLevel level,RegimentTravelCorridor path,
-                                          State s,double x,double y,double z,long tick){
+                                          State s,double x,double y,double z,
+                                          double lane,long tick){
         double forward=Math.max(0,s.routeBehind-3.4);
         for(double offset:new double[]{0,-1.5,-3.0,1.8,4.0,7.0,11.0,18.0}){
             double behind=Math.max(0,forward+offset);
             if(behind>s.routeBehind+18.0)continue;
             RegimentTravelCorridor.Pose p=path.behind(behind);
-            double distance=Math.hypot(p.x()-x,p.z()-z);
-            if(distance<.50 && behind>=s.routeBehind-1.0)continue;
-            if(clear(level,x,z,y,p.x(),p.z())){
-                setRouteTarget(s,p.x(),p.z(),behind,tick);
-                return;
+            // On broad, traversable sections of the shared route, soldiers
+            // occupy parallel lanes instead of targeting the exact same
+            // center point. Only squeeze to center if the lane is blocked.
+            for(double laneScale:new double[]{1.0,0.55,0.0}){
+                double tx=p.x()+p.forwardZ()*lane*laneScale;
+                double tz=p.z()-p.forwardX()*lane*laneScale;
+                double distance=Math.hypot(tx-x,tz-z);
+                if(distance<.50 && behind>=s.routeBehind-1.0)continue;
+                if(clear(level,x,z,y,tx,tz)){
+                    setRouteTarget(s,tx,tz,behind,tick);
+                    return;
+                }
             }
         }
         // Shared path is temporarily occluded: slide along the wall rather
@@ -82,7 +105,8 @@ final class BannerFlowController {
     /** Called only for ordinary physical ground soldiers. Combat-controlled,
      * flying, oversized and riding entities use their existing locomotion. */
     static boolean follow(BannerAI.Company company,Mob mob,
-                          double slotX,double slotZ,int slot,long tick){
+                          double slotX,double slotZ,int slot,
+                          double formationSide,long tick){
         if(company==null || company.center==null)return false;
         ServerLevel level=company.level;
         RegimentTravelCorridor path=company.corridor;
@@ -122,11 +146,16 @@ final class BannerFlowController {
         }
         double slotDist=Math.hypot(slotX-x,slotZ-z);
         double leaderDist=Math.hypot(leader.x-x,leader.z-z);
-        boolean nearRanks=slotDist<5.2 && leaderDist<
-            Math.max(8.0,Math.min(22.0,company.rows*1.5+5.0));
-        boolean slotClear=nearRanks && clear(level,x,z,y,slotX,slotZ);
-        boolean canReform=slotClear && (!s.followingRoute ||
-            s.routeBehind<Math.max(8.0,company.rows*1.5+2.0));
+        // Physical separation is not a terrain blockage. A soldier a long
+        // way behind on open ground must keep running toward THEIR OWN SLOT,
+        // not collapse into a single-file line on the virtual center.
+        if(tick>=s.nextSlotProbe || s.stalled>=3){
+            s.slotApproachClear=slotApproachClear(
+                level,x,z,y,slotX,slotZ);
+            s.nextSlotProbe=tick+(s.followingRoute?5:8);
+        }
+        boolean canReform=BannerFlowRegroupPolicy.followFormation(
+            s.slotApproachClear,s.stalled);
         if(canReform){
             s.followingRoute=false;s.hasRouteTarget=false;
             s.targetX=slotX;s.targetZ=slotZ;
@@ -147,12 +176,17 @@ final class BannerFlowController {
                 s.hasRouteTarget=false;
             }
             if(!s.hasRouteTarget || tick>=s.expiry || (s.edgeSteering && targetDist<.7))
-                chooseRouteTarget(level,path,s,x,y,z,tick);
+                chooseRouteTarget(level,path,s,x,y,z,
+                    BannerFlowRegroupPolicy.corridorSide(
+                        formationSide,company.compressionBlend),tick);
         }
         if(!mob.getNavigation().isDone())mob.getNavigation().stop();
         boolean ok=walk(level,mob,x,y,z,s.targetX,s.targetZ);
         if(!ok){
-            s.hasRouteTarget=false;s.expiry=tick+1;
+            // Physical block collision is authoritative. Force a new local
+            // clearance sample immediately; never keep chasing a blocked
+            // formation slot using a cached open-ground decision.
+            s.hasRouteTarget=false;s.expiry=tick+1;s.nextSlotProbe=tick;
             s.stalled=Math.min(12,s.stalled+1);
         }
         return true;
