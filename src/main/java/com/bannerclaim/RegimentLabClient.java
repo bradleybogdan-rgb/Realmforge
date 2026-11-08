@@ -522,10 +522,10 @@ public final class RegimentLabClient {
             // Scanline fill keeps the circular footprint readable over terrain.
             // Only draw the visible portion of the screen for large drags.
             int guiWidth=mc.getWindow().getGuiScaledWidth(),guiHeight=mc.getWindow().getGuiScaledHeight();
-            for(int y=Math.max(0,cy-radius);y<=Math.min(guiHeight-1,cy+radius);y+=2){
-                double dy=y-cy;
+            for(int scanY=Math.max(0,cy-radius);scanY<=Math.min(guiHeight-1,cy+radius);scanY+=2){
+                double dy=scanY-cy;
                 int half=(int)Math.sqrt(Math.max(0,(double)radius*radius-dy*dy));
-                g.fill(Math.max(0,cx-half),y,Math.min(guiWidth,cx+half+1),Math.min(guiHeight,y+2),0x253ED8A4);
+                g.fill(Math.max(0,cx-half),scanY,Math.min(guiWidth,cx+half+1),Math.min(guiHeight,scanY+2),0x253ED8A4);
             }
             // Crisp circular border, independent of GUI scaling.
             for(int i=0;i<180;i++){
