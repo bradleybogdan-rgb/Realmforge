@@ -387,6 +387,8 @@ final class BannerAI {
         final Map<Integer,RegimentTravelCorridor.Pose> corridorPoses=new HashMap<>();
         boolean corridorActive;
         double travelBlend,compressionBlend,compressionTarget;
+        // Distance, not time: rear ranks must clear a constriction before expanding.
+        double compressionPassageRemaining;
         long lastCompressionSample;
         int originalCount,columns,rows;
         RegimentFormationKernel.Bounds bounds;
@@ -1131,9 +1133,28 @@ final class BannerAI {
             if(now-c.lastCompressionSample>=12){
                 c.lastCompressionSample=now;
                 c.compressionTarget=travelCompression(c,forwardX,forwardZ);
+                if(c.compressionTarget>=.4){
+                    // Detect the gate BEFORE the front rank hits it. The narrowed
+                    // formation is longer than the normal rectangle: preserve its
+                    // lanes until that full tail has traveled through the gate.
+                    int lanes=Math.max(2,Math.min(c.columns,
+                        (int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
+                    int narrowRows=(c.originalCount+lanes-1)/lanes;
+                    c.compressionPassageRemaining=Math.max(c.compressionPassageRemaining,
+                        narrowRows*1.4+12.0);
+                }
             }
-            compressionGoal=c.compressionTarget;
-        }else c.compressionTarget=0;
+            if(c.compressionPassageRemaining>0){
+                compressionGoal=1.0;
+                // Only physical center movement consumes the distance. Waiting
+                // at a wall never silently expires the narrow formation.
+                c.compressionPassageRemaining=Math.max(0,
+                    c.compressionPassageRemaining-moveStep);
+            }else compressionGoal=c.compressionTarget;
+        }else if(!advancing || contact){
+            c.compressionTarget=0;
+            c.compressionPassageRemaining=0;
+        }
         c.compressionBlend=approachBlend(c.compressionBlend,compressionGoal,.055);
         // When the path bends, rear ranks follow the actual traveled lane instead
         // of cutting diagonally through whatever obstacle caused the turn.
@@ -1420,28 +1441,39 @@ final class BannerAI {
             Mth.floor(mob.getX()),Mth.floor(mob.getZ()),x,z,
             (int)Math.floor(mob.getY()),nextY);
     }
-    /** Sample only the next two centerline points and sparse left/right edges;
-     * this is one regiment-level probe every 12 ticks, not a mob pathfinder. */
+    /**
+     * Look ahead for an entire-formation obstruction, not just a blocked center.
+     * The old 3/7-block probes often first saw a one-block-thick wall AFTER
+     * the outer rank had reached it; the regiment compressed too late, then
+     * expanded again with its rear ranks still outside the doorway.
+     * Six bounded cross-sections every 12 ticks, never individual A* searches.
+     */
     private static double travelCompression(Company c,double fx,double fz){
         int half=Math.min(7,(int)Math.ceil((c.columns-1)*.7));
         double lx=fz,lz=-fx;
         int obstructed=0,tested=0;
-        for(double ahead:new double[]{3.0,7.0}){
+        for(double ahead:new double[]{2.0,4.0,6.0,9.0,12.0,16.0}){
             double x=c.center.x+fx*ahead,z=c.center.z+fz*ahead;
             int mid=RegimentGroundHeight.near(c.level,Mth.floor(x),Mth.floor(z),c.center.y);
-            if(mid==Integer.MIN_VALUE)continue;
+            if(mid==Integer.MIN_VALUE)continue; // Center path must reroute, not phase.
+            int sliceBlocked=0,sliceTested=0;
             for(int side:new int[]{-1,1})for(int i=2;i<=half;i+=2){
                 int ax=Mth.floor(x+lx*side*i),az=Mth.floor(z+lz*side*i);
                 int h=RegimentGroundHeight.near(c.level,ax,az,mid);
-                tested++;
-                if(h==Integer.MIN_VALUE || Math.abs(h-mid)>1
+                sliceTested++;
+                if(h==Integer.MIN_VALUE || (Math.abs(h-mid)>1
                     && !RegimentSharedTerrainPlanner.assistedSlope(c.level,
-                        Mth.floor(x),Mth.floor(z),ax,az,mid,h))obstructed++;
+                        Mth.floor(x),Mth.floor(z),ax,az,mid,h)))sliceBlocked++;
             }
+            obstructed+=sliceBlocked;
+            tested+=sliceTested;
+            // One thin wall is enough to block a rank. Never average its
+            // obstruction away across many perfectly clear approach samples.
+            if(sliceBlocked>=2 && sliceTested>=2)return 1.0;
         }
         if(tested==0)return 0;
         double ratio=obstructed/(double)tested;
-        return ratio>.65?1.0:ratio>.32?.7:ratio>.12?.4:0;
+        return ratio>.20?.7:ratio>.05?.4:0;
     }
     /** One bounded formation-wide lag estimate; no additional pathfinders or
      * block queries. A few stragglers must not freeze an entire 50-soldier unit. */
@@ -1458,6 +1490,16 @@ final class BannerAI {
             int slot=slotRef;
             double side=((slot%c.columns)-(c.columns-1)*.5)*1.4;
             double back=((slot/c.columns)-(c.rows-1)*.5)*1.4;
+            if(c.compressionBlend>.01 && c.corridorActive){
+                // Forward-lag checks must match the LONGER two-lane formation.
+                // Comparing compressed soldiers to their old wide slots
+                // incorrectly classifies them as blocked and freezes the center.
+                int lanes=Math.max(2,Math.min(c.columns,
+                    (int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
+                int narrowRows=(c.originalCount+lanes-1)/lanes;
+                double narrowBack=((slot/lanes)-(narrowRows-1)*.5)*1.4;
+                back+=(narrowBack-back)*c.compressionBlend;
+            }
             double sx=c.center.x+side*lx-back*fx;
             double sz=c.center.z+side*lz-back*fz;
             double lag=(sx-mob.getX())*dx+(sz-mob.getZ())*dz;
