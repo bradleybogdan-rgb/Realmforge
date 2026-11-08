@@ -23,6 +23,65 @@ public final class SiegeNavigationGameTests {
     private SiegeNavigationGameTests() {}
 
     /**
+     * Right-mouse-drag contract: preserve wedge identity while dragging a
+     * narrower two-column frontage and a 90-degree final facing. Uses
+     * ACTUAL spawned Minecraft mobs, not geometric proxy positions.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 900)
+    public static void drag_keeps_wedge_and_fills_new_facing(GameTestHelper helper){
+        ServerLevel level=helper.getLevel();
+        for(int x=0;x<15;x++)for(int z=0;z<24;z++){
+            helper.setBlock(new BlockPos(x,0,z),Blocks.STONE);
+            for(int y=1;y<=4;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR);
+        }
+        java.util.List<Vindicator> units=new java.util.ArrayList<>();
+        for(int i=0;i<10;i++){
+            BlockPos start=helper.absolutePos(new BlockPos(6+i%3,1,2+i/3));
+            Vindicator mob=new Vindicator(EntityType.VINDICATOR,level);
+            mob.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob),"Drag soldier missing "+i);
+            units.add(mob);
+        }
+        Vec3 center=units.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO,Vec3::add).scale(.1);
+        String key="lab:gametest:drag-shape:"+units.get(0).getUUID();
+        BannerAI.register(key,level,units.stream().map(Vindicator::getUUID).toList(),
+            (int)center.x,(int)center.z,center,0.0);
+        BannerAI.labFormation(key,"wedge");
+        BlockPos landing=helper.absolutePos(new BlockPos(7,1,19));
+        // Matches the real command sent by RMB drag: move@heading#columns.
+        BannerAI.order(key,landing,"move@1.5708#2");
+        helper.succeedWhen(()->{
+            helper.assertTrue(helper.getTick()>470,"Allow soldiers to reach drag destination");
+            helper.assertTrue(BannerAI.formation(key).equals("wedge"),
+                "RMB drag changed selected wedge formation type");
+            helper.assertTrue(BannerAI.columns(key)==2,
+                "RMB drag did not retain the requested two-column frontage");
+            double heading=BannerAI.heading(key);
+            helper.assertTrue(Math.abs(Math.atan2(Math.sin(heading-Math.PI/2),
+                Math.cos(heading-Math.PI/2)))<.08,
+                "Regiment must turn toward dragged final facing, heading="+heading);
+            BannerFlowLayout layout=BannerFlowLayout.build("wedge",2,10);
+            long close=0;
+            for(int i=0;i<units.size();i++){
+                Vindicator mob=units.get(i);
+                helper.assertTrue(mob.isAlive(),"Drag formation member missing "+i);
+                var offset=layout.at(i);
+                var aim=BannerFlowLayout.atHeading(
+                    landing.getX()+.5,landing.getZ()+.5,heading,
+                    offset.side(),offset.depth());
+                if(Math.hypot(mob.getX()-aim.x(),mob.getZ()-aim.z())<3.0)close++;
+            }
+            helper.assertTrue(close>=8,
+                "Drag must physically fill selected wedge formation; "+close+"/10 near correct slots"
+                +" "+BannerAI.navigationDebug(key));
+            BannerAI.unregister(key);
+            units.forEach(Vindicator::discard);
+        });
+    }
+
+    /**
      * Clean BannerFlow milestone: real 50-body superflat marching, a
      * 90-degree order and a full reversal with NO wall, pit or doorway.
      * The regiment must NOT converge onto one shared world position.
