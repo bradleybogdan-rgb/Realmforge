@@ -364,7 +364,7 @@ final class BannerAI {
     private BannerAI(){}
 
     private record OrderWaypoint(Vec3 position,Double heading){}
-    private static final class Company {
+    static final class Company {
         final ServerLevel level;
         final NavigableMap<Integer,UUID> slots=new TreeMap<>();
         UUID[] orderedSlots=new UUID[0];
@@ -1482,6 +1482,14 @@ final class BannerAI {
                 continue;
             }
             FORMATION_CONTROLLED.add(id);
+            // BannerFlow: the regiment owns ONE shared A* centerline. Ground
+            // infantry no longer run the legacy fixed-slot chase/recovery loop.
+            // Native combatants, mounted engineers, flyers and oversized mobs
+            // took their dedicated branches above, unchanged.
+            if(BannerFlowController.follow(c,m,x,z,original,now)){
+                m.fallDistance=0;
+                continue;
+            }
             // A planted soldier already at its slot needs no ground sampler,
             // local motion tracker, block probes, or repeated navigation stop.
             double restingErrorSq=m.distanceToSqr(x,m.getY(),z);
