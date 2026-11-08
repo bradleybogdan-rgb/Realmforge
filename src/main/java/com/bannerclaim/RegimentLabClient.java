@@ -107,6 +107,7 @@ public final class RegimentLabClient {
     }
     public static void receive(RegimentSyncPayload data){
         companies=List.copyOf(data.companies());
+        trimReachedWaypoints();
         selection.removeIf(id->companies.stream().noneMatch(c->c.id().equals(id)));
         for(var group:controlGroups.values())group.removeIf(id->companies.stream().noneMatch(c->c.id().equals(id)));
         if(selected!=null && !selection.contains(selected))selected=selection.stream().findFirst().orElse(null);
