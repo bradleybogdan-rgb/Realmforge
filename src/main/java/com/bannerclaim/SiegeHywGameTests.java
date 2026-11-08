@@ -13,6 +13,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -45,6 +49,19 @@ public final class SiegeHywGameTests {
             for (int y = bottomY; y <= top.getY(); y++)
                 level.setBlock(new BlockPos(top.getX(), y, top.getZ()), Blocks.STONE.defaultBlockState(), 3);
         }
+    }
+
+    /** Matches real NPC deployment: HYW archers cannot safely construct
+     * a vanilla arrow projectile while holding an invalid/non-bow weapon.
+     * Always equip a genuine projectile weapon in physical test fixtures. */
+    private static void armTestRangedTroop(Mob mob){
+        var type=BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
+        if(type==null||!"hundred_years_war".equals(type.getNamespace()))return;
+        String name=type.getPath();
+        if(!(name.contains("archer")||name.contains("crossbowman")))return;
+        if(mob.getMainHandItem().getItem() instanceof ProjectileWeaponItem)return;
+        mob.setItemSlot(EquipmentSlot.MAINHAND,
+            new ItemStack(name.contains("crossbowman")?Items.CROSSBOW:Items.BOW));
     }
 
     private static boolean requireHyw(GameTestHelper helper) {
@@ -109,6 +126,7 @@ public final class SiegeHywGameTests {
         Vec3 goal = new Vec3(targetBlock.getX() + .5, targetBlock.getY(), targetBlock.getZ() + .5);
         mob.moveTo(source.getX() + .5, source.getY(), source.getZ() + .5, 0, 0);
         mob.setPersistenceRequired();
+        armTestRangedTroop(mob);
         helper.assertTrue(level.addFreshEntity(mob), "Native HYW troop failed to spawn: " + id);
         BannerClaim.LOGGER.info("HYW actual physical infantry spawned: {} class={}",
             id, mob.getClass().getName());
@@ -548,6 +566,7 @@ public final class SiegeHywGameTests {
             BlockPos at = helper.absolutePos(new BlockPos(x, 1, 3 + i / 3 * 2)).above(64);
             mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
             mob.setPersistenceRequired();
+            armTestRangedTroop(mob);
             helper.assertTrue(level.addFreshEntity(mob), "Failed to spawn actual HYW " + id);
             troops.add(mob);
             String key = "lab:physical-mixed:" + scenario + ":" + mob.getUUID();
@@ -639,6 +658,7 @@ public final class SiegeHywGameTests {
                 BlockPos at = helper.absolutePos(new BlockPos(x, y, z)).above(64);
                 mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
                 mob.setPersistenceRequired();
+                armTestRangedTroop(mob);
                 helper.assertTrue(level.addFreshEntity(mob), "Failed spawning battalion " + side + " " + type);
                 (side == 0 ? attackers : defenders).add(mob);
                 (side == 0 ? (ranged ? attackArchers : attackInfantry)
