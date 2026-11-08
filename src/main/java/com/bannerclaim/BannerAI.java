@@ -1088,6 +1088,14 @@ final class BannerAI {
             while(c.waypointIndex<c.route.size()-1){
                 Pos point=c.route.get(c.waypointIndex);
                 if(Math.hypot(point.x()+.5-cx,point.z()+.5-cz)>.78)break;
+                // Proximity is NOT permission to discard a required corner!
+                // Even a 0.5-block waypoint can be the last clear position
+                // before a 90-degree turn around the end of an intact wall.
+                // Without this check the regiment repeatedly cuts the corner,
+                // rejects that blocked segment and forgets the entire path.
+                Pos after=c.route.get(c.waypointIndex+1);
+                if(!RegimentSharedTerrainPlanner.clearCenterSegment(
+                    c.level,cx,cz,c.center.y,after.x()+.5,after.z()+.5))break;
                 c.waypointIndex++;
             }
             int chosen=-1;
