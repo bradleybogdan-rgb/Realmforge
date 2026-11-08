@@ -46,7 +46,9 @@ final class RegimentArtilleryCrew {
             var key=net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(weapon.getType());
             if(!"hundred_years_war".equals(key.getNamespace())
                 ||RegimentTypes.category(key.getPath())!=RegimentTypes.Role.ARTILLERY
-                ||key.getPath().contains("siege_engineer"))continue;
+                ||key.getPath().contains("siege_engineer")
+                // Nest of Bees is anti-personnel: never manufacture a wall-breach mode.
+                ||"nest_of_bees".equals(key.getPath()))continue;
             try {
                 var isEnabled=weapon.getClass().getMethod("isSiegeModeEnabled");
                 var setEnabled=weapon.getClass().getMethod("setSiegeModeEnabled",boolean.class);
