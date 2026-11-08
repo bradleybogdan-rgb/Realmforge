@@ -1404,6 +1404,12 @@ public final class PatrolManager {
         int originX,originY,originZ;
         long departureTick, durationTicks;
         boolean marching;
+        /** Persistent route survives physicalization, virtualization and restart.
+         * Index zero records the initial position; later points are waypoints.
+         * When looping, arrival at the last point sends troops back to zero. */
+        final List<BlockPos> patrolRoute=new ArrayList<>();
+        int patrolIndex=-1;
+        boolean patrolLoop,attackMove;
         boolean combatPaused;
         boolean battleAnchored;
         int battleX, battleY, battleZ;
@@ -1520,6 +1526,15 @@ public final class PatrolManager {
                 p.deploymentDesignation=t.getString("deploymentDesignation");p.ledgerEquipped=t.getBoolean("ledgerEquipped");
                 p.stationedAt=t.getString("stationedAt");
                 p.unitSpecs.addAll(FactionBlueprints.readUnits(t.getString("ledgerUnitSpecs")));while(p.troops.size()<p.unitSpecs.size()&&p.troops.size()<50)p.troops.add(ItemStack.EMPTY);p.dimension=t.getString("dimension");p.x=t.getInt("x");p.y=t.getInt("y");p.z=t.getInt("z");p.originX=t.contains("originX")?t.getInt("originX"):p.x;p.originY=t.contains("originY")?t.getInt("originY"):p.y;p.originZ=t.contains("originZ")?t.getInt("originZ"):p.z;p.targetX=t.contains("targetX")?t.getInt("targetX"):p.x;p.targetY=t.contains("targetY")?t.getInt("targetY"):p.y;p.targetZ=t.contains("targetZ")?t.getInt("targetZ"):p.z;
+                for(Tag waypoint:t.getList("patrolRoute",Tag.TAG_COMPOUND)){
+                    if(p.patrolRoute.size()>=RegimentRouteMath.MAX_WAYPOINTS)break;
+                    CompoundTag routePoint=(CompoundTag)waypoint;
+                    p.patrolRoute.add(new BlockPos(routePoint.getInt("x"),routePoint.getInt("y"),routePoint.getInt("z")));
+                }
+                p.patrolIndex=p.patrolRoute.isEmpty()?-1:
+                    Math.clamp(t.getInt("patrolIndex"),0,p.patrolRoute.size()-1);
+                p.patrolLoop=p.patrolRoute.size()>=2 && t.getBoolean("patrolLoop");
+                p.attackMove=t.getBoolean("attackMove");
                 p.departureTick=t.getLong("departureTick");p.durationTicks=t.getLong("durationTicks");p.marching=t.getBoolean("marching");p.combatPaused=t.getBoolean("combatPaused");p.adminTest=t.getBoolean("adminTest");try {p.role=Role.valueOf(t.getString("role"));} catch (IllegalArgumentException ignored) {p.role=Role.LINE;}try { p.order=Order.valueOf(t.getString("order")); } catch (IllegalArgumentException ignored) { p.order=Order.MOVE; }p.battleAnchored=t.getBoolean("battleAnchored");p.battleX=t.getInt("battleX");p.battleY=t.getInt("battleY");p.battleZ=t.getInt("battleZ");p.disorganizedStacks=t.getInt("disorganizedStacks");
                 p.disorganizationWork=Math.max(0,t.getDouble("disorganizationWork"));
                 p.recoveryLastTick=t.getLong("recoveryLastTick");
@@ -1577,6 +1592,18 @@ public final class PatrolManager {
             for(Patrol p:patrols) {
                 p.reconcileSoldierIds();
                 CompoundTag t=new CompoundTag();t.putUUID("id",p.id);t.putUUID("owner",p.owner);t.putString("name",p.name);t.putString("dimension",p.dimension);t.putInt("x",p.x);t.putInt("y",p.y);t.putInt("z",p.z);t.putInt("originX",p.originX);t.putInt("originY",p.originY);t.putInt("originZ",p.originZ);t.putInt("targetX",p.targetX);t.putInt("targetY",p.targetY);t.putInt("targetZ",p.targetZ);t.putLong("departureTick",p.departureTick);t.putLong("durationTicks",p.durationTicks);t.putBoolean("marching",p.marching);t.putBoolean("combatPaused",p.combatPaused);t.putBoolean("adminTest",p.adminTest);t.putString("order",p.order.name());t.putString("role",p.role.name());t.putString("doctrine",p.doctrine);t.putString("formation",p.formation);
+                ListTag patrolRoute=new ListTag();
+                for(BlockPos routePoint:p.patrolRoute){
+                    CompoundTag waypoint=new CompoundTag();
+                    waypoint.putInt("x",routePoint.getX());
+                    waypoint.putInt("y",routePoint.getY());
+                    waypoint.putInt("z",routePoint.getZ());
+                    patrolRoute.add(waypoint);
+                }
+                t.put("patrolRoute",patrolRoute);
+                t.putInt("patrolIndex",p.patrolIndex);
+                t.putBoolean("patrolLoop",p.patrolLoop);
+                t.putBoolean("attackMove",p.attackMove);
                 t.putInt("formationColumns",p.formationColumns);
                 t.putString("deploymentDesignation",p.deploymentDesignation);
                 t.putBoolean("ledgerEquipped",p.ledgerEquipped);
@@ -2384,6 +2411,7 @@ public final class PatrolManager {
             }
             case "encamp" -> {
                 if(p==null || inCombat(player.server,s,p)) return;
+                p.patrolRoute.clear();p.patrolIndex=-1;p.patrolLoop=false;p.attackMove=false;
                 position(player.server,p);
                 if(p.role==Role.RAIDER) {player.sendSystemMessage(Component.literal("Raider regiments can only Force March."));return;}
                 // Encamp is a destination order: travel there at normal MOVE speed,
@@ -2404,7 +2432,8 @@ public final class PatrolManager {
                 p.combatPaused=false;
                 s.setDirty();
             }
-            case "waypoint", "force_march", "recon" -> {
+            case "waypoint", "force_march", "recon", "attack_move",
+                "patrol_waypoint", "patrol_close" -> {
                 if(p==null) return;
                 // Regiments can be ordered to march, flank, advance or withdraw while fighting.
                 ResourceLocation dim=ResourceLocation.tryParse(packet.dimension());
@@ -2423,14 +2452,24 @@ public final class PatrolManager {
                 if(p.role==Role.SENTINEL && (newOrder==Order.FORCE_MARCH || newOrder==Order.RECON)) {
                     player.sendSystemMessage(Component.literal("Sentinel regiments cannot Force March or Recon."));return;
                 }
-                if(p.targetX==packet.x() && p.targetZ==packet.z() && p.targetY==packet.y() && p.order==newOrder) return;
-                p.order=newOrder;p.stationedAt="";
-                // A new waypoint is a move order, never an instant teleport.
-                p.targetX=packet.x();p.targetY=packet.y();p.targetZ=packet.z();
-                double blocks=Math.hypot((double)p.targetX-p.x,(double)p.targetZ-p.z);
-                p.durationTicks=travelTicks(blocks,p.order,p.role);
-                p.departureTick=player.server.overworld().getGameTime();p.marching=blocks>0.01;
-                // Live and virtual companies obey the same persistent destination order.
+                String action=packet.action().equals("patrol_waypoint")
+                    ?"queue":packet.action();
+                if(action.equals("patrol_close")){
+                    if(!routeCommand(player.server,p,action,
+                        new BlockPos(packet.x(),packet.y(),packet.z()))){
+                        player.sendSystemMessage(Component.literal(
+                            "Close a patrol loop near its first waypoint, after adding at least one stop."));
+                        return;
+                    }
+                }else{
+                    p.order=newOrder;p.stationedAt="";
+                    if(!routeCommand(player.server,p,action,
+                        new BlockPos(packet.x(),packet.y(),packet.z()))){
+                        player.sendSystemMessage(Component.literal("Patrol route full (maximum 32 points)."));
+                        return;
+                    }
+                }
+                syncPhysicalAttackMove(p);
                 s.setDirty();
             }
             case "disband" -> {
@@ -2479,6 +2518,107 @@ public final class PatrolManager {
     private static boolean validScroll(ItemStack stack) {
         return HywTroopItems.isUnit(stack)||MobUnitCatalog.isContract(stack);
     }
+    /** All map and F6 waypoints use one saved route authority. Each regiment
+     * advances independently; no forced formation redeployment or extra AI.
+     * Changing the active destination cancels/recalculates its existing path. */
+    private static void setRouteDestination(MinecraftServer server,Patrol p,BlockPos destination){
+        p.targetX=destination.getX();p.targetY=destination.getY();p.targetZ=destination.getZ();
+        p.departureTick=server.overworld().getGameTime();
+        double distance=Math.hypot((double)p.targetX-p.x,(double)p.targetZ-p.z);
+        p.durationTicks=distance>.01?travelTicks(distance,p.order,p.role):0;
+        p.marching=distance>.01;
+        p.combatPaused=false;
+        state(server).setDirty();
+    }
+    private static void beginPatrolRoute(MinecraftServer server,Patrol p,BlockPos destination,
+                                         boolean attackMove){
+        p.patrolRoute.clear();
+        p.patrolRoute.add(new BlockPos(p.x,p.y,p.z));
+        p.patrolRoute.add(destination);
+        p.patrolIndex=1;p.patrolLoop=false;p.attackMove=attackMove;
+        setRouteDestination(server,p,destination);
+    }
+    private static boolean routeCommand(MinecraftServer server,Patrol p,String action,BlockPos destination){
+        String verb=action.contains("@")?action.substring(0,action.indexOf('@')):action;
+        if(verb.equals("patrol_close")){
+            if(p.patrolRoute.size()<2
+                || !RegimentRouteMath.isLoopClosure(
+                    p.patrolRoute.get(0).getX(),p.patrolRoute.get(0).getZ(),
+                    destination.getX(),destination.getZ(),p.patrolRoute.size()))return false;
+            p.patrolLoop=true;
+            if(!p.marching)advancePatrolRoute(server,p);
+            state(server).setDirty();
+            return true;
+        }
+        if(verb.equals("queue")){
+            if(p.patrolRoute.size()<2){
+                BlockPos current=new BlockPos(p.targetX,p.targetY,p.targetZ);
+                p.patrolRoute.add(new BlockPos(p.x,p.y,p.z));
+                p.patrolRoute.add(current);
+                p.patrolIndex=1;
+            }
+            if(p.patrolRoute.size()>=RegimentRouteMath.MAX_WAYPOINTS)return false;
+            p.patrolRoute.add(destination);p.patrolLoop=false;
+            if(!p.marching){
+                p.patrolIndex=p.patrolRoute.size()-1;
+                setRouteDestination(server,p,destination);
+            }
+            state(server).setDirty();
+            return true;
+        }
+        if(!verb.equals("move")&&!verb.equals("attack_move")
+            &&!verb.equals("waypoint")&&!verb.equals("force_march")
+            &&!verb.equals("recon"))return false;
+        beginPatrolRoute(server,p,destination,verb.equals("attack_move"));
+        return true;
+    }
+    private static void advancePatrolRoute(MinecraftServer server,Patrol p){
+        int next=RegimentRouteMath.next(p.patrolIndex,p.patrolRoute.size(),p.patrolLoop);
+        if(next<0){
+            p.marching=false;p.durationTicks=0;p.attackMove=false;
+            state(server).setDirty();return;
+        }
+        p.patrolIndex=next;
+        setRouteDestination(server,p,p.patrolRoute.get(next));
+    }
+    private static void advanceRouteIfArrived(MinecraftServer server,Patrol p){
+        if(!p.marching||p.patrolRoute.size()<2)return;
+        if(RegimentRouteMath.reached(p.x,p.z,p.targetX,p.targetZ,
+            RegimentRouteMath.WAYPOINT_RADIUS))advancePatrolRoute(server,p);
+    }
+    /** F6 commander movement is also persisted for the virtual campaign.
+     * Preview width/facing still belong to BannerAI; future waypoints are
+     * delivered one by one when their previous destination is reached. */
+    static boolean commanderRoute(ServerPlayer player,UUID regiment,String action,BlockPos target){
+        Patrol p=null;
+        for(Patrol found:state(player.server).patrols)
+            if(found.id.equals(regiment)&&found.owner.equals(player.getUUID())){p=found;break;}
+        if(p==null)return false;
+        boolean movingBefore=p.marching;
+        int previousX=p.targetX,previousZ=p.targetZ;
+        if(!routeCommand(player.server,p,action,target))return false;
+        String key="player:"+regiment;
+        String verb=action.contains("@")?action.substring(0,action.indexOf('@')):action;
+        boolean moved=previousX!=p.targetX||previousZ!=p.targetZ
+            ||(!movingBefore&&p.marching);
+        if(verb.equals("move")||verb.equals("attack_move")||moved){
+            // A queued waypoint must not prematurely replace the currently
+            // executing BannerPath destination.
+            String formationAction=action.contains("@")&&verb.equals("move")
+                ?action:"move";
+            BannerAI.order(key,new BlockPos(p.targetX,p.targetY,p.targetZ),formationAction);
+        }
+        syncPhysicalAttackMove(p);
+        return true;
+    }
+    private static void syncPhysicalAttackMove(Patrol p){
+        String key="player:"+p.id;
+        if(!BannerAI.manages(key))return;
+        if(BannerAI.attackMoving(key)!=p.attackMove)
+            BannerAI.order(key,new BlockPos(p.targetX,p.targetY,p.targetZ),
+                p.attackMove?"attack":"peace");
+    }
+
     /** Resolve virtual position from world game time (server-offline time is excluded). */
     private static void position(MinecraftServer server,Patrol p) {
         if(!p.marching || p.deployed)return;
@@ -2506,6 +2646,10 @@ public final class PatrolManager {
         if(p.durationTicks==0) {
             p.x=p.targetX;p.y=p.targetY;p.z=p.targetZ;p.marching=false;
             p.remainderX=p.remainderY=p.remainderZ=0;
+            if(p.patrolRoute.size()>=2){
+                p.marching=true; // Advance via the same saved route as physical regiments.
+                advancePatrolRoute(server,p);
+            }else p.attackMove=false;
         }
         state(server).setDirty();
     }
@@ -2756,6 +2900,7 @@ public final class PatrolManager {
             BannerAI.labFormation("player:"+p.id,p.formation);
             if(p.formationColumns>0)BannerAI.restoreFrontage("player:"+p.id,p.formationColumns);
             BannerAI.refresh("player:"+p.id,p.targetX,p.targetZ,p.marching);
+            syncPhysicalAttackMove(p);
         }
     }
     static boolean TARGETED_VIRTUALIZATION=true;
@@ -3356,7 +3501,11 @@ public final class PatrolManager {
         if(server.overworld().getGameTime()%40!=0)return;
         State s=state(server);
         maybePruneDuplicatePatrolBodies(server,s,server.overworld().getGameTime());
-        for(Patrol p:s.patrols)if(p.deployed)refreshPhysicalPosition(server,p);
+        for(Patrol p:s.patrols)if(p.deployed){
+            refreshPhysicalPosition(server,p);
+            advanceRouteIfArrived(server,p);
+            syncPhysicalAttackMove(p);
+        }
         List<List<Patrol>> battles=battleGroups(server,s);
         updatePhysicalBattlezones(server,s,battles);
         if(server.overworld().getGameTime()%200==0)recoverPlayerRegiments(server,s);
