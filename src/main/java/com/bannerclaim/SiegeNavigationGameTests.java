@@ -57,6 +57,9 @@ public final class SiegeNavigationGameTests {
         BannerAI.register(key,level,soldiers.stream().map(Vindicator::getUUID).toList(),
             (int)center.x,(int)center.z,center,0.0);
         BannerAI.labOrder(key,goal,true);
+        helper.assertTrue(soldiers.stream().allMatch(mob->
+            mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT)<=1.01),
+            "Regiment infantry may not scale the three-high wall with a global step-height boost");
         double wallPlane=helper.absolutePos(new BlockPos(4,1,12)).getZ()+.5;
         double leftEnd=helper.absolutePos(new BlockPos(4,1,12)).getX();
         helper.onEachTick(()->{
