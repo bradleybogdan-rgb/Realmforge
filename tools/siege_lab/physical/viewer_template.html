@@ -36,7 +36,7 @@ footer{color:var(--dim);font-size:12px;line-height:1.6;margin-top:17px}.hint{mar
 <div class="wrap"><header><div><h1>Realmforge <span style="color:var(--gold)">Siege Lab</span></h1><div class="subtitle">Physical siege replay · real Minecraft entities · actual HYW artillery and wall blocks</div></div><span class="tag">Overhead physical recorder</span></header>
 <div class="cols">
 <section class="panel">
-<div class="maphead"><div><strong id="testName">HYW Cannon Breach &amp; Infantry Advance</strong><div class="small" id="provenance">GameTestServer observations</div></div><label for="file" class="fileLabel">Load physical trace JSON</label><input id="file" type="file" accept=".json,application/json"></div>
+<div class="maphead"><div><strong id="testName">Physical HYW GameTest</strong><div class="small" id="provenance">GameTestServer observations</div></div><label for="file" class="fileLabel">Load physical trace JSON</label><input id="file" type="file" accept=".json,application/json"></div>
 <canvas width="600" height="960" id="map" aria-label="Top-down replay of actual siege experiment showing an evolving wall and physical unit positions" role="img"></canvas>
 <div class="legend"><span><i style="background:#a6a8a9"></i>Intact wall</span><span><i style="background:#e1ba71"></i>New opening</span><span><i style="background:#e3ab65;border-radius:50%"></i>HYW cannon</span><span><i style="background:#83d4fa;border-radius:50%"></i>HYW infantry</span><span><i style="background:#ed8c4d;border-radius:50%"></i>Projectiles</span></div>
 <div class="controls"><button class="primary" id="play">▶ Play</button><button id="reset">↺ Restart</button><button id="breach">Jump to breach</button><button id="cross">Jump to crossing</button><label for="speed" class="small">Speed</label><select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
@@ -50,14 +50,14 @@ footer{color:var(--dim);font-size:12px;line-height:1.6;margin-top:17px}.hint{mar
 <h2 style="margin-top:22px">Physical events</h2><div class="log" id="events"></div>
 </aside>
 </div>
-<footer><strong>Real physical observations, not a strategic mock.</strong> Every displayed unit marker is a sampled in-game entity position; the wall cells reflect actual Minecraft block states in the recorded test world. Between samples, positions are not invented. This particular test is a small, isolated cannon-and-warrior fixture, <em>not</em> a full NPC kingdom siege. Clicking an event jumps to its nearest recorded sample. Drag a physical JSON trace into this page or choose “Load physical trace JSON” to inspect another run.</footer>
+<footer><strong>Real physical observations, not a strategic mock.</strong> Every displayed unit marker is a sampled in-game entity position; the wall cells reflect actual Minecraft block states in the recorded test world. Between samples, positions are not invented. The viewer shows recorded entities and terrain only. A physical battalion fixture is <em>not</em> proof of full NPC claim conquest or siege flag logic. Clicking an event jumps to its nearest recorded sample. Drag a physical JSON trace into this page or choose “Load physical trace JSON” to inspect another run.</footer>
 </div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('map'),ctx=canvas.getContext('2d');
 let d=null,step=0,playing=false,timer=null,mouse=null;
 try{const x=JSON.parse($('physical-trace').textContent);if(x?.schema==='realmforge.siege.physical.replay.v1')d=x}catch(e){}
-const colors={artillery:'#e2b467',crew:'#bca7d4',attacker:'#82d1f7',projectile:'#ff9e56'};
+const colors={artillery:'#e2b467',crew:'#bca7d4',attacker:'#82d1f7',defender:'#f48c82',projectile:'#ff9e56'};
 function frames(){return d?.frames||[]}
 function current(){return frames()[step]||null}
 function stop(){playing=false;if(timer)clearInterval(timer);timer=null;$('play').textContent='▶ Play'}
@@ -74,6 +74,8 @@ for(let z=0;z<D;z++)for(let x=0;x<N;x++){
 const px=ox+x*S,pz=oz+z*S,noise=((x*71+z*31+17)%17)/17;
 ctx.fillStyle=noise>.65?'#52624d':noise>.3?'#475c49':'#415746';ctx.fillRect(px,pz,S+.3,S+.3);
 ctx.fillStyle='#a8bda214';ctx.fillRect(px+3,pz+5,S*.43,S*.08);
+const terrain=fr?.terrain;if(terrain){const mask=terrain[z*N+x]||0;if(mask){ctx.fillStyle=(mask&128)?'#c2b9a1':(mask&16)?'#9e9c91':'#737b74';ctx.fillRect(px+1,pz+1,S-2,S-2);}}
+
 if(d&&z===(d.wall_z||19)){
  const mask=fr?.wall?.[x]??15,foot=!!(mask&1),head=!!(mask&2);
  if(foot||head){
@@ -86,6 +88,8 @@ if(d&&z===(d.wall_z||19)){
  }
  }}
 ctx.strokeStyle='#d4e8cb24';ctx.lineWidth=1;for(let x=0;x<=N;x++){let u=ox+x*S;ctx.beginPath();ctx.moveTo(u,oz);ctx.lineTo(u,oz+D*S);ctx.stroke()}for(let z=0;z<=D;z++){let v=oz+z*S;ctx.beginPath();ctx.moveTo(ox,v);ctx.lineTo(ox+N*S,v);ctx.stroke()}
+if(d?.world_origin_x!==undefined){ctx.strokeStyle='#e4b86588';ctx.lineWidth=2;for(let x=0;x<=N;x++){if((d.world_origin_x+x)%16===0){let u=ox+x*S;ctx.beginPath();ctx.moveTo(u,oz);ctx.lineTo(u,oz+D*S);ctx.stroke()}}for(let z=0;z<=D;z++){if((d.world_origin_z+z)%16===0){let v=oz+z*S;ctx.beginPath();ctx.moveTo(ox,v);ctx.lineTo(ox+N*S,v);ctx.stroke()}}}
+for(const flag of fr?.flags||[]){ctx.fillStyle=flag.color==='red'?'#ff5757':'#f8f2d6';ctx.fillRect(ox+flag.x*S+S*.25,oz+flag.z*S+S*.25,S*.5,S*.5)}
 ctx.strokeStyle='#d8e7c29c';ctx.lineWidth=3;ctx.strokeRect(ox+1,oz+1,N*S-2,D*S-2);
 const mark=(x,z,c,shape,label,r=11)=>{
 const px=ox+x*S,pz=oz+z*S;ctx.fillStyle='#08140eb8';ctx.beginPath();ctx.arc(px+2,pz+3,r+3,0,7);ctx.fill();ctx.fillStyle=c;ctx.strokeStyle='#fff4d2';ctx.lineWidth=2;ctx.beginPath();
