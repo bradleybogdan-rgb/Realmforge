@@ -285,7 +285,7 @@ public final class SiegeNavigationGameTests {
                 "No wall-plane crossing: type=" + (bannerAI ? "BannerAI" : "vanilla") +
                 " pos=" + soldier.position() + " maxForward=" + maximumAdvance[0] +
                 " wallDistance=" + wallAlong + " navDone=" + soldier.getNavigation().isDone() +
-                (bannerAI ? " ai=" + BannerAI.status() : ""));
+                (bannerAI ? " ai=" + BannerAI.status()+" "+BannerAI.navigationDebug(key) : ""));
             helper.assertTrue(soldier.distanceToSqr(target) <= 9.0,
                 "Soldier crossed but did not reach target: pos=" + soldier.position());
             if (bannerAI) BannerAI.unregister(key);
