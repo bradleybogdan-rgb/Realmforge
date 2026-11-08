@@ -15,11 +15,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Battlefield general's shared perception and regiment-level orders.
  *
- * Every registered regiment surveys ALL legal hostile bodies inside its own
- * physical battlefield, using several actual HYW soldiers as observers.
- * Reports are shared with allied regiments in the SAME battlefield only.
- * The general chooses ONE enemy force (or lone threat) for each AI regiment;
- * BannerAI then handles member-level fighting within that assigned force.
+ * ONE commander surveys the whole battlefield on the existing 40-tick
+ * zone scheduler. Actual soldiers act as eye positions, not AI planners:
+ * the commander pools allied sight, discovers every visible legal threat,
+ * assigns an enemy force to each NPC regiment, and distributes soldier
+ * attack targets. BannerAI only executes orders, formation and locomotion.
  *
  * No target is invented from a virtual simulation, no global world scan,
  * no block-penetrating sight and no entity teleportation. Called at the
@@ -57,7 +57,7 @@ final class RegimentBattlefieldGeneral {
     }
 
     static final class SightReport {
-        final Map<String,Map<String,Contact>> seenByRegiment=new LinkedHashMap<>();
+        final Map<String,Map<String,Contact>> seenBySide=new LinkedHashMap<>();
         final Map<String,String> assignedEnemyForces=new LinkedHashMap<>();
         int observedHostileBodies,visibleHostileBodies,regimentsAssigned;
     }
@@ -88,66 +88,99 @@ final class RegimentBattlefieldGeneral {
             ClipContext.Fluid.NONE,observer)).getType()==HitResult.Type.MISS;
     }
 
-    /** Four spread-out physical observers, not just the regiment leader. */
-    private static boolean seenBy(ServerLevel level,List<Mob> scouts,LivingEntity enemy){
-        int n=scouts.size();
-        if(n==0)return false;
-        for(int i=0;i<Math.min(4,n);i++){
-            Mob scout=scouts.get(n==1?0:(i*(n-1))/Math.min(3,n-1));
-            if(visible(level,scout,enemy))return true;
-        }
+    /**
+     * Shared visibility through real eyes: sample several members of EVERY
+     * allied force. No regiment performs detection or runs a target scan.
+     * A wall blocks the report even if the opponent is inside the battlezone.
+     */
+    private static boolean seenBy(ServerLevel level,List<Mob> sharedObservers,LivingEntity enemy){
+        for(Mob eye:sharedObservers)
+            if(visible(level,eye,enemy))return true;
         return false;
     }
 
     /**
-     * Read-only sight report for the AI general. The same candidate collection
-     * is shared by all regiments in the zone (one entity query per battlefield).
-     * Membership is NOT inferred from species: all ownership is live diplomacy.
+     * ONE entity query and ONE side-level report per distinct commander side.
+     * An allied regiment contributes physical sight, but does not own the
+     * detection logic. Reports cover every enemy visible anywhere in the zone,
+     * not just those close to one regiment's virtual center.
      */
     static SightReport observe(ServerLevel level,int centerX,int centerZ,
             Collection<Force> forces) {
         SightReport result=new SightReport();
         MinecraftServer server=level.getServer();
-        Map<String,List<Mob>> observers=new LinkedHashMap<>();
+        Map<String,List<Mob>> loaded=new LinkedHashMap<>();
         Map<UUID,String> forceOf=new HashMap<>();
         for(Force force:forces){
-            observers.put(force.key,living(level,force));
+            loaded.put(force.key,living(level,force));
             for(UUID id:force.roster)forceOf.put(id,force.key);
         }
         var bounds=new AABB(centerX-SIGHT_RADIUS,level.getMinBuildHeight(),centerZ-SIGHT_RADIUS,
             centerX+SIGHT_RADIUS,level.getMaxBuildHeight(),centerZ+SIGHT_RADIUS);
         List<LivingEntity> candidates=level.getEntitiesOfClass(LivingEntity.class,bounds,
             entity->entity.isAlive() && !entity.isSpectator());
-        // Unaffiliated animals, neutrals and civilian villagers are never
-        // promoted to enemies by location or by their entity type namespace.
-        for(Force force:forces){
-            Map<String,Contact> sightings=new LinkedHashMap<>();
-            List<Mob> scouts=observers.get(force.key);
-            if(scouts.isEmpty()){
-                result.seenByRegiment.put(force.key,sightings);
-                continue;
+        Set<UUID> processedOwners=new HashSet<>();
+        for(Force own:forces){
+            if(!processedOwners.add(own.owner))continue;
+            List<Mob> eyes=new ArrayList<>();
+            for(Force ally:forces)if(ally.owner.equals(own.owner)
+                ||DiplomacyManager.alliedOwners(server,own.owner,ally.owner)){
+                List<Mob> troops=loaded.get(ally.key);
+                int n=troops.size();
+                // Three representative soldiers from EACH allied formation.
+                for(int i=0;i<Math.min(3,n);i++)
+                    eyes.add(troops.get(n==1?0:(i*(n-1))/Math.min(2,n-1)));
             }
-            Mob authority=scouts.get(0);
-            for(LivingEntity enemy:candidates){
-                if(!hostile(server,authority,enemy))continue;
+            Map<String,Contact> sightings=new LinkedHashMap<>();
+            if(!eyes.isEmpty())for(LivingEntity enemy:candidates){
+                // The legal target must be hostile to THIS commander's side.
+                // Civilians, allied troops and spectators are not enemies.
+                boolean legal=false;
+                for(Mob eye:eyes)if(hostile(server,eye,enemy)){legal=true;break;}
+                if(!legal)continue;
                 result.observedHostileBodies++;
-                if(!seenBy(level,scouts,enemy))continue;
+                if(!seenBy(level,eyes,enemy))continue;
                 result.visibleHostileBodies++;
                 String opposingForce=forceOf.get(enemy.getUUID());
-                boolean wholeRegiment=opposingForce!=null && !opposingForce.equals(force.key);
+                boolean wholeRegiment=opposingForce!=null
+                    && !loaded.getOrDefault(opposingForce,List.of()).isEmpty();
                 String key=wholeRegiment?opposingForce:"unit:"+enemy.getUUID();
                 Contact contact=sightings.computeIfAbsent(key,
-                    unused->new Contact(key,enemy,wholeRegiment));
+                    ignored->new Contact(key,enemy,wholeRegiment));
                 if(wholeRegiment){
-                    // Spotting one soldier identifies the physical formation;
-                    // engagement remains limited to its living, lawful targets.
-                    for(Force other:forces)if(other.key.equals(opposingForce))
-                        contact.members.addAll(other.roster);
+                    // A visible member exposes its regiment identity. Other
+                    // members still require direct line-of-sight to be attacked.
+                    for(Force opposing:forces)if(opposing.key.equals(opposingForce)){
+                        contact.members.addAll(opposing.roster);
+                        break;
+                    }
                 }else contact.members.add(enemy.getUUID());
             }
-            result.seenByRegiment.put(force.key,sightings);
+            result.seenBySide.put(own.owner.toString(),sightings);
         }
         return result;
+    }
+
+    /** The commander also assigns LOCAL attack targets; soldiers never scan. */
+    private static void distributeTargets(ServerLevel level,List<Mob> soldiers,Contact contact){
+        MinecraftServer server=level.getServer();
+        for(Mob soldier:soldiers){
+            LivingEntity picked=null;
+            double best=24.0*24.0;
+            if(contact!=null)for(UUID enemyId:contact.members){
+                Entity candidate=level.getEntity(enemyId);
+                if(!(candidate instanceof LivingEntity living)
+                    ||!hostile(server,soldier,living))continue;
+                double distance=soldier.distanceToSqr(living);
+                if(distance<best && visible(level,soldier,living)){
+                    picked=living;best=distance;
+                }
+            }
+            if(soldier.getTarget()!=picked)soldier.setTarget(picked);
+            if(picked!=null && soldier.getAttribute(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)==null)
+                MobUnitBridge.setRegimentFallbackAttack(soldier,picked);
+        }
     }
 
     /**
@@ -160,51 +193,50 @@ final class RegimentBattlefieldGeneral {
         MinecraftServer server=level.getServer();
         Map<String,Integer> commitments=new HashMap<>();
         for(Force own:forces){
-            if(!own.aiControlled)continue; // Human staff retain their orders.
-            if(own.retreating){
-                BannerAI.generalAssignment(own.key,List.of(),null,false);
-                continue;
-            }
+            if(!own.aiControlled)continue; // Player commands are never overwritten.
             List<Mob> members=living(level,own);
             if(members.isEmpty())continue;
-            Mob scout=members.get(0);
-            // A report belongs to the allied military side, but never grants
-            // permission to attack a neutral target after diplomacy changes.
-            Map<String,Contact> available=new LinkedHashMap<>();
-            for(Force spotter:forces){
-                if(!spotter.owner.equals(own.owner)
-                    && !DiplomacyManager.alliedOwners(server,own.owner,spotter.owner))continue;
-                for(Contact reportContact:report.seenByRegiment
-                    .getOrDefault(spotter.key,Map.of()).values())
-                    available.putIfAbsent(reportContact.key,reportContact);
+            if(own.retreating){
+                BannerAI.generalAssignment(own.key,List.of(),null,false);
+                distributeTargets(level,members,null);
+                continue;
             }
+            // Every regiment on one allied side reads the SAME commander's
+            // battlefield report; none performs its own independent scan.
+            Map<String,Contact> available=report.seenBySide
+                .getOrDefault(own.owner.toString(),Map.of());
             Contact chosen=null;
             double best=Double.POSITIVE_INFINITY;
             for(Contact contact:available.values()){
-                // Recheck permission from the receiving regiment's own side.
+                // Authorization is rechecked against this regiment's own side.
                 Entity target=null;
                 for(UUID id:contact.members){
                     Entity candidate=level.getEntity(id);
-                    if(candidate instanceof LivingEntity living && hostile(server,scout,living)){
+                    if(candidate instanceof LivingEntity living
+                        && hostile(server,members.get(0),living)){
                         target=candidate;break;
                     }
                 }
                 if(target==null)continue;
-                double distance=Math.hypot(scout.getX()-contact.x,scout.getZ()-contact.z);
+                double distance=Math.hypot(members.get(0).getX()-contact.x,
+                    members.get(0).getZ()-contact.z);
                 double score=distance + commitments.getOrDefault(contact.key,0)*14.0
                     + (contact.regiment?0:16.0);
                 if(score<best){best=score;chosen=contact;}
             }
             if(chosen==null){
                 BannerAI.generalAssignment(own.key,List.of(),null,false);
+                distributeTargets(level,members,null);
                 continue;
             }
             commitments.merge(chosen.key,1,Integer::sum);
             report.assignedEnemyForces.put(own.key,chosen.key);
-            // The general orders the FORMATION toward the enemy formation.
-            // An active siege-banner objective still takes positional priority.
+            // First authorize the whole enemy force, THEN issue local target
+            // orders so the ordinary target-change permission hook accepts it.
             BannerAI.generalAssignment(own.key,chosen.members,
-                new Vec3(chosen.x,scout.getY(),chosen.z),!own.siegeObjective);
+                new Vec3(chosen.x,members.get(0).getY(),chosen.z),
+                !own.siegeObjective);
+            distributeTargets(level,members,chosen);
             report.regimentsAssigned++;
         }
         return report;
