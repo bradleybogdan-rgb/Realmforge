@@ -159,6 +159,47 @@ public final class PatrolManager {
         snapshot(player);
         return "Created player-owned "+composition+" regiment ("+count(p)+" HYW troops, "+p.active.size()+" physical).";
     }
+    /**
+     * Create a real HYW production regiment for an isolated, operator-initiated
+     * siege mobility trial. The saved company is tagged by name so that its
+     * cleanup cannot remove ordinary player regiments.
+     */
+    static UUID spawnSiegeTrialPreset(ServerPlayer player, String composition) {
+        State saved = state(player.server);
+        Set<UUID> existing = new HashSet<>();
+        for (Patrol p : saved.patrols) existing.add(p.id);
+        spawnAdminPreset(player, composition);
+        for (Patrol p : saved.patrols) {
+            if (existing.contains(p.id) || !p.owner.equals(player.getUUID())) continue;
+            p.name = "SiegeTrial " + composition + " " + p.id.toString().substring(0, 6);
+            saved.setDirty();
+            return p.id;
+        }
+        throw new IllegalStateException("New trial regiment was not persisted");
+    }
+
+    /** Only disposable SiegeTrial companies may be removed by this test API. */
+    static boolean cleanupSiegeTrialPreset(MinecraftServer server, UUID owner, UUID regimentId) {
+        State saved = state(server);
+        for (Patrol p : new ArrayList<>(saved.patrols)) {
+            if (!p.id.equals(regimentId) || !p.owner.equals(owner) || !p.name.startsWith("SiegeTrial ")) continue;
+            if (p.deployed || !p.active.isEmpty()) virtualize(server, p);
+            saved.patrols.remove(p);
+            saved.setDirty();
+            return true;
+        }
+        return false;
+    }
+
+    static int cleanupSiegeTrialPresets(MinecraftServer server, UUID owner) {
+        List<UUID> removable = new ArrayList<>();
+        for (Patrol p : state(server).patrols)
+            if (p.owner.equals(owner) && p.name.startsWith("SiegeTrial ")) removable.add(p.id);
+        int removed = 0;
+        for (UUID id : removable) if (cleanupSiegeTrialPreset(server, owner, id)) removed++;
+        return removed;
+    }
+
     /** Check that a recruited entity still occupies a living, deployed roster slot. */
     static boolean isActiveRecruitedUnit(MinecraftServer server,UUID id,UUID owner){
         for(Patrol company:state(server).patrols){
