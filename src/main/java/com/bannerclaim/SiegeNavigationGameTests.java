@@ -126,15 +126,16 @@ public final class SiegeNavigationGameTests {
                 var aim=BannerFlowLayout.atHeading(
                     landing.getX()+.5,landing.getZ()+.5,heading,
                     offset.side(),offset.depth());
-                if(Math.hypot(mob.getX()-aim.x(),mob.getZ()-aim.z())<3.0)close++;
+                if(Math.hypot(mob.getX()-aim.x(),mob.getZ()-aim.z())<1.5)close++;
                 if(Math.abs(net.minecraft.util.Mth.wrapDegrees(
                     mob.getYRot()+90.0f))<22.0f)properFacing++;
             }
-            helper.assertTrue(properFacing>=8,
-                "At least 8 soldiers must FACE the dragged eastward direction: "
+            helper.assertTrue(properFacing>=9,
+                "At least 9 soldiers must FACE the dragged eastward direction: "
                 +properFacing+"/10");
-            helper.assertTrue(close>=8,
-                "Drag must physically fill selected wedge formation; "+close+"/10 near correct slots"
+            helper.assertTrue(close==10,
+                "ALL 10 soldiers must physically occupy the dragged wedge, "
+                +close+"/10 in correct formation; no partial alignment accepted"
                 +" "+BannerAI.navigationDebug(key));
             BannerAI.unregister(key);
             units.forEach(Vindicator::discard);
