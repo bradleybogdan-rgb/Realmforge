@@ -23,6 +23,61 @@ public final class SiegeNavigationGameTests {
     private SiegeNavigationGameTests() {}
 
     /**
+     * Small-obstacle anti-stuck fixture: tree-like trunks threaten individual
+     * lanes, but the regiment's single shared path still has open ground.
+     * All physical bodies must walk around, climb or locally nudge through;
+     * no teleportation, per-soldier A* or casualty masking is allowed.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1200)
+    public static void clean_flow_tree_nudges_rejoin_without_teleport(GameTestHelper helper){
+        ServerLevel level=helper.getLevel();
+        for(int x=0;x<15;x++)for(int z=0;z<24;z++){
+            helper.setBlock(new BlockPos(x,0,z),Blocks.STONE);
+            for(int y=1;y<=5;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR);
+        }
+        // Three separate trunks in different formation lanes. Clear space
+        // around both sides of every trunk remains physically traversable.
+        for(BlockPos trunk:java.util.List.of(
+                new BlockPos(6,1,9),new BlockPos(9,1,12),new BlockPos(7,1,15))){
+            for(int y=1;y<=4;y++)
+                helper.setBlock(new BlockPos(trunk.getX(),y,trunk.getZ()),Blocks.OAK_LOG);
+        }
+        java.util.List<Vindicator> troops=new java.util.ArrayList<>();
+        for(int i=0;i<10;i++){
+            BlockPos start=helper.absolutePos(new BlockPos(6+i%4,1,2+i/4));
+            Vindicator mob=new Vindicator(EntityType.VINDICATOR,level);
+            mob.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob),"Failed tree-test soldier "+i);
+            troops.add(mob);
+        }
+        Vec3 center=troops.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO,Vec3::add).scale(.1);
+        BlockPos target=helper.absolutePos(new BlockPos(7,1,21));
+        Vec3 goal=Vec3.atBottomCenterOf(target);
+        String key="lab:gametest:fresh-tree-rejoin:"+troops.get(0).getUUID();
+        BannerAI.register(key,level,troops.stream().map(Vindicator::getUUID).toList(),
+            (int)center.x,(int)center.z,center,0.0);
+        BannerAI.labOrder(key,goal,true);
+        helper.onEachTick(()->{
+            if(helper.getTick()%160==0)
+                BannerClaim.LOGGER.info("PHYSICAL_FLOW_TREE tick={} {}",
+                    helper.getTick(),BannerAI.navigationDebug(key));
+        });
+        helper.succeedWhen(()->{
+            long alive=troops.stream().filter(Vindicator::isAlive).count();
+            long arrived=troops.stream().filter(Vindicator::isAlive)
+                .filter(mob->mob.distanceToSqr(goal)<5.0*5.0).count();
+            helper.assertTrue(alive==10 && arrived==10,
+                "Tree-nudge navigation must regroup all real bodies; "
+                +arrived+"/10 arrived, alive="+alive+" "
+                +BannerAI.navigationDebug(key));
+            BannerAI.unregister(key);
+            troops.forEach(Vindicator::discard);
+        });
+    }
+
+    /**
      * Right-mouse-drag contract: preserve wedge identity while dragging a
      * narrower two-column frontage and a 90-degree final facing. Uses
      * ACTUAL spawned Minecraft mobs, not geometric proxy positions.
