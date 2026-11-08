@@ -62,3 +62,19 @@ Metrics include outcome, capture count, excess breaches above shortest edge-to-c
 4. **Adaptive regression:** fixed benchmark seeds and random adversarial cases; compare baseline vs candidate on same scenarios, record regressions and performance on real JVM server.
 
 Do **not** claim broad Minecraft siege reliability based solely on v0.1 mock victories.
+
+## Watch a siege (interactive replay)
+
+The standalone HTML viewer renders **actual abstract cohort positions** recorded on each tick, the one-chunk breaches, the 3×3-chunk KOTH area, flag placements, wall demolition and casualty events. It does not invent individual soldier movements.
+
+```bash
+python siege_lab.py --scenario scenarios/open_field.json --runs 1 --seed 42 --trace --out reports/visual_open
+python siege_lab.py --scenario scenarios/wall_and_pit.json --runs 1 --seed 42 --trace --out reports/visual_walls
+python render_replay.py reports/visual_open/replay.json reports/visual_walls/replay.json --out reports/siege_replay_viewer.html
+```
+
+Open `reports/siege_replay_viewer.html` in a desktop browser; it is self-contained, works offline, and includes controls for play/pause, playback speed, tick scrubbing, next/previous flag and next breach. Use **Load replay JSON** to inspect any other replay produced with `--trace`.
+
+Tracing is **opt-in** to avoid large data files for hundreds of fuzz runs; if `--runs` is greater than one, only the first run records movement frames. The included GitHub Actions workflow produces traced open/wall example replays and packages a viewer in its report artifact.
+
+**Current limitations:** troop entities are represented as abstract cohorts; the simulation is 2D, does not call BannerPath, and does not reproduce real Minecraft collisions or NPC animation. Use an instrumented NeoForge server for those validation gates.
