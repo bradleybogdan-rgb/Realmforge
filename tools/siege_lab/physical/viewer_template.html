@@ -78,6 +78,23 @@ function groupRoster(frame){
  return [...groups.values()];
 }
 let observedRoster=new Map();
+// Reconstruct sparse physical terrain updates once on load, not on every playback frame.
+let terrainSnapshots=[],terrainDimensions=null;
+function rebuildTerrainSnapshots(){
+ terrainSnapshots=[];terrainDimensions=d?.terrain_scan||null;
+ if(!terrainDimensions)return;
+ const count=terrainDimensions.width*terrainDimensions.depth;
+ if(!Number.isSafeInteger(count)||count<=0||count>512*512)throw Error('Invalid physical terrain scan dimensions');
+ let state=new Uint32Array(count);
+ for(const frame of frames()){
+  for(const pair of frame.terrain_updates||[]){
+   if(!Array.isArray(pair)||pair.length!==2||!Number.isInteger(pair[0])||pair[0]<0||pair[0]>=count)throw Error('Invalid physical terrain update index');
+   state[pair[0]]=pair[1]>>>0;
+  }
+  terrainSnapshots.push(state.slice());
+ }
+}
+
 function refreshInitial(){
  initialCounts={};observedRoster=new Map();
  // Build the persistent roster from UUIDs actually seen in physical samples.
@@ -146,9 +163,7 @@ else {
   ctx.fillStyle='#415746';ctx.fillRect(ox,oz,N*S,D*S);
   const region=d?.terrain_scan;
   if(region) {
-    const masks=new Uint32Array(region.width*region.depth);
-    for(let j=0;j<=step;j++)
-      for(const pair of frames()[j]?.terrain_updates||[]) masks[pair[0]]=pair[1];
+    const masks=terrainSnapshots[step]||new Uint32Array(0);
     for(let z=0;z<region.depth;z++)
       for(let x=0;x<region.width;x++){
         const mask=masks[z*region.width+x];
@@ -212,7 +227,7 @@ $('provenance').textContent=d?`${frames().length} physical coordinate samples ·
 renderRoster(fr);const groups=$('unitList');groups.replaceChildren();for(const e of entityList(fr)){if(selectedGroup&&e.role!=='projectile'&&groupKey(e)!==selectedGroup)continue;let div=document.createElement('div');div.className='unit';let label=document.createElement('div');label.className='unithead';const left=document.createElement('span'),dot=document.createElement('span');dot.className='dot';dot.style.background=colors[e.role]||'#ddd';left.append(dot,document.createTextNode(e.regiment_label||e.display_name||e.role.toUpperCase()));const right=document.createElement('strong');right.textContent=`(${e.x.toFixed(1)}, ${e.z.toFixed(1)})`;label.append(left,right);div.append(label);const detail=document.createElement('small');detail.textContent=e.type+' · ID '+String(e.id||'unknown').slice(0,8)+' · '+groupName(groupKey(e));div.append(detail);groups.append(div)}
 const evs=$('events');evs.replaceChildren();for(const e of [...(d?.events||[])].reverse()){let b=document.createElement('button');b.className='event'+(fr&&Math.abs(e.tick-fr.tick)<3?' current':'');const time=document.createElement('time');time.textContent='T'+e.tick;const desc=document.createElement('span');desc.textContent=e.description;b.append(time,desc);b.onclick=()=>{stop();go(nearest(e.tick))};evs.append(b)}
 }
-function load(payload){if(!payload||payload.schema!=='realmforge.siege.physical.replay.v1'||!Array.isArray(payload.frames)||!payload.frames.length||!Array.isArray(payload.events))throw Error('Unsupported file: expected realmforge.siege.physical.replay.v1 with frames and events');d=payload;step=0;selectedGroup=null;refreshInitial();stop();draw()}
+function load(payload){if(!payload||payload.schema!=='realmforge.siege.physical.replay.v1'||!Array.isArray(payload.frames)||!payload.frames.length||!Array.isArray(payload.events))throw Error('Unsupported file: expected realmforge.siege.physical.replay.v1 with frames and events');d=payload;step=0;selectedGroup=null;rebuildTerrainSnapshots();refreshInitial();stop();draw()}
 $('rosterSearch').oninput=draw;$('labelMode').onchange=draw;
 $('zoomIn').onclick=()=>{zoom=Math.min(32,zoom*1.5);draw()};
 $('zoomOut').onclick=()=>{zoom=Math.max(.5,zoom/1.5);draw()};
