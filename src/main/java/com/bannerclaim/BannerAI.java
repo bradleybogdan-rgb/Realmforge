@@ -419,6 +419,12 @@ final class BannerAI {
         // Distance, not time: rear ranks must clear a constriction before expanding.
         double compressionPassageRemaining;
         long lastCompressionSample,arrivedAt;
+        // A single budgeted rescue route for physically separated troops.
+        // Ordinary formations never request it; no independent A* per soldier.
+        RegimentSharedTerrainPlanner.Search rejoinSearch;
+        List<Pos> rejoinRoute=List.of();
+        long rejoinRetryAt,rejoinRouteExpiresAt;
+        double rejoinStartY,rejoinGoalX,rejoinGoalZ;
         int originalCount,columns,rows;
         RegimentFormationKernel.Bounds bounds;
         boolean initialized;
@@ -486,7 +492,7 @@ final class BannerAI {
                 cachedSlotSide[i]=coordinate[0];cachedSlotBack[i]=coordinate[1];
             }
         }
-        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;arrivedAt=0;}
+        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;arrivedAt=0;rejoinSearch=null;rejoinRoute=List.of();rejoinRetryAt=0;}
         void abandonRoute(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;angularStep=0;}
     }
     private static final class MotionSample {
@@ -1047,6 +1053,7 @@ final class BannerAI {
             if(c.arrivedAt==0)c.arrivedAt=now;
         }else c.arrivedAt=0;
         if(c.lastProgressTick==0){c.lastProgressTick=now;c.progressX=cx;c.progressZ=cz;}
+        tickRejoinSearch(c,soldiers,now,contact);
         if(advancing && !atDestination && now-c.lastProgressTick>=STALL_CHECK_TICKS){
             double travel=Math.hypot(cx-c.progressX,cz-c.progressZ);
             if(!c.pending&&!c.route.isEmpty()&&travel<STALL_DISTANCE){
@@ -1563,6 +1570,28 @@ final class BannerAI {
                     c.avoidance.remove(uid); // corridor takes priority over wall-side nudges
                 }
             }
+            // For a separated cluster whose direct access to the recorded
+            // centerline is blocked, use ONE shared budgeted rescue path. A
+            // soldier still only follows short collision-checked waypoints.
+            if(c.marching && !contact && !c.rejoinRoute.isEmpty()
+                && Math.abs(m.getY()-c.rejoinStartY)<1.8
+                && error>1.35 && (sample.noGainWindows>0
+                    || sample.cornerUntil>now)){
+                RegimentCornerFollower.ClearSegment clear=
+                    (ax,az,bx2,bz2)->RegimentSharedTerrainPlanner.clearCenterSegment(
+                        c.level,ax,az,m.getY(),bx2,bz2);
+                var regroup=RegimentCornerFollower.rejoin(c.rejoinRoute,
+                    m.getX(),m.getZ(),x,z,clear);
+                if(regroup!=null){
+                    x=regroup.x();z=regroup.z();
+                    error=Math.hypot(x-m.getX(),z-m.getZ());
+                    sample.cornerX=x;sample.cornerZ=z;
+                    sample.cornerUntil=now+36;
+                    sample.cornerNextSample=now+6;
+                    c.avoidance.remove(uid);
+                    c.cornerSoldierRecoveries++;
+                }
+            }
             // A validated shared-route catch-up waypoint has priority over
             // independent wall-edge nudging. Don't undo the path correction
             // by starting avoidance again on the very same tick.
@@ -1789,6 +1818,56 @@ final class BannerAI {
         // navigate: let the leader keep moving, with a bounded slow-down,
         // so obstructed troops can join the cleared terrain ahead.
         return RegimentCohesionAdvance.fraction(checked,farBehind,stuckBehind);
+    }
+
+    /**
+     * One extra incremental A* ONLY when a company has visibly stranded
+     * troops on a different accessible part/elevation of a fortification.
+     * One shared rescue path per company, throttled to 80 expansions every
+     * third tick, and no new chunk loads. Normally the recorded company
+     * corridor handles catch-up without any new search at all.
+     */
+    private static void tickRejoinSearch(Company c,List<Mob> soldiers,long now,boolean contact){
+        if(!c.marching || contact || !c.corridorActive){
+            c.rejoinSearch=null;c.rejoinRoute=List.of();return;
+        }
+        if(!c.rejoinRoute.isEmpty() && (now>c.rejoinRouteExpiresAt
+            || Math.hypot(c.center.x-c.rejoinGoalX,c.center.z-c.rejoinGoalZ)>12.0)){
+            c.rejoinRoute=List.of();
+        }
+        if(c.rejoinSearch!=null){
+            if(Math.floorMod(now+c.idlePhase,3)==0)c.rejoinSearch.tick();
+            if(c.rejoinSearch.complete){
+                var search=c.rejoinSearch;
+                c.rejoinSearch=null;
+                // A partial route ending on the same wall is not a rescue.
+                if(search.goalReached && !search.route.isEmpty()){
+                    c.rejoinRoute=search.route;
+                    c.rejoinRouteExpiresAt=now+1200;
+                }else c.rejoinRetryAt=now+100;
+            }
+        }
+        if(c.rejoinSearch!=null || !c.rejoinRoute.isEmpty()
+            || now<c.rejoinRetryAt || Math.floorMod(now+c.idlePhase,12)!=0)
+            return;
+        for(Mob mob:soldiers){
+            if(!mob.isAlive() || mob.isPassenger() || c.nativeCombatants.contains(mob.getUUID())
+                || MobUnitBridge.hasFlightController(mob))continue;
+            MotionSample sample=c.motion.get(mob.getUUID());
+            if(sample==null || sample.noGainWindows<2)continue;
+            if(Math.hypot(mob.getX()-c.center.x,mob.getZ()-c.center.z)<4.0)
+                continue;
+            var route=RegimentSharedTerrainPlanner.begin(c.level,
+                mob.getX(),mob.getZ(),mob.getY(),
+                c.center.x,c.center.z,true);
+            c.rejoinRetryAt=now+120;
+            if(route!=null){
+                c.rejoinSearch=route;
+                c.rejoinStartY=mob.getY();
+                c.rejoinGoalX=c.center.x;c.rejoinGoalZ=c.center.z;
+            }
+            return; // one bounded rescue attempt, not one for each lagging mob
+        }
     }
 
     /** Upper-shelf support must be physical and near the marching edge. */
