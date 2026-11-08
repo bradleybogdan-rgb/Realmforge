@@ -554,10 +554,17 @@ final class BannerAI {
     }
     private static void applyRegimentStepHeight(Mob mob){
         if(MobUnitBridge.hasFlightController(mob))return;
+        // Ordinary infantry must NEVER climb a three-high fortress wall simply
+        // because their collision step-height was raised globally. Such a
+        // boost bypasses the shared A* slope validation entirely. The explicit
+        // terrain-assisted step in RegimentFormationKernel already handles
+        // genuine stepped ledges with real collision/headroom checks.
+        // Preserve native giant/siege body step mechanics where appropriate.
+        if(mob.getBbWidth()>1.6 || mob.getBbHeight()>3.2)return;
         var attr=mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
         if(attr==null)return;
         ORIGINAL_STEP_HEIGHT.putIfAbsent(mob.getUUID(),attr.getBaseValue());
-        if(attr.getBaseValue()<3.0)attr.setBaseValue(3.0);
+        if(Math.abs(attr.getBaseValue()-1.0)>.001)attr.setBaseValue(1.0);
     }
     private static void restoreStepHeight(ServerLevel level,UUID id){
         Double old=ORIGINAL_STEP_HEIGHT.remove(id);
