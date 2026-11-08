@@ -795,8 +795,11 @@ final class BannerAI {
      * and Hold never pursues. The saved destination (not the enemy position)
      * remains the return/rally point after the hostile goes away. */
     private static void updateAttackMovePursuit(Company c,List<Mob> soldiers){
+        // NPC battlefield generals own their existing tactical decisions:
+        // player-selected behaviors must not grant autonomous NPC detours.
         if(c.broken||!c.campaignRegiment||c.center==null
-            ||c.behavior==RegimentBehavior.HOLD){
+            ||c.behavior==RegimentBehavior.HOLD
+            ||(!c.playerRegiment&&!c.attackMove)){
             if(c.attackPursuitTarget!=null)resumeAttackMoveRoute(c);
             return;
         }
@@ -1013,9 +1016,10 @@ final class BannerAI {
         // Physical enemy acquisition is one shared bounded query per
         // regiment once per second, never a per-soldier target or path scan.
         // Virtual warfare still uses its round-based engagement model.
-        boolean wantOffensive=c.behavior==RegimentBehavior.OFFENSIVE
-            &&(!c.marching||c.attackMove||c.attackPursuitTarget!=null);
-        boolean wantDefensive=c.behavior==RegimentBehavior.DEFENSIVE;
+        boolean wantOffensive=(c.playerRegiment&&c.behavior==RegimentBehavior.OFFENSIVE
+            &&(!c.marching||c.attackMove||c.attackPursuitTarget!=null))
+            ||(!c.playerRegiment&&c.attackMove);
+        boolean wantDefensive=c.playerRegiment&&c.behavior==RegimentBehavior.DEFENSIVE;
         if((wantOffensive||wantDefensive)&&!c.broken
             &&c.campaignRegiment && c.authorizedEnemies.isEmpty()
             &&c.level.getGameTime()%20==c.idlePhase%20){
@@ -1083,7 +1087,8 @@ final class BannerAI {
                     if(mob.getTarget()!=null)mob.setTarget(null);
                 }else if(decision.posture()==RegimentTacticalController.Posture.CONTACT){
                     c.nativeCombatants.add(mob.getUUID());contact=true;
-                }else if(decision.posture()==RegimentTacticalController.Posture.NATIVE_PURSUIT){
+                }else if(decision.posture()==RegimentTacticalController.Posture.NATIVE_PURSUIT
+                    &&c.behavior!=RegimentBehavior.HOLD){
                     // Melee soldiers behind the first two ranks stay in formation.
                     // Ranged troops retain native projectile AI and targeting.
                     boolean ranged=mob.getMainHandItem().getItem() instanceof
