@@ -81,6 +81,13 @@ public final class RegimentLabClient {
     private static double dragHeading;
     private static boolean hasDragHeading;
     private static final Map<UUID,ArrayList<BlockPos>> previewRoutes=new HashMap<>();
+    private static final Set<UUID> completedPatrolLoops=new LinkedHashSet<>();
+    // Oculus is Iris' NeoForge port. Its world shader can recolor marker
+    // materials; the post-world HUD path preserves kingdom's sRGB dyes.
+    private static boolean shaderSafeBanners(){
+        return net.neoforged.fml.ModList.get().isLoaded("oculus")
+            ||net.neoforged.fml.ModList.get().isLoaded("iris");
+    }
     private static final Map<UUID,Vec3> groupOffsets=new HashMap<>();
     private static final Set<UUID> lastMoveSelection=new LinkedHashSet<>();
     private static int middleCommandHold;
@@ -162,7 +169,7 @@ public final class RegimentLabClient {
     public static void clear(){
         patrolStartPoints.clear();lastRightOrderSelection.clear();
         lastRightOrderPoint=null;lastRightOrderMillis=0;pendingAttackMove=false;
-        ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();COMMAND_TAPS.reset();
+        ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();completedPatrolLoops.clear();RegimentHeraldryTextureCache.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();COMMAND_TAPS.reset();
         prevRight=prevMiddle=prevR=prevLeft=prevBrowse=false;}
     private static RegimentSyncPayload.Entry lookAtBanner(Minecraft mc){
         Vec3 eye=mc.player.getEyePosition(),look=mc.player.getLookAngle();
@@ -485,9 +492,13 @@ public final class RegimentLabClient {
     private static void updatePreviewRoute(RegimentSyncPayload.Entry unit,BlockPos target,
                                             String action,boolean queue){
         ArrayList<BlockPos> route=previewRoutes.computeIfAbsent(unit.id(),id->new ArrayList<>());
-        if(action.startsWith("patrol_close"))return;
+        if(action.startsWith("patrol_close")){
+            completedPatrolLoops.add(unit.id());
+            return;
+        }
         if(!queue){
             route.clear();
+            completedPatrolLoops.remove(unit.id());
             patrolStartPoints.put(unit.id(),new BlockPos((int)unit.x(),(int)unit.y(),(int)unit.z()));
         }
         if(route.size()<RegimentRouteMath.MAX_WAYPOINTS)route.add(target);
@@ -524,6 +535,7 @@ public final class RegimentLabClient {
     }
     @SubscribeEvent public static void hud(RenderGuiEvent.Post e){
         Minecraft mc=Minecraft.getInstance();if(!enabled || mc.player==null || mc.options.hideGui || mc.screen!=null)return;
+        if(shaderSafeBanners())renderShaderSafeHeraldry(e.getGuiGraphics(),mc);
         var g=e.getGuiGraphics();int x=12,y=12;
         var c=selectedEntry();
         // Compact commander HUD: explicit widths keep every label inside its panel.
@@ -631,7 +643,7 @@ public final class RegimentLabClient {
             pose.mulPose(cam.rotation());
             pose.scale(.045f,-.045f,.045f);
             boolean chosen=selection.contains(c.id());
-            bannerSprite(pose,buffers,c,chosen);
+            if(!shaderSafeBanners())bannerSprite(pose,buffers,c,chosen);
             pose.popPose();
             if(chosen){
                 // World-space oriented perimeter: front edge and corners follow formation heading.
@@ -653,15 +665,15 @@ public final class RegimentLabClient {
                         float nextX=dest.getX()+0.5f,nextY=dest.getY()+0.18f,nextZ=dest.getZ()+0.5f;
                         line(route,routeOut,toX,toY,toZ,nextX,nextY,nextZ);
                         toX=nextX;toY=nextY;toZ=nextZ;
+                        if(!completedPatrolLoops.contains(c.id()))
+                            drawDestinationCross(route,routeOut,toX,toY,toZ);
                     }
-                    // Ground-level crosshair destination marker, visible from the camera.
-                    float r=1.35f;
-                    line(route,routeOut,toX-r,toY,toZ,toX+r,toY,toZ);
-                    line(route,routeOut,toX,toY,toZ-r,toX,toY,toZ+r);
-                    line(route,routeOut,toX-r,toY,toZ-r,toX+r,toY,toZ-r);
-                    line(route,routeOut,toX+r,toY,toZ-r,toX+r,toY,toZ+r);
-                    line(route,routeOut,toX+r,toY,toZ+r,toX-r,toY,toZ+r);
-                    line(route,routeOut,toX-r,toY,toZ+r,toX-r,toY,toZ-r);
+                    if(completedPatrolLoops.contains(c.id())){
+                        BlockPos start=patrolStartPoints.get(c.id());
+                        if(start!=null)
+                            line(route,routeOut,toX,toY,toZ,start.getX()+.5f,
+                                start.getY()+.18f,start.getZ()+.5f);
+                    }
                     route.popPose();
                 }
 
@@ -693,6 +705,37 @@ public final class RegimentLabClient {
             }
         }
         buffers.endBatch();
+    }
+    private static void drawDestinationCross(PoseStack pose,VertexConsumer out,
+                                            float x,float y,float z){
+        float r=1.35f;
+        line(pose,out,x-r,y,z,x+r,y,z);
+        line(pose,out,x,y,z-r,x,y,z+r);
+        line(pose,out,x-r,y,z-r,x+r,y,z-r);
+        line(pose,out,x+r,y,z-r,x+r,y,z+r);
+        line(pose,out,x+r,y,z+r,x-r,y,z+r);
+        line(pose,out,x-r,y,z+r,x-r,y,z-r);
+    }
+
+    /** Drop reached waypoints from the client preview without erasing patrol
+     * loops. Server remains sole movement authority. A completed MOVE yields
+     * no old line and no stale movement icon on the next client tick. */
+    private static void trimReachedWaypoints(){
+        for(var company:companies){
+            ArrayList<BlockPos> route=previewRoutes.get(company.id());
+            if(route==null||route.isEmpty()
+                ||completedPatrolLoops.contains(company.id()))continue;
+            while(!route.isEmpty()){
+                BlockPos next=route.get(0);
+                if(!RegimentRouteMath.reached(company.x(),company.z(),
+                        next.getX(),next.getZ(),3.5))break;
+                route.remove(0);
+            }
+            if(route.isEmpty()){
+                previewRoutes.remove(company.id());
+                patrolStartPoints.remove(company.id());
+            }
+        }
     }
     private static double[][] perimeterPoints(RegimentSyncPayload.Entry entry,int columns,int rows){
         var b=RegimentFormationGeometry.bounds(entry.formation(),Math.max(1,columns),
@@ -741,102 +784,94 @@ public final class RegimentLabClient {
         out.addVertex(mat.pose(),ax,ay,az).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
         out.addVertex(mat.pose(),bx,by,bz).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
     }
-    // All masks are WHITE with transparent pixels outside the pointed royal
-    // standard. Tinting the same masks with kingdom field/trim colors avoids
-    // baking 16 dye palettes into separate assets or falling back to the old
-    // hard-coded red-and-gold fantasy banner artwork.
-    private static final ResourceLocation HERALDRY_FIELD=heraldryMask("field");
-    private static final ResourceLocation HERALDRY_TRIM=heraldryMask("trim");
-    private static final ResourceLocation HERALDRY_GLOW=heraldryMask("glow");
-    private static final java.util.Map<String,ResourceLocation> HERALDRY_DIVISIONS=
-        java.util.Map.of(
-            "split",heraldryMask("split"),
-            "quartered",heraldryMask("quartered"),
-            "cross",heraldryMask("cross"),
-            "diagonal",heraldryMask("diagonal"),
-            "chevron",heraldryMask("chevron")
-        );
-    private static final java.util.Map<String,ResourceLocation> HERALDRY_CRESTS=
-        java.util.stream.Stream.of(Heraldry.DEVICES).collect(java.util.stream.Collectors.toUnmodifiableMap(
-            name->name,
-            name->ResourceLocation.fromNamespaceAndPath(
-                BannerClaim.MODID,"textures/entity/banner/"+name+".png")));
-    private static ResourceLocation heraldryMask(String name){
-        return ResourceLocation.fromNamespaceAndPath(
-            BannerClaim.MODID,"textures/gui/heraldry_"+name+".png");
-    }
+    private static final ResourceLocation HERALDRY_GLOW=
+        ResourceLocation.fromNamespaceAndPath(
+            BannerClaim.MODID,"textures/gui/heraldry_glow.png");
 
-    /** One coherent royal standard instead of rectangular overlays on the old
-     * fantasy banner. Every field, pattern, edge and selection effect uses an
-     * alpha-clipped pointed pennant silhouette. This is visual only: the
-     * regiment banner has no physical entity, bounding box, or pathfinding. */
+    /** One premultiplied/tinted heraldry texture, with a separate contour
+     * glow for selection. No stacked transparent field/symbol/trim polygons;
+     * each banner submits exactly one cloth quad to the world renderer. */
     private static void bannerSprite(PoseStack pose,MultiBufferSource.BufferSource buffers,
                                      RegimentSyncPayload.Entry company,boolean selected){
-        Heraldry.Design design=Heraldry.design(company.heraldry());
         var matrix=pose.last().pose();
         int light=15728880;
         int overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
-        // Match the tall pointed banner in the Royal Identity designer.
-        // Selected companies retain the previous noticeable size increase.
         float w=selected?22f:20f,h=selected?64f:58f;
-        int field=0xFF000000|Heraldry.rgb(design.field());
-        int charge=0xFF000000|Heraldry.rgb(design.charge());
-        String accentName="none".equals(design.trim())?design.charge():design.trim();
-        int accent=0xFF000000|Heraldry.rgb(accentName);
-
-        if(selected){
-            // Alpha is nonzero ONLY around the banner contour. This cannot
-            // produce the white rectangle that the old full-frame sprite did.
+        if(selected)
             emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_GLOW)),
-                matrix,-w-7,-h-8,w+7,8,-.035f,0xE07DDFFF,light,overlay);
-        }
-        emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_FIELD)),
-            matrix,-w,-h,w,0,0,field,light,overlay);
-
-        ResourceLocation division=HERALDRY_DIVISIONS.get(design.layout());
-        if(division!=null){
-            emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(division)),
-                matrix,-w,-h,w,0,.014f,accent,light,overlay);
-        }
-        // Crest masks are transparent outside their 9x9 icon; one texture
-        // quad, not 81 individual particles or solid square geometry.
-        float emblemWidth=Math.min(w*1.35f,h*.55f);
-        float left=-emblemWidth*.5f,bottom=-h*.77f;
-        ResourceLocation crest=HERALDRY_CRESTS.getOrDefault(
-            design.device(),HERALDRY_CRESTS.get("star"));
-        emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(crest)),
-            matrix,left,bottom,left+emblemWidth,bottom+emblemWidth,
-            .032f,charge,light,overlay);
-
-        if(!"none".equals(design.trim())){
-            // The trim texture follows five actual cloth edges, including
-            // the pointed bottom, rather than drawing an axis-aligned frame.
-            emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_TRIM)),
-                matrix,-w,-h,w,0,.053f,
-                0xFF000000|Heraldry.rgb(design.trim()),light,overlay);
-        }
-        if(selected){
-            // A narrow cyan edge reinforces the glow on the pennant itself.
-            // This uses the SAME irregular contour as its colored trim.
-            emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_TRIM)),
-                matrix,-w,-h,w,0,.066f,0x6ACBFFFF,light,overlay);
-        }
+                matrix,-w-7,-h-8,w+7,8,-.035f,0xB27DDFFF,light,overlay);
+        ResourceLocation texture=RegimentHeraldryTextureCache.banner(
+            Minecraft.getInstance(),company.heraldry());
+        emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(texture)),
+            matrix,-w,-h,w,0,0,0xFFFFFFFF,light,overlay);
     }
     private static void emitHeraldryQuad(VertexConsumer out,org.joml.Matrix4f matrix,
                                          float x1,float y1,float x2,float y2,float z,
                                          int argb,int light,int overlay){
         int a=(argb>>>24)&255,r=(argb>>>16)&255,g=(argb>>>8)&255,b=argb&255;
-        // The first coordinate is the banner BOTTOM; v=1 is the bottom of
-        // the PNG. Use an upright texture map, not the old vertically mirrored
-        // mapping (which was hidden by the symmetric fantasy shield art).
-        out.addVertex(matrix,x1,y1,z).setColor(r,g,b,a).setUv(0,1)
+        // The world banner transforms Y by -0.045. Local -h is its WORLD
+        // TOP, so the PNG's v=0 MUST be at local -h. The previous UVs were
+        // flipped, turning the heraldry upside down.
+        out.addVertex(matrix,x1,y1,z).setColor(r,g,b,a).setUv(0,0)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(matrix,x2,y1,z).setColor(r,g,b,a).setUv(1,1)
+        out.addVertex(matrix,x2,y1,z).setColor(r,g,b,a).setUv(1,0)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(matrix,x2,y2,z).setColor(r,g,b,a).setUv(1,0)
+        out.addVertex(matrix,x2,y2,z).setColor(r,g,b,a).setUv(1,1)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(matrix,x1,y2,z).setColor(r,g,b,a).setUv(0,0)
+        out.addVertex(matrix,x1,y2,z).setColor(r,g,b,a).setUv(0,1)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
+    }
+    /** World-anchored screen projection, drawn in the HUD pass AFTER Iris'
+     * world framebuffer has been composited. This avoids shader-pack vertex
+     * recoloring. Raycast rejects banners obscured by solid terrain instead
+     * of showing units through walls or trees. */
+    private static void renderShaderSafeHeraldry(
+            net.minecraft.client.gui.GuiGraphics graphics,Minecraft mc){
+        if(mc.level==null || mc.player==null)return;
+        Camera camera=mc.gameRenderer.getMainCamera();
+        Vec3 eye=camera.getPosition();
+        Vec3 forward=mc.player.getLookAngle().normalize();
+        Vec3 side=new Vec3(-forward.z,0,forward.x);
+        if(side.lengthSqr()<.000001){
+            double yaw=Math.toRadians(mc.player.getYRot());
+            side=new Vec3(-Math.cos(yaw),0,-Math.sin(yaw));
+        }else side=side.normalize();
+        Vec3 up=side.cross(forward).normalize();
+        double projection=mc.getWindow().getGuiScaledHeight()
+            /Math.max(.01,2*Math.tan(Math.toRadians(mc.options.fov().get())/2));
+        int gw=mc.getWindow().getGuiScaledWidth();
+        int gh=mc.getWindow().getGuiScaledHeight();
+        for(var company:companies){
+            Vec3 at=new Vec3(company.x(),company.y()+5,company.z());
+            Vec3 delta=at.subtract(eye);
+            double depth=delta.dot(forward);
+            if(depth<.3||delta.lengthSqr()>128.0*128||depth>128)continue;
+            var hit=mc.level.clip(new ClipContext(
+                eye,at,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mc.player));
+            if(hit.getType()==HitResult.Type.BLOCK
+                &&hit.getLocation().distanceToSqr(eye)+.5<at.distanceToSqr(eye))
+                continue;
+            int screenX=(int)Math.round(gw*.5+delta.dot(side)*projection/depth);
+            int screenY=(int)Math.round(gh*.5-delta.dot(up)*projection/depth);
+            boolean chosen=selection.contains(company.id());
+            double worldWidth=(chosen?44:40)*.045;
+            double worldHeight=(chosen?64:58)*.045;
+            int width=Math.max(2,(int)Math.round(worldWidth*projection/depth));
+            int height=Math.max(3,(int)Math.round(worldHeight*projection/depth));
+            if(screenX+width/2<0 ||screenX-width/2>gw
+                ||screenY+height<0 ||screenY>gh)continue;
+            int left=screenX-width/2,top=screenY-height/2;
+            if(chosen){
+                int gx=(int)Math.round(width*7.0/44);
+                int gy=(int)Math.round(height*8.0/64);
+                graphics.setColor(.49f,.87f,1f,.7f);
+                graphics.blit(HERALDRY_GLOW,left-gx,top-gy,
+                    width+2*gx,height+2*gy,0,0,96,128,96,128);
+                graphics.setColor(1,1,1,1);
+            }
+            ResourceLocation banner=RegimentHeraldryTextureCache.banner(mc,company.heraldry());
+            graphics.blit(banner,left,top,width,height,0,0,64,96,64,96);
+        }
     }
     /** Ray from formation center to the next commanded waypoint, intersected
      * with the same rotated rectangular perimeter drawn on the ground. */
