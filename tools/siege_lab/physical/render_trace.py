@@ -20,7 +20,7 @@ def validate(trace):
         raise ValueError("missing physical observation frames")
     if not isinstance(trace.get("events"), list):
         raise ValueError("missing physical observation events")
-    if not (1 <= trace.get("width", 0) <= 256 and 1 <= trace.get("depth", 0) <= 256):
+    if not (1 <= trace.get("width", 0) <= 512 and 1 <= trace.get("depth", 0) <= 512):
         raise ValueError("invalid battlefield dimensions")
     if any(not isinstance(f, dict) or not isinstance(f.get("entities"), list)
            or (len(f.get("wall", [])) != trace["width"] and len(f.get("terrain", [])) != trace["width"] * trace["depth"]) for f in trace["frames"]):
