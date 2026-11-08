@@ -86,7 +86,12 @@ final class RegimentLocalAvoidance {
         int ground=RegimentGroundHeight.near(level,bx,bz,mob.getY());
         if(ground==Integer.MIN_VALUE)return false;
         double rise=ground-mob.getY();
-        if(rise>1.25 || rise< -2.4)return false;
+        // Regiment infantry can physically climb three-block battlements,
+        // so their bounded local recovery must ALSO allow stepping off such
+        // battlements onto solid ground. The old -2.4 check rejected every
+        // escape direction from a three-high wall and trapped soldiers on
+        // top indefinitely. Never allow an unchecked deep cliff drop.
+        if(rise>1.25 || rise< -3.35)return false;
         BlockPos feet=BlockPos.containing(x,mob.getY(),z);
         if(!level.getFluidState(feet).isEmpty()
             || !level.getFluidState(feet.below()).isEmpty())return false;
