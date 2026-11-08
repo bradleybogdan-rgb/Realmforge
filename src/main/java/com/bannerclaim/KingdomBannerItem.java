@@ -69,7 +69,9 @@ public final class KingdomBannerItem extends BannerItem {
                 case "chevron"->layers.add(lookup.getHolderOrThrow(BannerPatterns.TRIANGLE_BOTTOM),accent);
                 default->{}
             }
-            layers.add(lookup.getHolderOrThrow(devicePattern(heraldry.device())),dye(heraldry.charge()));
+            layers.add(lookup.getHolderOrThrow(ResourceKey.create(Registries.BANNER_PATTERN,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                    BannerClaim.MODID,heraldry.device()))),dye(heraldry.charge()));
             if(!heraldry.trim().equals("none"))
                 layers.add(lookup.getHolderOrThrow(BannerPatterns.BORDER),dye(heraldry.trim()));
             context.getItemInHand().set(DataComponents.BANNER_PATTERNS,layers.build());
@@ -82,21 +84,5 @@ public final class KingdomBannerItem extends BannerItem {
         if("gold".equals(color))return DyeColor.YELLOW;
         try{return DyeColor.valueOf(color.toUpperCase(Locale.ROOT));}
         catch(IllegalArgumentException ignored){return DyeColor.WHITE;}
-    }
-    /** Vanilla banner patterns provide broad compatibility even without
-     * shipping new texture atlases. Devices map to the closest iconic charge. */
-    private static ResourceKey<BannerPattern> devicePattern(String device){
-        return switch(device){
-            case "lion","wolf"->BannerPatterns.CREEPER;
-            case "tower"->BannerPatterns.BRICKS;
-            case "falcon"->BannerPatterns.FLOWER;
-            case "stag"->BannerPatterns.GLOBE;
-            case "sun","moon"->BannerPatterns.CIRCLE_MIDDLE;
-            case "oak"->BannerPatterns.FLOWER;
-            case "sword"->BannerPatterns.STRAIGHT_CROSS;
-            case "dragon"->BannerPatterns.PIGLIN;
-            case "crown"->BannerPatterns.MOJANG;
-            default->BannerPatterns.RHOMBUS_MIDDLE;
-        };
     }
 }
