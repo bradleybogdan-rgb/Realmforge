@@ -19,6 +19,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Read-only overhead recording of ACTUAL NeoForge HYW GameTest positions and
@@ -27,7 +28,7 @@ import net.minecraft.world.phys.AABB;
  */
 final class SiegePhysicalTrace {
     private static final int SAMPLE_EVERY_TICKS = 2;
-    private static final int MAX_FRAMES = 1000;
+    private static final int MAX_FRAMES = 2000;
     private final GameTestHelper helper;
     private final ServerLevel level;
     private final BlockPos origin;
@@ -71,6 +72,8 @@ final class SiegePhysicalTrace {
         document.addProperty("wall_height", 4);
         document.addProperty("surface_offset", surfaceOffset);
         document.addProperty("sample_every_ticks", SAMPLE_EVERY_TICKS);
+        document.addProperty("observed_only", true);
+        document.addProperty("koth_arrival_verified", false);
         document.add("frames", frames);
         document.add("events", events);
         document.addProperty("chunk_origin_x", origin.getX() >> 4);
@@ -84,6 +87,16 @@ final class SiegePhysicalTrace {
     void assignVerifiedRegiment(String key, java.util.List<? extends Entity> members, String order) {
         for (Entity member : members) verifiedRegiments.put(member.getUUID(), key);
         verifiedOrders.put(key, order);
+    }
+
+    /** Mark KOTH arrival only after the GameTest observes an actual entity at the objective. */
+    void observedKothArrival(Entity entity, BlockPos koth, double maxDistance) {
+        if (entity == null || !entity.isAlive() || entity.distanceToSqr(Vec3.atCenterOf(koth)) > maxDistance * maxDistance)
+            throw new IllegalStateException("Cannot record KOTH arrival without a living entity at the flag");
+        document.addProperty("koth_arrival_verified", true);
+        document.addProperty("koth_arrival_entity_uuid", entity.getUUID().toString());
+        document.addProperty("koth_arrival_tick", helper.getTick());
+        note(helper.getTick(), "koth_arrival", "Observed physical entity at flag KOTH: " + entity.getUUID());
     }
 
     void setGoal(int x, int z) {
@@ -254,7 +267,7 @@ final class SiegePhysicalTrace {
         for (Entity e : attackers) if (e.isAlive()) entities.add(entity(e, "attacker"));
         for (Entity e : defenders) if (e.isAlive()) entities.add(entity(e, "defender"));
         for (Entity e : artillery) if (e.isAlive())
-            entities.add(entity(e, e.getType().toString().contains("engineer") ? "crew" : "artillery"));
+            entities.add(entity(e, BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().contains("engineer") ? "crew" : "artillery"));
         AABB bounds = new AABB(origin.getX(), origin.getY(), origin.getZ(),
             origin.getX() + width, origin.getY() + 32, origin.getZ() + depth);
         int projectileCount = 0;
