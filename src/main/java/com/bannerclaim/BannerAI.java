@@ -86,6 +86,26 @@ final class BannerAI {
     static boolean manages(Mob mob){return REGIMENT_OF.containsKey(mob.getUUID());}
     static boolean formationManages(Mob mob){return manages(mob) && !isInNativeCombat(mob);}
     static boolean isNativeCombatant(Mob mob){return isInNativeCombat(mob);}
+    /** Keep stationary rank soldiers from acquiring a faraway native pursuit
+     * target and then being dragged back into BannerAI's formation slot.
+     * Native combat at realistic local ranges remains in full control of HYW.
+     * This does not affect the kingdom's 12-chunk intelligence sight radius,
+     * the 8-chunk Battlefield entry rule, or explicit attack/march orders. */
+    static boolean allowsNativeTarget(Mob mob,LivingEntity candidate){
+        if(candidate==null || !candidate.isAlive())return false;
+        String key=REGIMENT_OF.get(mob.getUUID());
+        Company c=key==null?null:COMPANIES.get(key);
+        if(c==null||c.laboratory||mob.isPassenger()||MobUnitBridge.hasFlightController(mob)
+            ||mob.getBbWidth()>1.6||mob.getBbHeight()>3.2)return true;
+        int slot=c.slotById.getOrDefault(mob.getUUID(),-1);
+        if(slot<0)return true;
+        boolean ranged=mob.getMainHandItem().getItem() instanceof
+            net.minecraft.world.item.ProjectileWeaponItem
+            ||mob instanceof net.minecraft.world.entity.monster.RangedAttackMob;
+        boolean frontline=slot/Math.max(1,c.columns)<2;
+        return RegimentStationaryTargetPolicy.allows(c.marching,c.attackMove,c.broken,
+            ranged,frontline,mob.distanceToSqr(candidate));
+    }
     static long totalControllerNanos(){return profileNanos;}
     static long totalControllerTicks(){return profileTicks;}
     static double integrity(String key){Company c=COMPANIES.get(key);return c==null?100:c.integrity;}
@@ -838,6 +858,14 @@ final class BannerAI {
             if(entity instanceof Mob mob&&mob.isAlive()){
                 int slot=slotEntry.getKey();
                 RegimentNativeGoalControl.control(mob);
+                // A saved/previous native target may predate the stationary
+                // guard. Clear it once before tactical ownership is assessed.
+                // Without this, native HYW AI can chase every tick while
+                // BannerAI simultaneously pushes the soldier back into ranks.
+                if(mob.getTarget()!=null && !allowsNativeTarget(mob,mob.getTarget())){
+                    mob.setTarget(null);
+                    stopNativeNavigation(mob);
+                }
                 soldiers.add(mob);
                 meanX+=mob.getX();meanY+=mob.getY();meanZ+=mob.getZ();
                 lowestMemberY=Math.min(lowestMemberY,mob.getY());
