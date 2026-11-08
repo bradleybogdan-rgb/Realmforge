@@ -127,6 +127,9 @@ function renderRoster(fr){
  const active=new Map(groupRoster(fr).map(g=>[g.key,g]));
  for(const [key,history] of observedRoster){
   const g=active.get(key),live=g?.entities||[],all=[...history.entities.values()];
+  // Missing from a physical sample is not proof of death or initial deployment.
+  const firstSeen=history.firstTick,notYetObserved=fr.tick<firstSeen;
+  const observationStatus=notYetObserved?'not yet observed':live.length?'currently observed':'not visible in this sample';
   const types=new Map();for(const e of live)types.set(e.type,(types.get(e.type)||0)+1);
   const composition=[...types].map(([type,count])=>count+'× '+shortType(type)).join(', ')||'no surviving observed entities';
   const initialTypes=new Map();for(const e of all)initialTypes.set(e.type,(initialTypes.get(e.type)||0)+1);
@@ -135,8 +138,8 @@ function renderRoster(fr){
   const match=(label+' '+key+' '+composition+' '+initialComposition+' '+all.map(e=>e.id+' '+e.display_name).join(' ')).toLowerCase();
   if(search&&!match.includes(search))continue;
   const b=document.createElement('button');b.className='event'+(selectedGroup===key?' current':'');
-  b.textContent=roleGlyph(first)+' '+label+' · '+live.length+'/'+all.length+' observed unique entities · '+composition;
-  b.title='Observed at any sampled time: '+initialComposition+'; first seen tick '+history.firstTick;
+  b.textContent=roleGlyph(first)+' '+label+' · '+(notYetObserved?'—':live.length)+'/'+all.length+' unique observed · '+observationStatus+' · '+composition;
+  b.title='Recorded composition across all samples: '+initialComposition+'; first seen tick '+firstSeen+'. Absence from a sample does not prove casualty.';
   b.style.borderLeft='4px solid '+groupColor(first);b.onclick=()=>selectGroup(key);host.append(b);
  }
  if(selectedGroup){
@@ -145,8 +148,8 @@ function renderRoster(fr){
   const provenance=member?.group_provenance||'capture-list group, not verified regiment';
   const order=member?.order||'no verified order recorded';
   const liveTypes=new Map(),seenTypes=new Map();for(const e of live)liveTypes.set(e.type,(liveTypes.get(e.type)||0)+1);for(const e of history?.entities.values()||[])seenTypes.set(e.type,(seenTypes.get(e.type)||0)+1);
-  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · CURRENT: '+weaponSummary({types:liveTypes})+' · EVER OBSERVED: '+weaponSummary({types:seenTypes})+' · '+provenance+' · order: '+order+'. Dashed lines show actual sampled movement, not an issued target path. Counts are observed UUIDs, not asserted spawn strength.';
- }else $('groupDetail').textContent='Roster persists after casualties. Strength denominators are unique UUIDs observed across frames, not fabricated starting troop counts. Exact recorded HYW types are shown for every group.';
+  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+(fr.tick<history.firstTick?'NOT YET OBSERVED':live.length?'CURRENTLY OBSERVED':'NOT VISIBLE IN THIS SAMPLE')+' · CURRENT: '+weaponSummary({types:liveTypes})+' · EVER OBSERVED: '+weaponSummary({types:seenTypes})+' · '+provenance+' · order: '+order+'. Dashed lines show actual sampled movement, not an issued target path. Counts are observed UUIDs, not asserted spawn strength.';
+ }else $('groupDetail').textContent='Roster persists across missing samples. A missing entity is not automatically dead; strength denominators are unique UUIDs observed across frames, not fabricated starting troop counts. Exact recorded HYW types are shown for every group.';
 }
 function draw(){
 const {W,H,N,D,S,ox,oz}=viewport(),fr=current();
