@@ -16,6 +16,7 @@ class MixedRosterTests(unittest.TestCase):
             'hundred_years_war:infantry': {'role':'infantry','power':1.0,'speed':1.0,'capture':1},
             'hundred_years_war:mounted_lancer': {'role':'cavalry','power':2.0,'speed':2.0,'capture':1.3},
             'hundred_years_war:springald': {'role':'artillery','power':2.0,'speed':0.5,'capture':0,'siege_damage':4},
+            'hundred_years_war:nest_of_bees': {'role':'artillery','power':4.0,'speed':0.5,'capture':0,'siege_damage':0},
         }
         return Scenario({'claim_radius':2,'cells_per_chunk':2,'max_ticks':300,'capture_ticks':2,
             'unit_profiles':profiles,'terrain':terrain or [],'require_siege_team':siege,
@@ -54,10 +55,36 @@ class MixedRosterTests(unittest.TestCase):
         # A battery alone has no capture presence; attach real infantry to the test company.
         gun_scenario.groups[0]['roster'].append(
             {**gun_scenario.profiles['hundred_years_war:infantry'], 'count':12})
+        gun_scenario.groups[0]['block_damage_enabled'] = True
         refresh(gun_scenario.groups[0])
         gun=simulate(gun_scenario,123)
         self.assertEqual(foot['siege_demolitions'],0)
         self.assertGreater(gun['siege_demolitions'],0)
+
+    def test_anti_personnel_artillery_cannot_breach_without_capability(self):
+        wall=[{'type':'wall','from':[0,7],'to':[9,7]}]
+        support = self.basic(unit='hundred_years_war:nest_of_bees',terrain=wall)
+        group = support.groups[0]
+        group['block_damage_enabled'] = True
+        group['roster'].append({**support.profiles['hundred_years_war:infantry'], 'count':12})
+        refresh(group)
+        self.assertEqual(group['siege_damage'], 0)
+        outcome = simulate(support,123)
+        self.assertEqual(outcome['siege_demolitions'], 0)
+
+    def test_terrain_damage_toggle_must_be_enabled_explicitly(self):
+        scene=self.basic(unit='hundred_years_war:springald')
+        group=scene.groups[0]
+        self.assertEqual(group['siege_damage'], 0)
+        group['block_damage_enabled'] = True
+        refresh(group)
+        self.assertGreater(group['siege_damage'], 0)
+        group['block_damage_enabled'] = False
+        refresh(group)
+        self.assertEqual(group['siege_damage'], 0)
+        with self.assertRaisesRegex(ValueError, 'block_damage_enabled must be a boolean'):
+            Scenario({**scene.data,
+                'groups':[{**scene.data['groups'][0], 'block_damage_enabled': 'yes'}]})
 
     def test_roster_casualties_preserve_counts(self):
         s=self.basic()
