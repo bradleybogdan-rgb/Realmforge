@@ -66,7 +66,7 @@ function go(i){if(!d)return;step=Math.max(0,Math.min(frames().length-1,i|0));dra
 function play(){if(!d||!frames().length)return;if(playing){stop();return}if(step>=frames().length-1)go(0);playing=true;$('play').textContent='❚❚ Pause';let acc=0;timer=setInterval(()=>{acc+=Number($('speed').value);while(acc>=1){if(step>=frames().length-1){stop();return}step++;acc--}draw()},Math.max(35,(d.sample_every_ticks||2)*50))}
 function jump(type){if(!d)return;let e=(d.events||[]).find(x=>x.type===type);if(e){stop();go(nearest(e.tick))}}
 function entityList(frame){return frame?.entities||[]}
-function groupKey(e){return e.observed_group_id||((e.role||'unknown')+'-unassigned')}
+function groupKey(e){return e.observed_group_id||('unassigned-entity-'+String(e.id||'unknown-id'))}
 function groupName(k){return k.replace(/^observed-/,'Observed ').replaceAll('-',' ')}
 function groupRoster(frame){
  const groups=new Map();
