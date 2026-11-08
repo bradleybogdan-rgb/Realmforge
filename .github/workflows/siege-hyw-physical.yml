@@ -1,0 +1,49 @@
+name: Realmforge Real-HYW Siege Integration (experimental)
+on:
+  push:
+    branches:
+      - 'feat/siege-lab-*'
+    paths:
+      - 'src/main/java/com/bannerclaim/SiegeHywGameTests.java'
+      - 'src/main/java/com/bannerclaim/SiegeFullBattlefieldGameTests.java'
+      - 'src/main/resources/data/bannerclaim/structure/siege_field_24_chunks.nbt'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
+      - 'build.gradle'
+      - 'tools/siege_lab/physical/**'
+      - 'src/main/java/com/bannerclaim/SiegePhysicalTrace.java'
+      - '.github/workflows/siege-hyw-physical.yml'
+  workflow_dispatch:
+
+jobs:
+  actual-hyw-headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Run actual HYW NeoForge GameTests (no mocks)
+        run: chmod +x gradlew && ./gradlew --no-daemon runGameTestServer -PsiegeHywRuntime=true
+      - name: Inspect native HYW projectile and terrain toggle API (read-only)
+        if: always()
+        run: bash tools/siege_lab/physical/inspect_hyw_api.sh
+      - name: Build 2D overhead replay from real physical GameTest JSON
+        if: always()
+        run: |
+          python tools/siege_lab/physical/render_trace.py \
+            --out build/reports/siege-physical/physical_siege_replay.html
+      - name: Upload diagnostics and interactive physical siege replay (no HYW jar)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-hyw-physical-overhead-replay
+          path: |
+            run/logs/**
+            run-gametest/logs/**
+            build/reports/**
+            run/**/realmforge-siege-replays/*.json
+            run-gametest/**/realmforge-siege-replays/*.json
+          retention-days: 14

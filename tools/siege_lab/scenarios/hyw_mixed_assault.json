@@ -1,0 +1,266 @@
+{
+  "name": "hyw_mixed_assault_demo",
+  "claim_radius": 5,
+  "cells_per_chunk": 2,
+  "max_ticks": 900,
+  "capture_ticks": 6,
+  "attack_edge": "south",
+  "require_siege_team": true,
+  "require_engineer_team": true,
+  "engineering_budget": 18,
+  "siege_weapon_budget": 25,
+  "description": "NPC kingdom-controlled artillery automatically has demolition mode on when its weapon profile supports siege_damage. Nest of Bees remains anti-personnel. All statistics are illustrative mock assumptions, NOT authentic HYW balance.",
+  "unit_profiles": {
+    "hundred_years_war:warrior": {
+      "role": "infantry",
+      "power": 1,
+      "resilience": 1.1,
+      "speed": 1,
+      "capture": 1
+    },
+    "hundred_years_war:shieldman": {
+      "role": "shield",
+      "power": 0.8,
+      "resilience": 1.8,
+      "speed": 0.9,
+      "capture": 1.2
+    },
+    "hundred_years_war:spear_man": {
+      "role": "pike",
+      "power": 0.9,
+      "resilience": 1.1,
+      "speed": 1,
+      "capture": 1,
+      "anti_cavalry": 1.2
+    },
+    "hundred_years_war:archer": {
+      "role": "archer",
+      "power": 0.75,
+      "resilience": 0.7,
+      "speed": 1,
+      "capture": 0.5,
+      "range_cells": 5
+    },
+    "hundred_years_war:mounted_lancer": {
+      "role": "cavalry",
+      "power": 1.6,
+      "resilience": 1.2,
+      "speed": 1.8,
+      "capture": 1.1
+    },
+    "hundred_years_war:springald": {
+      "role": "artillery",
+      "power": 1.8,
+      "resilience": 1.4,
+      "speed": 0.4,
+      "capture": 0,
+      "range_cells": 7,
+      "siege_damage": 4
+    },
+    "hundred_years_war:siege_engineer": {
+      "role": "engineer",
+      "power": 0.4,
+      "resilience": 0.8,
+      "speed": 0.8,
+      "capture": 0.4
+    },
+    "minecraft:zombie": {
+      "role": "hostile",
+      "power": 0.7,
+      "resilience": 1,
+      "speed": 0.65,
+      "capture": 0.8
+    },
+    "hundred_years_war:nest_of_bees": {
+      "role": "artillery",
+      "power": 2.2,
+      "resilience": 1.2,
+      "speed": 0.4,
+      "capture": 0,
+      "range_cells": 7,
+      "siege_damage": 0
+    }
+  },
+  "terrain": [
+    {
+      "type": "wall",
+      "from": [
+        4,
+        14
+      ],
+      "to": [
+        17,
+        14
+      ]
+    },
+    {
+      "type": "wall",
+      "from": [
+        4,
+        8
+      ],
+      "to": [
+        17,
+        8
+      ]
+    },
+    {
+      "type": "pit",
+      "from": [
+        7,
+        17
+      ],
+      "to": [
+        13,
+        18
+      ]
+    },
+    {
+      "type": "trap",
+      "from": [
+        17,
+        11
+      ],
+      "to": [
+        18,
+        13
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "storm-company",
+      "side": "attacker",
+      "regiment_role": "assault",
+      "at": [
+        11,
+        21
+      ],
+      "behavior": "intercept",
+      "roster": [
+        {
+          "unit": "hundred_years_war:warrior",
+          "count": 50
+        },
+        {
+          "unit": "hundred_years_war:shieldman",
+          "count": 20
+        },
+        {
+          "unit": "hundred_years_war:spear_man",
+          "count": 10
+        }
+      ],
+      "controller": "npc_kingdom"
+    },
+    {
+      "id": "cavalry-company",
+      "side": "attacker",
+      "regiment_role": "cavalry",
+      "at": [
+        19,
+        20
+      ],
+      "behavior": "hold",
+      "roster": [
+        {
+          "unit": "hundred_years_war:mounted_lancer",
+          "count": 20
+        }
+      ],
+      "controller": "npc_kingdom"
+    },
+    {
+      "id": "artillery-battery",
+      "side": "attacker",
+      "regiment_role": "artillery",
+      "at": [
+        3,
+        20
+      ],
+      "behavior": "hold",
+      "roster": [
+        {
+          "unit": "hundred_years_war:springald",
+          "count": 3
+        },
+        {
+          "unit": "hundred_years_war:siege_engineer",
+          "count": 5
+        }
+      ],
+      "controller": "npc_kingdom"
+    },
+    {
+      "id": "ranged-support",
+      "side": "attacker",
+      "regiment_role": "ranged",
+      "at": [
+        17,
+        21
+      ],
+      "behavior": "hold",
+      "roster": [
+        {
+          "unit": "hundred_years_war:archer",
+          "count": 30
+        }
+      ],
+      "controller": "npc_kingdom"
+    },
+    {
+      "id": "wall-guards",
+      "side": "defender",
+      "regiment_role": "garrison",
+      "at": [
+        11,
+        13
+      ],
+      "behavior": "hold",
+      "roster": [
+        {
+          "unit": "hundred_years_war:archer",
+          "count": 36
+        },
+        {
+          "unit": "hundred_years_war:spear_man",
+          "count": 24
+        }
+      ],
+      "controller": "npc_kingdom"
+    },
+    {
+      "id": "mounted-reaction",
+      "side": "defender",
+      "regiment_role": "cavalry",
+      "at": [
+        17,
+        11
+      ],
+      "behavior": "intercept",
+      "roster": [
+        {
+          "unit": "hundred_years_war:mounted_lancer",
+          "count": 12
+        }
+      ],
+      "controller": "npc_kingdom"
+    },
+    {
+      "id": "zombie-horde",
+      "side": "hostile",
+      "regiment_role": "mob",
+      "at": [
+        5,
+        12
+      ],
+      "behavior": "hold",
+      "roster": [
+        {
+          "unit": "minecraft:zombie",
+          "count": 22
+        }
+      ]
+    }
+  ]
+}

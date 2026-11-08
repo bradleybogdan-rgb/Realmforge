@@ -38,6 +38,7 @@ public class BannerClaim {
         NeoForge.EVENT_BUS.register(new LedgerWebBridge());
         NeoForge.EVENT_BUS.register(MobUnitBridge.class);
         NeoForge.EVENT_BUS.register(new RegimentLab());
+        NeoForge.EVENT_BUS.register(SiegePhysicalProbe.class);
         NeoForge.EVENT_BUS.register(RegimentCommandBridge.class);
         NeoForge.EVENT_BUS.register(BannerAI.class);
         NeoForge.EVENT_BUS.register(RegimentRenderRosterSync.class);

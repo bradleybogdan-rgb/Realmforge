@@ -1,0 +1,170 @@
+package com.bannerclaim;
+
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Vindicator;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Isolated real-server navigation physics tests.
+ * The vanilla test is a control to distinguish bad test geometry from BannerAI.
+ * Neither controlled opening nor vanilla navigation is a real HYW siege attack.
+ */
+@GameTestHolder(BannerClaim.MODID)
+@PrefixGameTestTemplate(false)
+public final class SiegeNavigationGameTests {
+    private SiegeNavigationGameTests() {}
+
+    @GameTest(template = "siege_lane", timeoutTicks = 500)
+    public static void four_soldiers_cross_narrow_gap(GameTestHelper helper) {
+        // This reproduces the same physical corridor as the single-unit trials.
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        for (int x = 0; x < 15; x++) if (x != 7 && x != 8)
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
+        ServerLevel level = helper.getLevel();
+        BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 20));
+        Vec3 target = new Vec3(goal.getX() + .5, goal.getY(), goal.getZ() + .5);
+        java.util.List<Vindicator> soldiers = new java.util.ArrayList<>();
+        java.util.Map<java.util.UUID, Double> previousZ = new java.util.HashMap<>();
+        java.util.Set<java.util.UUID> crossed = new java.util.HashSet<>();
+        for (int i = 0; i < 4; i++) {
+            BlockPos origin = helper.absolutePos(new BlockPos(6 + i % 2, 1, 3 + i / 2));
+            Vindicator mob = new Vindicator(EntityType.VINDICATOR, level);
+            mob.moveTo(origin.getX() + .5, origin.getY(), origin.getZ() + .5, 0, 0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob), "Could not spawn group soldier " + i);
+            soldiers.add(mob);
+            previousZ.put(mob.getUUID(), mob.getZ());
+        }
+        String key = "lab:gametest:formation:" + soldiers.get(0).getUUID();
+        Vec3 center = soldiers.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO, Vec3::add).scale(1.0 / soldiers.size());
+        BannerAI.register(key, level, soldiers.stream().map(Vindicator::getUUID).toList(),
+            (int)center.x, (int)center.z, center, 0.0);
+        BannerAI.labOrder(key, target, true);
+        double wallZ = helper.absolutePos(new BlockPos(7, 1, 12)).getZ() + .5;
+        double wallX = helper.absolutePos(new BlockPos(7, 1, 12)).getX() + 1.0;
+        helper.onEachTick(() -> {
+            for (Vindicator mob : soldiers) {
+                double previous = previousZ.get(mob.getUUID());
+                if (previous < wallZ && mob.getZ() >= wallZ
+                    && Math.abs(mob.getX() - wallX) < 2.0)
+                    crossed.add(mob.getUUID());
+                previousZ.put(mob.getUUID(), mob.getZ());
+            }
+        });
+        helper.succeedWhen(() -> {
+            long arrived = soldiers.stream().filter(Vindicator::isAlive)
+                .filter(mob -> mob.distanceToSqr(target) <= 16.0).count();
+            helper.assertTrue(crossed.size() >= 3 && arrived >= 3,
+                "Formation congestion: " + crossed.size() + "/4 crossed, "
+                + arrived + "/4 arrived; positions="
+                + soldiers.stream().map(m -> m.position().toString()).toList());
+            BannerAI.unregister(key);
+            soldiers.forEach(Vindicator::discard);
+        });
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 450)
+    public static void vanilla_navigator_crosses_wall_gap(GameTestHelper helper) {
+        runCorridor(helper, false, false);
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 450)
+    public static void bannerai_infantry_crosses_wall_gap(GameTestHelper helper) {
+        runCorridor(helper, false, true);
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 450)
+    public static void bannerai_replans_after_wall_gap_opens(GameTestHelper helper) {
+        runCorridor(helper, true, true);
+    }
+
+    private static void runCorridor(GameTestHelper helper, boolean delayedOpening, boolean bannerAI) {
+        ServerLevel level = helper.getLevel();
+        // Explicitly establish the physical platform even if a template's air
+        // palette or rotation differs. A real soldier must stand on real stone.
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        for (int x = 0; x < 15; x++) if (x != 7 && x != 8)
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
+        BlockPos start = helper.absolutePos(new BlockPos(7, 1, 3));
+        BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 20));
+        BlockPos wall = helper.absolutePos(new BlockPos(7, 1, 12));
+        helper.assertTrue(level.getBlockState(start.below()).is(Blocks.STONE)
+            && level.getBlockState(goal.below()).is(Blocks.STONE),
+            "Fixture ground is missing beneath source or destination: start="
+                + level.getBlockState(start.below()) + " goal=" + level.getBlockState(goal.below()));
+        helper.assertTrue(level.getBlockState(start).isAir() && level.getBlockState(goal).isAir(),
+            "Fixture starting or goal headspace blocked");
+        if (delayedOpening) {
+            for (int x = 7; x <= 8; x++) for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
+        }
+        Vindicator soldier = new Vindicator(EntityType.VINDICATOR, level);
+        soldier.moveTo(start.getX() + .5, start.getY(), start.getZ() + .5, 0, 0);
+        soldier.setPersistenceRequired();
+        helper.assertTrue(level.addFreshEntity(soldier), "Failed to spawn physical Minecraft soldier");
+        Vec3 target = new Vec3(goal.getX() + .5, goal.getY(), goal.getZ() + .5);
+        Vec3 origin = soldier.position();
+        double dx = target.x - origin.x, dz = target.z - origin.z;
+        String key = "lab:gametest:" + soldier.getUUID();
+        if (bannerAI) {
+            BannerAI.register(key, level, List.of(soldier.getUUID()), start.getX(), start.getZ(),
+                origin, Math.atan2(dx, dz));
+            BannerAI.labOrder(key, target, true);
+        }
+        // The vanilla control deliberately does NOT use BannerAI.
+        final double length = Math.hypot(dx, dz);
+        final double wallAlong = ((wall.getX() + .5 - origin.x) * dx
+            + (wall.getZ() + .5 - origin.z) * dz) / length;
+        boolean[] crossed = {false};
+        double[] previous = {-1.0};
+        double[] maximumAdvance = {0.0};
+        helper.onEachTick(() -> {
+            if (!soldier.isAlive()) return;
+            if (!bannerAI && helper.getTick() % 20 == 0 && soldier.distanceToSqr(target) > 9)
+                soldier.getNavigation().moveTo(target.x, target.y, target.z, 1.05);
+            double along = ((soldier.getX() - origin.x) * dx
+                + (soldier.getZ() - origin.z) * dz) / length;
+            maximumAdvance[0] = Math.max(maximumAdvance[0], along);
+            double lateral = Math.abs((soldier.getX() - wall.getX() - .5) * dz
+                - (soldier.getZ() - wall.getZ() - .5) * dx) / length;
+            if (previous[0] < wallAlong && along >= wallAlong && lateral <= 2.1)
+                crossed[0] = true;
+            previous[0] = along;
+        });
+        if (delayedOpening) helper.runAtTickTime(100, () -> {
+            for (int x = 7; x <= 8; x++) for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.AIR);
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(soldier.isAlive(), "Test soldier died in fixture");
+            helper.assertTrue(crossed[0],
+                "No wall-plane crossing: type=" + (bannerAI ? "BannerAI" : "vanilla") +
+                " pos=" + soldier.position() + " maxForward=" + maximumAdvance[0] +
+                " wallDistance=" + wallAlong + " navDone=" + soldier.getNavigation().isDone() +
+                (bannerAI ? " ai=" + BannerAI.status() : ""));
+            helper.assertTrue(soldier.distanceToSqr(target) <= 9.0,
+                "Soldier crossed but did not reach target: pos=" + soldier.position());
+            if (bannerAI) BannerAI.unregister(key);
+            soldier.discard();
+        });
+    }
+}

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Realmforge Siege Lab — Replay Viewer</title>
+<style>
+:root{color-scheme:dark;--bg:#111713;--panel:#19231d;--panel2:#202c24;--line:#334638;--text:#e7eddf;--muted:#a5b29e;--gold:#e7b661;--red:#e17267;--blue:#7fc7ed;--purple:#be9af0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% -30%,#2b3c2b 0%,transparent 55%),var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:14px}
+main{max-width:1280px;margin:auto;padding:22px 20px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-family:Georgia,serif;letter-spacing:.02em;font-size:clamp(24px,3vw,36px);margin:0 0 5px}.sub{color:var(--muted);font-size:13px}.tag{font-size:11px;letter-spacing:.08em;padding:6px 9px;border:1px solid #b88b4b;color:var(--gold);border-radius:4px;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:minmax(0,710px) minmax(300px,1fr);gap:17px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:0 10px 34px #0002}.panel h2{font-family:Georgia,serif;font-size:21px;margin:0 0 12px;font-weight:500}.maphead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.maphead select{max-width:100%}
+#map{display:block;width:100%;height:auto;aspect-ratio:1;cursor:crosshair;border:1px solid #54705a;background:#314632;image-rendering:pixelated;border-radius:4px}
+.legend{display:flex;gap:13px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:10px 0 2px}.legend b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.controls{margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}button,select,.filelabel{background:#2a392e;color:var(--text);border:1px solid #50694f;border-radius:5px;padding:8px 11px;font:inherit;cursor:pointer}button:hover,.filelabel:hover{background:#354b39}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #f0bd68;outline-offset:2px}button.primary{background:#b88a4b;color:#101710;font-weight:700;border-color:#d3a35c}button:disabled{opacity:.4;cursor:default}input[type=range]{width:100%;accent-color:#e6b05b}input[type=file]{display:none}.ctrlrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.tickline{display:flex;justify-content:space-between;margin-top:5px;color:var(--muted);font-size:12px}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:17px}.metric{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px}.metric .num{font-size:23px;font-variant-numeric:tabular-nums;font-weight:650;margin-top:4px}.metric .label{color:var(--muted);font-size:12px}.meter{height:12px;overflow:hidden;background:#111a13;border:1px solid #435846;border-radius:9px}.meter>div{height:100%;background:var(--gold);transition:width .08s}.mrow{display:flex;justify-content:space-between;margin:8px 0 6px}.mrow strong{font-variant-numeric:tabular-nums}
+.group{padding:10px 0;border-bottom:1px solid #2b3a30}.group:last-child{border:0}.ghead{display:flex;align-items:center;justify-content:space-between;gap:6px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}.small{font-size:12px;color:var(--muted)}
+.log{max-height:270px;overflow:auto;margin-top:10px;border-top:1px solid var(--line)}.event{padding:7px 4px;border-bottom:1px solid #2a372d;font-size:12px;display:flex;gap:10px}.event .etime{min-width:40px;color:#c4b495;font-variant-numeric:tabular-nums}.event .desc{color:#d7e2d1}.event.active{background:#35402c}.foot{color:#a5b29e;font-size:12px;line-height:1.6;margin-top:20px}.foot strong{color:#e7eddf}.filelabel{display:inline-flex;align-items:center;gap:5px}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.panel{padding:12px}.maphead{align-items:flex-start}.top{gap:8px}main{padding:14px 10px 30px}}
+</style></head><body>
+<script type="application/json" id="replay-data">__REPLAYS_JSON__</script>
+<main><header class="top"><div><h1>Realmforge <span style="color:var(--gold)">Siege Lab</span></h1><div class="sub">Playable overhead replay · red-banner KOTH · connected chunk breaches · troop cohorts</div></div><span class="tag">Exploratory simulation — not Minecraft footage</span></header>
+<div class="grid"><section class="panel"><div class="maphead"><div><label for="scene">Scenario</label> <select id="scene"></select></div><label class="filelabel" for="file">Load replay JSON…</label><input id="file" type="file" accept=".json,application/json"/></div>
+<canvas width="720" height="720" id="map" role="img" aria-label="Top-down siege map, showing real simulated cohort positions, flags, KOTH area, terrain and breached chunks"></canvas>
+<div class="legend"><span><b style="background:#e5a646"></b>Breached chunk</span><span><b style="background:#f3dca1"></b>3×3 KOTH</span><span><b style="background:#e17267;border-radius:50%"></b>Defenders</span><span><b style="background:#7fc7ed;border-radius:50%"></b>Attackers</span><span><b style="background:#be9af0;border-radius:50%"></b>Hostile mobs</span></div>
+<div class="controls"><div class="ctrlrow"><button class="primary" id="play">▶ Play</button><button id="reset" title="Restart">↺</button><button id="prevFlag">◀ Flag</button><button id="nextFlag">Next flag ▶</button><button id="nextBreach">Next breach ▶</button><label for="speed">Speed</label><select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option><option value="16">16×</option></select></div><input type="range" min="0" max="100" value="0" id="timeline" aria-label="Scrub through siege ticks"/><div class="tickline"><span id="tickLabel">Tick 0</span><span id="endLabel">End</span></div><div class="small" id="hoverinfo">Hover the map to inspect a terrain cell or chunk.</div></div>
+</section><aside class="panel"><h2>Battle report</h2><div class="metrics"><div class="metric"><div class="label">Breached chunks</div><div class="num" id="breaches">0</div></div><div class="metric"><div class="label">Attackers alive</div><div class="num" id="attAlive">—</div></div><div class="metric"><div class="label">Defenders alive</div><div class="num" id="defAlive">—</div></div><div class="metric"><div class="label">Outcome</div><div class="num" style="font-size:15px" id="outcome">In progress</div></div></div><div class="mrow"><span>Current flag control</span><strong id="capturePct">—</strong></div><div class="meter"><div id="meterfill" style="width:0%"></div></div><div class="small" style="margin-top:6px" id="currentObjective">No flag planted yet</div><h2 style="margin-top:20px">Troop groups</h2><div id="groupList"></div><h2 style="margin-top:20px">Siege events</h2><div class="log" id="log"></div><p class="small">Events and troop positions are taken from this simulator's saved tick-by-tick trace. Each circle is one abstract cohort, <strong>not</strong> an individual soldier.</p></aside></div>
+<footer class="foot"><strong>Read this before interpreting the replay.</strong> This is a 2D abstract Python siege model. It does not simulate actual NeoForge entities, Minecraft collision, exact block physics, or player-built vertical defenses. Navigation cells are larger than Minecraft blocks. The yellow area is a 3×3-<em>chunk</em> control zone, but only the flag's chunk becomes breached after victory. Troop icons show actual cohort location snapshots from the model; they are not individually animated mobs.</footer></main>
+<script>
+'use strict';
+const EMBEDDED=JSON.parse(document.getElementById('replay-data').textContent);
+const $=s=>document.getElementById(s);
+const palettes={ground:'#49674a',wall:'#939aa2',pit:'#20272c',lava:'#e36b33',water:'#487ba5',trap:'#a65692',rubble:'#82775c',unbreakable:'#222327'};
+const factions={attacker:'#7fc7ed',defender:'#e17267',hostile:'#be9af0',neutral:'#d1d9cc'};
+let datasets=EMBEDDED, active=0, tick=0, playing=false, beat=null, cellHover=null;
+function current(){return datasets[active]};
+function scene(){return current().scenario};
+function result(){return current().result};
+function frames(){return result().frames||[]};
+function maxTick(){return Math.max(0,(frames().at(-1)?.tick??result().ticks-1))};
+function frameAt(t){const f=frames();if(!f.length)return null;return f[Math.min(f.length-1, Math.max(0,t))]}
+function colorForCell(c){return palettes[c]||palettes.ground};
+function copyTerrain(){return current().initial_terrain.map(row=>row.slice())}
+function stateAt(t){const d=current();let breached=new Set(),tiles=copyTerrain(),lastFlags=[];
+  for(const e of d.result.events){if(e.tick>t)break;
+    if(e.event==='chunk_breached')breached.add(e.chunk.join(','));
+    if(e.event==='siege_weapon_demolition')tiles[e.at[1]][e.at[0]]='rubble';
+    if(e.event==='engineer_route')tiles[e.at[1]][e.at[0]]='ground';
+    if(e.event==='red_banner_placed')lastFlags.push(e);
+  }
+  return {breached,tiles,lastFlags};
+}
+function draw(){const c=$('map'),ctx=c.getContext('2d');const {width:W,height:H}=c;const s=scene(),r=result(),fr=frameAt(tick),sz=s.cells_per_chunk,n=2*s.claim_radius+1,N=n*sz;
+  const S=W/N,chunk=S*sz;ctx.clearRect(0,0,W,H);const state=stateAt(tick);
+  for(let z=0;z<N;z++)for(let x=0;x<N;x++){const tile=state.tiles[z][x];ctx.fillStyle=colorForCell(tile);ctx.fillRect(x*S,z*S,S+.3,S+.3);
+    if(tile==='wall'){ctx.fillStyle='#c2c6c8';ctx.fillRect(x*S+S*.15,z*S+S*.19,S*.72,S*.12)}
+    if(tile==='trap'){ctx.fillStyle='#e8a4c3';ctx.font=`${Math.max(8,S*.55)}px monospace`;ctx.fillText('×',x*S+S*.25,z*S+S*.75)}
+    if(tile==='lava'){ctx.fillStyle='#ef9b42';ctx.fillRect(x*S+S*.3,z*S+S*.34,S*.25,S*.28)}
+  }
+  for(const v of state.breached){const [cx,cz]=v.split(',').map(Number);ctx.fillStyle='rgba(235,166,60,.38)';ctx.fillRect(cx*chunk,cz*chunk,chunk,chunk)}
+  ctx.lineWidth=1.2;ctx.strokeStyle='#d9e2cb39';for(let i=0;i<=n;i++){const d=i*chunk;ctx.beginPath();ctx.moveTo(d,0);ctx.lineTo(d,H);ctx.stroke();ctx.beginPath();ctx.moveTo(0,d);ctx.lineTo(W,d);ctx.stroke()}
+  ctx.strokeStyle='#a8c49a';ctx.lineWidth=4;ctx.strokeRect(2,2,W-4,H-4);
+  const center=s.claim_radius*chunk;ctx.strokeStyle='#f1ead0';ctx.lineWidth=2.5;ctx.strokeRect(center,center,chunk,chunk);
+  if(fr?.focus){const [cx,cz]=fr.focus;ctx.fillStyle='rgba(249,209,121,.11)';ctx.fillRect((cx-1)*chunk,(cz-1)*chunk,3*chunk,3*chunk);
+    ctx.strokeStyle='#ffdc91';ctx.lineWidth=4;ctx.setLineDash([11,7]);ctx.strokeRect((cx-1)*chunk,(cz-1)*chunk,3*chunk,3*chunk);ctx.setLineDash([]);
+    ctx.strokeStyle='#ffad48';ctx.lineWidth=3;ctx.strokeRect(cx*chunk,cz*chunk,chunk,chunk);
+    if(fr.flag_planted&&fr.flag){const [fx,fz]=fr.flag;const xx=(fx+.5)*S,zz=(fz+.5)*S;ctx.strokeStyle='#fbe8b9';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(xx,zz+10);ctx.lineTo(xx,zz-12);ctx.stroke();ctx.fillStyle='#ed6c59';ctx.beginPath();ctx.moveTo(xx,zz-12);ctx.lineTo(xx+18,zz-6);ctx.lineTo(xx,zz);ctx.fill()}
+  }
+  if(fr){const groupCells={};for(const g of fr.groups){const key=g.pos.join(',');(groupCells[key]??=[]).push(g.id)}
+    for(const g of fr.groups){if(g.count<=0)continue;const [x,z]=g.pos;const ids=groupCells[g.pos.join(',')],idx=ids.indexOf(g.id);const offset=ids.length>1?Math.min(9,S*.3):0;const angle=idx*2*Math.PI/ids.length;const px=(x+.5)*S+offset*Math.cos(angle),pz=(z+.5)*S+offset*Math.sin(angle);const radius=Math.max(6,Math.min(13,6+Math.sqrt(g.count)/2));
+    ctx.fillStyle='#0009';ctx.beginPath();ctx.arc(px+2,pz+2,radius+2,0,Math.PI*2);ctx.fill();ctx.fillStyle=factions[g.side]||'#ddd';ctx.strokeStyle='#f2f4e8';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(px,pz,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#13211b';ctx.font=`bold ${Math.max(11,radius*.95)}px system-ui`;ctx.fillText(String(g.count),px,pz+.8);
+  }}
+  if(cellHover){const [x,z]=cellHover;if(x>=0&&z>=0&&x<N&&z<N){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(x*S,z*S,S,S)}}
+  $('tickLabel').textContent=`Tick ${tick} of ${maxTick()}`;
+  $('breaches').textContent=state.breached.size;
+  $('attAlive').textContent=fr?fr.groups.filter(g=>g.side==='attacker').reduce((a,g)=>a+g.count,0):'—';
+  $('defAlive').textContent=fr?fr.groups.filter(g=>g.side==='defender').reduce((a,g)=>a+g.count,0):'—';
+  $('outcome').textContent=tick>=maxTick()?r.outcome.replaceAll('_',' '):'In progress';
+  const pct=fr?.flag_planted ? Math.round(100*fr.meter/s.capture_ticks) : 0;
+  $('meterfill').style.width=pct+'%';$('capturePct').textContent=fr?.flag_planted?`${pct}%`:'—';
+  $('currentObjective').textContent=fr?.focus?`Target chunk (${fr.focus.join(',')}) · ${fr.flag_planted?'flag placed':'approaching'} · ${fr.engineering_remaining} engineer actions left · ${fr.siege_weapons_remaining} siege shots left`:'Selecting next breach';
+  const list=$('groupList');list.replaceChildren();for(const g of (fr?.groups||[])){const p=document.createElement('div');p.className='group';const heading=document.createElement('div');heading.className='ghead';
+    const left=document.createElement('span');const dot=document.createElement('span');dot.className='dot';dot.style.background=factions[g.side];left.append(dot,document.createTextNode(' '+g.id));
+    const count=document.createElement('strong');count.textContent=String(g.count);heading.append(left,count);p.append(heading);
+    const detail=document.createElement('div');detail.className='small';detail.textContent=`${g.side} · ${g.type} · cell (${g.pos.join(',')})`;p.append(detail);list.append(p)}
+  const log=$('log');log.replaceChildren();const past=r.events.filter(e=>e.tick<=tick).slice(-13).reverse();for(const e of past){const line=document.createElement('div');line.className='event'+(e.tick===tick?' active':'');const t=document.createElement('span');t.className='etime';t.textContent=`T${e.tick}`;const d=document.createElement('span');d.className='desc';d.textContent=formatEvent(e);line.append(t,d);log.append(line)}
+  $('timeline').max=maxTick();$('timeline').value=tick;$('endLabel').textContent=`${r.ticks} simulated ticks · ${r.outcome.replaceAll('_',' ')}`;
+}
+function formatEvent(e){const chunk=e.chunk?` (${e.chunk.join(',')})`:'';if(e.event==='chunk_breached')return 'Chunk breached'+chunk;
+if(e.event==='red_banner_placed')return 'Red flag planted'+chunk;
+if(e.event==='target_selected')return 'New frontier target'+chunk;
+if(e.event==='capture_status')return `KOTH meter ${Math.round(100*e.meter/scene().capture_ticks)}%`+chunk;
+if(e.event==='siege_weapon_demolition')return `Siege weapon demolished ${e.former} at (${e.at.join(',')})`;
+if(e.event==='engineer_route')return `Engineers cleared ${e.former} at (${e.at.join(',')})`;
+if(e.event==='trap_losses')return `${e.group} lost ${e.losses} to trap`;
+return e.event.replaceAll('_',' ')}
+function stop(){playing=false;clearInterval(beat);beat=null;$('play').textContent='▶ Play'}
+function seek(t){tick=Math.max(0,Math.min(maxTick(),Number(t)||0));draw()}
+function play(){if(playing){stop();return}if(tick>=maxTick())seek(0);playing=true;$('play').textContent='❚❚ Pause';beat=setInterval(()=>{if(tick>=maxTick()){stop();return}seek(tick+Number($('speed').value))},90)}
+function eventJump(type,back=false){const matches=result().events.filter(e=>e.event===type).map(e=>e.tick);const next=(back?[...matches].reverse().find(t=>t<tick):matches.find(t=>t>tick));if(next!==undefined){stop();seek(next)}}
+function reloadSelect(){const select=$('scene');select.replaceChildren();datasets.forEach((d,i)=>{const o=document.createElement('option');o.value=i;o.textContent=d.scenario.name+' · seed '+d.result.seed;select.append(o)});select.value=String(active)}
+function activate(i){stop();active=i;cellHover=null;reloadSelect();seek(0)}
+function initialTerrain(s){const N=(2*s.claim_radius+1)*s.cells_per_chunk;const tiles=Array.from({length:N},()=>Array(N).fill('ground'));
+for(const e of (s.terrain||[])){let pts=[];if(e.at)pts=[e.at];else if(e.from&&e.to){let [x1,z1]=e.from,[x2,z2]=e.to;for(let z=Math.min(z1,z2);z<=Math.max(z1,z2);z++)for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)if(e.shape!=='perimeter'||x===Math.min(x1,x2)||x===Math.max(x1,x2)||z===Math.min(z1,z2)||z===Math.max(z1,z2))pts.push([x,z])}
+else if(e.shape==='circle'){let [cx,cz]=e.center;for(let z=cz-e.radius;z<=cz+e.radius;z++)for(let x=cx-e.radius;x<=cx+e.radius;x++)if((x-cx)**2+(z-cz)**2<=e.radius**2)pts.push([x,z])}
+for(const [x,z] of pts)if(x>=0&&z>=0&&x<N&&z<N)tiles[z][x]=e.type}
+return tiles}
+$('play').onclick=play;$('reset').onclick=()=>{stop();seek(0)};$('timeline').oninput=e=>{stop();seek(e.target.value)};$('nextFlag').onclick=()=>eventJump('red_banner_placed');$('prevFlag').onclick=()=>eventJump('red_banner_placed',true);$('nextBreach').onclick=()=>eventJump('chunk_breached');$('scene').onchange=e=>activate(Number(e.target.value));
+$('map').addEventListener('mousemove',e=>{const rect=$('map').getBoundingClientRect(),N=(2*scene().claim_radius+1)*scene().cells_per_chunk;let x=Math.floor((e.clientX-rect.left)/rect.width*N),z=Math.floor((e.clientY-rect.top)/rect.height*N);if(x<0||x>=N||z<0||z>=N)return;cellHover=[x,z];const state=stateAt(tick);const cx=Math.floor(x/scene().cells_per_chunk),cz=Math.floor(z/scene().cells_per_chunk);$('hoverinfo').textContent=`Cell (${x},${z}) · Chunk (${cx},${cz}) · ${state.tiles[z][x]} · ${state.breached.has(cx+','+cz)?'breached':'protected'}`;draw()});
+$('map').addEventListener('mouseleave',()=>{cellHover=null;$('hoverinfo').textContent='Hover the map to inspect a terrain cell or chunk.';draw()});
+$('file').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!d.scenario||!d.result||!Array.isArray(d.result.frames)||!d.result.frames.length)throw Error('File needs a siege_lab replay.json produced with --trace');d.initial_terrain=initialTerrain(d.scenario);datasets.push(d);activate(datasets.length-1)}catch(err){alert('Unable to load replay: '+err.message)}finally{e.target.value=''}});
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target?.tagName))return;if(e.code==='Space'){e.preventDefault();play()}else if(e.code==='ArrowRight'){stop();seek(tick+1)}else if(e.code==='ArrowLeft'){stop();seek(tick-1)}});
+reloadSelect();draw();
+</script></body></html>

@@ -159,6 +159,48 @@ public final class PatrolManager {
         snapshot(player);
         return "Created player-owned "+composition+" regiment ("+count(p)+" HYW troops, "+p.active.size()+" physical).";
     }
+    /**
+     * Create a real HYW production regiment for an isolated, operator-initiated
+     * siege mobility trial. The saved company is tagged by name so that its
+     * cleanup cannot remove ordinary player regiments.
+     */
+    static UUID spawnSiegeTrialPreset(ServerPlayer player, String composition) {
+        State saved = state(player.server);
+        Set<UUID> existing = new HashSet<>();
+        for (Patrol p : saved.patrols) existing.add(p.id);
+        spawnAdminPreset(player, composition);
+        for (Patrol p : saved.patrols) {
+            if (existing.contains(p.id) || !p.owner.equals(player.getUUID())) continue;
+            p.name = "SiegeTrial " + composition + " " + p.id.toString().substring(0, 6);
+            p.siegeTrialTest = true;
+            saved.setDirty();
+            return p.id;
+        }
+        throw new IllegalStateException("New trial regiment was not persisted");
+    }
+
+    /** Only disposable SiegeTrial companies may be removed by this test API. */
+    static boolean cleanupSiegeTrialPreset(MinecraftServer server, UUID owner, UUID regimentId) {
+        State saved = state(server);
+        for (Patrol p : new ArrayList<>(saved.patrols)) {
+            if (!p.id.equals(regimentId) || !p.owner.equals(owner) || !p.siegeTrialTest) continue;
+            if (p.deployed || !p.active.isEmpty()) virtualize(server, p);
+            saved.patrols.remove(p);
+            saved.setDirty();
+            return true;
+        }
+        return false;
+    }
+
+    static int cleanupSiegeTrialPresets(MinecraftServer server, UUID owner) {
+        List<UUID> removable = new ArrayList<>();
+        for (Patrol p : state(server).patrols)
+            if (p.owner.equals(owner) && p.siegeTrialTest) removable.add(p.id);
+        int removed = 0;
+        for (UUID id : removable) if (cleanupSiegeTrialPreset(server, owner, id)) removed++;
+        return removed;
+    }
+
     /** Check that a recruited entity still occupies a living, deployed roster slot. */
     static boolean isActiveRecruitedUnit(MinecraftServer server,UUID id,UUID owner){
         for(Patrol company:state(server).patrols){
@@ -1405,6 +1447,7 @@ public final class PatrolManager {
         double disorganizationWork;
         long recoveryLastTick;
         boolean adminTest;
+        boolean siegeTrialTest; // persisted marker; not derived from editable names
         Order order = Order.MOVE;
         Role role = Role.LINE;
         String doctrine = "";
@@ -1514,7 +1557,7 @@ public final class PatrolManager {
                 p.deploymentDesignation=t.getString("deploymentDesignation");p.ledgerEquipped=t.getBoolean("ledgerEquipped");
                 p.stationedAt=t.getString("stationedAt");
                 p.unitSpecs.addAll(FactionBlueprints.readUnits(t.getString("ledgerUnitSpecs")));while(p.troops.size()<p.unitSpecs.size()&&p.troops.size()<50)p.troops.add(ItemStack.EMPTY);p.dimension=t.getString("dimension");p.x=t.getInt("x");p.y=t.getInt("y");p.z=t.getInt("z");p.originX=t.contains("originX")?t.getInt("originX"):p.x;p.originY=t.contains("originY")?t.getInt("originY"):p.y;p.originZ=t.contains("originZ")?t.getInt("originZ"):p.z;p.targetX=t.contains("targetX")?t.getInt("targetX"):p.x;p.targetY=t.contains("targetY")?t.getInt("targetY"):p.y;p.targetZ=t.contains("targetZ")?t.getInt("targetZ"):p.z;
-                p.departureTick=t.getLong("departureTick");p.durationTicks=t.getLong("durationTicks");p.marching=t.getBoolean("marching");p.combatPaused=t.getBoolean("combatPaused");p.adminTest=t.getBoolean("adminTest");try {p.role=Role.valueOf(t.getString("role"));} catch (IllegalArgumentException ignored) {p.role=Role.LINE;}try { p.order=Order.valueOf(t.getString("order")); } catch (IllegalArgumentException ignored) { p.order=Order.MOVE; }p.battleAnchored=t.getBoolean("battleAnchored");p.battleX=t.getInt("battleX");p.battleY=t.getInt("battleY");p.battleZ=t.getInt("battleZ");p.disorganizedStacks=t.getInt("disorganizedStacks");
+                p.departureTick=t.getLong("departureTick");p.durationTicks=t.getLong("durationTicks");p.marching=t.getBoolean("marching");p.combatPaused=t.getBoolean("combatPaused");p.adminTest=t.getBoolean("adminTest");p.siegeTrialTest=t.getBoolean("siegeTrialTest");try {p.role=Role.valueOf(t.getString("role"));} catch (IllegalArgumentException ignored) {p.role=Role.LINE;}try { p.order=Order.valueOf(t.getString("order")); } catch (IllegalArgumentException ignored) { p.order=Order.MOVE; }p.battleAnchored=t.getBoolean("battleAnchored");p.battleX=t.getInt("battleX");p.battleY=t.getInt("battleY");p.battleZ=t.getInt("battleZ");p.disorganizedStacks=t.getInt("disorganizedStacks");
                 p.disorganizationWork=Math.max(0,t.getDouble("disorganizationWork"));
                 p.recoveryLastTick=t.getLong("recoveryLastTick");
                 p.remainderX=t.getDouble("remainderX");p.remainderY=t.getDouble("remainderY");p.remainderZ=t.getDouble("remainderZ");
@@ -1570,7 +1613,7 @@ public final class PatrolManager {
             ListTag list=new ListTag();
             for(Patrol p:patrols) {
                 p.reconcileSoldierIds();
-                CompoundTag t=new CompoundTag();t.putUUID("id",p.id);t.putUUID("owner",p.owner);t.putString("name",p.name);t.putString("dimension",p.dimension);t.putInt("x",p.x);t.putInt("y",p.y);t.putInt("z",p.z);t.putInt("originX",p.originX);t.putInt("originY",p.originY);t.putInt("originZ",p.originZ);t.putInt("targetX",p.targetX);t.putInt("targetY",p.targetY);t.putInt("targetZ",p.targetZ);t.putLong("departureTick",p.departureTick);t.putLong("durationTicks",p.durationTicks);t.putBoolean("marching",p.marching);t.putBoolean("combatPaused",p.combatPaused);t.putBoolean("adminTest",p.adminTest);t.putString("order",p.order.name());t.putString("role",p.role.name());t.putString("doctrine",p.doctrine);t.putString("formation",p.formation);
+                CompoundTag t=new CompoundTag();t.putUUID("id",p.id);t.putUUID("owner",p.owner);t.putString("name",p.name);t.putString("dimension",p.dimension);t.putInt("x",p.x);t.putInt("y",p.y);t.putInt("z",p.z);t.putInt("originX",p.originX);t.putInt("originY",p.originY);t.putInt("originZ",p.originZ);t.putInt("targetX",p.targetX);t.putInt("targetY",p.targetY);t.putInt("targetZ",p.targetZ);t.putLong("departureTick",p.departureTick);t.putLong("durationTicks",p.durationTicks);t.putBoolean("marching",p.marching);t.putBoolean("combatPaused",p.combatPaused);t.putBoolean("adminTest",p.adminTest);t.putBoolean("siegeTrialTest",p.siegeTrialTest);t.putString("order",p.order.name());t.putString("role",p.role.name());t.putString("doctrine",p.doctrine);t.putString("formation",p.formation);
                 t.putInt("formationColumns",p.formationColumns);
                 t.putString("deploymentDesignation",p.deploymentDesignation);
                 t.putBoolean("ledgerEquipped",p.ledgerEquipped);
