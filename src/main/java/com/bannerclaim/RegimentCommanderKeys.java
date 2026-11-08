@@ -65,11 +65,16 @@ public final class RegimentCommanderKeys {
         private PlayerListCompatibility(){}
         @SubscribeEvent public static void beforeHudLayer(RenderGuiLayerEvent.Pre event){
             Minecraft mc=Minecraft.getInstance();
-            if(!RegimentLabClient.enabled()||mc.player==null||mc.screen!=null
+            if(mc.player==null||mc.screen!=null
                 ||!VanillaGuiLayers.TAB_LIST.equals(event.getName()))return;
             var playerListKey=mc.options.keyPlayerList.getKey();
-            if((toggle!=null&&toggle.getKey().equals(playerListKey))
-                ||(browse!=null&&browse.getKey().equals(playerListKey)))
+            boolean toggleShares=toggle!=null&&toggle.getKey().equals(playerListKey);
+            boolean browseShares=browse!=null&&browse.getKey().equals(playerListKey);
+            // A rapid first Tab tap must not flash the vanilla player list.
+            // While Commander is off, a sustained hold still shows it normally.
+            if(RegimentLabClient.enabled()
+                ? (toggleShares||browseShares)
+                : (toggleShares&&RegimentLabClient.commandTapPending()))
                 event.setCanceled(true);
         }
     }
