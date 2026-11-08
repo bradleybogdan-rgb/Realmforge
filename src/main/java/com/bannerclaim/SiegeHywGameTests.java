@@ -628,9 +628,9 @@ public final class SiegeHywGameTests {
                     ResourceLocation.fromNamespaceAndPath("hundred_years_war", type)).create(level);
                 helper.assertTrue(e instanceof Mob, "Missing real HYW battalion troop " + type);
                 Mob mob = (Mob) e;
-                int x = 3 + (i % 4) * 2;
-                int z = side == 0 ? 3 + i / 4 * 2 : (ranged ? 19 : 14 + i / 4);
-                int y = side == 1 && ranged ? 5 : 1;
+                int x = side == 1 && ranged ? (i % 2 == 0 ? 2 : 12) : 3 + (i % 4) * 2;
+                int z = side == 0 ? 3 + i / 4 * 2 : (ranged ? (i < 10 ? 12 : 22) : 14 + i / 4);
+                int y = side == 1 && ranged ? 6 : 1;
                 BlockPos at = helper.absolutePos(new BlockPos(x, y, z));
                 mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
                 mob.setPersistenceRequired();
