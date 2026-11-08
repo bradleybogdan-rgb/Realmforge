@@ -14,6 +14,7 @@ import statistics
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
+from troop_models import load_profiles, populate_group, refresh, lose, control_strength, effective_range, effective_firepower
 
 TERRAINS = {'ground', 'wall', 'pit', 'lava', 'water', 'trap', 'rubble', 'unbreakable'}
 SOLID = {'wall', 'pit', 'lava', 'water', 'unbreakable'}
@@ -70,6 +71,10 @@ class Scenario:
                 if not self.inside(x, z):
                     raise ValueError(f'terrain outside map: {x},{z}')
                 self.tiles[z][x] = kind
+        self.profiles = load_profiles(data.get('unit_profiles', {}))
+        self.roster_mode = any('roster' in g for g in data.get('groups', []))
+        self.require_siege_team = bool(data.get('require_siege_team', self.roster_mode))
+        self.require_engineer_team = bool(data.get('require_engineer_team', False))
         self.groups = []
         for spec in data.get('groups', []):
             side = spec.get('side')
@@ -78,7 +83,7 @@ class Scenario:
             x, z = spec['at']
             if not self.inside(x, z):
                 raise ValueError('group outside map')
-            n = int(spec.get('count', 1))
+            n = sum(item.get('count', 0) for item in spec['roster']) if 'roster' in spec else int(spec.get('count', 1))
             if n < 1:
                 raise ValueError('group count must be positive')
             self.groups.append({'id': str(spec.get('id', f'{side}-{len(self.groups)}')),
@@ -86,7 +91,9 @@ class Scenario:
                                 'count': n, 'power': float(spec.get('power', 1)),
                                 'mobility': str(spec.get('mobility', 'ground')),
                                 'behavior': str(spec.get('behavior', 'hold')),
-                                'pos': (int(x), int(z)), 'losses': 0})
+                                'pos': (int(x), int(z)), 'losses': 0,
+                                'speed': 1.0, 'move_credit': 0.0})
+            populate_group(self.groups[-1], spec, self.profiles)
         if len({g['id'] for g in self.groups}) != len(self.groups):
             raise ValueError('duplicate group id')
         if not any(g['side'] == 'attacker' for g in self.groups):
@@ -239,7 +246,7 @@ def koth_strength(s, groups, flag):
         gx, gz = s.chunk(g['pos'])
         # 3x3-chunk KOTH centered on flag chunk; height is deliberately ignored.
         if abs(gx - cx) <= 1 and abs(gz - cz) <= 1:
-            total[g['side']] += g['count'] * g['power']
+            total[g['side']] += control_strength(g)
     return total
 
 
@@ -252,6 +259,7 @@ def simulate(s, seed, trace=False):
     events = []
     frames = [] if trace else None
     stats = Counter()
+    unit_losses = Counter()
     progress = 0
     focus = None
     flag = None
@@ -275,6 +283,7 @@ def simulate(s, seed, trace=False):
         frames.append({
             'tick': tick,
             'groups': [{'id': g['id'], 'side': g['side'], 'type': g['type'],
+                        'regiment_role': g.get('regiment_role', g['type']),
                         'pos': list(g['pos']), 'count': g['count']}
                        for g in units],
             'focus': list(focus) if focus is not None else None,
@@ -285,6 +294,38 @@ def simulate(s, seed, trace=False):
             'engineering_remaining': engineering,
             'siege_weapons_remaining': artillery,
         })
+
+    def support_budgets():
+        has_artillery = any(g['side'] == 'attacker' and g['count'] > 0 and g.get('siege_damage', 0) > 0 for g in units)
+        has_engineer = any(g['side'] == 'attacker' and g['count'] > 0 and any(u['role'] == 'engineer' for u in g.get('roster', [])) for g in units)
+        return (artillery if (not s.require_siege_team or has_artillery) else 0,
+                engineering if (not s.require_engineer_team or has_engineer) else 0)
+
+    def has_sight(a, b):
+        # 2D terrain occlusion proxy; walls block shots. Real projectiles need real-server testing.
+        x0, z0 = a; x1, z1 = b
+        steps = max(abs(x1-x0), abs(z1-z0))
+        if steps <= 1: return True
+        for i in range(1, steps):
+            x = round(x0 + (x1-x0) * i / steps)
+            z = round(z0 + (z1-z0) * i / steps)
+            if tiles[z][x] in ('wall', 'unbreakable'): return False
+        return True
+
+    def projected_threat(target, combatants):
+        total = 0.0
+        for unit in combatants:
+            if unit['count'] <= 0 or unit['side'] == target['side']:
+                continue
+            if unit['side'] == 'neutral' or (target['side'] in ('defender','hostile') and unit['side'] != 'attacker'):
+                continue
+            d = abs(unit['pos'][0]-target['pos'][0]) + abs(unit['pos'][1]-target['pos'][1])
+            if d <= effective_range(unit) and has_sight(unit['pos'], target['pos']):
+                power = effective_firepower(unit)
+                if target.get('is_cavalry', False):
+                    power += unit.get('anti_cavalry', 0)
+                total += power
+        return total
 
     for tick in range(s.max_ticks):
         stats['ticks'] = tick + 1
@@ -297,9 +338,10 @@ def simulate(s, seed, trace=False):
             # One distance map per cohort, then score all eligible frontier cells.
             options = []
             distance_maps = []
+            budget_artillery, budget_engineers = support_budgets()
             for g in attackers():
                 reach, expanded = reach_costs(s, tiles, g['pos'], breached,
-                                             artillery, engineering, g['mobility'])
+                                             budget_artillery, budget_engineers, g['mobility'])
                 stats['nodes_expanded'] += expanded
                 distance_maps.append(reach)
             for cx, cz in candidates(s, breached):
@@ -325,6 +367,7 @@ def simulate(s, seed, trace=False):
         # Drive attacking cohorts to the flag using group paths; never teleport through obstacles.
         in_range = False
         movement = False
+        budget_artillery, budget_engineers = support_budgets()
         for g in units:
             if g['count'] <= 0:
                 continue
@@ -334,52 +377,56 @@ def simulate(s, seed, trace=False):
                 goal = flag
             else:
                 continue
-            # KOTH uses a 3x3-CHUNK area. Troops already contesting it must not
-            # funnel into the single flagged navigation cell.
             gx, gz = s.chunk(g['pos'])
             if flag_planted and abs(gx - focus[0]) <= 1 and abs(gz - focus[1]) <= 1:
                 continue
-            cached = route_cache.get(g['id'])
-            if cached and cached[0] == goal and cached[1] == terrain_version and cached[2] == g['pos']:
-                route, actions, expanded = cached[3], cached[4], 0
-            else:
-                route, actions, expanded = pathfind(s, tiles, g['pos'], goal,
-                    breached=breached, allow_engineer=g['side'] == 'attacker',
-                    artillery=artillery if g['side'] == 'attacker' else 0,
-                    engineers=engineering if g['side'] == 'attacker' else 0,
-                    mobility=g['mobility'])
-                route_cache[g['id']] = (goal, terrain_version, g['pos'], route, actions)
-            stats['nodes_expanded'] += expanded
-            if len(route) < 2:
-                continue
-            nxt = route[1]
-            block = tiles[nxt[1]][nxt[0]]
-            if block in SOLID and g['mobility'] not in ('flying',) and not (g['mobility'] == 'aquatic' and block == 'water'):
-                action = next((a for p, a in actions if p == nxt), None)
-                if action == 'demolish' and artillery > 0:
-                    artillery -= 1
-                    tiles[nxt[1]][nxt[0]] = 'rubble'
-                    terrain_version += 1
-                    route_cache.clear()
-                    stats['siege_demolitions'] += 1
-                    emit(tick, 'siege_weapon_demolition', at=list(nxt), former=block)
-                elif action == 'engineer' and engineering > 0:
-                    engineering -= 1
-                    tiles[nxt[1]][nxt[0]] = 'ground'
-                    terrain_version += 1
-                    route_cache.clear()
-                    stats['engineered_cells'] += 1
-                    emit(tick, 'engineer_route', at=list(nxt), former=block)
+            g['move_credit'] += g.get('speed', 1.0)
+            for step_index in range(min(3, int(g['move_credit']))):
+                cached = route_cache.get(g['id'])
+                if cached and cached[0] == goal and cached[1] == terrain_version and cached[2] == g['pos']:
+                    route, actions, expanded = cached[3], cached[4], 0
                 else:
-                    continue
-            g['pos'] = nxt
-            route_cache[g['id']] = (goal, terrain_version, nxt, route[1:], [(p,a) for p,a in actions if p != nxt])
-            movement = True
-            if block == 'trap' or tiles[nxt[1]][nxt[0]] == 'trap':
-                lost = min(g['count'], max(1, int(g['count'] * .03)))
-                g['count'] -= lost
-                g['losses'] += lost
-                emit(tick, 'trap_losses', group=g['id'], losses=lost, at=list(nxt))
+                    route, actions, expanded = pathfind(s, tiles, g['pos'], goal,
+                        breached=breached, allow_engineer=g['side'] == 'attacker',
+                        artillery=budget_artillery if g['side'] == 'attacker' else 0,
+                        engineers=budget_engineers if g['side'] == 'attacker' else 0,
+                        mobility=g['mobility'])
+                    route_cache[g['id']] = (goal, terrain_version, g['pos'], route, actions)
+                stats['nodes_expanded'] += expanded
+                if len(route) < 2:
+                    break
+                nxt = route[1]
+                block = tiles[nxt[1]][nxt[0]]
+                if block in SOLID and g['mobility'] not in ('flying',) and not (g['mobility'] == 'aquatic' and block == 'water'):
+                    action = next((a for p, a in actions if p == nxt), None)
+                    if action == 'demolish' and artillery > 0 and budget_artillery > 0:
+                        artillery -= 1
+                        budget_artillery -= 1
+                        tiles[nxt[1]][nxt[0]] = 'rubble'
+                        terrain_version += 1
+                        route_cache.clear()
+                        stats['siege_demolitions'] += 1
+                        emit(tick, 'siege_weapon_demolition', at=list(nxt), former=block)
+                    elif action == 'engineer' and engineering > 0 and budget_engineers > 0:
+                        engineering -= 1
+                        budget_engineers -= 1
+                        tiles[nxt[1]][nxt[0]] = 'ground'
+                        terrain_version += 1
+                        route_cache.clear()
+                        stats['engineered_cells'] += 1
+                        emit(tick, 'engineer_route', at=list(nxt), former=block)
+                    else:
+                        break
+                g['pos'] = nxt
+                g['move_credit'] -= 1
+                route_cache[g['id']] = (goal, terrain_version, nxt, route[1:], [(p,a) for p,a in actions if p != nxt])
+                movement = True
+                if block == 'trap' or tiles[nxt[1]][nxt[0]] == 'trap':
+                    lost = min(g['count'], max(1, int(g['count'] * .03)))
+                    lose(g, lost, rng, unit_losses)
+                    emit(tick, 'trap_losses', group=g['id'], losses=lost, at=list(nxt))
+                if g['pos'] == goal:
+                    break
         if not flag_planted and any(g['pos'] == flag for g in attackers()) and tiles[flag[1]][flag[0]] not in SOLID:
             flag_planted = True
             emit(tick, 'red_banner_placed', at=list(flag), chunk=list(focus))
@@ -394,20 +441,20 @@ def simulate(s, seed, trace=False):
                 progress += 1
             elif deff > att * 1.10:
                 progress = max(0, progress - 1)
-            # Under contest, simulate casualties only among forces genuinely in KOTH.
+            # Under contest, legacy scenarios retain their original generic strength model.
+            # Explicit mixed HYW rosters use ranged / melee / anti-cavalry / line-of-sight proxies.
             if deff:
-                for g in units:
-                    if g['count'] <= 0 or g['side'] not in ('attacker', 'defender', 'hostile'):
-                        continue
-                    gx, gz = s.chunk(g['pos'])
-                    if abs(gx - focus[0]) > 1 or abs(gz - focus[1]) > 1:
-                        continue
-                    opponent = deff if g['side'] == 'attacker' else att
-                    probability = min(.18, .00045 * opponent / max(.25, g['power']))
+                combatants = [g for g in units if g['count'] > 0 and g['side'] in ('attacker','defender','hostile')
+                              and abs(s.chunk(g['pos'])[0]-focus[0]) <= 1 and abs(s.chunk(g['pos'])[1]-focus[1]) <= 1]
+                for g in combatants:
+                    if s.roster_mode:
+                        opponent = projected_threat(g, combatants)
+                        probability = min(.18, .00045 * opponent / max(.25, g.get('resilience', 1.0)))
+                    else:
+                        opponent = deff if g['side'] == 'attacker' else att
+                        probability = min(.18, .00045 * opponent / max(.25, g['power']))
                     lost = sum(rng.random() < probability for _ in range(g['count']))
-                    g['count'] -= lost
-                    g['losses'] += lost
-                    stats['combat_losses'] += lost
+                    stats['combat_losses'] += lose(g, lost, rng, unit_losses)
         if tick % 15 == 0:
             emit(tick, 'capture_status', chunk=list(focus), meter=progress,
                  attackers=round(att, 2), defenders=round(deff, 2))
@@ -443,6 +490,10 @@ def simulate(s, seed, trace=False):
         'nodes_expanded': stats['nodes_expanded'], 'attacker_survivors': sum(g['count'] for g in units if g['side'] == 'attacker'),
         'defender_survivors': sum(g['count'] for g in units if g['side'] == 'defender'),
         'group_losses': {g['id']: g['losses'] for g in units},
+        'unit_losses': dict(sorted(unit_losses.items())),
+        'remaining_rosters': {g['id']: [{'unit': u['unit'], 'role': u['role'], 'count': u['count']} for u in g.get('roster', [])]
+                              for g in units if 'roster' in g},
+        'regiment_roles': {g['id']: g.get('regiment_role', g['type']) for g in units},
         'events': events, 'final_terrain': tiles, 'breached': breached,
     }
 
@@ -461,7 +512,12 @@ def write_reports(s, results, output):
                'mean_captured_chunks': round(statistics.mean(r['captured_chunks'] for r in results), 2),
                'mean_nodes_expanded': round(statistics.mean(r['nodes_expanded'] for r in results), 2),
                'mean_excess_breaches': round(statistics.mean(r['captured_chunks'] - s.radius - 1 for r in results), 2),
-               'limitations': 'Abstract cohort simulation; not Minecraft physics, real troops, production siege logic, or BannerPath.'}
+               'initial_force_compositions': [{'id': g['id'], 'side': g['side'], 'regiment_role': g.get('regiment_role', g['type']),
+                                               'count': g['count'], 'roster': [{'unit': u['unit'], 'count': u['count']} for u in g.get('roster', [])]}
+                                              for g in s.groups],
+               'mean_losses_per_unit': {unit: round(statistics.mean(r['unit_losses'].get(unit, 0) for r in results), 2)
+                                        for unit in sorted({key for r in results for key in r['unit_losses']})},
+               'limitations': 'Scenario-authored illustrative troop stats; abstract cohorts, not Minecraft physics, real HYW combat attributes, production siege logic or BannerPath.'}
     (output / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     with (output / 'events.jsonl').open('w') as f:
         for r in results:
