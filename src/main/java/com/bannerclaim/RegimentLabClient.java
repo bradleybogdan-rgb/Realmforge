@@ -636,6 +636,7 @@ public final class RegimentLabClient {
             }
         }
         Camera cam=mc.gameRenderer.getMainCamera();Vec3 eye=cam.getPosition();
+        boolean renderWorldBanners=!shaderSafeBanners();
         MultiBufferSource.BufferSource buffers=mc.renderBuffers().bufferSource();PoseStack pose=e.getPoseStack();
         for(var c:companies){
             Vec3 at=new Vec3(c.x(),c.y()+5.0,c.z());
@@ -644,7 +645,7 @@ public final class RegimentLabClient {
             pose.mulPose(cam.rotation());
             pose.scale(.045f,-.045f,.045f);
             boolean chosen=selection.contains(c.id());
-            if(!shaderSafeBanners())bannerSprite(pose,buffers,c,chosen);
+            if(renderWorldBanners)bannerSprite(pose,buffers,c,chosen);
             pose.popPose();
             if(chosen){
                 // World-space oriented perimeter: front edge and corners follow formation heading.
@@ -848,11 +849,6 @@ public final class RegimentLabClient {
             Vec3 delta=at.subtract(eye);
             double depth=delta.dot(forward);
             if(depth<.3||delta.lengthSqr()>128.0*128||depth>128)continue;
-            var hit=mc.level.clip(new ClipContext(
-                eye,at,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mc.player));
-            if(hit.getType()==HitResult.Type.BLOCK
-                &&hit.getLocation().distanceToSqr(eye)+.5<at.distanceToSqr(eye))
-                continue;
             int screenX=(int)Math.round(gw*.5+delta.dot(side)*projection/depth);
             int screenY=(int)Math.round(gh*.5-delta.dot(up)*projection/depth);
             boolean chosen=selection.contains(company.id());
@@ -862,6 +858,13 @@ public final class RegimentLabClient {
             int height=Math.max(3,(int)Math.round(worldHeight*projection/depth));
             if(screenX+width/2<0 ||screenX-width/2>gw
                 ||screenY+height<0 ||screenY>gh)continue;
+            // A raycast is only necessary for a banner actually projected
+            // onto the player's screen. Offscreen units cost no world probe.
+            var hit=mc.level.clip(new ClipContext(
+                eye,at,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mc.player));
+            if(hit.getType()==HitResult.Type.BLOCK
+                &&hit.getLocation().distanceToSqr(eye)+.5<at.distanceToSqr(eye))
+                continue;
             int left=screenX-width/2,top=screenY-height/2;
             if(chosen){
                 int gx=(int)Math.round(width*7.0/44);
