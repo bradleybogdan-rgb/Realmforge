@@ -46,7 +46,7 @@ footer{color:var(--dim);font-size:12px;line-height:1.6;margin-top:17px}.hint{mar
 <aside class="panel"><h2>Physical battle report</h2>
 <div class="metrics"><div class="metric"><div class="label">Wall blocks destroyed</div><div class="value" id="removed">—</div></div><div class="metric"><div class="label">Two-high openings</div><div class="value" id="openings">—</div></div><div class="metric"><div class="label">Warriors visible</div><div class="value" id="units">—</div></div><div class="metric"><div class="label">Recorded outcome</div><div class="value" id="outcome" style="font-size:16px">—</div></div></div>
 <div class="status" id="status">Load or run a physical trace to inspect actual movement and terrain destruction.</div>
-<h2>Observed entities</h2><div id="unitList"><div class="small">No recording loaded.</div></div>
+<h2>Observed groups &amp; exact weapons</h2><div class="controls"><input id="rosterSearch" aria-label="Search observed entities and weapons" placeholder="Search names, IDs, weapons" style="width:100%;padding:9px;background:#101913;color:#eee9d7;border:1px solid #607361"><select id="labelMode" aria-label="Map label density"><option value="full">Full labels</option><option value="short" selected>Short labels</option><option value="minimal">Minimal labels</option></select></div><div class="small" id="groupDetail">Select an observed group to highlight its recorded entities.</div><div id="groupRoster"></div><h2 style="margin-top:20px">Observed entities</h2><div id="unitList"><div class="small">No recording loaded.</div></div>
 <h2 style="margin-top:22px">Physical events</h2><div class="log" id="events"></div>
 </aside>
 </div>
@@ -55,7 +55,7 @@ footer{color:var(--dim);font-size:12px;line-height:1.6;margin-top:17px}.hint{mar
 <script>
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('map'),ctx=canvas.getContext('2d');
-let d=null,step=0,playing=false,timer=null,mouse=null,zoom=1,panX=0,panZ=0,drag=null;
+let d=null,step=0,playing=false,timer=null,mouse=null,zoom=1,panX=0,panZ=0,drag=null,selectedGroup=null,initialCounts={};
 try{const x=JSON.parse($('physical-trace').textContent);if(x?.schema==='realmforge.siege.physical.replay.v1')d=x}catch(e){}
 const colors={artillery:'#e2b467',crew:'#bca7d4',attacker:'#82d1f7',defender:'#f48c82',projectile:'#ff9e56'};
 function frames(){return d?.frames||[]}
@@ -66,6 +66,35 @@ function go(i){if(!d)return;step=Math.max(0,Math.min(frames().length-1,i|0));dra
 function play(){if(!d||!frames().length)return;if(playing){stop();return}if(step>=frames().length-1)go(0);playing=true;$('play').textContent='❚❚ Pause';let acc=0;timer=setInterval(()=>{acc+=Number($('speed').value);while(acc>=1){if(step>=frames().length-1){stop();return}step++;acc--}draw()},Math.max(35,(d.sample_every_ticks||2)*50))}
 function jump(type){if(!d)return;let e=(d.events||[]).find(x=>x.type===type);if(e){stop();go(nearest(e.tick))}}
 function entityList(frame){return frame?.entities||[]}
+function groupKey(e){return e.observed_group_id||((e.role||'unknown')+'-unassigned')}
+function groupName(k){return k.replace(/^observed-/,'Observed ').replaceAll('-',' ')}
+function groupRoster(frame){
+ const groups=new Map();
+ for(const e of entityList(frame)){if(e.role==='projectile')continue;const key=groupKey(e);
+ if(!groups.has(key))groups.set(key,{key,entities:[],types:new Map()});
+ const g=groups.get(key);g.entities.push(e);const type=e.type||'unknown';
+ g.types.set(type,(g.types.get(type)||0)+1);
+ }
+ return [...groups.values()];
+}
+function refreshInitial(){initialCounts={};for(const e of entityList(frames()[0])){if(e.role==='projectile')continue;const k=groupKey(e);initialCounts[k]=(initialCounts[k]||0)+1}}
+function shortType(type){return String(type||'unknown').split(':').at(-1).replaceAll('_',' ')}
+function weaponSummary(g){return [...g.types].map(([type,count])=>count+'× '+shortType(type)).join(', ')}
+function roleGlyph(e){return e.role==='artillery'?'◆':e.role==='crew'?'⚒':e.role==='defender'?'■':e.role==='attacker'?'▲':'·'}
+function groupColor(e){return colors[e.role]||'#ddd'}
+function selectGroup(key){selectedGroup=selectedGroup===key?null:key;draw()}
+function renderRoster(fr){
+ const host=$('groupRoster');host.replaceChildren();const search=$('rosterSearch').value.trim().toLowerCase();
+ for(const g of groupRoster(fr)){
+  const summary=weaponSummary(g), label=groupName(g.key), match=(label+' '+g.key+' '+summary+' '+g.entities.map(e=>e.id+' '+e.display_name).join(' ')).toLowerCase();
+  if(search&&!match.includes(search))continue;
+  const b=document.createElement('button');b.className='event'+(selectedGroup===g.key?' current':'');
+  const first=g.entities[0],current=g.entities.length,initial=initialCounts[g.key]??current;
+  b.textContent=roleGlyph(first)+' '+label+' · '+current+'/'+initial+' observed · '+summary;
+  b.style.borderLeft='4px solid '+groupColor(first);b.onclick=()=>selectGroup(g.key);host.append(b);
+ }
+ $('groupDetail').textContent=selectedGroup?'Selected: '+groupName(selectedGroup)+' · exact type/count and positions are observed; orders and regiment membership are NOT recorded.':'Capture-list groups are not verified BannerAI regiments. Exact HYW entity types and counts shown below; no orders are inferred.';
+}
 function locate(role,frame){return entityList(frame).find(e=>e.role===role)}
 function viewport(){const W=canvas.width,H=canvas.height,N=d?.width||15,D=d?.depth||24,S=Math.min(W/N,H/D)*zoom;return {W,H,N,D,S,ox:(W-S*N)/2+panX,oz:(H-S*D)/2+panZ}}
 function draw(){
@@ -122,8 +151,13 @@ if(d?.objective_x!==undefined){mark(d.objective_x+.5,d.objective_z+.5,'#d1e4b5',
 if(d){
  const soldier=locate('attacker',fr);
  if(soldier){ctx.lineWidth=3;ctx.strokeStyle='#7fc9e777';ctx.beginPath();let on=false;for(let i=0;i<=step;i++){const e=locate('attacker',frames()[i]);if(e){let x=ox+e.x*S,z=oz+e.z*S;if(!on){ctx.moveTo(x,z);on=true}else ctx.lineTo(x,z)}}ctx.stroke()}
- for(const e of entityList(fr)){const r=Math.max(2,Math.min(S*.35,e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11));const code=e.role==='artillery'?'C':e.role==='crew'?'E':e.role==='attacker'?'I':e.role==='defender'?'D':'•';
- mark(e.x,e.z,colors[e.role]||'#ddd',e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r)}
+ for(const e of entityList(fr)){if(selectedGroup&&e.role!=='projectile'&&groupKey(e)!==selectedGroup)continue;const r=Math.max(2,Math.min(S*.35,e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11));const code=e.role==='artillery'?'C':e.role==='crew'?'E':e.role==='attacker'?'I':e.role==='defender'?'D':'•';
+ mark(e.x,e.z,colors[e.role]||'#ddd',e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r);
+ if(e.role!=='projectile'&&$('labelMode').value!=='minimal'){
+  const name=$('labelMode').value==='full'?(e.display_name||shortType(e.type))+' ['+String(e.id||'').slice(0,8)+']':shortType(e.type);
+  ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.lineWidth=3;ctx.strokeStyle='#101913';ctx.strokeText(name,ox+e.x*S+8,oz+e.z*S-5);ctx.fillStyle=colors[e.role]||'#eee';ctx.fillText(name,ox+e.x*S+8,oz+e.z*S-5);
+ }
+ }
 }else{ctx.fillStyle='#f0e1c7';ctx.font='24px Georgia,serif';ctx.textAlign='center';ctx.fillText('Load a real physical siege trace',W/2,H/2)}
 if(mouse){const [x,z]=mouse;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(ox+x*S,oz+z*S,S,S)}
 $('clock').textContent=fr?`Tick ${fr.tick} · ${(fr.tick/20).toFixed(2)}s`:'Tick —';
@@ -136,10 +170,11 @@ $('outcome').textContent=!d?'—':d.outcome==='passed'?'PASSED':d.outcome==='com
 $('status').textContent=!d?'Load a recorded GameTest to inspect actual block damage and movement.':(d.events||[]).filter(e=>e.tick<=fr.tick).at(-1)?.description||'Native HYW test running';
 $('testName').textContent=d?(d.fixture||'Physical HYW siege').replaceAll('_',' '):'HYW GameTest';
 $('provenance').textContent=d?`${frames().length} physical coordinate samples · ${d.source}`:'GameTestServer observations';
-const groups=$('unitList');groups.replaceChildren();for(const e of entityList(fr)){let div=document.createElement('div');div.className='unit';let label=document.createElement('div');label.className='unithead';const left=document.createElement('span'),dot=document.createElement('span');dot.className='dot';dot.style.background=colors[e.role]||'#ddd';left.append(dot,document.createTextNode(e.regiment_label||e.display_name||e.role.toUpperCase()));const right=document.createElement('strong');right.textContent=`(${e.x.toFixed(1)}, ${e.z.toFixed(1)})`;label.append(left,right);div.append(label);const detail=document.createElement('small');detail.textContent=e.type+' · ID '+String(e.id||'unknown').slice(0,8);div.append(detail);groups.append(div)}
+renderRoster(fr);const groups=$('unitList');groups.replaceChildren();for(const e of entityList(fr)){if(selectedGroup&&e.role!=='projectile'&&groupKey(e)!==selectedGroup)continue;let div=document.createElement('div');div.className='unit';let label=document.createElement('div');label.className='unithead';const left=document.createElement('span'),dot=document.createElement('span');dot.className='dot';dot.style.background=colors[e.role]||'#ddd';left.append(dot,document.createTextNode(e.regiment_label||e.display_name||e.role.toUpperCase()));const right=document.createElement('strong');right.textContent=`(${e.x.toFixed(1)}, ${e.z.toFixed(1)})`;label.append(left,right);div.append(label);const detail=document.createElement('small');detail.textContent=e.type+' · ID '+String(e.id||'unknown').slice(0,8)+' · '+groupName(groupKey(e));div.append(detail);groups.append(div)}
 const evs=$('events');evs.replaceChildren();for(const e of [...(d?.events||[])].reverse()){let b=document.createElement('button');b.className='event'+(fr&&Math.abs(e.tick-fr.tick)<3?' current':'');const time=document.createElement('time');time.textContent='T'+e.tick;const desc=document.createElement('span');desc.textContent=e.description;b.append(time,desc);b.onclick=()=>{stop();go(nearest(e.tick))};evs.append(b)}
 }
-function load(payload){if(!payload||payload.schema!=='realmforge.siege.physical.replay.v1'||!Array.isArray(payload.frames)||!payload.frames.length||!Array.isArray(payload.events))throw Error('Unsupported file: expected realmforge.siege.physical.replay.v1 with frames and events');d=payload;step=0;stop();draw()}
+function load(payload){if(!payload||payload.schema!=='realmforge.siege.physical.replay.v1'||!Array.isArray(payload.frames)||!payload.frames.length||!Array.isArray(payload.events))throw Error('Unsupported file: expected realmforge.siege.physical.replay.v1 with frames and events');d=payload;step=0;selectedGroup=null;refreshInitial();stop();draw()}
+$('rosterSearch').oninput=draw;$('labelMode').onchange=draw;
 $('zoomIn').onclick=()=>{zoom=Math.min(32,zoom*1.5);draw()};
 $('zoomOut').onclick=()=>{zoom=Math.max(.5,zoom/1.5);draw()};
 $('fit').onclick=()=>{zoom=1;panX=0;panZ=0;draw()};
@@ -150,8 +185,9 @@ canvas.addEventListener('pointerup',()=>drag=null);
 $('play').onclick=play;$('reset').onclick=()=>{stop();go(0)};$('slider').oninput=e=>{stop();go(Number(e.target.value))};$('breach').onclick=()=>jump('breach_opened');$('cross').onclick=()=>jump('infantry_crossed');
 $('file').onchange=async e=>{try{const f=e.target.files?.[0];if(f)load(JSON.parse(await f.text()))}catch(err){alert('Unable to load physical trace: '+err.message)}e.target.value=''};
 document.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()});document.addEventListener('drop',async e=>{if(!e.dataTransfer?.files?.length)return;e.preventDefault();try{load(JSON.parse(await e.dataTransfer.files[0].text()))}catch(err){alert(err.message)}});
+canvas.addEventListener('click',e=>{if(!d||!current())return;const rect=canvas.getBoundingClientRect(),v=viewport(),x=((e.clientX-rect.left)*canvas.width/rect.width-v.ox)/v.S,z=((e.clientY-rect.top)*canvas.height/rect.height-v.oz)/v.S;let closest=null,dist=Infinity;for(const ent of entityList(current())){if(ent.role==='projectile')continue;const delta=Math.hypot(ent.x-x,ent.z-z);if(delta<dist){dist=delta;closest=ent}}if(closest&&dist<Math.max(2,14/v.S))selectGroup(groupKey(closest))});
 canvas.addEventListener('mousemove',e=>{const box=canvas.getBoundingClientRect(),xx=(e.clientX-box.left)*canvas.width/box.width,zz=(e.clientY-box.top)*canvas.height/box.height,N=d?.width||15,D=d?.depth||24,S=viewport().S,ox=viewport().ox,oz=viewport().oz,x=Math.floor((xx-ox)/S),z=Math.floor((zz-oz)/S);mouse=x>=0&&z>=0&&x<N&&z<D?[x,z]:null;if(mouse){let mask=z===(d?.wall_z||19)?(current()?.wall?.[x]??15):0;$('hover').textContent=`Minecraft column x=${x}, z=${z}${z===(d?.wall_z||19)?` · wall mask ${mask.toString(2).padStart(4,'0')} (ground-up Y1–Y4)`:''}`;}draw()});
 canvas.addEventListener('mouseleave',()=>{mouse=null;$('hover').textContent='Hover over the battlefield to inspect a Minecraft block column.';draw()});
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target?.tagName))return;if(e.code==='Space'){e.preventDefault();play()}if(e.code==='ArrowRight'){stop();go(step+1)}if(e.code==='ArrowLeft'){stop();go(step-1)}});
-if(d)load(d);else draw();
+if(d)load(d);else refreshInitial();draw();
 </script></body></html>
