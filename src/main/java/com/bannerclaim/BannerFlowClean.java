@@ -67,7 +67,8 @@ final class BannerFlowClean {
         BannerFlowLayout layout;
         long obstacleChecks,successfulSteps,blockedSteps,earlyMoves,
              recoveryStarts,recoveryMoves;
-        int lastInRanks;
+        int lastInRanks,lastTightInRanks;
+        double lastMaxDeploymentError;
     }
     /** Read-only access for the existing *global*, four-search scheduler. */
     static RegimentSharedTerrainPlanner.Search pending(BannerAI.Company c){
@@ -460,7 +461,8 @@ final class BannerFlowClean {
         c.center=new Vec3(s.headX,s.headY,s.headZ);
         c.heading=Math.atan2(s.headingX,s.headingZ);
         c.angularStep=0;
-        int inRanks=0,width=Math.max(1,c.columns);
+        int inRanks=0,tightInRanks=0,width=Math.max(1,c.columns);
+        double maxDeploymentError=0;
         Set<UUID> alive=new HashSet<>();
         for(int i=0;i<c.orderedSlots.length;i++){
             UUID id=c.orderedSlots[i];
@@ -472,7 +474,12 @@ final class BannerFlowClean {
             Walker walker=s.walkers.computeIfAbsent(id,ignored->new Walker());
             target(c,s,mob,i,width,walker,now);
             double ax=walker.targetX,az=walker.targetZ;
-            if(mob.distanceToSqr(ax,mob.getY(),az)<9.0)inRanks++;
+            double errorSq=mob.distanceToSqr(ax,mob.getY(),az);
+            if(errorSq<9.0)inRanks++;
+            if(s.arrivalBlend>0){
+                if(errorSq<1.0)tightInRanks++;
+                maxDeploymentError=Math.max(maxDeploymentError,Math.sqrt(errorSq));
+            }
             if(!mob.isPassenger() && !c.nativeCombatants.contains(id)
                 && !MobUnitBridge.hasFlightController(mob)){
                 BannerFlowNudge.Point nudge=recover(c,s,mob,walker,ax,az,now);
@@ -511,7 +518,9 @@ final class BannerFlowClean {
             c.formationIndividualTicks++;
         }
         s.walkers.keySet().retainAll(alive);
-        s.lastInRanks=inRanks;c.inRanksThisTick=inRanks;
+        s.lastInRanks=inRanks;s.lastTightInRanks=tightInRanks;
+        s.lastMaxDeploymentError=maxDeploymentError;
+        c.inRanksThisTick=inRanks;
         return new Result(arrived,inRanks);
     }
     static String debug(BannerAI.Company c){
@@ -530,6 +539,8 @@ final class BannerFlowClean {
             +",frontage="+(s.layout==null?0:s.layout.columns)
             +",deploying="+(s.arrivalBlend>0)
             +",finalHeading="+(c.finalHeading==null?"route":c.finalHeading)
+            +",finalExactSlots="+s.lastTightInRanks+"/"+s.walkers.size()
+            +",maxSlotError="+s.lastMaxDeploymentError
             +",inRanks="+s.lastInRanks+",obstacleChecks="+s.obstacleChecks
             +",moves="+s.successfulSteps+",blocked="+s.blockedSteps
             +",recoveryStarts="+s.recoveryStarts
