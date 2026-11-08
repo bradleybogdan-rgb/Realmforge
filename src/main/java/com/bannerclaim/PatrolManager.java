@@ -75,6 +75,56 @@ public final class PatrolManager {
             if(p.deployed && p.id.equals(company) && p.owner.equals(viewer.getUUID()))return true;
         return false;
     }
+    /** Read-only player-owned company coordinates for Battalion creation.
+     * The server is authoritative; client-supplied names never supply positions.
+     * Virtual movement is reconciled without forcing terrain or soldier spawns. */
+    record BattalionRegiment(UUID id,String name,String dimension,int x,int y,int z){}
+    static List<BattalionRegiment> battalionSelection(ServerPlayer player,List<String> names){
+        Set<String> selected=new LinkedHashSet<>(names);
+        List<BattalionRegiment> result=new ArrayList<>();
+        for(Patrol p:state(player.server).patrols)if(p.owner.equals(player.getUUID())
+            && selected.contains(p.name)&&count(p)>0&&result.size()<64){
+            if(p.deployed)refreshPhysicalPosition(player.server,p);
+            else position(player.server,p);
+            result.add(new BattalionRegiment(p.id,p.name,p.dimension,p.x,p.y,p.z));
+        }
+        return result;
+    }
+    static List<BattalionRegiment> battalionPositions(ServerPlayer player,List<UUID> ids){
+        Set<UUID> selected=new HashSet<>(ids);
+        List<BattalionRegiment> result=new ArrayList<>();
+        for(Patrol p:state(player.server).patrols)if(p.owner.equals(player.getUUID())
+            && selected.contains(p.id)&&count(p)>0){
+            if(p.deployed)refreshPhysicalPosition(player.server,p);
+            else position(player.server,p);
+            result.add(new BattalionRegiment(p.id,p.name,p.dimension,p.x,p.y,p.z));
+        }
+        return result;
+    }
+    /** Each battalion order becomes an ordinary independently routed movement
+     * order. It is not a teleport or a single shared formation path search.
+     * The persistent route survives physical/virtual transitions. */
+    static boolean orderBattalionRegiment(ServerPlayer player,UUID regiment,BlockPos goal){
+        State state=state(player.server);
+        for(Patrol p:state.patrols)if(p.id.equals(regiment)
+            &&p.owner.equals(player.getUUID())&&count(p)>0){
+            if(!p.dimension.equals(player.serverLevel().dimension().location().toString()))
+                return false;
+            if(!player.serverLevel().getWorldBorder().isWithinBounds(goal))
+                return false;
+            p.order=Order.MOVE;p.stationedAt="";
+            beginPatrolRoute(player.server,p,goal,false);
+            String key="player:"+p.id;
+            if(BannerAI.manages(key)){
+                BannerAI.order(key,goal,"move");
+                syncPhysicalAttackMove(p);
+            }
+            state.setDirty();
+            return true;
+        }
+        return false;
+    }
+
     static List<Mob> regimentMembers(MinecraftServer server,UUID company){
         for(Patrol p:state(server).patrols)if(p.deployed&&p.id.equals(company)){
             var key=ResourceLocation.tryParse(p.dimension);
