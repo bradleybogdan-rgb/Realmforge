@@ -91,6 +91,8 @@ public final class SiegeNavigationGameTests {
         helper.succeedWhen(()->{
             helper.assertTrue(helper.getTick()>730,
                 "Await the straight, corner and reverse marching samples");
+            helper.assertTrue(troops.stream().filter(Vindicator::isAlive).count()==50,
+                "All fifty physical soldiers must survive the superflat route");
             helper.assertTrue(samples[0]>=20,
                 "Insufficient real open-field movement measurements "+samples[0]);
             helper.assertTrue(collapsed[0]<=2 && overlapped[0]<=2,
