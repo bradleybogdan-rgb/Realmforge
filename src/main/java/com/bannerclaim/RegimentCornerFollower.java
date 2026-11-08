@@ -43,6 +43,44 @@ final class RegimentCornerFollower {
         return null;
     }
 
+    /**
+     * Rare rescue path shared by the separated cluster when the original
+     * centerline lies on the opposite side or elevation of a wall. The path
+     * itself is one budgeted A* for the REGIMENT, never one search per soldier.
+     * Use collision-tested intermediate waypoints; never teleport or push a
+     * soldier toward a path position through the wall.
+     */
+    static Target rejoin(java.util.List<dev.bannerpath.core.Grid.Pos> route,
+                         double soldierX,double soldierZ,double slotX,double slotZ,
+                         ClearSegment clearance) {
+        if(route.isEmpty() || Math.hypot(slotX-soldierX,slotZ-soldierZ)<1.35)
+            return null;
+        int closest=-1;
+        double best=Double.POSITIVE_INFINITY;
+        // Bounded by the shared search's max generated path. Sampling every
+        // second point avoids scanning hundreds of tiles at 20 Hz; this runs
+        // only for actively stranded troops on a six-tick cadence.
+        for(int i=0;i<route.size();i+=2){
+            var p=route.get(i);
+            double px=p.x()+.5,pz=p.z()+.5;
+            double distance=Math.hypot(px-soldierX,pz-soldierZ);
+            if(distance<.35 || distance>11.8 || distance>=best)continue;
+            if(clearance.clear(soldierX,soldierZ,px,pz)){
+                best=distance;closest=i;
+            }
+        }
+        if(closest<0)return null;
+        for(int i=Math.min(route.size()-1,closest+7);i>=closest;i--){
+            var p=route.get(i);
+            double px=p.x()+.5,pz=p.z()+.5;
+            double distance=Math.hypot(px-soldierX,pz-soldierZ);
+            if(distance<.55 || distance>11.8)continue;
+            if(clearance.clear(soldierX,soldierZ,px,pz))
+                return new Target(px,pz,i);
+        }
+        return null;
+    }
+
     static Target next(RegimentTravelCorridor corridor,double soldierX,double soldierZ,
                        double actualSlotX,double actualSlotZ,double searchLimit,
                        ClearSegment clearance) {
