@@ -591,6 +591,75 @@ public final class SiegeHywGameTests {
             new String[]{"warrior", "crossbowman", "warrior"});
     }
 
+
+    /**
+     * Real-entity battalion-versus-battalion combat fixture. This is deliberately
+     * NOT reported as an NPC claim conquest: the small siege_lane template cannot
+     * accommodate a full central chunk keep or production NPC flag progression.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1200)
+    public static void physical_battalion_vs_battalion_fortified_hold(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        buildDeepBattlefieldFloor(helper, 15, 24);
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
+            for (int y = 1; y <= 8; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        // Square defensive enclosure, four elevated corners and a compact keep.
+        for (int x = 2; x <= 12; x++) for (int z = 12; z <= 22; z++) {
+            boolean wall = x == 2 || x == 12 || z == 12 || z == 22;
+            if (wall) for (int y = 1; y <= 4; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+        }
+        for (int x = 6; x <= 8; x++) for (int z = 16; z <= 18; z++)
+            for (int y = 1; y <= 6; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+        for (int x = 6; x <= 8; x++) for (int y = 1; y <= 3; y++)
+            helper.setBlock(new BlockPos(x, y, 12), Blocks.AIR);
+        for (int x : new int[]{2, 12}) for (int z : new int[]{12, 22})
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                helper.setBlock(new BlockPos(x + dx, 5, z + dz), Blocks.STONE);
+        java.util.List<Mob> attackers = new java.util.ArrayList<>();
+        java.util.List<Mob> defenders = new java.util.ArrayList<>();
+        java.util.List<String> regimentKeys = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            boolean ranged = i >= 8;
+            String type = ranged ? "archer" : "warrior";
+            for (int side = 0; side < 2; side++) {
+                Entity e = BuiltInRegistries.ENTITY_TYPE.get(
+                    ResourceLocation.fromNamespaceAndPath("hundred_years_war", type)).create(level);
+                helper.assertTrue(e instanceof Mob, "Missing real HYW battalion troop " + type);
+                Mob mob = (Mob) e;
+                int x = 3 + (i % 4) * 2;
+                int z = side == 0 ? 3 + i / 4 * 2 : (ranged ? 19 : 14 + i / 4);
+                int y = side == 1 && ranged ? 5 : 1;
+                BlockPos at = helper.absolutePos(new BlockPos(x, y, z));
+                mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
+                mob.setPersistenceRequired();
+                helper.assertTrue(level.addFreshEntity(mob), "Failed spawning battalion " + side + " " + type);
+                (side == 0 ? attackers : defenders).add(mob);
+                String key = "lab:battalion:" + side + ":" + mob.getUUID();
+                regimentKeys.add(key);
+                BannerAI.register(key, level, List.of(mob.getUUID()), at.getX(), at.getZ(), mob.position(), 0.0);
+                BlockPos goal = helper.absolutePos(new BlockPos(x, 1, side == 0 ? 18 : 9));
+                BannerAI.labOrder(key, Vec3.atCenterOf(goal), true);
+            }
+        }
+        BannerClaim.LOGGER.info("PHYSICAL_BATTALION_START 12 attackers (8 warriors 4 archers), 12 defenders (8 warriors 4 archers); square stone hold; central keep; elevated battlements. This fixture does NOT invoke NPC flag placement.");
+        helper.runAfterDelay(800, () -> {
+            long attackersAlive = attackers.stream().filter(Entity::isAlive).count();
+            long defendersAlive = defenders.stream().filter(Entity::isAlive).count();
+            long inside = attackers.stream().filter(m -> m.isAlive()
+                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 12)).getZ()).count();
+            BannerClaim.LOGGER.info("PHYSICAL_BATTALION_RESULT attackerAlive={} defenderAlive={} attackersInside={} attackerPositions={} defenderPositions={}",
+                attackersAlive, defendersAlive, inside,
+                attackers.stream().map(Entity::position).toList(),
+                defenders.stream().map(Entity::position).toList());
+            for (String key : regimentKeys) BannerAI.unregister(key);
+            attackers.forEach(Entity::discard);
+            defenders.forEach(Entity::discard);
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 80)
     public static void real_hyw_siege_implement_instantiates(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
