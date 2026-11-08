@@ -65,8 +65,8 @@ public final class SiegeNavigationGameTests {
             meanZ/=live;
             double startZ=helper.absolutePos(new BlockPos(7,1,3)).getZ();
             if(meanZ>startZ+6 && meanZ<startZ+14){
-                sampled++;
-                if(maxX-minX<2.2)collapsed++;
+                sampled[0]++;
+                if(maxX-minX<2.2)collapsed[0]++;
                 if(helper.getTick()%50==0)
                     BannerClaim.LOGGER.info("PHYSICAL_OPEN_FORMATION tick={} width={} samples={} collapsed={} {}",
                         helper.getTick(),maxX-minX,sampled[0],collapsed[0],
