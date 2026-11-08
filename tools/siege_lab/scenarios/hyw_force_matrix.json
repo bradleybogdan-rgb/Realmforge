@@ -88,6 +88,72 @@
           ]
         }
       ]
+    },
+    {
+      "name": "border_mass_defense",
+      "move_groups": {
+        "wall-guards": [
+          11,
+          20
+        ],
+        "mounted-reaction": [
+          14,
+          20
+        ]
+      },
+      "roster_overrides": {
+        "wall-guards": [
+          {
+            "unit": "hundred_years_war:archer",
+            "count": 240
+          },
+          {
+            "unit": "hundred_years_war:spear_man",
+            "count": 160
+          }
+        ],
+        "mounted-reaction": [
+          {
+            "unit": "hundred_years_war:mounted_lancer",
+            "count": 150
+          }
+        ]
+      }
+    },
+    {
+      "name": "artillery_denied_sealed_wall",
+      "remove_groups": [
+        "artillery-battery"
+      ],
+      "terrain_add": [
+        {
+          "type": "wall",
+          "from": [
+            0,
+            14
+          ],
+          "to": [
+            21,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unbreakable_barrier",
+      "terrain_add": [
+        {
+          "type": "unbreakable",
+          "from": [
+            0,
+            18
+          ],
+          "to": [
+            21,
+            18
+          ]
+        }
+      ]
     }
   ]
 }
