@@ -55,6 +55,23 @@ public final class RegimentCornerFollowerAudit {
         check(RegimentCornerFollower.next(path,5.3,3.5,0,10,40,
             (sx,sz,gx,gz)->false)==null,
             "fully occluded corridors must safely fall back to local collision recovery");
-        System.out.println("Regiment wall-corner shared centerline recovery audit passed");
+        // Three ~100-block legs make a long, real arc-length detour. With
+        // the old 240-segment scan, a soldier left on leg one projected onto
+        // leg three and could never find a useful catch-up point.
+        RegimentTravelCorridor longPath=new RegimentTravelCorridor();
+        longPath.reset(0,0,0,1);
+        for(int i=1;i<=500;i++)longPath.record(0,i*.20);
+        for(int i=1;i<=500;i++)longPath.record(i*.20,100);
+        for(int i=1;i<=500;i++)longPath.record(100,100+i*.20);
+        double leftBehind=longPath.nearestDistanceBehind(0,55,450);
+        check(leftBehind>232 && leftBehind<257,
+            "long-detour projection must locate the soldier 245 blocks back, got "+leftBehind);
+        var longRecovery=RegimentCornerFollower.next(longPath,0,55,100,205,450,
+            (sx,sz,gx,gz)->true);
+        check(longRecovery!=null,
+            "late soldier must find a reachable local rendezvous along the full recorded detour");
+        check(Math.hypot(longRecovery.x(),longRecovery.z()-55)<11.8,
+            "long-detour catch-up must be a short local stride, never teleport across a wall");
+        System.out.println("Regiment wall-corner AND 300-block long-detour follower audits passed");
     }
 }
