@@ -267,6 +267,9 @@ def summarize(events, report=None):
                 feudal_warnings.append({"kind":"tribute_balance_mismatch",
                     "cycle":item.get("npcVirtualTime"),"subject":subject,"liege":liege,
                     "side":prefix,"expected_delta":expected,"actual_delta":int(after)-int(before)})
+        if subject in explicitly_released and subject not in known_lieges:
+            feudal_warnings.append({"kind":"tribute_after_recorded_release",
+                "subject":subject,"recorded_liege":liege})
         if subject in known_lieges and liege!=known_lieges[subject]:
             feudal_warnings.append({"kind":"tribute_wrong_liege",
                 "subject":subject,"recorded_liege":liege,"expected_liege":known_lieges[subject]})
