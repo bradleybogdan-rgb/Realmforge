@@ -59,10 +59,16 @@ def populate_group(group, spec, profiles):
         merged[unit] += count
     group['roster'] = [{**deepcopy(profiles[unit]), 'count': n} for unit, n in sorted(merged.items())]
     group['regiment_role'] = spec.get('regiment_role', 'mixed')
+    controller = spec.get('controller', 'custom')
+    if controller not in ('npc_kingdom', 'player', 'custom'):
+        raise ValueError(f"{group['id']}: controller must be npc_kingdom/player/custom")
+    group['controller'] = controller
     damage_mode = spec.get('block_damage_enabled', False)
     if not isinstance(damage_mode, bool):
         raise ValueError(f"{group['id']}: block_damage_enabled must be a boolean")
-    group['block_damage_enabled'] = damage_mode
+    # NPC kingdoms always use native HYW demolition mode on capable weapons;
+    # a custom or player-controlled regiment must opt in separately.
+    group['block_damage_enabled'] = controller == 'npc_kingdom' or damage_mode
     refresh(group)
 
 def refresh(group):
