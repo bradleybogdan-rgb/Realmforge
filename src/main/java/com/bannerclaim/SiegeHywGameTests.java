@@ -117,6 +117,66 @@ public final class SiegeHywGameTests {
     }
 
     /**
+     * NPC artillery has native HYW demolition mode enabled by default and
+     * re-enabled after any external toggle. Player-controlled cannons remain
+     * unchanged. A Nest of Bees battery is anti-personnel, never a breacher.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 100)
+    public static void npc_kingdom_artillery_always_uses_native_destruction_mode(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        ResourceLocation cannonId = ResourceLocation.fromNamespaceAndPath("hundred_years_war", "cannon");
+        ResourceLocation engineerId = ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer");
+        ResourceLocation beesId = ResourceLocation.fromNamespaceAndPath("hundred_years_war", "nest_of_bees");
+        Entity npcCannon = BuiltInRegistries.ENTITY_TYPE.get(cannonId).create(level);
+        Entity playerCannon = BuiltInRegistries.ENTITY_TYPE.get(cannonId).create(level);
+        Entity engineer = BuiltInRegistries.ENTITY_TYPE.get(engineerId).create(level);
+        Entity bees = BuiltInRegistries.ENTITY_TYPE.get(beesId).create(level);
+        helper.assertTrue(npcCannon != null && playerCannon != null && engineer != null && bees != null,
+            "Native HYW cannon/engineer/Nest of Bees types missing");
+        for (int x = 2; x <= 12; x++) for (int z = 2; z <= 9; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 5; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        BlockPos base = helper.absolutePos(new BlockPos(4, 1, 4));
+        npcCannon.moveTo(base.getX() + .5, base.getY(), base.getZ() + .5);
+        engineer.moveTo(base.getX() + 1.5, base.getY(), base.getZ() + 1.5);
+        playerCannon.moveTo(base.getX() + 5.5, base.getY(), base.getZ() + .5);
+        bees.moveTo(base.getX() + 8.5, base.getY(), base.getZ() + .5);
+        helper.assertTrue(level.addFreshEntity(npcCannon)
+                && level.addFreshEntity(playerCannon) && level.addFreshEntity(engineer)
+                && level.addFreshEntity(bees), "HYW artillery test entities failed to spawn");
+        RegimentArtilleryCrew.assign(level,
+            java.util.Map.of(0, npcCannon.getUUID(), 1, engineer.getUUID()));
+        helper.assertTrue(engineer.getVehicle() == npcCannon, "NPC cannon lacks native engineer");
+        try {
+            var read = npcCannon.getClass().getMethod("isSiegeModeEnabled");
+            var write = npcCannon.getClass().getMethod("setSiegeModeEnabled", boolean.class);
+            write.invoke(npcCannon, false);
+            write.invoke(playerCannon, false);
+            int enabled = RegimentArtilleryCrew.ensureNpcDestructionMode(level,
+                java.util.Map.of(0, npcCannon.getUUID(), 1, engineer.getUUID(), 2, bees.getUUID()));
+            helper.assertTrue(enabled == 1 && Boolean.TRUE.equals(read.invoke(npcCannon)),
+                "NPC cannon siege mode was not enabled by production NPC policy");
+            helper.assertTrue(Boolean.FALSE.equals(read.invoke(playerCannon)),
+                "NPC artillery rule modified a player-controlled cannon");
+            write.invoke(npcCannon, false); // Simulates a native external order resetting mode.
+            enabled = RegimentArtilleryCrew.ensureNpcDestructionMode(level,
+                java.util.Map.of(0, npcCannon.getUUID(), 1, engineer.getUUID(), 2, bees.getUUID()));
+            helper.assertTrue(enabled == 1 && Boolean.TRUE.equals(read.invoke(npcCannon)),
+                "NPC cannon demolition mode was not restored after reset");
+            BannerClaim.LOGGER.info("NPC artillery native destruction mode defaults ON and reasserts after reset; player cannon and Nest of Bees unaffected");
+            npcCannon.discard();
+            engineer.discard();
+            playerCannon.discard();
+            bees.discard();
+            helper.succeed();
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("HYW native siege-mode API changed", ex);
+        }
+    }
+
+    /**
      * Reproduce the exact SERVER states behind F4 + V (siege mode), followed
      * by a NEW position attack command. This verifies native HYW command
      * state, not that a cannonball was fired or that a wall was damaged.
