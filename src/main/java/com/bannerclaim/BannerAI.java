@@ -359,6 +359,11 @@ final class BannerAI {
         final Set<UUID> confirmedCasualties=new HashSet<>();
         /** Live only for operator-controlled lab tests, never overrides deployed diplomacy. */
         final Set<UUID> authorizedEnemies=new HashSet<>();
+        // The battlefield general selects a whole enemy force; soldiers are
+        // never allowed to expand this authorization with their own scans.
+        final Set<UUID> generalEnemyRoster=new LinkedHashSet<>();
+        boolean generalActive, generalAdvancing;
+        long generalExpires;
         final ArrayDeque<OrderWaypoint> queuedOrders=new ArrayDeque<>();
         Double finalHeading;
         boolean manualOverride,attackMove;
@@ -659,6 +664,40 @@ final class BannerAI {
         c.wake(); // Even a queued order or attack/peace toggle wakes immediately.
         commanderOrders++;
     }
+    /**
+     * Regiment-level command issued by the owning AI general after collecting
+     * battlefield sight reports. No per-soldier strategic choices live here.
+     * An NPC unit with a siege-banner mission retains that movement objective.
+     * The order expires when the physical battlefield disappears or its
+     * commander stops reporting; player/Lab orders are never overwritten.
+     */
+    static void generalAssignment(String key,Collection<UUID> targetForce,
+                                  Vec3 enemyCenter,boolean mayAdvance){
+        Company c=COMPANIES.get(key);
+        if(c==null||c.laboratory||!key.startsWith("npc:"))return;
+        boolean hadCommand=c.generalActive;
+        c.generalActive=true;
+        c.generalExpires=c.level.getGameTime()+100;
+        c.generalEnemyRoster.clear();
+        c.generalEnemyRoster.addAll(targetForce);
+        if(enemyCenter!=null && mayAdvance && !c.broken && !targetForce.isEmpty()){
+            int tx=Mth.floor(enemyCenter.x),tz=Mth.floor(enemyCenter.z);
+            if(!c.generalAdvancing || c.targetX!=tx || c.targetZ!=tz || !c.marching){
+                setOrder(c,tx,tz,true,true);
+                c.queuedOrders.clear();c.finalHeading=null;
+            }
+            c.generalAdvancing=true;
+        }else if(hadCommand && c.generalAdvancing){
+            // No spotted enemy remains: drop the old pursuit and wait for
+            // strategic orders, rather than pursuing ghosts after contact loss.
+            c.manualOverride=false;
+            c.marching=false;
+            c.abandonRoute();
+            c.generalAdvancing=false;
+        }
+        c.wake();
+    }
+
     /** Scenario target authorization is the only difference in Lab: same tactical decisions thereafter. */
     static void setLabOpponents(String key,Collection<UUID> opponents){
         Company c=COMPANIES.get(key);
@@ -796,7 +835,44 @@ final class BannerAI {
         double lowestMemberY=Double.POSITIVE_INFINITY;
         // Identical contact / posture decisions to the Lab, using native HYW
         // targets instead of scenario-assigned enemies. No new targeting authority.
-        if(c.attackMove && !c.broken && c.authorizedEnemies.isEmpty() && c.level.getGameTime()%12==0){
+        if(c.generalActive && c.level.getGameTime()>c.generalExpires){
+            c.generalActive=false;c.generalEnemyRoster.clear();
+            if(c.generalAdvancing){
+                c.generalAdvancing=false;c.manualOverride=false;
+                c.marching=false;c.abandonRoute();
+            }
+        }
+        if(c.generalActive && !c.broken && c.level.getGameTime()%12==0){
+            // The general selected this enemy FORCE, not each soldier's
+            // personal target. Each front rank picks a nearby, actually visible
+            // body ONLY from that force; the native HYW attack AI does combat.
+            for(UUID id:c.slotById.keySet()){
+                Entity entity=c.level.getEntity(id);
+                if(!(entity instanceof Mob mob)||!mob.isAlive())continue;
+                net.minecraft.world.entity.LivingEntity current=mob.getTarget();
+                if(current!=null && !c.generalEnemyRoster.contains(current.getUUID()))
+                    mob.setTarget(null);
+                net.minecraft.world.entity.LivingEntity selected=null;
+                double best=24.0*24.0;
+                for(UUID enemyId:c.generalEnemyRoster){
+                    Entity enemy=c.level.getEntity(enemyId);
+                    if(!(enemy instanceof net.minecraft.world.entity.LivingEntity living)
+                        ||!living.isAlive()||living.level()!=c.level
+                        ||!KingdomMobAllegiance.hostile(c.level.getServer(),mob,living)
+                            && !(living instanceof net.minecraft.world.entity.monster.Monster
+                                && !KingdomMobAllegiance.affiliated(c.level.getServer(),living))
+                        ||!mob.hasLineOfSight(living))continue;
+                    double distance=mob.distanceToSqr(living);
+                    if(distance<best){best=distance;selected=living;}
+                }
+                if(mob.getTarget()!=selected)mob.setTarget(selected);
+                if(selected!=null && mob.getAttribute(
+                    net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)==null)
+                    MobUnitBridge.setRegimentFallbackAttack(mob,selected);
+            }
+        }
+        if(!c.generalActive && c.attackMove && !c.broken && c.authorizedEnemies.isEmpty()
+            && c.level.getGameTime()%12==0){
             // One shared acquisition for the whole regiment, never per-soldier world scans.
             // HYW units continue using their own diplomatic/native target authority.
             Mob enlisted=null;
