@@ -220,11 +220,11 @@ if(d){
   ctx.setLineDash([]);
   // Recorded order is text-only; a target marker requires observed coordinates.
  }
- for(const e of entityList(fr)){if(selectedGroup&&e.role!=='projectile'&&groupKey(e)!==selectedGroup)continue;const r=Math.max(2,Math.min(S*.35,e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11));const code=e.role==='artillery'?'C':e.role==='crew'?'E':e.role==='attacker'?'I':e.role==='defender'?'D':'•';
+ for(const e of entityList(fr)){if(selectedGroup&&e.role!=='projectile'&&groupKey(e)!==selectedGroup)continue;const r=Math.max(2,Math.min(S*.35,e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11));const weaponType=shortType(e.type).toLowerCase();const code=e.role==='artillery'?(weaponType.includes('bombard')?'B':weaponType.includes('nest')?'N':weaponType.includes('cannon')?'C':weaponType.includes('ballista')?'L':weaponType.includes('trebuchet')?'T':'A'):e.role==='crew'?'E':e.role==='attacker'?'I':e.role==='defender'?'D':'•';
  mark(e.x,e.z,colors[e.role]||'#ddd',e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r);
 
  }
- // Exactly one persistent label per observed regiment/group, not one per soldier.
+ // Artillery glyphs derive from observed entity types: B bombard, N nest, C cannon, L ballista, T trebuchet, A other artillery.\n // Exactly one persistent label per observed regiment/group, not one per soldier.
  // Minimal mode still identifies the group; detailed modes retain exact HYW composition.
  const labelMode=$('labelMode').value;
  for(const g of groupRoster(fr)){
