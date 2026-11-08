@@ -476,6 +476,10 @@ public final class ClaimXaeroOverlay {
                 boolean battle = (e.label().startsWith("BATTLE:") || ((e.label().startsWith("BATTLE GROUP ")||e.label().startsWith("SIEGE CLUSTER "))||e.label().startsWith("BATTLEFIELD:")));
                 boolean patrol = !e.chunkTile() && !battle;
                 boolean construction = patrol && isConstructionMarker(e);
+                if(patrol&&!construction){
+                    PatrolSnapshot.Marker unit=marker(e);
+                    if(unit!=null)MapRegimentCommands.rendered(unit,sx,sy);
+                }
                 float textScale = patrol && !construction ? 1.0f : 1.25f;
                 String displayLabel = battle ? (expandedLabels ? battleNames(e.label()) : "") :
                     (construction ? compactLabel(e)+(expandedLabels?"  "+e.label().substring("CONSTRUCTION: ".length()):""):
@@ -594,6 +598,9 @@ public final class ClaimXaeroOverlay {
     }
 
     /** Lightweight company inspector; data arrives in the existing patrol snapshot. */
+    static void showCompanyInfo(Screen previous,PatrolSnapshot.Marker company){
+        Minecraft.getInstance().setScreen(new CompanyInfoScreen(previous,company));
+    }
     private static final class CompanyInfoScreen extends Screen {
         @Override public boolean isPauseScreen() { return false; }
         private final Screen previous;
