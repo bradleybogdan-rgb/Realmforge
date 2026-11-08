@@ -15,6 +15,8 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
       - 'src/main/java/com/bannerclaim/BannerFlowClean.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowLayout.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowNudge.java'
       - 'src/main/java/com/bannerclaim/BannerFlowSlots.java'
       - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
@@ -34,6 +36,8 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
       - 'src/main/java/com/bannerclaim/BannerFlowClean.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowLayout.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowNudge.java'
       - 'src/main/java/com/bannerclaim/BannerFlowSlots.java'
       - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
@@ -121,6 +125,11 @@ jobs:
           mkdir -p build/bannerflow-clean-audit
           javac -d build/bannerflow-clean-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/BannerFlowSlots.java tools/siege_lab/physical/BannerFlowCleanGeometryAudit.java
           java -cp build/bannerflow-clean-audit com.bannerclaim.BannerFlowCleanGeometryAudit
+      - name: Audit dragged formation types, final facing and anti-stuck nudges
+        run: |
+          mkdir -p build/bannerflow-drag-audit
+          javac -d build/bannerflow-drag-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/BannerFlowSlots.java src/main/java/com/bannerclaim/RegimentFormationGeometry.java src/main/java/com/bannerclaim/BannerFlowLayout.java src/main/java/com/bannerclaim/BannerFlowNudge.java tools/siege_lab/physical/BannerFlowDragRecoveryAudit.java
+          java -cp build/bannerflow-drag-audit com.bannerclaim.BannerFlowDragRecoveryAudit
       - name: Build testable NeoForge mod jar
         run: chmod +x gradlew && ./gradlew --no-daemon jar
       - name: Upload installable Realmforge mod jar
