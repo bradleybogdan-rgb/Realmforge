@@ -199,6 +199,33 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertTrue({"succession_wrong_former_liege",
             "succession_created_resources_or_transferred_capital"}<=kinds)
 
+    def test_succession_after_observed_release_is_not_inherited_fealty(self):
+        def event(seq, phase, **facts):
+            return json.dumps(dict(type="DECISION_EVALUATION",seq=seq,
+                phase=phase,npcVirtualTime=seq*36000,**facts))+"\\n"
+        sample=[
+            event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
+                  subject="Grukmar",capitalTransferred=False),
+            event(2,"VASSAL_INDEPENDENCE_NEGOTIATED",kingdom="Grukmar",
+                  formerOverlord="Khazrad"),
+            event(3,"VASSAL_OVERLORD_SUCCESSION",kingdom="Grukmar",
+                  formerOverlord="Khazrad",newOverlord="Eastfold",
+                  capitalTransferred=False,actualTroopsMinted=0,
+                  emeraldsTransferred=0)]
+        result=summarize(sample,{"completedCycles":4})
+        self.assertIn("succession_after_recorded_release",
+            {row["kind"] for row in result["feudal_integrity_warnings"]})
+
+    def test_initially_unknown_fealty_is_not_assumed_independent(self):
+        # A recording can begin after lawful subject creation.
+        sample=[json.dumps(dict(type="DECISION_EVALUATION",seq=1,
+            phase="VASSAL_OVERLORD_SUCCESSION",kingdom="Grukmar",
+            formerOverlord="Khazrad",newOverlord="Eastfold",
+            capitalTransferred=False,actualTroopsMinted=0,
+            emeraldsTransferred=0))+"\\n"]
+        result=summarize(sample,{"completedCycles":2})
+        self.assertEqual(result["metrics"]["feudal_integrity_warnings"],0)
+
     def test_insufficient_followup_does_not_claim_deadlock(self):
         sample=[war(10),peace(15),war(21),peace(25),war(32)]
         self.assertEqual(score(sample,33),0)
