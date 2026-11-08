@@ -105,10 +105,9 @@ final class BannerAI {
         if(requested==RegimentBehavior.HOLD){
             c.attackMove=false;
             c.attackPursuitTarget=null;c.returningFromPursuit=false;
-            c.queuedOrders.clear();c.loopWaypoints.clear();c.loopIndex=-1;c.looping=false;
-            int x=Mth.floor(c.center==null?c.targetX:c.center.x);
-            int z=Mth.floor(c.center==null?c.targetZ:c.center.z);
-            setOrder(c,x,z,false,true);
+            // A saved HOLD posture may accompany a new explicit MOVE order.
+            // Stopping/canceling the route happens only when the player
+            // actually selects Hold, not whenever a company respawns.
         }else if(c.attackPursuitTarget!=null){
             resumeAttackMoveRoute(c);
         }
@@ -713,7 +712,11 @@ final class BannerAI {
             labFormation(key,action);return;
         }
         if(action.startsWith("behavior_")){
-            setBehavior(key,RegimentBehavior.read(action.substring("behavior_".length())));
+            RegimentBehavior posture=RegimentBehavior.read(
+                action.substring("behavior_".length()));
+            setBehavior(key,posture);
+            if(posture==RegimentBehavior.HOLD)
+                order(key,destination,"hold");
             return;
         }
         if(action.equals("hold")||action.equals("reform")||action.equals("regroup")){
@@ -743,6 +746,8 @@ final class BannerAI {
         }else if(action.equals("move")||action.startsWith("move@")
                 ||action.equals("attack_move")||action.startsWith("attack_move@")
                 ||action.equals("queue")||action.startsWith("queue@")){
+            if(action.startsWith("attack_move")&&c.behavior==RegimentBehavior.HOLD)
+                setBehavior(key,RegimentBehavior.OFFENSIVE);
             Double heading=null;
             int separator=action.indexOf('@');
             if(separator>=0)try{
@@ -1025,8 +1030,9 @@ final class BannerAI {
         // Virtual warfare still uses its round-based engagement model.
         boolean wantOffensive=(c.playerRegiment&&c.behavior==RegimentBehavior.OFFENSIVE
             &&(!c.marching||c.attackMove||c.attackPursuitTarget!=null))
-            ||(!c.playerRegiment&&c.attackMove);
-        boolean wantDefensive=c.playerRegiment&&c.behavior==RegimentBehavior.DEFENSIVE;
+            ||c.attackMove;
+        boolean wantDefensive=c.playerRegiment&&c.behavior==RegimentBehavior.DEFENSIVE
+            &&!c.attackMove;
         if((wantOffensive||wantDefensive)&&!c.broken
             &&c.campaignRegiment && c.authorizedEnemies.isEmpty()
             &&c.level.getGameTime()%20==c.idlePhase%20){
