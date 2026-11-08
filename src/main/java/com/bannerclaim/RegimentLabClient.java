@@ -218,7 +218,7 @@ public final class RegimentLabClient {
                 }
                 if(draggingMiddle && !middle){
                     updateCursor(window);
-                    if(middleBoxMoved)selectRectangle(mc,window,middleSelectionAppend);
+                    if(middleBoxMoved)selectRadius(mc,middleSelectionAppend);
                     else toggleBanner(mc);
                     draggingMiddle=false;
                     mc.mouseHandler.grabMouse();
@@ -399,10 +399,10 @@ public final class RegimentLabClient {
         }
         selected=selection.stream().findFirst().orElse(null);
     }
-    private static boolean rectangleContains(Minecraft mc,RegimentSyncPayload.Entry c){
+    private static boolean radiusContains(Minecraft mc,RegimentSyncPayload.Entry c){
         if(c.name().startsWith("Hostile"))return false;
-        double left=Math.min(pressX,cursorX),right=Math.max(pressX,cursorX);
-        double top=Math.min(pressY,cursorY),bottom=Math.max(pressY,cursorY);
+        // Selection radius grows outward from the initial cursor position.
+        double radius=Math.hypot(cursorX-pressX,cursorY-pressY);
         Camera camera=mc.gameRenderer.getMainCamera();
         Vec3 eye=camera.getPosition(),forward=mc.player.getLookAngle().normalize();
         Vec3 side=new Vec3(-forward.z,0,forward.x);
@@ -417,11 +417,11 @@ public final class RegimentLabClient {
         double depth=delta.dot(forward);if(depth<=.1||depth>192)return false;
         double x=mc.getWindow().getWidth()*.5+delta.dot(side)*scale/depth;
         double y=mc.getWindow().getHeight()*.5-delta.dot(up)*scale/depth;
-        return x>=left&&x<=right&&y>=top&&y<=bottom;
+        return Math.hypot(x-pressX,y-pressY)<=radius;
     }
-    private static void selectRectangle(Minecraft mc,long window,boolean append){
+    private static void selectRadius(Minecraft mc,boolean append){
         if(!append)selection.clear();
-        for(var c:companies)if(rectangleContains(mc,c))selection.add(c.id());
+        for(var c:companies)if(radiusContains(mc,c))selection.add(c.id());
         selected=selection.stream().findFirst().orElse(null);
     }
     private static double windowHeight(Minecraft mc){return mc.getWindow().getHeight();}
@@ -517,11 +517,25 @@ public final class RegimentLabClient {
         }
         if(draggingMiddle){
             double sf=mc.getWindow().getGuiScale();
-            int ax=(int)(pressX/sf),ay=(int)(pressY/sf),bx=(int)(cursorX/sf),by=(int)(cursorY/sf);
-            int left=Math.min(ax,bx),top=Math.min(ay,by),width=Math.max(1,Math.abs(ax-bx)),height=Math.max(1,Math.abs(ay-by));
-            g.fill(left,top,left+width,top+height,0x333ED8A4);
-            g.renderOutline(left,top,width,height,0xFFEAC988);
-            g.drawString(mc.font,"CTRL + DRAG: SELECT  |  SHIFT: ADD",left,Math.max(2,top-12),0xFFEAC988,false);
+            int cx=(int)Math.round(pressX/sf),cy=(int)Math.round(pressY/sf);
+            int radius=(int)Math.round(Math.hypot(cursorX-pressX,cursorY-pressY)/sf);
+            // Scanline fill keeps the circular footprint readable over terrain.
+            // Only draw the visible portion of the screen for large drags.
+            int guiWidth=mc.getWindow().getGuiScaledWidth(),guiHeight=mc.getWindow().getGuiScaledHeight();
+            for(int y=Math.max(0,cy-radius);y<=Math.min(guiHeight-1,cy+radius);y+=2){
+                double dy=y-cy;
+                int half=(int)Math.sqrt(Math.max(0,(double)radius*radius-dy*dy));
+                g.fill(Math.max(0,cx-half),y,Math.min(guiWidth,cx+half+1),Math.min(guiHeight,y+2),0x253ED8A4);
+            }
+            // Crisp circular border, independent of GUI scaling.
+            for(int i=0;i<180;i++){
+                double angle=i*Math.PI/90.0;
+                int px=cx+(int)Math.round(radius*Math.cos(angle));
+                int py=cy+(int)Math.round(radius*Math.sin(angle));
+                if(px>=0&&px<guiWidth&&py>=0&&py<guiHeight)
+                    g.fill(px,py,px+2,py+2,0xFFEAC988);
+            }
+            g.drawString(mc.font,"CTRL + DRAG: RADIUS SELECT  |  SHIFT: ADD",Math.max(2,cx-radius),Math.max(2,cy-radius-13),0xFFEAC988,false);
         }
         if(draggingLeft){
             double sf=mc.getWindow().getGuiScale();
@@ -553,7 +567,7 @@ public final class RegimentLabClient {
             pose.pushPose();pose.translate(at.x-eye.x,at.y-eye.y,at.z-eye.z);
             pose.mulPose(cam.rotation());
             pose.scale(.045f,-.045f,.045f);
-            boolean chosen=selection.contains(c.id()) || (draggingMiddle && rectangleContains(mc,c));
+            boolean chosen=selection.contains(c.id()) || (draggingMiddle && radiusContains(mc,c));
             bannerSprite(pose,buffers,c,chosen);
             pose.popPose();
             if(chosen){
