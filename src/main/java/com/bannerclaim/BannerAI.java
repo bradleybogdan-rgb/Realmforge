@@ -83,6 +83,10 @@ final class BannerAI {
         return ids;
     }
     static boolean manages(String key){return COMPANIES.containsKey(key);}
+    static boolean attackMoving(String key){
+        Company controller=COMPANIES.get(key);
+        return controller!=null && controller.attackMove;
+    }
     static boolean manages(Mob mob){return REGIMENT_OF.containsKey(mob.getUUID());}
     static boolean formationManages(Mob mob){return manages(mob) && !isInNativeCombat(mob);}
     static boolean isNativeCombatant(Mob mob){return isInNativeCombat(mob);}
@@ -110,7 +114,11 @@ final class BannerAI {
             Math.hypot(c.targetX+(c.manualOverride?.5:0)-c.center.x,
                 c.targetZ+(c.manualOverride?.5:0)-c.center.z)
                 >(c.manualOverride?.48:1.7));
-        return RegimentStationaryTargetPolicy.allows(advancing,c.attackMove,c.broken,
+        // Ordinary MOVE follows its regiment-wide route and defends only
+        // locally. ATTACK MOVE may pursue targets; NPC generals preserve
+        // their autonomous tactical pursuit while advancing.
+        boolean autonomousAdvance=advancing && key.startsWith("npc:");
+        return RegimentStationaryTargetPolicy.allows(autonomousAdvance,c.attackMove,c.broken,
             ranged,frontline,mob.distanceToSqr(candidate));
     }
     static long totalControllerNanos(){return profileNanos;}
