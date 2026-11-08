@@ -1378,7 +1378,12 @@ final class BannerAI {
                 // Compress onto two to four lanes only while crossing constrained
                 // ground; original dragged formation remains fully malleable.
                 int lanes=Math.max(2,Math.min(c.columns,(int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
-                double narrowedSide=((original%lanes)-(lanes-1)*.5)*1.4;
+                // A two-lane formation at a one-block corner traps every
+                // second soldier on the wall side. As the passage narrows,
+                // collapse BOTH lanes to the collision-checked centerline.
+                // Restore their original lateral spacing after clearing it.
+                double narrowedSide=((original%lanes)-(lanes-1)*.5)*1.4
+                    *(1.0-c.compressionBlend);
                 int narrowRows=(c.originalCount+lanes-1)/lanes;
                 double narrowedBack=((original/lanes)-(narrowRows-1)*.5)*1.4;
                 double trailSide=side+(narrowedSide-side)*c.compressionBlend;
@@ -1703,14 +1708,17 @@ final class BannerAI {
             double side=((slot%c.columns)-(c.columns-1)*.5)*1.4;
             double back=((slot/c.columns)-(c.rows-1)*.5)*1.4;
             if(c.compressionBlend>.01 && c.corridorActive){
-                // Forward-lag checks must match the LONGER two-lane formation.
-                // Comparing compressed soldiers to their old wide slots
-                // incorrectly classifies them as blocked and freezes the center.
+                // Apply exactly the same narrowing geometry to lag accounting
+                // as to the soldier slots. Lateral slot error during a wheel
+                // must not look like an immobile regiment.
                 int lanes=Math.max(2,Math.min(c.columns,
                     (int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
                 int narrowRows=(c.originalCount+lanes-1)/lanes;
                 double narrowBack=((slot/lanes)-(narrowRows-1)*.5)*1.4;
+                double narrowSide=((slot%lanes)-(lanes-1)*.5)*1.4
+                    *(1.0-c.compressionBlend);
                 back+=(narrowBack-back)*c.compressionBlend;
+                side+=(narrowSide-side)*c.compressionBlend;
             }
             double sx=c.center.x+side*lx-back*fx;
             double sz=c.center.z+side*lz-back*fz;
