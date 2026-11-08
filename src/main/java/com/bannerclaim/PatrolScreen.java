@@ -28,6 +28,7 @@ public final class PatrolScreen extends Screen {
     public static void receive(PatrolSnapshot snapshot) {
         last=snapshot.patrols();
         ClaimXaeroOverlay.updatePatrolMarkers(snapshot.markers());
+        MapRegimentCommands.refreshMarkers(snapshot.markers());
         PatrolWorldMarkers.update(snapshot.markers());
         XaeroPatrolWaypoints.update(last);
         PatrolMapClick.onSnapshot(last);
