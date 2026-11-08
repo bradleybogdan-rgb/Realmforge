@@ -615,6 +615,12 @@ public final class MobUnitBridge {
         if(!(event.getNewAboutToBeSetTarget() instanceof LivingEntity other))return;
         MinecraftServer server=mob.getServer();
         if(server==null||!KingdomMobAllegiance.affiliated(server,mob))return;
+        // Stationary ranks do not chase every hostile contact merely because
+        // it was detected. The regiment controls the approach; HYW retains
+        // native combat once opponents reach the appropriate defense distance.
+        if(!BannerAI.allowsNativeTarget(mob,other)){
+            event.setCanceled(true);return;
+        }
         if(KingdomMobAllegiance.affiliated(server,other)){
             if(!KingdomMobAllegiance.hostile(server,mob,other))
                 event.setCanceled(true);
