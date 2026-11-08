@@ -31,15 +31,17 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
-/** F6 first-person commander: select the floating company marker with middle-click,
- * right-click to move, R to open the order wheel. No HYW dependency or free camera.
+/** Rebindable double-tap Commander view: middle-click banners to select,
+ * right-click to move, R to open orders; hold Browse to navigate the roster.
+ * No HYW dependency or free camera.
  */
 @EventBusSubscriber(modid=BannerClaim.MODID,value=Dist.CLIENT)
 public final class RegimentLabClient {
     private static final ResourceLocation FRIENDLY_BANNER=ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"textures/gui/regiment_fantasy_banner.png");
     private static final ResourceLocation HOSTILE_BANNER=ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"textures/gui/regiment_hostile_banner.png");
     private static final ResourceLocation TACTICAL_PANEL=ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"textures/gui/regiment_tactical_panel.png");
-    private static boolean enabled,prevF6,prevRight,prevMiddle,prevR,prevLeft,prevG;
+    private static boolean enabled,prevRight,prevMiddle,prevR,prevLeft,prevBrowse;
+    private static final RegimentCommanderDoubleTap COMMAND_TAPS=new RegimentCommanderDoubleTap();
     private static final Map<Integer,LinkedHashSet<UUID>> controlGroups=new HashMap<>();
     private static final boolean[] previousNumpad=new boolean[10];
     private static boolean draggingLeft,draggingRight,draggingMiddle;
@@ -124,7 +126,7 @@ public final class RegimentLabClient {
     @SubscribeEvent public static void rosterWheel(InputEvent.MouseScrollingEvent event){
         Minecraft mc=Minecraft.getInstance();
         if(!enabled || mc.screen!=null || mc.player==null || mc.getWindow()==null)return;
-        if(GLFW.glfwGetKey(mc.getWindow().getWindow(),GLFW.GLFW_KEY_G)!=GLFW.GLFW_PRESS)return;
+        if(!RegimentCommanderKeys.browseDown(mc.getWindow().getWindow()))return;
         List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
         if(!roster.isEmpty()){
             int step=event.getScrollDeltaY()>0?-1:1;
@@ -157,7 +159,8 @@ public final class RegimentLabClient {
     public static void clear(){
         patrolStartPoints.clear();lastRightOrderSelection.clear();
         lastRightOrderPoint=null;lastRightOrderMillis=0;pendingAttackMove=false;
-        ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();prevF6=prevRight=prevMiddle=prevR=prevLeft=prevG=false;}
+        ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();COMMAND_TAPS.reset();
+        prevRight=prevMiddle=prevR=prevLeft=prevBrowse=false;}
     private static RegimentSyncPayload.Entry lookAtBanner(Minecraft mc){
         Vec3 eye=mc.player.getEyePosition(),look=mc.player.getLookAngle();
         RegimentSyncPayload.Entry closest=null;double best=-1.0;
@@ -185,22 +188,27 @@ public final class RegimentLabClient {
     @SubscribeEvent public static void tick(ClientTickEvent.Post event){
         Minecraft mc=Minecraft.getInstance();if(mc.getWindow()==null)return;
         long window=mc.getWindow().getWindow();
-        boolean f6=GLFW.glfwGetKey(window,GLFW.GLFW_KEY_F6)==GLFW.GLFW_PRESS;
+        boolean toggleKey=RegimentCommanderKeys.toggleDown(window);
         boolean right=GLFW.glfwGetMouseButton(window,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS;
         boolean middle=GLFW.glfwGetMouseButton(window,GLFW.GLFW_MOUSE_BUTTON_MIDDLE)==GLFW.GLFW_PRESS;
         boolean r=GLFW.glfwGetKey(window,GLFW.GLFW_KEY_R)==GLFW.GLFW_PRESS;
-        boolean gKey=GLFW.glfwGetKey(window,GLFW.GLFW_KEY_G)==GLFW.GLFW_PRESS;
+        boolean browseKey=RegimentCommanderKeys.browseDown(window);
         boolean left=GLFW.glfwGetMouseButton(window,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS;
         boolean ctrl=GLFW.glfwGetKey(window,GLFW.GLFW_KEY_LEFT_CONTROL)==GLFW.GLFW_PRESS
             || GLFW.glfwGetKey(window,GLFW.GLFW_KEY_RIGHT_CONTROL)==GLFW.GLFW_PRESS;
         if(draggingRight && (mc.player==null || mc.screen!=null || !mc.isWindowActive())){
             draggingRight=false;dragAnchor=dragEnd=null;dragGhosts.clear();ghostVisuals.clear();mc.mouseHandler.grabMouse();
         }
-        if(mc.player!=null && mc.screen==null){
-            if(f6&&!prevF6){enabled=!enabled;selected=null;selection.clear();
+        if(mc.player!=null && mc.screen==null && mc.isWindowActive()){
+            // A quick double-tap toggles Commander; a long hold browses.
+            if(COMMAND_TAPS.update(toggleKey,System.currentTimeMillis())){
+                enabled=!enabled;selected=null;selection.clear();
                 if(!enabled && (draggingLeft||draggingRight)){draggingLeft=draggingRight=false;mc.mouseHandler.grabMouse();}draggingMiddle=false;
                 dragGhosts.clear();ghostVisuals.clear();dragAnchor=dragEnd=null;
-                mc.player.displayClientMessage(Component.literal("Realmforge Commander: "+(enabled?"ON — hold G + wheel to browse, middle-click to select, right-drag to deploy":"OFF")),true);
+                mc.player.displayClientMessage(Component.literal("Realmforge Commander: "
+                    +(enabled?"ON — hold "+RegimentCommanderKeys.browseName()
+                        +" + wheel to browse, middle-click to select, right-drag to deploy"
+                        :"OFF — double-tap "+RegimentCommanderKeys.toggleName()+" to enable")),true);
             }
             if(enabled){
                 for(int i=0;i<10;i++){
@@ -218,7 +226,7 @@ public final class RegimentLabClient {
                 }
                 // Ctrl + middle-hold: angular world-selection while the player
                 // turns the camera. No fixed mouse-range or released cursor.
-                if(middle&&!prevMiddle && gKey){
+                if(middle&&!prevMiddle && browseKey){
                     toggleRoster(mc);
                 }else if(middle&&!prevMiddle && ctrl && !draggingRight){
                     draggingMiddle=true;middleBoxMoved=false;
@@ -226,7 +234,7 @@ public final class RegimentLabClient {
                     startPitch=Math.asin(-mc.player.getLookAngle().y);
                     endYaw=startYaw;endPitch=startPitch;
                 }
-                if(draggingMiddle && middle && !gKey){
+                if(draggingMiddle && middle && !browseKey){
                     endYaw=Math.atan2(mc.player.getLookAngle().x,mc.player.getLookAngle().z);
                     endPitch=Math.asin(-mc.player.getLookAngle().y);
                     if(Math.abs(wrappedAngle(endYaw-startYaw))>.015 ||Math.abs(endPitch-startPitch)>.015)
@@ -236,23 +244,23 @@ public final class RegimentLabClient {
                     if(middleBoxMoved)selectViewSweep(mc);
                     else toggleBanner(mc);
                     draggingMiddle=false;
-                }else if(middle&&!prevMiddle && !ctrl && !gKey && !draggingRight){
+                }else if(middle&&!prevMiddle && !ctrl && !browseKey && !draggingRight){
                     middleCommandHold=0;middleCommandOpened=false;
                 }
-                if(middle && !ctrl && !gKey && !draggingRight && !selection.isEmpty() && !middleCommandOpened){
+                if(middle && !ctrl && !browseKey && !draggingRight && !selection.isEmpty() && !middleCommandOpened){
                     if(++middleCommandHold>=9){
                         middleCommandOpened=true;
                         mc.setScreen(new RegimentWheelScreen());
                     }
                 }
-                if(!middle && prevMiddle && !ctrl && !gKey && !draggingMiddle && !middleCommandOpened){
+                if(!middle && prevMiddle && !ctrl && !browseKey && !draggingMiddle && !middleCommandOpened){
                     var c=lookAtBanner(mc);
                     selection.clear();if(c!=null)selection.add(c.id());
                     selected=c==null?null:c.id();lastDestination=null;
                 }
                 if(!middle)middleCommandHold=0;
                 if(r&&!prevR && !draggingRight)mc.setScreen(new RegimentWheelScreen());
-                if(gKey&&!prevG){
+                if(browseKey&&!prevBrowse){
                     List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
                     int found=-1;
                     for(int i=0;i<roster.size();i++)if(roster.get(i).id().equals(selected)){found=i;break;}
@@ -260,7 +268,7 @@ public final class RegimentLabClient {
                     else rosterIndex=Math.min(rosterIndex,Math.max(0,roster.size()-1));
                     animatedRosterRow=-1;
                 }
-                if(right&&!prevRight && !selection.isEmpty() && !gKey){
+                if(right&&!prevRight && !selection.isEmpty() && !browseKey){
                     BlockPos ground=pointedGround(mc);
                     if(ground!=null){
                         dragAnchor=dragEnd=ground;
@@ -323,8 +331,8 @@ public final class RegimentLabClient {
                 }
 
             }
-        }
-        prevF6=f6;prevRight=right;prevMiddle=middle;prevR=r;prevLeft=left;prevG=gKey;
+        }else COMMAND_TAPS.reset(); // Unfocused/screen input must not form a tap.
+        prevRight=right;prevMiddle=middle;prevR=r;prevLeft=left;prevBrowse=browseKey;
     }
     /** Preserve the current world-space X/Z offsets of every selected company.
      * The clicked ground is the group centroid, not each regiment's individual destination.
@@ -530,11 +538,14 @@ public final class RegimentLabClient {
             g.drawString(mc.font,mc.font.plainSubstrByWidth(""+status+"  |  "+kind,panelWidth-16),
                 x+8,y+43,status.equals("ROUTED")?0xFFFF9385:0xFFEAC988,false);
         }
-        g.drawString(mc.font,"G Browse | RMB Move | RMB x2 Attack | Ctrl+RMB Patrol",x+8,y+65,0xFFE9E1D0,false);
-        // The top-right cards ARE the roster. Holding G expands it in place;
+        String browseHelp="Hold "+RegimentCommanderKeys.browseName()
+            +" Browse | RMB Move | RMB x2 Attack";
+        g.drawString(mc.font,mc.font.plainSubstrByWidth(browseHelp,panelWidth-16),
+            x+8,y+65,0xFFE9E1D0,false);
+        // The top-right cards ARE the roster. Holding Browse expands it in place;
         // scrolling only changes the highlighted entry, never the hotbar.
         if(mc.getWindow().getGuiScaledWidth()>=440){
-            boolean browsing=GLFW.glfwGetKey(mc.getWindow().getWindow(),GLFW.GLFW_KEY_G)==GLFW.GLFW_PRESS;
+            boolean browsing=RegimentCommanderKeys.browseDown(mc.getWindow().getWindow());
             List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
             int count=browsing?Math.min(ROSTER_ROWS,roster.size()):Math.min(5,roster.size());
             int first=browsing?Math.max(0,Math.min(rosterIndex-ROSTER_ROWS/2,roster.size()-count)):0;
@@ -561,7 +572,9 @@ public final class RegimentLabClient {
                 g.drawString(mc.font,(rosterIndex+1)+"/"+roster.size()+"  Middle-click: add/remove",xx+3,rowY+count*34+3,0xFFEAC988,false);
             }else{
                 animatedRosterRow=-1;
-                if(!roster.isEmpty())g.drawString(mc.font,"Hold G to browse all regiments",xx+3,rowY+count*34+2,0xFFEAC988,false);
+                if(!roster.isEmpty())g.drawString(mc.font,
+                    "Hold "+RegimentCommanderKeys.browseName()+" to browse all regiments",
+                    xx+3,rowY+count*34+2,0xFFEAC988,false);
             }
         }
         if(draggingRight && dragAnchor!=null){
