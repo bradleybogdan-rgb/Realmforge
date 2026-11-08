@@ -560,6 +560,7 @@ final class BannerAI {
     static void unregister(String key){
         Company c=COMPANIES.remove(key);
         if(c!=null){
+            BannerFlowClean.forget(c);
             c.routeSerial++;
             for(UUID id:c.slotById.keySet()){
                 REGIMENT_OF.remove(id,key);
@@ -597,6 +598,8 @@ final class BannerAI {
     }
     /** The standard Minecraft yaw and HYW's reversed soldier model differ by
      * half a turn. Use the same rule for commander orders and actual marching. */
+    static void faceFlowSoldier(Mob mob,double dx,double dz){faceSoldier(mob,dx,dz);}
+    static void markFlowControlled(UUID id){FORMATION_CONTROLLED.add(id);}
     private static void faceSoldier(Mob mob,double dx,double dz){
         if(Math.hypot(dx,dz)<.025)return;
         float yaw=(float)-Math.toDegrees(Math.atan2(dx,dz));
@@ -826,18 +829,13 @@ final class BannerAI {
     private static void tick(MinecraftServer server){
         ensureServer(server);ROUTES.drain(32);
         FORMATION_CONTROLLED.clear();
-        // ONE budgeted battlefield routing pass for ALL deployed companies.
-        // Nonbattlefield/Lab regiments retain their ordinary bounded route
-        // computation. No independent per-soldier A* searches are introduced.
+        // BannerFlowClean exclusively owns navigation. ONE incremental
+        // centerline search per company joins the existing global scheduler;
+        // none of the retired BannerAI/rejoin searches is ever ticked.
         java.util.List<RegimentSharedTerrainPlanner.Search> fieldSearches=new java.util.ArrayList<>();
         for(Company company:COMPANIES.values()){
-            if(company.terrainSearch!=null
-                && company.level.getGameTime()<=company.battlefieldRouteExpires)
-                fieldSearches.add(company.terrainSearch);
-            // Straggler rescue shares the SAME global round-robin budget as
-            // battlefield A*: at most four 80-node slices for every regiment
-            // combined, never an unbounded search per stranded soldier.
-            if(company.rejoinSearch!=null)fieldSearches.add(company.rejoinSearch);
+            RegimentSharedTerrainPlanner.Search search=BannerFlowClean.pending(company);
+            if(search!=null)fieldSearches.add(search);
         }
         RegimentBattlefieldGeneral.advancePaths(fieldSearches);
         for(Iterator<Map.Entry<String,Company>> it=COMPANIES.entrySet().iterator();it.hasNext();){
@@ -849,6 +847,7 @@ final class BannerAI {
                     REGIMENT_OF.remove(id,entry.getKey());
                     RegimentNativeGoalControl.release(c.level,id);
                 }
+                BannerFlowClean.forget(c);
                 it.remove();
             }
         }
@@ -1035,6 +1034,25 @@ final class BannerAI {
         // HYW owns shield use in actual combat. Formation only controls positioning
         // and defensive combat rules; never force useItem() during the march.
         if(!c.nativeCombatants.isEmpty())profileCombatTicks++;
+        // Clean-slate movement handoff: no BannerAI legacy rigid-wheel,
+        // compression, slot-chasing, recovery or route-search logic executes.
+        // BannerAI is now exclusively the strategic/tactical order authority.
+        if(BannerFlowClean.enabled()){
+            long now=c.level.getGameTime();
+            BannerFlowClean.Result result=BannerFlowClean.tick(c,soldiers,contact,now);
+            if(result.arrived && !contact && !c.queuedOrders.isEmpty()
+                && BannerFlowClean.readyForQueuedOrder(c,soldiers,now)){
+                OrderWaypoint next=c.queuedOrders.removeFirst();
+                c.finalHeading=next.heading();
+                setOrder(c,Mth.floor(next.position().x),
+                    Mth.floor(next.position().z),true,true);
+            }
+            updateFlowMorale(c,soldiers,contact,now);
+            productionControlledSoldierTicks+=c.formationIndividualTicks;
+            productionNativeSoldierTicks+=c.combatIndividualTicks;
+            c.formationIndividualTicks=0;c.combatIndividualTicks=0;
+            return true;
+        }
         double cx=c.center.x,cz=c.center.z;
         // The battle line stays planted when it makes physical contact. Rear ranks
         // continue correcting their slots instead of dropping into expensive
@@ -1767,6 +1785,47 @@ final class BannerAI {
         productionNativeSoldierTicks+=c.combatIndividualTicks;
         c.formationIndividualTicks=0;c.combatIndividualTicks=0;
         return true;
+    }
+    /** Tactical/morale policy retained by BannerAI; no movement geometry,
+     * path decisions or soldier targets are calculated here. */
+    private static void updateFlowMorale(Company c,List<Mob> soldiers,boolean contact,long now){
+        if(now%10!=0)return;
+        int missing=Math.max(0,c.originalCount-c.slots.size());
+        int losses=Math.max(missing,c.confirmedCasualties.size());
+        int alive=Math.max(0,c.originalCount-losses);
+        double share=soldiers.isEmpty()?0:c.inRanksThisTick/(double)soldiers.size();
+        int projected=(int)Math.round(share*alive);
+        double desired=RegimentCohesion.target(projected,alive,c.originalCount,
+            contact?c.threatSide:0,c.formationGraceTicks>0);
+        c.integrity=RegimentCohesion.approach(c.integrity,desired,c.broken);
+        if(c.formationGraceTicks>0)c.formationGraceTicks=Math.max(0,c.formationGraceTicks-10);
+        if(!c.broken && RegimentCohesion.shouldRoute(c.integrity,contact,c.formationGraceTicks>0)){
+            c.broken=true;routeTransitions++;
+            for(Mob mob:soldiers)if(mob.getTarget()!=null)mob.setTarget(null);
+            c.nativeCombatants.clear();
+            c.finalHeading=null;
+            double tx=0,tz=0;int threats=0;
+            for(Mob mob:soldiers){
+                var attacker=mob.getLastHurtByMob();
+                if(attacker!=null && attacker.isAlive()){
+                    tx+=attacker.getX();tz+=attacker.getZ();threats++;
+                }
+            }
+            double awayX=threats>0?c.center.x-tx/threats:-Math.sin(c.heading);
+            double awayZ=threats>0?c.center.z-tz/threats:-Math.cos(c.heading);
+            double norm=Math.max(.001,Math.hypot(awayX,awayZ));
+            setOrder(c,Mth.floor(c.center.x+awayX/norm*22),
+                Mth.floor(c.center.z+awayZ/norm*22),true,true);
+        }
+        if(c.broken){
+            routedTicks+=10;
+            c.integrity=Math.min(100,c.integrity+Math.max(1.2,share*2.3));
+            if(RegimentCohesion.hasRallied(c.integrity)){
+                c.broken=false;rallies++;
+                c.manualOverride=false;c.marching=false;c.queuedOrders.clear();
+                c.abandonRoute();
+            }
+        }
     }
     private static void stopNativeNavigation(Mob mob){
         if(!STOP_IDLE_NAV_REPEATS || !mob.getNavigation().isDone())mob.getNavigation().stop();
