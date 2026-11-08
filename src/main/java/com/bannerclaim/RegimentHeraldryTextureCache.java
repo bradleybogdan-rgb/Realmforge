@@ -67,6 +67,9 @@ final class RegimentHeraldryTextureCache {
             DynamicTexture texture=new DynamicTexture(result);
             ResourceLocation created=mc.getTextureManager().register(
                 "realmforge_regiment_heraldry",texture);
+            // Bilinear sampling avoids near/far pixel shimmer as the
+            // 64x96 crest shrinks to a handful of screen pixels.
+            texture.setFilter(true,false);
             if(CACHE.size()>=MAX_CACHE){
                 String eldest=CACHE.keySet().iterator().next();
                 mc.getTextureManager().release(CACHE.remove(eldest));
