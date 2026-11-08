@@ -16,6 +16,7 @@ enum RegimentBehavior {
                               boolean explicitAttackMove,boolean threatened,
                               boolean alreadyPursuing){
         if(behavior==HOLD)return false;
+        if(explicitAttackMove)return true;
         if(behavior==DEFENSIVE)return threatened||alreadyPursuing;
         // Normal MOVE follows its route; Attack Move can deviate while marching.
         return !ordinaryMarching||explicitAttackMove||alreadyPursuing;
