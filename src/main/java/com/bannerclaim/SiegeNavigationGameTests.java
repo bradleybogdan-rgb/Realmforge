@@ -39,9 +39,25 @@ public final class SiegeNavigationGameTests {
 
     private static void runCorridor(GameTestHelper helper, boolean delayedOpening, boolean bannerAI) {
         ServerLevel level = helper.getLevel();
+        // Explicitly establish the physical platform even if a template's air
+        // palette or rotation differs. A real soldier must stand on real stone.
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        for (int x = 0; x < 15; x++) if (x != 7 && x != 8)
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
         BlockPos start = helper.absolutePos(new BlockPos(7, 1, 3));
         BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 20));
         BlockPos wall = helper.absolutePos(new BlockPos(7, 1, 12));
+        helper.assertTrue(level.getBlockState(start.below()).is(Blocks.STONE)
+            && level.getBlockState(goal.below()).is(Blocks.STONE),
+            "Fixture ground is missing beneath source or destination: start="
+                + level.getBlockState(start.below()) + " goal=" + level.getBlockState(goal.below()));
+        helper.assertTrue(level.getBlockState(start).isAir() && level.getBlockState(goal).isAir(),
+            "Fixture starting or goal headspace blocked");
         if (delayedOpening) {
             for (int x = 7; x <= 8; x++) for (int y = 1; y <= 3; y++)
                 helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
