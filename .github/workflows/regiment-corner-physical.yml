@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - '.github/workflows/regiment-corner-physical.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - '.github/workflows/regiment-corner-physical.yml'
