@@ -617,6 +617,7 @@ public final class SiegeHywGameTests {
         for (int x : new int[]{2, 12}) for (int z : new int[]{12, 22})
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
                 helper.setBlock(new BlockPos(x + dx, 5, z + dz).above(64), Blocks.STONE);
+        final SiegePhysicalTrace trace = new SiegePhysicalTrace(helper, "battalion_vs_battalion_fortified_hold", 15, 24, 64);
         java.util.List<Mob> attackers = new java.util.ArrayList<>();
         java.util.List<Mob> defenders = new java.util.ArrayList<>();
         java.util.List<String> regimentKeys = new java.util.ArrayList<>();
@@ -644,6 +645,7 @@ public final class SiegeHywGameTests {
             }
         }
         BannerClaim.LOGGER.info("PHYSICAL_BATTALION_START 12 attackers (8 warriors 4 archers), 12 defenders (8 warriors 4 archers); square stone hold; central keep; elevated battlements. This fixture does NOT invoke NPC flag placement.");
+        helper.onEachTick(() -> trace.captureBattle(attackers, defenders));
         helper.runAfterDelay(800, () -> {
             long attackersAlive = attackers.stream().filter(Entity::isAlive).count();
             long defendersAlive = defenders.stream().filter(Entity::isAlive).count();
@@ -653,6 +655,9 @@ public final class SiegeHywGameTests {
                 attackersAlive, defendersAlive, inside,
                 attackers.stream().map(Entity::position).toList(),
                 defenders.stream().map(Entity::position).toList());
+            trace.captureBattle(attackers, defenders);
+            trace.note(helper.getTick(), "battle_summary", "Attackers alive: " + attackersAlive + ", defenders alive: " + defendersAlive + ", attackers inside: " + inside);
+            trace.finish("completed_observation");
             for (String key : regimentKeys) BannerAI.unregister(key);
             attackers.forEach(Entity::discard);
             defenders.forEach(Entity::discard);
