@@ -31,6 +31,9 @@ final class RegimentCommanderDoubleTap {
         return activated;
     }
 
+    boolean shortPress(long nowMs){
+        return previousDown && nowMs>=pressedMs && nowMs-pressedMs<MAX_TAP_MS;
+    }
     void reset(){
         firstReleaseMs=-1L;pressedMs=0;previousDown=false;consumedSecondTap=false;
     }
