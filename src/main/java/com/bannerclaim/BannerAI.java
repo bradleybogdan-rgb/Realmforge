@@ -1048,11 +1048,25 @@ final class BannerAI {
         double remaining=Math.hypot(goalX-cx,goalZ-cz);
         boolean atDestination=remaining<(c.manualOverride?.48:1.7);
         if(atDestination && !c.queuedOrders.isEmpty()){
-            OrderWaypoint next=c.queuedOrders.removeFirst();
-            c.finalHeading=next.heading();
-            faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
-            setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
-            atDestination=false;advancing=true;
+            // The virtual center can reach the marker while half the ranks
+            // are still rounding the wall or climbing back down. Waiting for
+            // a physical quorum prevents the next waypoint from yanking
+            // their formation slots to the far side of another obstacle.
+            // A finite timeout prevents the order queue from freezing if a
+            // minority remains separated; they retain shared recovery.
+            int physicallyHere=0;
+            for(Mob member:soldiers)if(member.isAlive()
+                && Math.hypot(goalX-member.getX(),goalZ-member.getZ())<6.0)
+                physicallyHere++;
+            long waiting=c.arrivedAt==0?0:c.level.getGameTime()-c.arrivedAt;
+            if(RegimentDetourRecoveryPolicy.queuedWaypointReady(
+                soldiers.size(),physicallyHere,waiting)){
+                OrderWaypoint next=c.queuedOrders.removeFirst();
+                c.finalHeading=next.heading();
+                faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
+                setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
+                atDestination=false;advancing=true;
+            }
         }
         if(!advancing || atDestination){
             if(c.finalHeading==null)c.angularStep=0;
