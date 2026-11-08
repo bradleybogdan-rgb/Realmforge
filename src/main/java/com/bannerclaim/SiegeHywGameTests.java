@@ -116,6 +116,39 @@ public final class SiegeHywGameTests {
         });
     }
 
+    @GameTest(template = "siege_lane", timeoutTicks = 250)
+    public static void real_hyw_siege_engineer_uses_native_springald_seat(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        ResourceLocation gunId = ResourceLocation.fromNamespaceAndPath("hundred_years_war", "springald");
+        ResourceLocation crewId = ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer");
+        Entity gun = BuiltInRegistries.ENTITY_TYPE.get(gunId).create(level);
+        Entity engineer = BuiltInRegistries.ENTITY_TYPE.get(crewId).create(level);
+        helper.assertTrue(gun != null && engineer != null,
+            "HYW springald and siege_engineer must instantiate");
+        BlockPos at = helper.absolutePos(new BlockPos(7, 1, 6));
+        helper.setBlock(new BlockPos(7, 0, 6), Blocks.STONE);
+        helper.setBlock(new BlockPos(8, 0, 6), Blocks.STONE);
+        gun.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5);
+        engineer.moveTo(at.getX() + 1.5, at.getY(), at.getZ() + .5);
+        helper.assertTrue(level.addFreshEntity(gun) && level.addFreshEntity(engineer),
+            "HYW gun and native engineer failed to spawn");
+        // Production crew assignment; do not substitute a fake test mount.
+        RegimentArtilleryCrew.assign(level, java.util.Map.of(0, gun.getUUID(), 1, engineer.getUUID()));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(gun.isAlive() && engineer.isAlive(),
+                "Native HYW gun or siege engineer did not survive the test");
+            helper.assertTrue(engineer.getVehicle() == gun,
+                "Production crew assignment did not mount native engineer into the HYW gun: gun="
+                    + gun.getClass().getName() + " passengers=" + gun.getPassengers()
+                    + " engineerVehicle=" + engineer.getVehicle());
+            BannerClaim.LOGGER.info("HYW native crew/seat verified: gun={} engineer={}",
+                gunId, crewId);
+            engineer.discard();
+            gun.discard();
+        });
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 80)
     public static void real_hyw_siege_implement_instantiates(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
@@ -138,6 +171,19 @@ public final class SiegeHywGameTests {
             }).sorted().limit(40).toList().toString();
         BannerClaim.LOGGER.info("Native HYW siege engine: {} class={} methods={}",
             id, engine.getClass().getName(), methods);
+        for (Class<?> c = engine.getClass(), base = Entity.class; c != null && c != base; c = c.getSuperclass()) {
+            java.util.List<String> signatures = java.util.Arrays.stream(c.getDeclaredMethods())
+                .filter(m -> {
+                    String n = m.getName().toLowerCase(Locale.ROOT);
+                    return Stream.of("fire", "shoot", "reload", "seat", "crew",
+                        "target", "ammo", "attack", "bullet", "projectile", "launch")
+                        .anyMatch(n::contains);
+                })
+                .map(java.lang.reflect.Method::toGenericString)
+                .sorted().limit(40).toList();
+            if (!signatures.isEmpty()) BannerClaim.LOGGER.info(
+                "HYW gun native class methods [{}]: {}", c.getName(), signatures);
+        }
         engine.discard();
         helper.succeed();
     }
