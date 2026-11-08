@@ -92,6 +92,10 @@ final class BannerAI {
         Company controller=COMPANIES.get(key);
         return controller==null?RegimentBehavior.OFFENSIVE:controller.behavior;
     }
+    static boolean pursuing(String key){
+        Company controller=COMPANIES.get(key);
+        return controller!=null&&controller.attackPursuitTarget!=null;
+    }
     static void setBehavior(String key,RegimentBehavior requested){
         Company c=COMPANIES.get(key);
         if(c==null||requested==null||c.behavior==requested)return;
