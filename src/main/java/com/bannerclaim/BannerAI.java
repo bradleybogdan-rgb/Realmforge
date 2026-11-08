@@ -821,7 +821,8 @@ final class BannerAI {
                 double distance=candidate.distanceToSqr(c.center);
                 if(distance<best){preferred=candidate;best=distance;}
             }
-            if(preferred!=null)startPursuit(c,preferred,now);
+            if(preferred!=null && insideRallyLeash(c,preferred))
+                startPursuit(c,preferred,now);
         }
         if(c.attackPursuitTarget==null)return;
         Entity tracked=c.level.getEntity(c.attackPursuitTarget);
@@ -846,6 +847,12 @@ final class BannerAI {
             faceMovementOrder(c,tx,tz);
             setOrder(c,tx,tz,true,true);
         }
+    }
+    private static boolean insideRallyLeash(Company c,LivingEntity enemy){
+        int rallyX=c.attackPursuitTarget==null?c.targetX:c.attackPursuitResumeX;
+        int rallyZ=c.attackPursuitTarget==null?c.targetZ:c.attackPursuitResumeZ;
+        return Math.hypot(enemy.getX()-rallyX,enemy.getZ()-rallyZ)
+            <=RegimentBehavior.leashBlocks();
     }
     private static void startPursuit(Company c,LivingEntity enemy,long now){
         if(c.attackPursuitTarget==null){
@@ -1032,7 +1039,8 @@ final class BannerAI {
             if(enlisted!=null){
                 LivingEntity enemy=RegimentEnemyAuthority.nearest(c.level,enlisted,
                     c.slotById.keySet(),128.0,wantDefensive);
-                if(enemy!=null && !c.slotById.containsKey(enemy.getUUID())){
+                if(enemy!=null && insideRallyLeash(c,enemy)
+                    && !c.slotById.containsKey(enemy.getUUID())){
                     // The pursuit point is a *regiment* order. Native targets
                     // are set only when diplomacy authorizes the opponent.
                     startPursuit(c,enemy,c.level.getGameTime());
