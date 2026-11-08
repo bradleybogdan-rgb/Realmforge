@@ -72,6 +72,13 @@ final class SiegePhysicalTrace {
     private JsonObject entity(Entity entity, String role) {
         JsonObject out = new JsonObject();
         out.addProperty("role", role);
+        // Observed native HYW entity type and stable identity for overhead labels.
+        String typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+        String shortType = typeId.substring(typeId.indexOf(':') + 1).replace('_', ' ');
+        out.addProperty("display_name", entity.hasCustomName() ? entity.getCustomName().getString() : shortType);
+        out.addProperty("regiment_label", role.equals("artillery") ? "Siege Battery - " + shortType
+            : role.equals("crew") ? "Siege Crew - " + shortType
+            : role.equals("attacker") ? "Assault Infantry - " + shortType : "Projectile - " + shortType);
         out.addProperty("id", entity.getUUID().toString());
         out.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         out.addProperty("x", Math.round((entity.getX() - origin.getX()) * 100.0) / 100.0);
