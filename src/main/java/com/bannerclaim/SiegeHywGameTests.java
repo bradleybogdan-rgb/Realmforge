@@ -116,6 +116,54 @@ public final class SiegeHywGameTests {
         });
     }
 
+    /**
+     * Reproduce the exact SERVER states behind F4 + V (siege mode), followed
+     * by a NEW position attack command. This verifies native HYW command
+     * state, not that a cannonball was fired or that a wall was damaged.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 100)
+    public static void real_hyw_cannon_toggles_siege_mode_before_area_order(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        ResourceLocation cannonId = ResourceLocation.fromNamespaceAndPath("hundred_years_war", "cannon");
+        ResourceLocation engineerId = ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer");
+        Entity cannon = BuiltInRegistries.ENTITY_TYPE.get(cannonId).create(level);
+        Entity crew = BuiltInRegistries.ENTITY_TYPE.get(engineerId).create(level);
+        helper.assertTrue(cannon != null && crew != null, "Real HYW cannon or engineer unavailable");
+        for (int x = 4; x <= 9; x++) for (int z = 2; z <= 7; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 4; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        BlockPos at = helper.absolutePos(new BlockPos(7, 1, 4));
+        BlockPos target = helper.absolutePos(new BlockPos(7, 2, 19));
+        cannon.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5);
+        crew.moveTo(at.getX() + 1.5, at.getY(), at.getZ() + 1.5);
+        helper.assertTrue(level.addFreshEntity(cannon) && level.addFreshEntity(crew),
+            "Native HYW cannon/engineer failed to spawn");
+        RegimentArtilleryCrew.assign(level, java.util.Map.of(0, cannon.getUUID(), 1, crew.getUUID()));
+        helper.assertTrue(crew.getVehicle() == cannon, "Real HYW artillery crew did not mount cannon");
+        try {
+            var enable = cannon.getClass().getMethod("setSiegeModeEnabled", boolean.class);
+            var mode = cannon.getClass().getMethod("isSiegeModeEnabled");
+            var order = cannon.getClass().getMethod("setPositionTarget", Vec3.class);
+            var hasTarget = cannon.getClass().getMethod("hasPositionTarget");
+            // First toggle ON as F4 V does. Only THEN issue an area target order.
+            enable.invoke(cannon, true);
+            helper.assertTrue(Boolean.TRUE.equals(mode.invoke(cannon)),
+                "HYW cannon did not enter native siege mode after toggle");
+            order.invoke(cannon, Vec3.atCenterOf(target));
+            helper.assertTrue(Boolean.TRUE.equals(hasTarget.invoke(cannon)),
+                "Area attack command was not accepted in native cannon");
+            BannerClaim.LOGGER.info("HYW real cannon F4 V-equivalent mode ON and fresh target accepted: {}",
+                target.toShortString());
+            cannon.discard();
+            crew.discard();
+            helper.succeed();
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("HYW native F4 siege/position command API incompatible", ex);
+        }
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 250)
     public static void real_hyw_siege_engineer_uses_native_springald_seat(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
