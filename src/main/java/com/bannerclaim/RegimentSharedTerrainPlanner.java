@@ -65,6 +65,27 @@ final class RegimentSharedTerrainPlanner {
                 result.addFirst(new Pos(node.x*GRID,node.h,node.z*GRID));
             route=List.copyOf(result);
         }
+        /**
+         * Safe, speculative FIRST segment of the already expanding A* tree.
+         * Nodes are connected by validated terrain transitions. This permits
+         * the physical regiment to start moving before a distant goal search
+         * finishes; it never guesses a straight line through unsearched land.
+         * The caller may consume at most a short prefix until planning ends.
+         */
+        List<Pos> provisionalPrefix(int maxSteps){
+            if(complete)return route;
+            if(closest==null||closest.parent==null || maxSteps<1)return List.of();
+            ArrayDeque<Pos> candidate=new ArrayDeque<>();
+            for(Node node=closest;node!=null&&node.parent!=null;node=node.parent)
+                candidate.addFirst(new Pos(node.x*GRID,node.h,node.z*GRID));
+            if(candidate.isEmpty())return List.of();
+            ArrayList<Pos> head=new ArrayList<>(Math.min(maxSteps,candidate.size()));
+            for(Pos point:candidate){
+                if(head.size()>=maxSteps)break;
+                head.add(point);
+            }
+            return List.copyOf(head);
+        }
         void tick(){
             if(complete)return;
             int work=0;

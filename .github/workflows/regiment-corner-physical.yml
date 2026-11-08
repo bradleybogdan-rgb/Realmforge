@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'fix/regiment-wall-corner-*'
+      - 'feat/bannerflow-clean-slate-*'
     paths:
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
@@ -10,6 +11,10 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowClean.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowLayout.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowNudge.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowSlots.java'
       - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
@@ -22,6 +27,10 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowClean.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowLayout.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowNudge.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowSlots.java'
       - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
