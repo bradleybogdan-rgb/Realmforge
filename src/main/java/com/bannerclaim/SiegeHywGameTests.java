@@ -13,6 +13,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -45,6 +49,19 @@ public final class SiegeHywGameTests {
             for (int y = bottomY; y <= top.getY(); y++)
                 level.setBlock(new BlockPos(top.getX(), y, top.getZ()), Blocks.STONE.defaultBlockState(), 3);
         }
+    }
+
+    /** Matches real NPC deployment: HYW archers cannot safely construct
+     * a vanilla arrow projectile while holding an invalid/non-bow weapon.
+     * Always equip a genuine projectile weapon in physical test fixtures. */
+    private static void armTestRangedTroop(Mob mob){
+        var type=BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
+        if(type==null||!"hundred_years_war".equals(type.getNamespace()))return;
+        String name=type.getPath();
+        if(!(name.contains("archer")||name.contains("crossbowman")))return;
+        if(mob.getMainHandItem().getItem() instanceof ProjectileWeaponItem)return;
+        mob.setItemSlot(EquipmentSlot.MAINHAND,
+            new ItemStack(name.contains("crossbowman")?Items.CROSSBOW:Items.BOW));
     }
 
     private static boolean requireHyw(GameTestHelper helper) {
@@ -109,6 +126,7 @@ public final class SiegeHywGameTests {
         Vec3 goal = new Vec3(targetBlock.getX() + .5, targetBlock.getY(), targetBlock.getZ() + .5);
         mob.moveTo(source.getX() + .5, source.getY(), source.getZ() + .5, 0, 0);
         mob.setPersistenceRequired();
+        armTestRangedTroop(mob);
         helper.assertTrue(level.addFreshEntity(mob), "Native HYW troop failed to spawn: " + id);
         BannerClaim.LOGGER.info("HYW actual physical infantry spawned: {} class={}",
             id, mob.getClass().getName());
@@ -548,6 +566,7 @@ public final class SiegeHywGameTests {
             BlockPos at = helper.absolutePos(new BlockPos(x, 1, 3 + i / 3 * 2)).above(64);
             mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
             mob.setPersistenceRequired();
+            armTestRangedTroop(mob);
             helper.assertTrue(level.addFreshEntity(mob), "Failed to spawn actual HYW " + id);
             troops.add(mob);
             String key = "lab:physical-mixed:" + scenario + ":" + mob.getUUID();
@@ -621,6 +640,10 @@ public final class SiegeHywGameTests {
         java.util.List<Mob> attackers = new java.util.ArrayList<>();
         java.util.List<Mob> defenders = new java.util.ArrayList<>();
         java.util.List<String> regimentKeys = new java.util.ArrayList<>();
+        java.util.List<Mob> attackInfantry = new java.util.ArrayList<>();
+        java.util.List<Mob> attackArchers = new java.util.ArrayList<>();
+        java.util.List<Mob> garrisonInfantry = new java.util.ArrayList<>();
+        java.util.List<Mob> garrisonArchers = new java.util.ArrayList<>();
         for (int i = 0; i < 12; i++) {
             boolean ranged = i >= 8;
             String type = ranged ? "archer" : "warrior";
@@ -635,15 +658,34 @@ public final class SiegeHywGameTests {
                 BlockPos at = helper.absolutePos(new BlockPos(x, y, z)).above(64);
                 mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
                 mob.setPersistenceRequired();
+                armTestRangedTroop(mob);
                 helper.assertTrue(level.addFreshEntity(mob), "Failed spawning battalion " + side + " " + type);
                 (side == 0 ? attackers : defenders).add(mob);
-                String key = "lab:battalion:" + side + ":" + mob.getUUID();
-                regimentKeys.add(key);
-                BannerAI.register(key, level, List.of(mob.getUUID()), at.getX(), at.getZ(), mob.position(), 0.0);
-                BlockPos goal = helper.absolutePos(new BlockPos(x, 1, side == 0 ? 17 : 6)).above(64);
-                BannerAI.labOrder(key, Vec3.atCenterOf(goal), true);
+                (side == 0 ? (ranged ? attackArchers : attackInfantry)
+                    : (ranged ? garrisonArchers : garrisonInfantry)).add(mob);
             }
         }
+        // Actual battalion regiments, not one independent pathfinder for
+        // every soldier. Lab authorization explicitly makes the opponents
+        // hostile without fabricating attacks, projectiles or casualties.
+        for(int group=0;group<3;group++){
+            java.util.List<Mob> members=group==0?attackInfantry:
+                group==1?attackArchers:garrisonInfantry;
+            String label=group==0?"Assault Infantry":group==1?"Assault Archers":"Garrison Infantry";
+            String key="lab:battalion:"+group+":"+members.get(0).getUUID();
+            Mob first=members.get(0);
+            BannerAI.register(key,level,members.stream().map(Entity::getUUID).toList(),
+                first.getBlockX(),first.getBlockZ(),first.position(),0.0);
+            BlockPos goal=helper.absolutePos(new BlockPos(7,1,group==0?17:group==1?8:11)).above(64);
+            BannerAI.labOrder(key,Vec3.atCenterOf(goal),group==0 || group==1);
+            BannerAI.setLabOpponents(key,
+                (group==2?attackers:defenders).stream().map(Entity::getUUID).toList());
+            trace.registerRegiment(key,label,members);
+            regimentKeys.add(key);
+        }
+        // The roof garrison remains at its physical towers; it is NOT a
+        // fabricated marching regiment. Only its actual roster is recorded.
+        trace.registerRegiment("fixture:garrison-roof-archers","Garrison Tower Archers",garrisonArchers);
         BannerClaim.LOGGER.info("PHYSICAL_BATTALION_START 12 attackers (8 warriors 4 archers), 12 defenders (8 warriors 4 archers); square stone hold; central keep; elevated battlements. This fixture does NOT invoke NPC flag placement.");
         helper.onEachTick(() -> trace.captureBattle(attackers, defenders));
         helper.runAfterDelay(800, () -> {

@@ -330,6 +330,7 @@ final class BannerAI {
             +",facing_type_cache_misses="+facingTypeCacheMisses
             +",hyW_goals_suspended="+RegimentNativeGoalControl.suspendedCount()
             +",hyW_goals_restored="+RegimentNativeGoalControl.restoredCount()
+            +RegimentBattlefieldGeneral.pathBudgetStatus()
             +PatrolManager.extraPerformanceStatus()
             +",lab_controller_ms="+(labControllerNanos/1_000_000.0);
     }
@@ -364,6 +365,9 @@ final class BannerAI {
         final Set<UUID> generalEnemyRoster=new LinkedHashSet<>();
         boolean generalActive, generalAdvancing;
         long generalExpires;
+        // One battlefield commander owns the path-search budget for all
+        // participating NPC and player regiments, not per-regiment workers.
+        long battlefieldRouteExpires;
         final ArrayDeque<OrderWaypoint> queuedOrders=new ArrayDeque<>();
         Double finalHeading;
         boolean manualOverride,attackMove;
@@ -676,15 +680,19 @@ final class BannerAI {
         Company c=COMPANIES.get(key);
         if(c==null||c.laboratory||!key.startsWith("npc:"))return;
         boolean hadCommand=c.generalActive;
+        boolean changed=!hadCommand || !c.generalEnemyRoster.equals(new HashSet<>(targetForce));
         c.generalActive=true;
         c.generalExpires=c.level.getGameTime()+100;
-        c.generalEnemyRoster.clear();
-        c.generalEnemyRoster.addAll(targetForce);
+        if(changed){
+            c.generalEnemyRoster.clear();
+            c.generalEnemyRoster.addAll(targetForce);
+        }
         if(enemyCenter!=null && mayAdvance && !c.broken && !targetForce.isEmpty()){
             int tx=Mth.floor(enemyCenter.x),tz=Mth.floor(enemyCenter.z);
             if(!c.generalAdvancing || c.targetX!=tx || c.targetZ!=tz || !c.marching){
                 setOrder(c,tx,tz,true,true);
                 c.queuedOrders.clear();c.finalHeading=null;
+                changed=true;
             }
             c.generalAdvancing=true;
         }else if(hadCommand && c.generalAdvancing){
@@ -694,8 +702,9 @@ final class BannerAI {
             c.marching=false;
             c.abandonRoute();
             c.generalAdvancing=false;
+            changed=true;
         }
-        c.wake();
+        if(changed)c.wake();
     }
 
     /** Target-change authorization while the battlefield general is in command.
@@ -705,6 +714,16 @@ final class BannerAI {
         Company c=regiment==null?null:COMPANIES.get(regiment);
         if(c==null||!c.generalActive||c.level.getGameTime()>c.generalExpires)return true;
         return c.generalEnemyRoster.contains(target.getUUID());
+    }
+
+    /**
+     * The battlefield commander grants route-search scheduling authority to
+     * every physical participant. This does not override a player-issued
+     * destination or alter native entity collision/movement mechanics.
+     */
+    static void markBattlefieldPath(String key){
+        Company c=COMPANIES.get(key);
+        if(c!=null)c.battlefieldRouteExpires=c.level.getGameTime()+100;
     }
 
     /** Scenario target authorization is the only difference in Lab: same tactical decisions thereafter. */
@@ -770,6 +789,15 @@ final class BannerAI {
     private static void tick(MinecraftServer server){
         ensureServer(server);ROUTES.drain(32);
         FORMATION_CONTROLLED.clear();
+        // ONE budgeted battlefield routing pass for ALL deployed companies.
+        // Nonbattlefield/Lab regiments retain their ordinary bounded route
+        // computation. No independent per-soldier A* searches are introduced.
+        java.util.List<RegimentSharedTerrainPlanner.Search> fieldSearches=new java.util.ArrayList<>();
+        for(Company company:COMPANIES.values())
+            if(company.terrainSearch!=null
+                && company.level.getGameTime()<=company.battlefieldRouteExpires)
+                fieldSearches.add(company.terrainSearch);
+        RegimentBattlefieldGeneral.advancePaths(fieldSearches);
         for(Iterator<Map.Entry<String,Company>> it=COMPANIES.entrySet().iterator();it.hasNext();){
             var entry=it.next();
             Company c=entry.getValue();
@@ -1000,7 +1028,9 @@ final class BannerAI {
             c.progressX=cx;c.progressZ=cz;c.lastProgressTick=now;
         }
         if(advancing && !atDestination && c.terrainSearch!=null){
-            c.terrainSearch.tick();
+            // For physical battlezones the commander already advanced this
+            // search within its shared global budget earlier in this tick.
+            if(now>c.battlefieldRouteExpires)c.terrainSearch.tick();
             if(c.terrainSearch.complete){
                 var search=c.terrainSearch;
                 c.terrainSearch=null;c.pending=false;

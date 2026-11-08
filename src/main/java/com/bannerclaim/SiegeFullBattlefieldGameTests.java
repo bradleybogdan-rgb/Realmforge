@@ -1,6 +1,7 @@
 package com.bannerclaim;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,6 +13,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -133,18 +137,20 @@ public final class SiegeFullBattlefieldGameTests {
         BlockPos p = origin.offset(x, y, z);
         mob.moveTo(p.getX() + .5, p.getY(), p.getZ() + .5, 0, 0);
         mob.setPersistenceRequired();
+        if("archer".equals(type))mob.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.BOW));
         helper.assertTrue(level.addFreshEntity(mob), "Failed spawning real HYW soldier " + id);
         return mob;
     }
 
     private static void commandRegiment(ServerLevel level, List<Mob> members, Vec3 goal,
-                                        List<String> keys, String label) {
+                                        List<String> keys, SiegePhysicalTrace trace, String label) {
         if (members.isEmpty()) return;
         Mob first = members.get(0);
         String key = "lab:fullsiege:" + label + ":" + first.getUUID();
         List<UUID> ids = members.stream().map(Entity::getUUID).toList();
         BannerAI.register(key, level, ids, first.getBlockX(), first.getBlockZ(), first.position(), 0.0);
         BannerAI.labOrder(key, goal, true);
+        trace.registerRegiment(key,label,members);
         keys.add(key);
     }
 
@@ -174,6 +180,7 @@ public final class SiegeFullBattlefieldGameTests {
         List<Mob> attackerReserve = new ArrayList<>();
         List<Mob> attackerArchers = new ArrayList<>();
         List<Mob> defenderInfantry = new ArrayList<>();
+        List<Mob> defenderArchers = new ArrayList<>();
         List<String> regimentKeys = new ArrayList<>();
         List<Entity> artillery = new ArrayList<>();
 
@@ -191,42 +198,59 @@ public final class SiegeFullBattlefieldGameTests {
             attackerArchers.add(a);
             int x = i % 2 == 0 ? 160 : 239;
             int z = i < 4 ? 160 : 239;
-            defenders.add(soldier(helper, level, origin, "archer", x + (i % 2), 12, z + (i / 4)));
+            Mob towerArcher=soldier(helper, level, origin, "archer", x + (i % 2), 12, z + (i / 4));
+            defenders.add(towerArcher);
+            defenderArchers.add(towerArcher);
         }
 
         commandRegiment(level, attackerReserve, Vec3.atCenterOf(origin.offset(200, 1, 143)),
-            regimentKeys, "reserve-warriors");
+            regimentKeys, trace, "Assault Reserve Infantry");
         commandRegiment(level, attackerInfantry, Vec3.atCenterOf(origin.offset(200, 1, 180)),
-            regimentKeys, "assault-warriors");
+            regimentKeys, trace, "Assault Frontline Infantry");
         commandRegiment(level, attackerArchers, Vec3.atCenterOf(origin.offset(200, 1, 152)),
-            regimentKeys, "assault-archers");
+            regimentKeys, trace, "Assault Archer Regiment");
         commandRegiment(level, defenderInfantry, Vec3.atCenterOf(origin.offset(200, 1, 177)),
-            regimentKeys, "garrison-warriors");
+            regimentKeys, trace, "Garrison Infantry");
+        trace.registerRegiment("fixture:garrison-archers","Fortress Tower Archers",defenderArchers);
 
-        Entity cannon = BuiltInRegistries.ENTITY_TYPE.get(
-            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "cannon")).create(level);
-        Entity engineer = BuiltInRegistries.ENTITY_TYPE.get(
-            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer")).create(level);
-        helper.assertTrue(cannon != null && engineer != null, "Real native HYW siege artillery unavailable");
-        BlockPos cannonPos = origin.offset(199, 1, 133);
-        cannon.moveTo(cannonPos.getX() + .5, cannonPos.getY(), cannonPos.getZ() + .5);
-        engineer.moveTo(cannonPos.getX() + 1.5, cannonPos.getY(), cannonPos.getZ() + 1.5);
-        helper.assertTrue(level.addFreshEntity(cannon) && level.addFreshEntity(engineer),
-            "Failed spawning native cannon and engineer");
-        artillery.add(cannon);
-        artillery.add(engineer);
-        RegimentArtilleryCrew.assign(level, Map.of(0, cannon.getUUID(), 1, engineer.getUUID()));
-        helper.assertTrue(engineer.getVehicle() == cannon,
-            "HYW engineer must be physically mounted to fire real artillery");
-        try {
-            cannon.getClass().getMethod("setSiegeModeEnabled", boolean.class).invoke(cannon, true);
-            cannon.getClass().getMethod("setPositionTarget", Vec3.class)
-                .invoke(cannon, Vec3.atCenterOf(origin.offset(199, 3, 160)));
-        } catch (ReflectiveOperationException ex) {
-            throw new IllegalStateException("Native HYW artillery command API mismatch", ex);
+        // One full HYW artillery COMPANY is FOUR real weapons with four
+        // mounted siege engineers (roster slots 0+1,2+3,4+5,6+7).
+        // No synthetic cannonballs, artificial wall damage or scripted breaches.
+        Map<Integer,UUID> artillerySlots=new HashMap<>();
+        for(int i=0;i<4;i++){
+            Entity cannon=BuiltInRegistries.ENTITY_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("hundred_years_war","cannon")).create(level);
+            Entity engineer=BuiltInRegistries.ENTITY_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("hundred_years_war","siege_engineer")).create(level);
+            helper.assertTrue(cannon!=null&&engineer!=null,"Native HYW siege gun/crew missing for gun "+i);
+            BlockPos cannonPos=origin.offset(188+8*i,1,133);
+            cannon.moveTo(cannonPos.getX()+.5,cannonPos.getY(),cannonPos.getZ()+.5);
+            engineer.moveTo(cannonPos.getX()+1.5,cannonPos.getY(),cannonPos.getZ()+1.5);
+            helper.assertTrue(level.addFreshEntity(cannon)&&level.addFreshEntity(engineer),
+                "Failed spawning full four-cannon HYW battery gun "+i);
+            artillery.add(cannon);
+            artillery.add(engineer);
+            artillerySlots.put(2*i,cannon.getUUID());
+            artillerySlots.put(2*i+1,engineer.getUUID());
         }
-        trace.note(0, "assault_started",
-            "24 real HYW attackers and 24 real defenders, four BannerAI regiment orders, one mounted native HYW cannon");
+        RegimentArtilleryCrew.assign(level,artillerySlots);
+        for(int i=0;i<4;i++){
+            Entity cannon=artillery.get(i*2),engineer=artillery.get(i*2+1);
+            helper.assertTrue(engineer.getVehicle()==cannon,
+                "Full battery gun "+i+" has no physically seated HYW engineer");
+            try{
+                cannon.getClass().getMethod("setSiegeModeEnabled",boolean.class).invoke(cannon,true);
+                // Split the battery's native fire across the actual timber gate.
+                int impactX=GATE_MIN+i*2;
+                cannon.getClass().getMethod("setPositionTarget",Vec3.class)
+                    .invoke(cannon,Vec3.atCenterOf(origin.offset(impactX,3,HOLD_MIN)));
+            }catch(ReflectiveOperationException ex){
+                throw new IllegalStateException("Native HYW artillery command API mismatch at gun "+i,ex);
+            }
+        }
+        trace.registerRegiment("fixture:assault-battery","Assault Artillery Company (4 Cannons)",artillery);
+        trace.note(0,"assault_started",
+            "24 real HYW attackers, 24 real defenders, actual registered infantry/archer groups, four real mounted HYW cannons and four native engineers");
 
         helper.onEachTick(() -> trace.captureWide(attackers, defenders, artillery));
         helper.runAtTickTime(1550, () -> trace.finish("completed_observation"));
