@@ -27,12 +27,12 @@ final class BannerFlowClean {
     static boolean readyForQueuedOrder(BannerAI.Company c,List<Mob> soldiers,long now){
         State s=STATES.get(c);
         if(s==null || s.arrivedAt==0)return false;
-        int present=0;
-        double gx=goalX(c),gz=goalZ(c);
-        for(Mob mob:soldiers)if(mob.isAlive()
-            && Math.hypot(gx-mob.getX(),gz-mob.getZ())<6.0)present++;
+        // A dragged 12-column line naturally spans more than twelve blocks:
+        // many perfectly placed members will be >6 blocks from its center.
+        // Check their actual formation slots instead of center proximity.
         int quorum=(soldiers.size()*2+2)/3;
-        return present>=Math.max(1,quorum) || now-s.arrivedAt>=160;
+        return s.lastInRanks>=Math.max(1,quorum)
+            || now-s.arrivedAt>=160;
     }
     private static final double NORMAL_SPEED=.29, CAMPAIGN_SPEED=.24;
     private static final WeakHashMap<BannerAI.Company, State> STATES=new WeakHashMap<>();
