@@ -335,6 +335,25 @@ final class BannerAI {
             +PatrolManager.extraPerformanceStatus()
             +",lab_controller_ms="+(labControllerNanos/1_000_000.0);
     }
+    /** On-demand only, so physical GameTest failures report genuine A*
+     * waypoints and virtual center state without enabling hot-loop logging. */
+    static String navigationDebug(String key){
+        Company c=COMPANIES.get(key);
+        if(c==null)return "regiment not registered: "+key;
+        String route=c.route.isEmpty()?"none":("next="+
+            c.route.get(Math.min(c.waypointIndex,c.route.size()-1))+
+            ",last="+c.route.get(c.route.size()-1)+",length="+c.route.size());
+        return "center="+c.center+",target="+c.targetX+","+c.targetZ+
+            ",route="+route+",routeIndex="+c.waypointIndex+
+            ",search="+(c.terrainSearch==null?"none":
+                "expanded="+c.terrainSearch.expanded+",radius="+c.terrainSearch.radius+
+                ",budget="+c.terrainSearch.budget+",goal="+
+                c.terrainSearch.goalX+","+c.terrainSearch.goalZ)+
+            ",retry="+c.retryAt+",probeFailures="+c.probeFailures+
+            ",physicalDelay="+c.physicallyDelayedTicks+
+            ",cornerRecoveries="+c.cornerSoldierRecoveries+
+            ",compression="+c.compressionBlend+",travelBlend="+c.travelBlend;
+    }
     private BannerAI(){}
 
     private record OrderWaypoint(Vec3 position,Double heading){}
