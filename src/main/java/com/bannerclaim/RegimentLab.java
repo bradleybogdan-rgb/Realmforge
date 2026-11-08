@@ -249,37 +249,6 @@ public final class RegimentLab {
                             IntegerArgumentType.getInteger(c,"count"),
                             IntegerArgumentType.getInteger(c,"seconds"),combat))))));
         }
-        // Live controls for the running real-HYW GameTest (not synthetic Lab units).
-        var siege=Commands.literal("siege");
-        siege.then(Commands.literal("status").executes(c->{
-            ServerPlayer p=c.getSource().getPlayerOrException();
-            p.sendSystemMessage(Component.literal(SiegeFullBattlefieldGameTests.liveStatus(p.serverLevel())));
-            return 1;
-        }));
-        var reinforce=Commands.literal("reinforce");
-        for(String side:new String[]{"attacker","defender"}){
-            var sideNode=Commands.literal(side);
-            for(String type:new String[]{"infantry","archers"}){
-                sideNode.then(Commands.literal(type)
-                    .executes(c->{
-                        ServerPlayer p=c.getSource().getPlayerOrException();
-                        p.sendSystemMessage(Component.literal(SiegeFullBattlefieldGameTests.reinforce(
-                            p.serverLevel(),side.equals("attacker"),type,1)));
-                        return 1;
-                    })
-                    .then(Commands.argument("companies",IntegerArgumentType.integer(1,4))
-                        .executes(c->{
-                            ServerPlayer p=c.getSource().getPlayerOrException();
-                            p.sendSystemMessage(Component.literal(SiegeFullBattlefieldGameTests.reinforce(
-                                p.serverLevel(),side.equals("attacker"),type,
-                                IntegerArgumentType.getInteger(c,"companies"))));
-                            return 1;
-                        })));
-            }
-            reinforce.then(sideNode);
-        }
-        siege.then(reinforce);
-        root.then(siege);
         root.then(Commands.literal("clear").executes(c->clear(c.getSource().getPlayerOrException())));
         root.then(Commands.literal("stop").executes(c->clear(c.getSource().getPlayerOrException())));
         root.then(Commands.literal("terrainstatus").executes(c->status(c.getSource().getPlayerOrException())));
