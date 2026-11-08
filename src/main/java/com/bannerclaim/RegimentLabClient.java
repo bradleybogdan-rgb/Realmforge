@@ -137,6 +137,17 @@ public final class RegimentLabClient {
         if(!append)selection.clear();
         selection.add(id);selected=id;lastDestination=null;
     }
+    /** Selected physical company names are advisory only; the battalion
+     * server validates each name against the player's saved roster. */
+    static List<String> selectedBattalionNames(){
+        List<String> names=new ArrayList<>();
+        for(var company:companies)if(selection.contains(company.id())
+            &&!company.name().startsWith("Hostile")){
+            names.add(company.name());
+        }
+        return names;
+    }
+    static int selectedRegimentCount(){return selection.size();}
     static void order(String command){
         if(selection.isEmpty())return;
         Minecraft mc=Minecraft.getInstance();
@@ -240,7 +251,7 @@ public final class RegimentLabClient {
                     selected=c==null?null:c.id();lastDestination=null;
                 }
                 if(!middle)middleCommandHold=0;
-                if(r&&!prevR && selected!=null && !draggingRight)mc.setScreen(new RegimentWheelScreen());
+                if(r&&!prevR && !draggingRight)mc.setScreen(new RegimentWheelScreen());
                 if(gKey&&!prevG){
                     List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
                     int found=-1;
