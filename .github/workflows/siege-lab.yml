@@ -3,9 +3,15 @@ on:
   push:
     branches:
       - 'feat/siege-lab-*'
+      - 'fix/regiment-wall-corner-*'
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
+      - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/BannerAI.java'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
       - 'src/main/java/com/bannerclaim/PatrolManager.java'
       - 'src/main/java/com/bannerclaim/BannerClaim.java'
@@ -13,6 +19,11 @@ on:
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
+      - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
+      - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/BannerAI.java'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
       - 'src/main/java/com/bannerclaim/PatrolManager.java'
       - 'src/main/java/com/bannerclaim/BannerClaim.java'
@@ -65,5 +76,10 @@ jobs:
           mkdir -p build/bannerpath-siege-audit
           javac -d build/bannerpath-siege-audit src/main/java/dev/bannerpath/core/Grid.java src/main/java/dev/bannerpath/core/RouteFinder.java tools/siege_lab/physical/BannerPathSiegeRouteAudit.java
           java -cp build/bannerpath-siege-audit dev.bannerpath.core.BannerPathSiegeRouteAudit
+      - name: Audit real regiment wall-corner follower (pure production logic)
+        run: |
+          mkdir -p build/regiment-corner-audit
+          javac -d build/regiment-corner-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/RegimentCornerFollower.java tools/siege_lab/physical/RegimentCornerFollowerAudit.java
+          java -cp build/regiment-corner-audit com.bannerclaim.RegimentCornerFollowerAudit
       - name: Compile actual NeoForge instrumentation (not a physical siege test)
         run: chmod +x gradlew && ./gradlew --no-daemon compileJava
