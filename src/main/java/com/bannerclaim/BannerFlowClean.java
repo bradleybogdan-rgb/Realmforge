@@ -59,7 +59,9 @@ final class BannerFlowClean {
         List<Pos> route=List.of();
         RegimentSharedTerrainPlanner.Search search;
         RegimentTravelCorridor traveled=new RegimentTravelCorridor();
-        long retryAt,arrivedAt,nextPrefixProbe;
+        long retryAt,arrivedAt,nextPrefixProbe,orderReceivedAt,
+             firstHeadMoveAt,firstPhysicalMoveAt;
+        double quickStartDistance;
         boolean routeProvisional;
         final Map<UUID,Walker> walkers=new HashMap<>();
         BannerFlowLayout layout;
@@ -85,6 +87,8 @@ final class BannerFlowClean {
         s.traveled.reset(s.headX,s.headZ,s.headingX,s.headingZ);
         s.initialized=true;
         s.destinationX=c.targetX;s.destinationZ=c.targetZ;s.manual=c.manualOverride;
+        s.orderReceivedAt=c.level.getGameTime();
+        s.firstHeadMoveAt=0;s.firstPhysicalMoveAt=0;
     }
     private static void newOrder(BannerAI.Company c,State s){
         s.destinationX=c.targetX;s.destinationZ=c.targetZ;s.manual=c.manualOverride;
@@ -93,7 +97,9 @@ final class BannerFlowClean {
         // Never manufacture a rigid rotation or teleport a soldier.
         s.route=List.of();s.search=null;s.waypoint=0;s.retryAt=0;
         s.routeProvisional=false;s.nextPrefixProbe=0;
-        s.failedSearches=0;s.arrivedAt=0;
+        s.failedSearches=0;s.arrivedAt=0;s.quickStartDistance=0;
+        s.orderReceivedAt=c.level.getGameTime();
+        s.firstHeadMoveAt=0;s.firstPhysicalMoveAt=0;
         for(Walker walker:s.walkers.values()){
             walker.nudgeUntil=0;walker.stalledWindows=0;
             walker.progressAt=0;walker.nextOpenProbe=0;
@@ -126,6 +132,45 @@ final class BannerFlowClean {
         }
         return result;
     }
+    /**
+     * A new order must react on its FIRST simulation tick, even if A* has
+     * thousands of cells left to examine. The short bootstrapping step is
+     * independently terrain-checked, never a guessed path through unvisited
+     * chunks. Limit this to the initial ~2.5 blocks while the incremental
+     * shared A* search supplies the real route.
+     */
+    private static void quickStart(BannerAI.Company c,State s,long now,
+                                   double gx,double gz){
+        if(s.search==null || s.search.complete || s.quickStartDistance>=2.5)return;
+        double dx=gx-s.headX,dz=gz-s.headZ,remaining=Math.hypot(dx,dz);
+        if(remaining<.65)return;
+        double step=Math.min(remaining,Math.min(2.5-s.quickStartDistance,
+            (c.campaignRegiment?CAMPAIGN_SPEED:NORMAL_SPEED)
+                *RegimentFormationRules.speed(c.formation)));
+        if(step<.001)return;
+        double nx=s.headX+dx/remaining*step,nz=s.headZ+dz/remaining*step;
+        // Inspect more than a single sub-block step so we don't lead the
+        // entire regiment up to the edge of an unseen cliff or wall.
+        double probe=Math.min(1.8,remaining);
+        double aheadX=s.headX+dx/remaining*probe;
+        double aheadZ=s.headZ+dz/remaining*probe;
+        if(!RegimentSharedTerrainPlanner.clearCenterSegment(c.level,
+            s.headX,s.headZ,s.headY,aheadX,aheadZ))return;
+        int bx=(int)Math.floor(nx),bz=(int)Math.floor(nz);
+        int ground=RegimentGroundHeight.near(c.level,bx,bz,s.headY);
+        if(ground==Integer.MIN_VALUE || ground-s.headY>3.05
+            || s.headY-ground>3.1 ||
+            (ground-s.headY>1.25 && !RegimentSharedTerrainPlanner.assistedSlope(
+                c.level,(int)Math.floor(s.headX),(int)Math.floor(s.headZ),
+                bx,bz,(int)Math.floor(s.headY),ground)))return;
+        s.headX=nx;s.headZ=nz;s.headY=ground;
+        s.headingX=dx/remaining;s.headingZ=dz/remaining;
+        s.quickStartDistance+=step;
+        s.traveled.record(nx,nz);
+        if(s.firstHeadMoveAt==0)s.firstHeadMoveAt=now;
+        s.earlyMoves++;
+    }
+
     private static void advanceHead(BannerAI.Company c,State s,long now,boolean contact){
         double gx=goalX(c),gz=goalZ(c);
         if(!c.marching || (contact && !c.broken)){
@@ -168,7 +213,7 @@ final class BannerFlowClean {
             // First 10 known-safe grid steps from the expanding A* tree.
             // No greedy straight-line guess and no additional search.
             List<Pos> preview=s.search.provisionalPrefix(10);
-            if(preview.size()>=2){
+            if(!preview.isEmpty()){
                 int resume=nearestForwardWaypoint(c,s,preview);
                 if(resume>=0){
                     s.route=preview;s.waypoint=resume;
@@ -178,6 +223,10 @@ final class BannerFlowClean {
         }
         if(s.route.isEmpty()){
             requestRoute(c,s,now);
+            // No 5-tick prefix polling delay for the very first movement.
+            // The search begins now; walk only the immediately verified
+            // local ground, then let the shared A* take over.
+            quickStart(c,s,now,gx,gz);
             return;
         }
         while(s.waypoint<s.route.size()-1){
@@ -223,6 +272,7 @@ final class BannerFlowClean {
         }
         s.headX=nx;s.headZ=nz;s.headY=floor;
         s.headingX=dx/dist;s.headingZ=dz/dist;
+        if(s.firstHeadMoveAt==0)s.firstHeadMoveAt=now;
         s.traveled.record(nx,nz);
         if(s.routeProvisional)s.earlyMoves++;
         if(s.waypoint==s.route.size()-1 && Math.hypot(tx-nx,tz-nz)<.55){
@@ -435,6 +485,9 @@ final class BannerFlowClean {
                 double towardX=ax-mob.getX(),towardZ=az-mob.getZ();
                 if(step(c.level,mob,ax,az)){
                     s.successfulSteps++;
+                    if(s.firstPhysicalMoveAt==0 &&
+                        Math.hypot(towardX,towardZ)>.15)
+                        s.firstPhysicalMoveAt=now;
                     // Once settled at the dragged deployment, face the
                     // regiment's requested battle direction rather than the
                     // last half-block shuffle into a row/column position.
@@ -463,6 +516,10 @@ final class BannerFlowClean {
             +",routeNodes="+s.route.size()+",waypoint="+s.waypoint
             +",earlyPrefix="+s.routeProvisional
             +",earlyMoves="+s.earlyMoves
+            +",orderToHeadTicks="+(s.firstHeadMoveAt==0?-1:
+                s.firstHeadMoveAt-s.orderReceivedAt)
+            +",orderToPhysicalTicks="+(s.firstPhysicalMoveAt==0?-1:
+                s.firstPhysicalMoveAt-s.orderReceivedAt)
             +",pending="+(s.search!=null)+",members="+s.walkers.size()
             +",formation="+(s.layout==null?"none":s.layout.formation)
             +",frontage="+(s.layout==null?0:s.layout.columns)
