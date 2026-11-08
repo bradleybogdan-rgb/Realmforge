@@ -18,7 +18,7 @@ public final class HeraldryCustomizationTest {
             check(Arrays.asList(Heraldry.DEVICES).contains(design.device()),"legacy device resolved: "+id);
             check(Heraldry.valid(design.id()),"legacy can be edited: "+id);
         }
-        String custom="custom:dragon:dark_blue:white:yellow:quartered";
+        String custom="custom:dragon:blue:white:yellow:quartered";
         check(Heraldry.valid(custom),"full heraldry is valid");
         check(Heraldry.design(custom).id().equals(custom),"custom ID round-trips");
         check(Heraldry.design(custom).device().equals("dragon"),"charge retained");
