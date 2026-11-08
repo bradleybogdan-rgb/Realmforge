@@ -330,6 +330,7 @@ final class BannerAI {
             +",facing_type_cache_misses="+facingTypeCacheMisses
             +",hyW_goals_suspended="+RegimentNativeGoalControl.suspendedCount()
             +",hyW_goals_restored="+RegimentNativeGoalControl.restoredCount()
+            +RegimentBattlefieldGeneral.pathBudgetStatus()
             +PatrolManager.extraPerformanceStatus()
             +",lab_controller_ms="+(labControllerNanos/1_000_000.0);
     }
@@ -679,15 +680,19 @@ final class BannerAI {
         Company c=COMPANIES.get(key);
         if(c==null||c.laboratory||!key.startsWith("npc:"))return;
         boolean hadCommand=c.generalActive;
+        boolean changed=!hadCommand || !c.generalEnemyRoster.equals(new HashSet<>(targetForce));
         c.generalActive=true;
         c.generalExpires=c.level.getGameTime()+100;
-        c.generalEnemyRoster.clear();
-        c.generalEnemyRoster.addAll(targetForce);
+        if(changed){
+            c.generalEnemyRoster.clear();
+            c.generalEnemyRoster.addAll(targetForce);
+        }
         if(enemyCenter!=null && mayAdvance && !c.broken && !targetForce.isEmpty()){
             int tx=Mth.floor(enemyCenter.x),tz=Mth.floor(enemyCenter.z);
             if(!c.generalAdvancing || c.targetX!=tx || c.targetZ!=tz || !c.marching){
                 setOrder(c,tx,tz,true,true);
                 c.queuedOrders.clear();c.finalHeading=null;
+                changed=true;
             }
             c.generalAdvancing=true;
         }else if(hadCommand && c.generalAdvancing){
@@ -697,8 +702,9 @@ final class BannerAI {
             c.marching=false;
             c.abandonRoute();
             c.generalAdvancing=false;
+            changed=true;
         }
-        c.wake();
+        if(changed)c.wake();
     }
 
     /** Target-change authorization while the battlefield general is in command.
