@@ -294,7 +294,7 @@ public final class SiegeHywGameTests {
         Entity[] soldier = {null};
         String[] regiment = {null};
         boolean[] breached = {false}, crossed = {false};
-        int[] breachTick = {-1};
+        long[] breachTick = {-1L};
         double[] previousZ = {Double.NaN};
         BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 22));
         double wallZ = helper.absolutePos(new BlockPos(7, 1, 19)).getZ() + .5;
