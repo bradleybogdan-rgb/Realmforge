@@ -18,5 +18,17 @@
   "key.categories.bannerclaim": "Realmforge Command",
   "key.bannerclaim.commander_toggle": "Commander View (Double-Tap)",
   "key.bannerclaim.commander_browse": "Browse Regiments (Hold)",
-  "item.bannerclaim.kingdom_banner": "Kingdom Banner"
+  "item.bannerclaim.kingdom_banner": "Kingdom Banner",
+  "block.bannerclaim.banner.lion": "Lion Heraldry",
+  "block.bannerclaim.banner.tower": "Tower Heraldry",
+  "block.bannerclaim.banner.falcon": "Falcon Heraldry",
+  "block.bannerclaim.banner.stag": "Stag Heraldry",
+  "block.bannerclaim.banner.sun": "Sun Heraldry",
+  "block.bannerclaim.banner.moon": "Moon Heraldry",
+  "block.bannerclaim.banner.oak": "Oak Heraldry",
+  "block.bannerclaim.banner.sword": "Sword Heraldry",
+  "block.bannerclaim.banner.dragon": "Dragon Heraldry",
+  "block.bannerclaim.banner.crown": "Crown Heraldry",
+  "block.bannerclaim.banner.wolf": "Wolf Heraldry",
+  "block.bannerclaim.banner.star": "Star Heraldry"
 }
