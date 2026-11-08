@@ -4309,12 +4309,10 @@ public final class NpcKingdomManager {
         return null;
     }
     private static boolean nearbyPlayer(ServerLevel level,NpcPatrol p,boolean alreadyDeployed,boolean inBattle){
-        // Marching companies deploy within eight chunks, matching the existing
-        // revirtualization distance. Stationary proximity and Xaero visibility
-        // are independent; battle deployment remains at eight chunks.
-        boolean marching=!"HOLD".equals(p.order)
-            && distSq(p.x,p.z,p.targetX,p.targetZ)>16L*16L;
-        int radius=(alreadyDeployed || inBattle || marching)?128:SPAWN_RADIUS;
+        // For independent NPC companies, materialize within eight chunks and
+        // retain their physical entities until the player is twelve chunks
+        // away. Linked battle companies are handled by the engagement graph.
+        int radius=alreadyDeployed?192:128;
         for(ServerPlayer player:level.players()){
             long dx=(long)player.getBlockX()-p.x,dz=(long)player.getBlockZ()-p.z;
             if(dx*dx+dz*dz<=(long)radius*radius)return true;
