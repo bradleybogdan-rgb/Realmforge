@@ -35,24 +35,40 @@ final class SiegePhysicalTrace {
     private final JsonArray frames = new JsonArray();
     private final JsonArray events = new JsonArray();
     private boolean finished;
+    private final String scenario;
+    private final int width;
+    private final int depth;
+    private final int surfaceOffset;
     private int previousProjectiles;
     private long previousTick = -1;
 
     SiegePhysicalTrace(GameTestHelper helper) {
+        this(helper, "native_hyw_cannon_breach_allows_real_warrior_to_cross", 15, 24, 0);
+    }
+
+    SiegePhysicalTrace(GameTestHelper helper, String scenario, int width, int depth, int surfaceOffset) {
+        this.scenario = scenario;
+        this.width = width;
+        this.depth = depth;
+        this.surfaceOffset = surfaceOffset;
         this.helper = helper;
         this.level = helper.getLevel();
-        this.origin = helper.absolutePos(BlockPos.ZERO);
+        this.origin = helper.absolutePos(BlockPos.ZERO).above(surfaceOffset);
         document.addProperty("schema", "realmforge.siege.physical.replay.v1");
         document.addProperty("source", "real NeoForge GameTestServer with actual HYW entities");
-        document.addProperty("fixture", "native_hyw_cannon_breach_allows_real_warrior_to_cross");
-        document.addProperty("width", 15);
-        document.addProperty("depth", 24);
+        document.addProperty("fixture", scenario);
+        document.addProperty("width", width);
+        document.addProperty("depth", depth);
         document.addProperty("wall_z", 19);
         document.addProperty("wall_height", 4);
         document.addProperty("sample_every_ticks", SAMPLE_EVERY_TICKS);
         document.add("frames", frames);
         document.add("events", events);
-        note(0, "test_started", "Real HYW cannon and siege engineer; solid stone wall");
+        document.addProperty("chunk_origin_x", origin.getX() >> 4);
+        document.addProperty("chunk_origin_z", origin.getZ() >> 4);
+        document.addProperty("world_origin_x", origin.getX());
+        document.addProperty("world_origin_z", origin.getZ());
+        note(0, "test_started", "Actual physical HYW GameTest: " + scenario);
     }
 
     void setGoal(int x, int z) {
@@ -129,6 +145,48 @@ final class SiegePhysicalTrace {
         frames.add(frame);
     }
 
+
+    /** Snapshot all observed battalion entities and actual stone/flag geometry. */
+    void captureBattle(java.util.List<? extends Entity> attackers, java.util.List<? extends Entity> defenders) {
+        if (finished || frames.size() >= MAX_FRAMES) return;
+        long tick = helper.getTick();
+        if (tick == previousTick || tick % 4 != 0) return;
+        previousTick = tick;
+        JsonObject frame = new JsonObject();
+        frame.addProperty("tick", tick);
+        JsonArray entities = new JsonArray();
+        for (Entity e : attackers) if (e.isAlive()) entities.add(entity(e, "attacker"));
+        for (Entity e : defenders) if (e.isAlive()) entities.add(entity(e, "defender"));
+        AABB bounds = new AABB(origin.getX(), origin.getY(), origin.getZ(),
+            origin.getX() + width, origin.getY() + 16, origin.getZ() + depth);
+        for (Projectile e : level.getEntitiesOfClass(Projectile.class, bounds))
+            if ("hundred_years_war".equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace()))
+                entities.add(entity(e, "projectile"));
+        frame.add("entities", entities);
+        JsonArray terrain = new JsonArray();
+        JsonArray flags = new JsonArray();
+        for (int z = 0; z < depth; z++) for (int x = 0; x < width; x++) {
+            int mask = 0;
+            for (int y = 1; y <= 8; y++) {
+                BlockPos p = origin.offset(x, y, z);
+                var state = level.getBlockState(p);
+                if (!state.isAir()) mask |= 1 << (y - 1);
+                if (state.is(Blocks.RED_BANNER) || state.is(Blocks.WHITE_BANNER)) {
+                    JsonObject flag = new JsonObject();
+                    flag.addProperty("x", x);
+                    flag.addProperty("y", y);
+                    flag.addProperty("z", z);
+                    flag.addProperty("color", state.is(Blocks.RED_BANNER) ? "red" : "white");
+                    flags.add(flag);
+                }
+            }
+            terrain.add(mask);
+        }
+        frame.add("terrain", terrain);
+        frame.add("flags", flags);
+        frames.add(frame);
+    }
+
     void finish(String outcome) {
         if (finished) return;
         note(helper.getTick(), "test_finished", outcome);
@@ -139,7 +197,7 @@ final class SiegePhysicalTrace {
         try {
             Path target = level.getServer().getWorldPath(LevelResource.ROOT)
                 .resolve("realmforge-siege-replays")
-                .resolve("hyw-cannon-breach-" + origin.getX() + "-" + origin.getZ() + ".json");
+                .resolve(scenario.replaceAll("[^a-zA-Z0-9_-]", "_") + "-" + origin.getX() + "-" + origin.getZ() + ".json");
             Files.createDirectories(target.getParent());
             String json = new GsonBuilder().disableHtmlEscaping().create().toJson(document);
             Files.writeString(target, json, StandardCharsets.UTF_8);
