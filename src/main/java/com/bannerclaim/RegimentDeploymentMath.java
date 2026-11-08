@@ -14,7 +14,11 @@ final class RegimentDeploymentMath {
         return Math.max(1,(soldiers+DEEPEST_RANKS-1)/DEEPEST_RANKS);
     }
     static int maxColumns(int soldiers){
-        return Math.max(1,Math.min(soldiers,(soldiers+SHALLOWEST_RANKS-1)/SHALLOWEST_RANKS));
+        // Small depleted regiments must still be able to make a short line.
+        // Previously 4 surviving infantry were forced into a 1x4 column,
+        // leaving awkwardly long outlines after casualties.
+        return Math.max(1,Math.min(soldiers,
+            soldiers<=8?soldiers:(soldiers+SHALLOWEST_RANKS-1)/SHALLOWEST_RANKS));
     }
     static int boundColumns(int soldiers,int requested){
         return Math.max(minColumns(soldiers),Math.min(maxColumns(soldiers),requested));
@@ -123,6 +127,55 @@ final class RegimentDeploymentMath {
                 originZ+acrossZ*lateral-forwardZ*back,cols[i],rows[i],facing);
         }
         return java.util.Arrays.asList(result);
+    }
+    /** Explicit multi-regiment RMB drag. Unlike the automatic role-staged
+     * deployment, the player is drawing a battle line for ALL selected
+     * regiments. Its width is controlled by the actual dragged distance.
+     * Once individual frontage reaches its safe column cap, the remaining
+     * length becomes spacing BETWEEN regiments, including archers/cavalry.
+     * This is command geometry only: no teleporting or new pathfinding. */
+    static List<Placement> layoutSpread(List<Unit> units,double ax,double az,
+            double bx,double bz,boolean reverseFacing){
+        if(units.size()<2)return layout(units,ax,az,bx,bz,reverseFacing);
+        double dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+        if(length<.001)return List.of();
+        double acrossX=dx/length,acrossZ=dz/length;
+        double facing=Math.atan2(acrossZ,-acrossX)+(reverseFacing?Math.PI:0);
+        double forwardX=Math.sin(facing),forwardZ=Math.cos(facing);
+        int n=units.size();int[] cols=new int[n],rows=new int[n];
+        double minWidth=REGIMENT_GAP*(n-1),maxWidth=minWidth;
+        for(Unit unit:units){
+            int size=Math.max(1,unit.soldiers());
+            minWidth+=minColumns(size)*SPACING;
+            maxWidth+=maxColumns(size)*SPACING;
+        }
+        double fill=maxWidth<=minWidth?0:
+            Math.max(0,Math.min(1,(length-minWidth)/(maxWidth-minWidth)));
+        double occupied=0;
+        for(int i=0;i<n;i++){
+            int size=Math.max(1,units.get(i).soldiers());
+            int low=minColumns(size),high=maxColumns(size);
+            cols[i]=low+(int)Math.round((high-low)*fill);
+            rows[i]=(size+cols[i]-1)/cols[i];
+            occupied+=cols[i]*SPACING;
+        }
+        double gap=Math.max(REGIMENT_GAP,(length-occupied)/(n-1));
+        double effectiveWidth=occupied+gap*(n-1);
+        double cursor=0;
+        List<Placement> placements=new ArrayList<>(n);
+        for(int i=0;i<n;i++){
+            double half=cols[i]*SPACING*.5;
+            double side=cursor+half;
+            // Same front edge for every selected regiment. Automatic
+            // infantry/archer staging is deliberately bypassed during
+            // a manual multi-regiment battle-line drag.
+            placements.add(new Placement(
+                ax+acrossX*side-forwardX*rows[i]*SPACING*.5,
+                az+acrossZ*side-forwardZ*rows[i]*SPACING*.5,
+                cols[i],rows[i],facing));
+            cursor+=cols[i]*SPACING+gap;
+        }
+        return placements;
     }
     private static void placeBack(Placement[] result,List<Integer> members,double[] widths,int[] cols,int[] rows,
             double cx,double cz,double ax,double az,double fx,double fz,double back,double facing){
