@@ -447,6 +447,7 @@ public final class SiegeHywGameTests {
                     BannerAI.register(regiment[0], level, List.of(warrior.getUUID()),
                         staging.getX(), staging.getZ(), warrior.position(), 0.0);
                     BannerAI.labOrder(regiment[0], Vec3.atCenterOf(goal[0]), true);
+                    trace.assignVerifiedRegiment(regiment[0], java.util.List.of(warrior), "advance to observed far-side objective " + goal[0]);
                     trace.note(helper.getTick(), "infantry_order", "Real HYW warrior ordered through cannon-created wall opening");
                     BannerClaim.LOGGER.info("Real HYW projectile opened foot-and-head passage at {} on tick {}. Ordered real HYW warrior through.",
                         helper.absolutePos(new BlockPos(x, 1, 19)).above(64).toShortString(), breachTick[0]);
@@ -642,6 +643,7 @@ public final class SiegeHywGameTests {
                 BannerAI.register(key, level, List.of(mob.getUUID()), at.getX(), at.getZ(), mob.position(), 0.0);
                 BlockPos goal = helper.absolutePos(new BlockPos(x, 1, side == 0 ? 17 : 6)).above(64);
                 BannerAI.labOrder(key, Vec3.atCenterOf(goal), true);
+                trace.assignVerifiedRegiment(key, java.util.List.of(mob), "advance to " + goal);
             }
         }
         BannerClaim.LOGGER.info("PHYSICAL_BATTALION_START 12 attackers (8 warriors 4 archers), 12 defenders (8 warriors 4 archers); square stone hold; central keep; elevated battlements. This fixture does NOT invoke NPC flag placement.");
