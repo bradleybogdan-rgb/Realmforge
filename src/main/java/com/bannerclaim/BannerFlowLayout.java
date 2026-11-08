@@ -43,6 +43,16 @@ final class BannerFlowLayout {
             centerX+across*forwardZ-depth*forwardX,
             centerZ-across*forwardX-depth*forwardZ);
     }
+    /** Blend travel-facing into final order-facing over the last few blocks.
+     * Positions stay FIXED; only the appearance changes, so the drag-slot
+     * fix cannot be undone by moving the target during the turn. */
+    static double arrivalFacing(double travel,double finalHeading,double distanceToSlot){
+        double amount=Math.max(0,Math.min(1,(5.5-distanceToSlot)/4.7));
+        amount=amount*amount*(3-2*amount);
+        double difference=Math.atan2(Math.sin(finalHeading-travel),
+            Math.cos(finalHeading-travel));
+        return travel+difference*amount;
+    }
     static double approachHeading(double from,double to,double maxRadians){
         double delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
         double step=Math.max(-maxRadians,Math.min(maxRadians,delta));
