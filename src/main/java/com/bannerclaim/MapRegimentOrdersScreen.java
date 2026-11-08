@@ -23,6 +23,9 @@ public final class MapRegimentOrdersScreen extends Screen {
         this.selected=List.copyOf(selected);
     }
     @Override public boolean isPauseScreen(){return false;}
+    void refreshBattalionLabels(){
+        if(page.equals("battalions")||page.equals("slots"))rebuildWidgets();
+    }
     private void next(String target){
         page=target;
         if(page.equals("battalions"))BattalionClientData.request();
