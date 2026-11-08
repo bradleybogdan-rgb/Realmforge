@@ -60,6 +60,29 @@ public final class BannerFlowDragRecoveryAudit {
         double next=BannerFlowLayout.approachHeading(from,target,.055);
         check(Math.abs(Math.atan2(Math.sin(target-next),Math.cos(target-next)))<.001,
             "facing must take shortest turn across +/-PI");
+        // Arrival only rotates the visual heading. The exact fixed target
+        // coordinates are independent of this smoothly changing angle.
+        double east=Math.PI/2;
+        check(Math.abs(BannerFlowLayout.arrivalFacing(0,east,8))<1e-9,
+            "do not pre-turn far from the final slot");
+        check(Math.abs(BannerFlowLayout.arrivalFacing(0,east,0)-east)<1e-9,
+            "final direction must be exact when occupying the slot");
+        double halfway=BannerFlowLayout.arrivalFacing(0,east,3);
+        check(halfway>0 && halfway<east,
+            "the soldier must turn DURING approach, not at the last instant");
+        double cursor=0,maxTickTurn=Math.toRadians(9);
+        for(int tick=0;tick<30;tick++){
+            double desired=BannerFlowLayout.arrivalFacing(
+                0,east,Math.max(0,5.5-tick*.3));
+            double nextAngle=BannerFlowLayout.approachHeading(
+                cursor,desired,maxTickTurn);
+            check(Math.abs(Math.atan2(Math.sin(nextAngle-cursor),
+                Math.cos(nextAngle-cursor)))<=maxTickTurn+1e-9,
+                "yaw may not snap in a single tick");
+            cursor=nextAngle;
+        }
+        check(Math.abs(cursor-east)<1e-8,
+            "heading must converge at the final position");
         check(BannerFlowNudge.stalled(.2,4,3.8),
             "a stranded soldier must trigger a nudge");
         check(!BannerFlowNudge.stalled(2.0,4,5),
