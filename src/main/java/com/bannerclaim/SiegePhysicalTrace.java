@@ -103,6 +103,15 @@ final class SiegePhysicalTrace {
             : role.equals("attacker") ? "Assault Infantry - " + shortType
             : role.equals("defender") ? "Garrison - " + shortType : "Projectile - " + shortType);
         out.addProperty("id", entity.getUUID().toString());
+        // These IDs identify observed capture-list groups, not inferred BannerAI regiment membership.
+        // Native weapon type is always retained, including mixed artillery rosters.
+        if (!role.equals("projectile")) {
+            String group = role.equals("attacker") ? "observed-attackers"
+                : role.equals("defender") ? "observed-defenders"
+                : role.equals("artillery") ? "observed-artillery" : "observed-crew";
+            out.addProperty("observed_group_id", group);
+            out.addProperty("group_provenance", "capture-list role; not verified BannerAI regiment assignment");
+        }
         out.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         out.addProperty("x", Math.round((entity.getX() - origin.getX()) * 100.0) / 100.0);
         out.addProperty("y", Math.round((entity.getY() - origin.getY()) * 100.0) / 100.0);
