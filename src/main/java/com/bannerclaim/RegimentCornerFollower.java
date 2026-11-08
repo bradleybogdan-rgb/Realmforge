@@ -1,0 +1,40 @@
+package com.bannerclaim;
+
+/**
+ * Lightweight recovery for a straggler whose *formation slot* lies across an
+ * obstacle while the formation center has already rounded its corner.
+ *
+ * The regiment still owns the only A* route. This uses its traveled centerline
+ * and checks short straight segments; it never performs a per-soldier search.
+ */
+final class RegimentCornerFollower {
+    private RegimentCornerFollower() {}
+
+    @FunctionalInterface
+    interface ClearSegment {
+        boolean clear(double fromX,double fromZ,double toX,double toZ);
+    }
+
+    record Target(double x,double z,double distanceBehind) {}
+
+    static Target next(RegimentTravelCorridor corridor,double soldierX,double soldierZ,
+                       double actualSlotX,double actualSlotZ,double searchLimit,
+                       ClearSegment clearance) {
+        // Do not hijack formation members that are already in place.
+        if(Math.hypot(actualSlotX-soldierX,actualSlotZ-soldierZ)<1.35)return null;
+        double behind=corridor.nearestDistanceBehind(soldierX,soldierZ,searchLimit);
+        if(behind<0.80)return null;
+        // Try a short look-ahead along the *traveled* path before falling back
+        // to the nearest projection. The long look-ahead may cut through a
+        // convex wall corner, so every candidate is collision checked.
+        for(double advance:new double[]{2.8,1.6,.75,0.0,-1.5}) {
+            double distance=Math.max(0,behind-advance);
+            RegimentTravelCorridor.Pose pose=corridor.behind(distance);
+            double remaining=Math.hypot(pose.x()-soldierX,pose.z()-soldierZ);
+            if(remaining<.48||remaining>9.0)continue;
+            if(clearance.clear(soldierX,soldierZ,pose.x(),pose.z()))
+                return new Target(pose.x(),pose.z(),distance);
+        }
+        return null; // Let bounded local collision avoidance handle a dead end.
+    }
+}
