@@ -224,7 +224,7 @@ public final class PatrolMapClick {
             boolean advanced=false;
             while(!remaining.isEmpty()){
                 int[] target=remaining.get(0);
-                if(!RegimentRouteMath.reached(entry.x(),entry.z(),
+                if(!RegimentVisualRoutePolicy.reached(entry.x(),entry.z(),
                     target[0],target[2],RegimentRouteMath.WAYPOINT_RADIUS))break;
                 remaining.remove(0);advanced=true;
             }
