@@ -199,6 +199,34 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertTrue({"succession_wrong_former_liege",
             "succession_created_resources_or_transferred_capital"}<=kinds)
 
+    def test_invalid_succession_does_not_poison_following_tribute_audit(self):
+        def event(seq, phase, **facts):
+            return json.dumps(dict(type="DECISION_EVALUATION", seq=seq,
+                phase=phase, npcVirtualTime=seq*36000, **facts))+"\\n"
+        sample=[
+            event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
+                  subject="Grukmar",capitalTransferred=False),
+            event(2,"VASSAL_OVERLORD_SUCCESSION",kingdom="Grukmar",
+                  formerOverlord="Saharim",newOverlord="Eastfold",
+                  capitalTransferred=False,actualTroopsMinted=0,
+                  emeraldsTransferred=0),
+            event(3,"VASSAL_TRIBUTE_SETTLEMENT",kingdom="Grukmar",
+                  overlord="Eastfold",paid=2,unpaid=0,
+                  subjectTreasuryBefore=20,subjectTreasuryAfter=18,
+                  overlordTreasuryBefore=10,overlordTreasuryAfter=12)]
+        result=summarize(sample,{"completedCycles":4})
+        kinds={row["kind"] for row in result["feudal_integrity_warnings"]}
+        self.assertIn("succession_wrong_former_liege",kinds)
+        self.assertIn("tribute_wrong_liege",kinds)
+        # Legitimate original recipient remains recognized despite bad event.
+        sample[-1]=event(3,"VASSAL_TRIBUTE_SETTLEMENT",kingdom="Grukmar",
+            overlord="Khazrad",paid=2,unpaid=0,
+            subjectTreasuryBefore=20,subjectTreasuryAfter=18,
+            overlordTreasuryBefore=10,overlordTreasuryAfter=12)
+        result=summarize(sample,{"completedCycles":4})
+        self.assertEqual([w["kind"] for w in result["feudal_integrity_warnings"]],
+                         ["succession_wrong_former_liege"])
+
     def test_succession_after_observed_release_is_not_inherited_fealty(self):
         def event(seq, phase, **facts):
             return json.dumps(dict(type="DECISION_EVALUATION",seq=seq,
