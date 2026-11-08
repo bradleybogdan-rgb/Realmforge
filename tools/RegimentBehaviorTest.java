@@ -19,6 +19,8 @@ public final class RegimentBehaviorTest {
             "ordinary MOVE is not replaced with Attack Move");
         require(RegimentBehavior.mayPursue(RegimentBehavior.OFFENSIVE,true,true,false,false),
             "explicit Attack Move diverts to engage");
+        require(RegimentBehavior.mayPursue(RegimentBehavior.DEFENSIVE,true,true,false,false),
+            "explicit Attack Move overrides defensive passivity while marching");
         require(RegimentBehavior.leashBlocks()==128,"bounded pursuit radius");
         System.out.println("Regiment behavior tests passed");
     }
