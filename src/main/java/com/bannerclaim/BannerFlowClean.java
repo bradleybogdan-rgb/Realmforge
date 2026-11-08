@@ -39,8 +39,8 @@ final class BannerFlowClean {
 
     private static final class Walker {
         double targetX,targetZ;
-        long retryAt;
-        boolean obstructed;
+        long retryAt,nextOpenProbe;
+        boolean obstructed,openClear;
         int ordinal=-1,width=-1;
         BannerFlowSlots.Slot slot;
         void assign(int member,int columns){
@@ -210,7 +210,14 @@ final class BannerFlowClean {
         RegimentTravelCorridor.Pose pose=s.traveled.behind(behind);
         BannerFlowSlots.Target open=BannerFlowSlots.target(pose,side,1.0);
         double x=open.x(),z=open.z();
-        if(shortClear(c.level,mob,mob.getX(),mob.getZ(),x,z)){
+        // In open fields the sample is valid for several ticks. The next
+        // physical stride is still collision checked every tick; no soldier
+        // can walk through a newly placed block because of this cache.
+        if(now>=walker.nextOpenProbe){
+            walker.openClear=shortClear(c.level,mob,mob.getX(),mob.getZ(),x,z);
+            walker.nextOpenProbe=now+(walker.openClear?7:3);
+        }
+        if(walker.openClear){
             walker.obstructed=false;walker.targetX=x;walker.targetZ=z;
             return;
         }
@@ -274,7 +281,12 @@ final class BannerFlowClean {
                 if(step(c.level,mob,ax,az)){
                     s.successfulSteps++;
                     BannerAI.faceFlowSoldier(mob,towardX,towardZ);
-                }else s.blockedSteps++;
+                }else{
+                    s.blockedSteps++;
+                    walker.openClear=false;
+                    walker.nextOpenProbe=now+1;
+                    walker.retryAt=now+1;
+                }
                 mob.fallDistance=0;
             }
             c.formationIndividualTicks++;
