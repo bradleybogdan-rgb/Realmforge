@@ -22,6 +22,61 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class SiegeNavigationGameTests {
     private SiegeNavigationGameTests() {}
 
+    /**
+     * Physical repro for a real player report: ten members arrive at a
+     * long three-high wall, cannot go through it, and must follow their
+     * shared company centerline around the wall's LEFT end.
+     * This is a live Minecraft block+entity test, not a route-only model.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1200)
+    public static void ten_soldiers_round_solid_wall_corner(GameTestHelper helper) {
+        ServerLevel level=helper.getLevel();
+        for(int x=0;x<15;x++)for(int z=0;z<24;z++){
+            helper.setBlock(new BlockPos(x,0,z),Blocks.STONE);
+            for(int y=1;y<=4;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR);
+        }
+        // One fully solid, tall, 11-block stretch. Only the left-hand end
+        // offers enough space to turn; the right edge ends at the template.
+        for(int x=4;x<15;x++)for(int y=1;y<=3;y++)
+            helper.setBlock(new BlockPos(x,y,12),Blocks.STONE);
+        BlockPos objective=helper.absolutePos(new BlockPos(9,1,20));
+        Vec3 goal=Vec3.atCenterOf(objective);
+        java.util.List<Vindicator> soldiers=new java.util.ArrayList<>();
+        java.util.Set<java.util.UUID> aroundEnd=new java.util.HashSet<>();
+        for(int i=0;i<10;i++){
+            BlockPos spawn=helper.absolutePos(new BlockPos(9+i%3,1,3+i/3));
+            Vindicator soldier=new Vindicator(EntityType.VINDICATOR,level);
+            soldier.moveTo(spawn.getX()+.5,spawn.getY(),spawn.getZ()+.5,0,0);
+            soldier.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(soldier),"Failed creating test troop "+i);
+            soldiers.add(soldier);
+        }
+        Vec3 center=soldiers.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO,Vec3::add).scale(1.0/soldiers.size());
+        String key="lab:gametest:wall-corner:"+soldiers.get(0).getUUID();
+        BannerAI.register(key,level,soldiers.stream().map(Vindicator::getUUID).toList(),
+            (int)center.x,(int)center.z,center,0.0);
+        BannerAI.labOrder(key,goal,true);
+        double wallPlane=helper.absolutePos(new BlockPos(4,1,12)).getZ()+.5;
+        double leftEnd=helper.absolutePos(new BlockPos(4,1,12)).getX();
+        helper.onEachTick(()->{
+            for(Vindicator troop:soldiers)if(troop.isAlive()
+                && troop.getZ()>wallPlane+.5 && troop.getX()<leftEnd)
+                aroundEnd.add(troop.getUUID());
+        });
+        helper.succeedWhen(()->{
+            long arrived=soldiers.stream().filter(Vindicator::isAlive)
+                .filter(mob->mob.distanceToSqr(goal)<6*6).count();
+            helper.assertTrue(aroundEnd.size()>=7 && arrived>=7,
+                "Corner march: "+aroundEnd.size()+"/10 rounded the solid end; "
+                +arrived+"/10 reached the far side; troop positions="
+                +soldiers.stream().map(Vindicator::position).toList()
+                +" diagnostics="+BannerAI.status());
+            BannerAI.unregister(key);
+            soldiers.forEach(Vindicator::discard);
+        });
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 500)
     public static void four_soldiers_cross_narrow_gap(GameTestHelper helper) {
         // This reproduces the same physical corridor as the single-unit trials.
