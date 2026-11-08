@@ -13,6 +13,7 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
@@ -29,6 +30,7 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
@@ -104,6 +106,11 @@ jobs:
           mkdir -p build/bannerflow-corridor-audit
           javac -d build/bannerflow-corridor-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java tools/siege_lab/physical/BannerFlowCorridorAudit.java
           java -cp build/bannerflow-corridor-audit com.bannerclaim.BannerFlowCorridorAudit
+      - name: Audit BannerFlow formation preservation on open terrain
+        run: |
+          mkdir -p build/bannerflow-regroup-audit
+          javac -d build/bannerflow-regroup-audit src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java tools/siege_lab/physical/BannerFlowRegroupAudit.java
+          java -cp build/bannerflow-regroup-audit com.bannerclaim.BannerFlowRegroupAudit
       - name: Build testable NeoForge mod jar
         run: chmod +x gradlew && ./gradlew --no-daemon jar
       - name: Upload installable Realmforge mod jar
