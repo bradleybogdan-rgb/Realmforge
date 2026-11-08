@@ -418,7 +418,7 @@ final class BannerAI {
         double travelBlend,compressionBlend,compressionTarget;
         // Distance, not time: rear ranks must clear a constriction before expanding.
         double compressionPassageRemaining;
-        long lastCompressionSample;
+        long lastCompressionSample,arrivedAt;
         int originalCount,columns,rows;
         RegimentFormationKernel.Bounds bounds;
         boolean initialized;
@@ -486,14 +486,17 @@ final class BannerAI {
                 cachedSlotSide[i]=coordinate[0];cachedSlotBack[i]=coordinate[1];
             }
         }
-        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;}
+        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;arrivedAt=0;}
         void abandonRoute(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;angularStep=0;}
     }
     private static final class MotionSample {
-        double x,z,cornerX,cornerZ;
-        int stalled;
-        long cornerUntil,cornerNextSample,cornerProbeAt;
-        MotionSample(double x,double z){this.x=x;this.z=z;}
+        double x,z,cornerX,cornerZ,progressX,progressZ,progressError;
+        int stalled,noGainWindows;
+        long cornerUntil,cornerNextSample,cornerProbeAt,progressWindowAt,
+             recoveryPauseUntil,nextAvoidanceFlip;
+        MotionSample(double x,double z){
+            this.x=x;this.z=z;this.progressX=x;this.progressZ=z;
+        }
     }
     static void clearSession(){profileTicks=profileNanos=profileCombatTicks=profileMembers=profileLastReport=0;
         tacticalFrames=tacticalDecisions=tacticalContacts=tacticalPursuits=tacticalRefreshes=0;
@@ -1038,6 +1041,11 @@ final class BannerAI {
             if(!c.route.isEmpty() || c.pending || c.terrainSearch!=null)c.abandonRoute();
         }
         long now=c.level.getGameTime();
+        // The virtual center may finish long before troops finish negotiating
+        // the structure. Track that separately from the company's move order.
+        if(atDestination && advancing){
+            if(c.arrivedAt==0)c.arrivedAt=now;
+        }else c.arrivedAt=0;
         if(c.lastProgressTick==0){c.lastProgressTick=now;c.progressX=cx;c.progressZ=cz;}
         if(advancing && !atDestination && now-c.lastProgressTick>=STALL_CHECK_TICKS){
             double travel=Math.hypot(cx-c.progressX,cz-c.progressZ);
@@ -1301,11 +1309,19 @@ final class BannerAI {
                 }
             }
             if(c.compressionPassageRemaining>0){
-                compressionGoal=1.0;
-                // Only physical center movement consumes the distance. Waiting
-                // at a wall never silently expires the narrow formation.
-                c.compressionPassageRemaining=Math.max(0,
-                    c.compressionPassageRemaining-moveStep);
+                // A moving company keeps the narrowed lanes for their actual
+                // corridor length. At a completed order the center has no
+                // more distance to consume, so taper the squeeze while
+                // stragglers recover instead of locking it forever.
+                compressionGoal=atDestination
+                    ?RegimentDetourRecoveryPolicy.arrivalCompression(
+                        Math.max(0,now-c.arrivedAt),true)
+                    :1.0;
+                if(atDestination && compressionGoal<=0){
+                    c.compressionPassageRemaining=0;c.compressionTarget=0;
+                }else if(!atDestination)
+                    c.compressionPassageRemaining=Math.max(0,
+                        c.compressionPassageRemaining-moveStep);
             }else compressionGoal=c.compressionTarget;
         }else if(!advancing || contact || atDestination){
             c.compressionTarget=0;
@@ -1466,13 +1482,46 @@ final class BannerAI {
             if(error>1.7 && (moved<.035 || m.horizontalCollision))
                 sample.stalled=Math.min(100,sample.stalled+1);
             else sample.stalled=0;
+            // A soldier can shuffle along a wall forever without making
+            // progress toward a reachable waypoint. Sample its net travel and
+            // target error in coarse 28-tick windows (not per-tick distance).
+            // Legitimate long shared-route detours may initially move AWAY from
+            // the final formation slot, so measure their actual travel too.
+            double progressError=sample.cornerUntil>now
+                ?Math.hypot(sample.cornerX-m.getX(),sample.cornerZ-m.getZ())
+                :error;
+            if(sample.progressWindowAt==0){
+                sample.progressWindowAt=now;
+                sample.progressError=progressError;
+                sample.progressX=m.getX();sample.progressZ=m.getZ();
+            }else if(now-sample.progressWindowAt>=28){
+                double netTravel=Math.hypot(m.getX()-sample.progressX,
+                    m.getZ()-sample.progressZ);
+                boolean gaining=RegimentDetourRecoveryPolicy.progressing(
+                    sample.progressError,progressError,netTravel,
+                    sample.cornerUntil>now);
+                sample.noGainWindows=error>2.0 && !gaining
+                    ?Math.min(8,sample.noGainWindows+1):0;
+                sample.progressWindowAt=now;sample.progressError=progressError;
+                sample.progressX=m.getX();sample.progressZ=m.getZ();
+                if(sample.noGainWindows>=2 && sample.cornerUntil>now){
+                    // A route target that fails for two full samples is not
+                    // actually rescuing this soldier. Release it and let
+                    // local edge-following try a different side for a while.
+                    sample.cornerUntil=now;
+                    sample.recoveryPauseUntil=now+56;
+                }
+            }
+            if(sample.noGainWindows>0 && error>2.0)
+                sample.stalled=Math.max(sample.stalled,7);
             // Act before a soldier physically stalls: stepped walls can let
             // the front rank drift onto a battlement while rear slots remain
             // trapped below. Sample only stragglers near a *known* constriction,
             // at most once per eight ticks per soldier. The test checks actual
             // feet/head clearance to their desired slot, not entity proximity.
             if(c.marching && !contact && c.corridorActive
-                && error>1.7 && error<=11.5 && now>=sample.cornerProbeAt){
+                && now>=sample.recoveryPauseUntil
+                && error>1.7 && now>=sample.cornerProbeAt){
                 sample.cornerProbeAt=now+8+(original%3);
                 if(!RegimentSharedTerrainPlanner.clearCenterSegment(
                     c.level,m.getX(),m.getZ(),m.getY(),x,z)){
@@ -1484,7 +1533,8 @@ final class BannerAI {
             // has arrived. Recover along the SHARED traveled path,
             // not an independent per-soldier pathfinder or a random wall side.
             // One bounded projection at most every six ticks per affected unit.
-            if(c.marching && !contact && c.corridorActive && sample.stalled>=5)
+            if(c.marching && !contact && c.corridorActive && sample.stalled>=5
+                && now>=sample.recoveryPauseUntil)
                 sample.cornerUntil=Math.max(sample.cornerUntil,now+32);
             if(c.marching && !contact && c.corridorActive && sample.cornerUntil>now
                 && error>1.35){
@@ -1499,7 +1549,8 @@ final class BannerAI {
                     var recovery=RegimentCornerFollower.planned(
                         c.route,c.waypointIndex,m.getX(),m.getZ(),x,z,clear);
                     if(recovery==null)recovery=RegimentCornerFollower.next(c.corridor,
-                        m.getX(),m.getZ(),x,z,Math.max(24.0,c.rows*2.8+12.0),clear);
+                        m.getX(),m.getZ(),x,z,
+                        Math.min(520.0,Math.max(160.0,c.rows*4.0+48.0)),clear);
                     sample.cornerNextSample=now+6;
                     if(recovery!=null){
                         sample.cornerX=recovery.x();sample.cornerZ=recovery.z();
@@ -1518,6 +1569,12 @@ final class BannerAI {
             boolean sharedCatchup=sample.cornerUntil>now
                 && c.corridorActive && c.marching && !contact && error>1.35;
             RegimentLocalAvoidance.State steer=c.avoidance.get(uid);
+            if(steer!=null && sample.noGainWindows>=2 && now>=sample.nextAvoidanceFlip){
+                // Rotating or shuffling against the same wall is not progress.
+                // Periodically try the opposite edge without performing A*.
+                steer.side=-steer.side;steer.cachedTicks=0;
+                steer.failedSteps=0;sample.nextAvoidanceFlip=now+60;
+            }
             if(steer==null && !sharedCatchup && sample.stalled>=7 && (now+original)%12==0){
                 steer=RegimentLocalAvoidance.start(m);
                 c.avoidance.put(uid,steer);c.nudgeStarts++;
