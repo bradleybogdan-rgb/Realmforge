@@ -162,7 +162,9 @@ public final class SiegeFullBattlefieldGameTests {
         final List<Mob> attackers, defenders;
         final List<String> keys;
         final SiegePhysicalTrace trace;
+        final java.util.Map<String,Boolean> attackerRegiments=new HashMap<>();
         int attackerWaves, defenderWaves;
+        int combatAssignments;
         boolean breachReleased;
         LiveSiege(BlockPos origin,List<Mob> attackers,List<Mob> defenders,
                   List<String> keys,SiegePhysicalTrace trace){
@@ -216,6 +218,8 @@ public final class SiegeFullBattlefieldGameTests {
                 if(attacker && type.equals("infantry") && !siege.breachReleased)goalZ=143;
                 commandRegiment(level,members,Vec3.atCenterOf(siege.origin.offset(x,1,goalZ)),
                     siege.keys,siege.trace,(attacker?"Attacker":"Defender")+" "+type+" wave "+wave+"-"+company);
+                String key=siege.keys.get(siege.keys.size()-1);
+                siege.attackerRegiments.put(key,attacker);
                 spawned++;
             }
         }
@@ -224,6 +228,37 @@ public final class SiegeFullBattlefieldGameTests {
         return "Deployed "+spawned+" HYW "+type+" companies to "+(attacker?"attacker":"defender")+
             " staging; BannerAI has their initial lane orders.";
     }
+    private static void assignCombat(ServerLevel level,LiveSiege siege){
+        // Explicit test hostility: freshly spawned HYW soldiers have no kingdom
+        // affiliation, so their native diplomacy does not identify the opposing side.
+        // Authorize only the opposite physical roster, never friendly regiments.
+        java.util.List<UUID> attackerIds=siege.attackers.stream().filter(Entity::isAlive)
+            .map(Entity::getUUID).toList();
+        java.util.List<UUID> defenderIds=siege.defenders.stream().filter(Entity::isAlive)
+            .map(Entity::getUUID).toList();
+        for(var entry:siege.attackerRegiments.entrySet())
+            BannerAI.setLabOpponents(entry.getKey(),entry.getValue()?defenderIds:attackerIds);
+        // Close contact is delegated to the native HYW goals. Assign targets
+        // only within 18 blocks; the commander, not every soldier, scans the rosters.
+        for(boolean attacking:new boolean[]{true,false}){
+            List<Mob> own=attacking?siege.attackers:siege.defenders;
+            List<Mob> opponents=attacking?siege.defenders:siege.attackers;
+            for(Mob soldier:own){
+                if(!soldier.isAlive())continue;
+                Mob closest=null;
+                double best=18.0*18.0;
+                for(Mob enemy:opponents){
+                    if(!enemy.isAlive())continue;
+                    double d=soldier.distanceToSqr(enemy);
+                    if(d<best){best=d;closest=enemy;}
+                }
+                if(closest!=null && soldier.getTarget()!=closest){
+                    soldier.setTarget(closest);
+                    siege.combatAssignments++;
+                }
+            }
+        }
+    }
     static String liveStatus(ServerLevel level){
         LiveSiege siege=LIVE.get(level);
         if(siege==null)return "No active physical siege GameTest in this dimension.";
@@ -231,7 +266,8 @@ public final class SiegeFullBattlefieldGameTests {
         long d=siege.defenders.stream().filter(Entity::isAlive).count();
         return "Physical siege active: attackers alive="+a+", defenders alive="+d+
             ", registered regiments="+siege.keys.size()+", waves="+siege.attackerWaves+
-            "/"+siege.defenderWaves+". GameTest ends after its fixed observation window.";
+            "/"+siege.defenderWaves+", combat assignments="+siege.combatAssignments+
+            ". GameTest ends after its fixed observation window.";
     }
 
     @GameTest(template = "siege_field_24_chunks", timeoutTicks = 1800)
@@ -329,13 +365,18 @@ public final class SiegeFullBattlefieldGameTests {
                 throw new IllegalStateException("Native HYW artillery command API mismatch at gun "+i,ex);
             }
         }
-        LIVE.put(level,new LiveSiege(origin,attackers,defenders,regimentKeys,trace));
+        LiveSiege live=new LiveSiege(origin,attackers,defenders,regimentKeys,trace);
+        for(String key:regimentKeys)
+            live.attackerRegiments.put(key,key.contains("Assault"));
+        LIVE.put(level,live);
+        assignCombat(level,live);
         trace.registerRegiment("fixture:assault-battery","Assault Artillery Company (4 Cannons)",artillery);
         trace.note(0,"assault_started",
             "24 real HYW attackers, 24 real defenders, actual registered infantry/archer groups, four real mounted HYW cannons and four native engineers");
 
         helper.onEachTick(() -> {
             LiveSiege siege=LIVE.get(level);
+            if(siege!=null && helper.getTick()%10==0)assignCombat(level,siege);
             if(siege!=null && !siege.breachReleased && helper.getTick()%10==0
                 && gatePassable(level,origin)){
                 siege.breachReleased=true;
