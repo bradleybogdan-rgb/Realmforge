@@ -7,6 +7,7 @@ on:
       - 'src/main/java/com/bannerclaim/SiegeHywGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'build.gradle'
+      - 'tools/siege_lab/physical/inspect_hyw_api.sh'
       - '.github/workflows/siege-hyw-physical.yml'
   workflow_dispatch:
 
@@ -23,6 +24,9 @@ jobs:
           cache: gradle
       - name: Run actual HYW NeoForge GameTests (no mocks)
         run: chmod +x gradlew && ./gradlew --no-daemon runGameTestServer -PsiegeHywRuntime=true
+      - name: Inspect native HYW projectile and terrain toggle API (read-only)
+        if: always()
+        run: bash tools/siege_lab/physical/inspect_hyw_api.sh
       - name: Upload diagnostics (no HYW jar included)
         if: always()
         uses: actions/upload-artifact@v4
