@@ -492,7 +492,7 @@ final class BannerAI {
     private static final class MotionSample {
         double x,z,cornerX,cornerZ;
         int stalled;
-        long cornerUntil,cornerNextSample;
+        long cornerUntil,cornerNextSample,cornerProbeAt;
         MotionSample(double x,double z){this.x=x;this.z=z;}
     }
     static void clearSession(){profileTicks=profileNanos=profileCombatTicks=profileMembers=profileLastReport=0;
@@ -1455,6 +1455,21 @@ final class BannerAI {
             if(error>1.7 && (moved<.035 || m.horizontalCollision))
                 sample.stalled=Math.min(100,sample.stalled+1);
             else sample.stalled=0;
+            // Act before a soldier physically stalls: stepped walls can let
+            // the front rank drift onto a battlement while rear slots remain
+            // trapped below. Sample only stragglers near a *known* constriction,
+            // at most once per eight ticks per soldier. The test checks actual
+            // feet/head clearance to their desired slot, not entity proximity.
+            if(advancing && !contact && c.corridorActive
+                && (c.compressionBlend>.10 || c.travelBlend>.10)
+                && error>1.7 && error<=11.5 && now>=sample.cornerProbeAt){
+                sample.cornerProbeAt=now+8+(original%3);
+                if(!RegimentSharedTerrainPlanner.clearCenterSegment(
+                    c.level,m.getX(),m.getZ(),m.getY(),x,z)){
+                    sample.cornerUntil=Math.max(sample.cornerUntil,now+30);
+                    sample.cornerNextSample=now; // immediately try shared waypoints
+                }
+            }
             // A trailing soldier may face a wall even after its regiment center
             // has gone around the end. Recover along the SHARED traveled path,
             // not an independent per-soldier pathfinder or a random wall side.
