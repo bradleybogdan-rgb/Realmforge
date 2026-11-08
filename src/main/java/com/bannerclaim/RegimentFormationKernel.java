@@ -39,20 +39,12 @@ final class RegimentFormationKernel {
         double downward=Math.min(1.10,Math.max(.22,.22+drop*.28));
         double rise=groundAhead-mob.getY(),vertical=-downward;
         boolean swimming=mob.isInWaterOrBubble();
-        // Real infantry may climb a one-block ledge, but never perform a
-        // 2-3 block "assisted step" in a single movement call. The old
-        // special-case used a raised AABB to silently lift a soldier onto a
-        // battlement whenever nearby stairs existed, bypassing the physical
-        // path followed by the rest of its company. Large creatures retain
-        // their own documented locomotion adapter.
-        if(!swimming && rise>1.1 && mob.getBbWidth()<=1.6
-            && mob.getBbHeight()<=3.2)return false;
         if(swimming){
             // Water travel needs buoyancy: a compulsory downwards movement used
             // to drag the entire front rank under the shore block.
             vertical=Math.min(.42,Math.max(-.08,rise*.48));
         }
-        if(rise>.15 && rise<=1.1 && (swimming || mob.onGround() ||
+        if(rise>.15 && rise<=3.05 && (swimming || mob.onGround() ||
             Math.abs(mob.getY()-RegimentGroundHeight.near(level,
                 (int)Math.floor(mob.getX()),(int)Math.floor(mob.getZ()),mob.getY()))<.16)){
             // A shallow .4-block rise alongside horizontal motion cannot scale
