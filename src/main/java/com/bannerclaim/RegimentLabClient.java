@@ -797,16 +797,16 @@ public final class RegimentLabClient {
             }
             default->{}
         }
-        String[] glyph=HeraldryGlyphs.pixels(design.device());
+        // One tinted atlas quad per crest instead of up to 81 translucent
+        // pixel quads per banner. The source mask is exactly the same image
+        // used by Minecraft's placeable banner-pattern renderer.
         float pixel=Math.min(w*1.10f/9f,h*.67f/9f);
         float glyphWidth=9*pixel,left=-glyphWidth/2,top=-h*.81f;
-        int ink=0xFF000000|charge;
-        for(int yy=0;yy<9;yy++)for(int xx=0;xx<9;xx++){
-            if(glyph[yy].charAt(xx)!='#')continue;
-            float leftX=left+xx*pixel,topY=top+yy*pixel;
-            emitHeraldryQuad(paint,m,leftX,topY,leftX+pixel+.1f,topY+pixel+.1f,
-                .042f,ink,light,overlay);
-        }
+        ResourceLocation crestTexture=ResourceLocation.fromNamespaceAndPath(
+            BannerClaim.MODID,"textures/entity/banner/"+design.device()+".png");
+        VertexConsumer crest=buffers.getBuffer(RenderType.entityTranslucent(crestTexture));
+        emitHeraldryQuad(crest,m,left,top,left+glyphWidth,top+glyphWidth,
+            .042f,0xFF000000|charge,light,overlay);
         if(!design.trim().equals("none")){
             int border=0xFF000000|Heraldry.rgb(design.trim());
             float thick=Math.max(1.6f,w*.055f);
