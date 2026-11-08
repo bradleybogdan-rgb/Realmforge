@@ -289,7 +289,7 @@ final class SiegePhysicalProbe {
                                 + dest.toShortString() + ". Capturing the middle 17x17x17 block region. "
                                 + "Temporary test regiment will be removed on completion."), false);
                             return 1;
-                        }))));
+                        })))));
         root.then(Commands.literal("cleanup").executes(ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
             // Avoid cleaning an active trial before its report is saved.
