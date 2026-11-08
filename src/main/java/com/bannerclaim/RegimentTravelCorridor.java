@@ -26,12 +26,15 @@ final class RegimentTravelCorridor {
         double norm = Math.max(1.0e-6, Math.hypot(forwardX, forwardZ));
         forwardX /= norm;
         forwardZ /= norm;
-        // Seed the path behind the regiment so back ranks have targets before
-        // the first few blocks of travel. This is not entity teleportation.
-        for (int i = 0; i <= 130; i++) {
-            history.addLast(new Point(x - forwardX * i * 4.0, z - forwardZ * i * 4.0));
-        }
-        length = 520.0;
+        // Only seed the formation's likely starting footprint. Previously
+        // the full 520-block history was INVENTED as a straight line behind
+        // the initial center. Around walls and successive waypoint orders,
+        // a trailing soldier could project onto that phantom line instead of
+        // following the actual path, then freeze at an impossible corner.
+        // The remaining 440+ blocks of capacity are reserved for real travel.
+        for(int i=0;i<=32;i++)
+            history.addLast(new Point(x-forwardX*i*2.0,z-forwardZ*i*2.0));
+        length=64.0;
     }
 
     void record(double x, double z) {
