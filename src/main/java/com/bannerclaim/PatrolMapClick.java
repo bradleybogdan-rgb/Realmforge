@@ -151,6 +151,9 @@ public final class PatrolMapClick {
             return;
         }
         if("patrol_waypoint".equals(action)){
+            // Adding a new leg opens a previously closed patrol; show the
+            // active next waypoint again until it is re-closed.
+            patrolCircuits.remove(name);
             ArrayList<int[]> route=travelRoutes.computeIfAbsent(name,k->new ArrayList<>());
             if(route.size()<RegimentRouteMath.MAX_WAYPOINTS)
                 route.add(new int[]{x,y,z});
