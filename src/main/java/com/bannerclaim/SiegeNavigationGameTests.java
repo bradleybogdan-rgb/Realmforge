@@ -71,7 +71,7 @@ public final class SiegeNavigationGameTests {
                 "Corner march: "+aroundEnd.size()+"/10 rounded the solid end; "
                 +arrived+"/10 reached the far side; troop positions="
                 +soldiers.stream().map(Vindicator::position).toList()
-                +" diagnostics="+BannerAI.status());
+                +" diagnostics="+BannerAI.status()+" "+BannerAI.navigationDebug(key));
             BannerAI.unregister(key);
             soldiers.forEach(Vindicator::discard);
         });
