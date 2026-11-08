@@ -9,7 +9,7 @@
   "require_engineer_team": true,
   "engineering_budget": 18,
   "siege_weapon_budget": 25,
-  "description": "Illustrative unit profiles and registry-style labels, NOT verified HYW entity registry IDs or real combat stats.",
+  "description": "Illustrative explicit block_damage_enabled on springald battery (models HYW F4 V + a subsequent targeted order). Nest of Bees is represented as anti-personnel only. Stats are mock assumptions, NOT measured actual HYW balance.",
   "unit_profiles": {
     "hundred_years_war:warrior": {
       "role": "infantry",
@@ -70,6 +70,15 @@
       "resilience": 1,
       "speed": 0.65,
       "capture": 0.8
+    },
+    "hundred_years_war:nest_of_bees": {
+      "role": "artillery",
+      "power": 2.2,
+      "resilience": 1.2,
+      "speed": 0.4,
+      "capture": 0,
+      "range_cells": 7,
+      "siege_damage": 0
     }
   },
   "terrain": [
@@ -177,7 +186,8 @@
           "unit": "hundred_years_war:siege_engineer",
           "count": 5
         }
-      ]
+      ],
+      "block_damage_enabled": true
     },
     {
       "id": "ranged-support",
