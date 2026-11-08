@@ -451,11 +451,20 @@ final class BannerFlowClean {
             s.layout=BannerFlowLayout.build(c.formation,c.columns,c.originalCount);
         }
         advanceHead(c,s,now,contact);
-        boolean arrived=Math.hypot(goalX(c)-s.headX,goalZ(c)-s.headZ)<.65;
-        // Fixed deployment positions from the very first arrival tick.
-        // Soldiers continue to WALK there; only their desired positions
-        // are assigned immediately. No teleportation or rigid-body wheel.
-        s.arrivalBlend=arrived?1.0:0.0;
+        double centerRemaining=Math.hypot(goalX(c)-s.headX,goalZ(c)-s.headZ);
+        boolean arrived=centerRemaining<.65;
+        // Once a dragged company is on its final short approach, lock its
+        // destination slots EARLY so nobody has to stop, wait for the center
+        // marker, then begin a sequence of last-second tiny corrections.
+        // This is a one-way latch per order: the goal and target heading are
+        // exact and STABLE, not interpolated and not recomputed every tick.
+        if(s.arrivalBlend==0 && (arrived ||
+            (c.manualOverride && c.finalHeading!=null
+            && Double.isFinite(c.finalHeading) && !contact
+            && centerRemaining<3.5))){
+            s.arrivalBlend=1.0;
+            for(Walker walker:s.walkers.values())walker.nextOpenProbe=0;
+        }
         if(arrived && c.finalHeading!=null && Double.isFinite(c.finalHeading)){
             s.headingX=Math.sin(c.finalHeading);
             s.headingZ=Math.cos(c.finalHeading);
@@ -516,9 +525,11 @@ final class BannerFlowClean {
                 double travelFacing=Math.hypot(towardX,towardZ)>.12
                     ?Math.atan2(towardX,towardZ)
                     :Math.atan2(s.headingX,s.headingZ);
+                double finalFacing=c.finalHeading!=null
+                    && Double.isFinite(c.finalHeading)
+                    ?c.finalHeading:Math.atan2(s.headingX,s.headingZ);
                 double desiredFacing=s.arrivalBlend>0
-                    ?BannerFlowLayout.arrivalFacing(travelFacing,
-                        Math.atan2(s.headingX,s.headingZ),
+                    ?BannerFlowLayout.arrivalFacing(travelFacing,finalFacing,
                         Math.hypot(ax-mob.getX(),az-mob.getZ()))
                     :travelFacing;
                 if(!Double.isFinite(walker.facingAngle))
