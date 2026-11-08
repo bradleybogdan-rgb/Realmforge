@@ -31,6 +31,12 @@ repositories {
         url = "https://chocolateminecraft.com/maven"
         name = "Xaero Maven"
     }
+    // Official Modrinth Maven: used ONLY by opt-in siege HYW runtime tests.
+    maven {
+        url = "https://api.modrinth.com/maven"
+        name = "Modrinth"
+        content { includeGroup 'maven.modrinth' }
+    }
 }
 
 base {
@@ -73,6 +79,8 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'realmforge.siege.requireHyw',
+                providers.gradleProperty('siegeHywRuntime').map { it.toString() }.getOrElse('false')
         }
 
         data {
@@ -122,6 +130,12 @@ dependencies {
     // Hundred Years War is an optional runtime integration. All HYW hooks use
     // reflection/string-targeted optional mixins, never a compile-time HYW API.
     // Players and source builders do NOT need the HYW jar.
+    // Exact HYW 0.7.1r-fix1 NeoForge 1.21.1 public release (Modrinth
+    // version ytDfVhfQ). Do not commit or redistribute the vendor jar.
+    // Enabled only in isolated real-HYW GameTest runs, not normal builds.
+    if (providers.gradleProperty('siegeHywRuntime').map { it.toBoolean() }.getOrElse(false)) {
+        localRuntime "maven.modrinth:sGwWd97l:ytDfVhfQ"
+    }
 
     // Xaero World Map API for the native claim overlay (Minecraft 1.21.1, Xaero 1.47.0).
     implementation "xaero.map:xaeroworldmap-neoforge-1.21.1:1.47.0"
