@@ -110,9 +110,13 @@ final class RegimentTravelCorridor {
                 if(d2<best){best=d2;bestAlong=traveled+u*ds;}
             }
             traveled+=ds;prev=next;
-            // Record points are spaced ~0.2 blocks; 240 steps covers a few
-            // dozen blocks, keeping the query strictly bounded.
-            if(++count>=240)break;
+            // A long wall detour may put a real soldier over 100 blocks
+            // behind the virtual center. The old 240-segment early exit
+            // returned an unrelated nearby point, leaving stragglers stuck.
+            // History itself is capped at MAX_POINTS / MAX_LENGTH. This
+            // operation only runs for soldiers actively recovering, not all
+            // marching troops on every tick.
+            if(++count>=MAX_POINTS)break;
         }
         return bestAlong;
     }
