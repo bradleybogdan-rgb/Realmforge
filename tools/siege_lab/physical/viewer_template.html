@@ -224,7 +224,8 @@ if(d){
  mark(e.x,e.z,colors[e.role]||'#ddd',e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r);
 
  }
- // Artillery glyphs derive from observed entity types: B bombard, N nest, C cannon, L ballista, T trebuchet, A other artillery.\n // Exactly one persistent label per observed regiment/group, not one per soldier.
+ // Artillery glyphs derive from observed entity types: B bombard, N nest, C cannon, L ballista, T trebuchet, A other artillery.
+ // Exactly one persistent label per observed regiment/group, not one per soldier.
  // Minimal mode still identifies the group; detailed modes retain exact HYW composition.
  const labelMode=$('labelMode').value;
  for(const g of groupRoster(fr)){
