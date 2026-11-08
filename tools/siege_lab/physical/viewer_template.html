@@ -131,7 +131,7 @@ function renderRoster(fr){
   const firstSeen=history.firstTick,notYetObserved=fr.tick<firstSeen;
   const observationStatus=notYetObserved?'not yet observed':live.length?'currently observed':'not visible in this sample';
   const types=new Map();for(const e of live)types.set(e.type,(types.get(e.type)||0)+1);
-  const composition=[...types].map(([type,count])=>count+'× '+shortType(type)).join(', ')||'no surviving observed entities';
+  const composition=[...types].map(([type,count])=>count+'× '+shortType(type)).join(', ')||'no entities visible in this sample';
   const initialTypes=new Map();for(const e of all)initialTypes.set(e.type,(initialTypes.get(e.type)||0)+1);
   const initialComposition=[...initialTypes].map(([type,count])=>count+'× '+shortType(type)).join(', ');
   const first=live[0]||all[0],label=groupName(key);
@@ -229,7 +229,7 @@ if(d){
   const first=g.entities[0],count=g.entities.length,total=initialCounts[g.key]||count;
   const x=g.entities.reduce((sum,e)=>sum+e.x,0)/count,z=g.entities.reduce((sum,e)=>sum+e.z,0)/count;
   const label=groupName(g.key),role=roleGlyph(first);
-  const line=labelMode==='minimal'?role+' '+label+' '+count+'/'+total:
+  const line=labelMode==='minimal'?role+' '+g.key+' '+count+'/'+total:
    labelMode==='short'?role+' '+label+' '+count+'/'+total:
    role+' '+label+' '+count+'/'+total+' · '+weaponSummary(g);
   const px=ox+x*S+8,pz=oz+z*S-8;
