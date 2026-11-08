@@ -2666,6 +2666,8 @@ public final class PatrolManager {
         if(!verb.equals("move")&&!verb.equals("attack_move")
             &&!verb.equals("waypoint")&&!verb.equals("force_march")
             &&!verb.equals("recon"))return false;
+        if(verb.equals("attack_move")&&p.behavior==RegimentBehavior.HOLD)
+            p.behavior=RegimentBehavior.OFFENSIVE;
         beginPatrolRoute(server,p,destination,verb.equals("attack_move"));
         return true;
     }
@@ -2731,6 +2733,9 @@ public final class PatrolManager {
         p.behavior=selected;
         state(player.server).setDirty();
         BannerAI.setBehavior("player:"+p.id,selected);
+        if(selected==RegimentBehavior.HOLD)
+            BannerAI.order("player:"+p.id,
+                new BlockPos(p.x,p.y,p.z),"hold");
     }
     static boolean commanderBehavior(ServerPlayer player,UUID regiment,
                                      RegimentBehavior selected){
