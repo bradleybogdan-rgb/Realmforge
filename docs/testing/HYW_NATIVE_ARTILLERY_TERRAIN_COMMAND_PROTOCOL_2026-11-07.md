@@ -19,6 +19,18 @@ The native HYW `springald` has `setTargetPosition(BlockPos)` but does **not** ex
 
 Manual GameTest block removal is permitted for **separate navigation-control tests only**, never credited as native cannon demolition. A projectile spawn by itself is not proof of block damage; conversely a block diff from manual / explosion of unrelated origin cannot count as a cannon hit.
 
+## NPC kingdom artillery policy (always-on)
+
+The production `NpcKingdomManager` now automatically enables native `setSiegeModeEnabled(true)` for **NPC kingdom-controlled HYW artillery capable of terrain destruction**. It runs when companies first physicalize, when battlezone companies deploy, for active physical NPC companies (including when their order resets the mode), and for NPC garrisons. The optional native HYW API is discovered reflectively; incompatible/artillery-only anti-personnel entity types are left untouched.
+
+- NPC artillery that supports native HYW destruction mode: **enabled and reasserted** rather than requiring an F4 V toggle per attack.
+- Nest of Bees: anti-personnel only; **not** automatically treated as a breaching gun.
+- Player-owned artillery and ordinary player regiments: **unchanged**. Their F4 controls still work.
+- Siege mode enables a weapon capability; it does **not** override Realmforge's protected-claim explosion filtering. Protected terrain outside an authorized active siege remains subject to existing claim rules.
+- A position-attack order is still necessary for a cannon to fire at the selected wall. Enabling the mode is not an automatic fire/target order.
+
+The abstract Siege Lab now recognizes `"controller": "npc_kingdom"` in a regiment group and automatically enables its simulated terrain-damage capability when `siege_damage` is positive. `"controller": "player"` keeps explicit `block_damage_enabled` control. The next native HYW GameTest verifies automatic mode enable, recovery after a reset, and player/non-breaching weapon separation.
+
 ## Siege rule isolation / restoration
 
 - Only a player-declared active siege may authorize claim explosions and siege weapon terrain damage; outside, the claim remains protected. Do not globally toggle blast protection off to make the tests pass.
