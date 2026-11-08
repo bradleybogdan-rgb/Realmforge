@@ -45,7 +45,7 @@ final class SiegePhysicalTrace {
     private long previousTick = -1;
 
     SiegePhysicalTrace(GameTestHelper helper) {
-        this(helper, "native_hyw_cannon_breach_allows_real_warrior_to_cross", 15, 24, 0);
+        this(helper, "native_hyw_cannon_breach_allows_real_warrior_to_cross", 15, 24, 64);
     }
 
     SiegePhysicalTrace(GameTestHelper helper, String scenario, int width, int depth, int surfaceOffset) {
@@ -67,6 +67,7 @@ final class SiegePhysicalTrace {
         document.addProperty("depth", depth);
         document.addProperty("wall_z", 19);
         document.addProperty("wall_height", 4);
+        document.addProperty("surface_offset", surfaceOffset);
         document.addProperty("sample_every_ticks", SAMPLE_EVERY_TICKS);
         document.add("frames", frames);
         document.add("events", events);
@@ -130,8 +131,7 @@ final class SiegePhysicalTrace {
         if (cannon != null && cannon.isAlive()) entities.add(entity(cannon, "artillery"));
         if (engineer != null && engineer.isAlive()) entities.add(entity(engineer, "crew"));
         if (soldier != null && soldier.isAlive()) entities.add(entity(soldier, "attacker"));
-        AABB view = new AABB(helper.absolutePos(new BlockPos(0, 0, 0)))
-            .inflate(30, 16, 30);
+        AABB view = new AABB(origin).inflate(30, 16, 30);
         int projectiles = 0;
         for (Projectile projectile : level.getEntitiesOfClass(Projectile.class, view)) {
             if (!"hundred_years_war".equals(BuiltInRegistries.ENTITY_TYPE.getKey(projectile.getType()).getNamespace())) continue;
@@ -148,7 +148,7 @@ final class SiegePhysicalTrace {
         for (int x = 0; x < 15; x++) {
             int mask = 0;
             for (int y = 1; y <= 4; y++) {
-                if (!level.getBlockState(helper.absolutePos(new BlockPos(x, y, 19))).isAir())
+                if (!level.getBlockState(origin.offset(x, y, 19)).isAir())
                     mask |= 1 << (y - 1);
             }
             wall.add(mask);
