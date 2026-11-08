@@ -246,17 +246,25 @@ def summarize(events, report=None):
                   "capitalTransferred":event.get("capitalTransferred")}
             subject=item["subject"]
             liege=item["liege"]
+            valid_submission=True
             if not subject or not liege:
+                valid_submission=False
                 feudal_warnings.append({"kind":"missing_identity","submission":item})
             elif subject==liege:
+                valid_submission=False
                 feudal_warnings.append({"kind":"self_vassalization","submission":item})
             if item["capitalTransferred"] is not False:
+                valid_submission=False
                 feudal_warnings.append({"kind":"capital_not_preserved","submission":item})
             if subject in known_lieges:
+                valid_submission=False
                 feudal_warnings.append({"kind":"repeat_submission","submission":item,
                     "previous_liege":known_lieges[subject]})
-            known_lieges[subject]=liege
-            explicitly_released.discard(subject)
+            # A rejected submission cannot legitimize later tribute or erase
+            # evidence of independence in the reconstructed relationship.
+            if valid_submission:
+                known_lieges[subject]=liege
+                explicitly_released.discard(subject)
             continue
         if phase!="VASSAL_TRIBUTE_SETTLEMENT":
             continue
