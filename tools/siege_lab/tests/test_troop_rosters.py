@@ -86,6 +86,25 @@ class MixedRosterTests(unittest.TestCase):
             Scenario({**scene.data,
                 'groups':[{**scene.data['groups'][0], 'block_damage_enabled': 'yes'}]})
 
+    def test_npc_kingdom_destruction_mode_is_automatic_and_player_mode_is_not(self):
+        template=self.basic(unit='hundred_years_war:springald').data
+        for controller, enabled in [('npc_kingdom', True), ('player', False), ('custom', False)]:
+            with self.subTest(controller=controller):
+                spec=json.loads(json.dumps(template))
+                spec['groups'][0]['controller']=controller
+                spec['groups'][0]['block_damage_enabled']=False
+                group=Scenario(spec).groups[0]
+                self.assertEqual(group['block_damage_enabled'], enabled)
+                self.assertEqual(group['siege_damage'] > 0, enabled)
+        # Ordinary player commands can still opt into terrain destruction.
+        spec=json.loads(json.dumps(template))
+        spec['groups'][0]['controller']='player'
+        spec['groups'][0]['block_damage_enabled']=True
+        self.assertGreater(Scenario(spec).groups[0]['siege_damage'],0)
+        with self.assertRaisesRegex(ValueError,'controller must be'):
+            spec['groups'][0]['controller']='incorrect'
+            Scenario(spec)
+
     def test_roster_casualties_preserve_counts(self):
         s=self.basic()
         g=s.groups[0]
