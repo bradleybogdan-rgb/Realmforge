@@ -803,4 +803,100 @@ public final class SiegeHywGameTests {
     public static void physical_twelve_warriors_use_three_wide_gateway(GameTestHelper helper) {
         physicalRegimentVersusWall(helper, true);
     }
+
+    /**
+     * Physical battlefield-general sight regression. The commander has three
+     * real HYW eyes, a pair of visible hostile mobs, a hostile behind a solid
+     * wall, and a neutral cow. ONLY the commander surveys, chooses one opposing
+     * force, and distributes attack targets. No synthetic combat or wall edits.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 120)
+    public static void physical_commander_detects_visible_enemies_not_through_stone(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level=helper.getLevel();
+        buildDeepBattlefieldFloor(helper,15,24);
+        for(int x=0;x<15;x++)for(int z=0;z<24;z++)
+            for(int y=1;y<=7;y++)
+                helper.setBlock(new BlockPos(x,y,z).above(64),Blocks.AIR);
+        for(int x=0;x<15;x++)for(int y=1;y<=5;y++)
+            helper.setBlock(new BlockPos(x,y,12).above(64),Blocks.STONE);
+        java.util.List<Mob> eyes=new java.util.ArrayList<>();
+        for(int i=0;i<3;i++){
+            Entity created=BuiltInRegistries.ENTITY_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("hundred_years_war","warrior")).create(level);
+            helper.assertTrue(created instanceof Mob,"Real HYW warrior missing");
+            Mob troop=(Mob)created;
+            BlockPos p=helper.absolutePos(new BlockPos(6+i,1,5+i)).above(64);
+            troop.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            troop.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(troop),"Failed to spawn HYW sight observer");
+            eyes.add(troop);
+        }
+        java.util.List<Mob> near=new java.util.ArrayList<>();
+        for(int i=0;i<2;i++){
+            Mob enemy=EntityType.HUSK.create(level);
+            helper.assertTrue(enemy!=null,"Missing vanilla hostile test entity");
+            BlockPos p=helper.absolutePos(new BlockPos(5+i,1,9)).above(64);
+            enemy.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            enemy.setNoAi(true);enemy.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(enemy),"Failed to spawn visible hostile");
+            near.add(enemy);
+        }
+        Mob hidden=EntityType.HUSK.create(level);
+        helper.assertTrue(hidden!=null,"Missing hidden hostile");
+        BlockPos behind=helper.absolutePos(new BlockPos(7,1,17)).above(64);
+        hidden.moveTo(behind.getX()+.5,behind.getY(),behind.getZ()+.5,0,0);
+        hidden.setNoAi(true);hidden.setPersistenceRequired();
+        helper.assertTrue(level.addFreshEntity(hidden),"Failed spawning hidden hostile");
+        Mob cow=EntityType.COW.create(level);
+        helper.assertTrue(cow!=null,"Missing neutral cow");
+        BlockPos peaceful=helper.absolutePos(new BlockPos(9,1,9)).above(64);
+        cow.moveTo(peaceful.getX()+.5,peaceful.getY(),peaceful.getZ()+.5,0,0);
+        cow.setNoAi(true);cow.setPersistenceRequired();
+        helper.assertTrue(level.addFreshEntity(cow),"Failed spawning neutral bystander");
+
+        String key="npc:commander-test:"+eyes.get(0).getUUID();
+        java.util.UUID ally=java.util.UUID.randomUUID();
+        java.util.List<RegimentBattlefieldGeneral.Force> forces=List.of(
+            new RegimentBattlefieldGeneral.Force(key,ally,
+                eyes.stream().map(Entity::getUUID).toList(),true,false,false),
+            new RegimentBattlefieldGeneral.Force("enemy-visible",
+                java.util.UUID.randomUUID(),
+                near.stream().map(Entity::getUUID).toList(),false,false,false),
+            new RegimentBattlefieldGeneral.Force("enemy-hidden",
+                java.util.UUID.randomUUID(),
+                List.of(hidden.getUUID()),false,false,false));
+        BlockPos anchor=helper.absolutePos(new BlockPos(7,1,6)).above(64);
+        BannerAI.register(key,level,eyes.stream().map(Entity::getUUID).toList(),
+            anchor.getX(),anchor.getZ(),Vec3.atCenterOf(anchor),0.0);
+        helper.runAfterDelay(5,()->{
+            int centerX=anchor.getX(),centerZ=helper.absolutePos(
+                new BlockPos(7,1,12)).above(64).getZ();
+            RegimentBattlefieldGeneral.SightReport picture=
+                RegimentBattlefieldGeneral.observe(level,centerX,centerZ,forces);
+            var threats=picture.seenBySide.getOrDefault(ally.toString(),java.util.Map.of());
+            helper.assertTrue(threats.containsKey("enemy-visible"),
+                "General missed a real visible enemy regiment");
+            helper.assertTrue(threats.get("enemy-visible").members.size()==2,
+                "General did not recognize both soldiers of visible hostile force");
+            helper.assertTrue(!threats.containsKey("enemy-hidden"),
+                "General saw through a completely sealed five-high stone wall");
+            helper.assertTrue(threats.values().stream().noneMatch(
+                seen->seen.members.contains(cow.getUUID())),
+                "General misidentified a neutral animal as hostile");
+            var decision=RegimentBattlefieldGeneral.command(level,centerX,centerZ,forces);
+            helper.assertTrue("enemy-visible".equals(decision.assignedEnemyForces.get(key)),
+                "General failed to assign the visible hostile force");
+            helper.assertTrue(eyes.stream().anyMatch(mob->mob.getTarget()!=null
+                && near.stream().anyMatch(enemy->enemy.getUUID().equals(mob.getTarget().getUUID()))),
+                "General did not distribute a physical native-HYW attack target");
+            BannerClaim.LOGGER.info("PHYSICAL_GENERAL_SIGHT_PASS visible={} hiddenExcluded=true neutralExcluded=true assignment={}",
+                threats.get("enemy-visible").members.size(),decision.assignedEnemyForces.get(key));
+            BannerAI.unregister(key);
+            eyes.forEach(Entity::discard);
+            near.forEach(Entity::discard);
+            hidden.discard();cow.discard();
+            helper.succeed();
+        });
+    }
 }
