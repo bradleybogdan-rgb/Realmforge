@@ -26,8 +26,8 @@ import net.minecraft.world.phys.AABB;
  * No synthetic movement, simulated projectiles or scripted terrain changes.
  */
 final class SiegePhysicalTrace {
-    private static final int SAMPLE_EVERY_TICKS = 5;
-    private static final int MAX_FRAMES = 420;
+    private static final int SAMPLE_EVERY_TICKS = 2;
+    private static final int MAX_FRAMES = 1000;
     private final GameTestHelper helper;
     private final ServerLevel level;
     private final BlockPos origin;
@@ -53,6 +53,11 @@ final class SiegePhysicalTrace {
         document.add("frames", frames);
         document.add("events", events);
         note(0, "test_started", "Real HYW cannon and siege engineer; solid stone wall");
+    }
+
+    void setGoal(int x, int z) {
+        document.addProperty("objective_x", x);
+        document.addProperty("objective_z", z);
     }
 
     void note(long tick, String type, String description) {
