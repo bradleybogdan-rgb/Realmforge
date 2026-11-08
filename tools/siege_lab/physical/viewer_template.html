@@ -118,7 +118,7 @@ function renderRoster(fr){
   const member=live[0]||[...history?.entities.values()||[]][0];
   const provenance=member?.group_provenance||'capture-list group, not verified regiment';
   const order=member?.order||'no verified order recorded';
-  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+provenance+' · order: '+order+'. Strength denominator counts unique observed UUIDs, not an asserted spawn roster.';
+  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+provenance+' · order: '+order+'. Dashed lines show actual sampled movement for the selected group, not an issued target path. Strength denominator counts unique observed UUIDs, not an asserted spawn roster.';
  }else $('groupDetail').textContent='Roster persists after casualties. Strength denominators are unique UUIDs observed across frames, not fabricated starting troop counts. Exact recorded HYW types are shown for every group.';
 }
 function draw(){
@@ -173,12 +173,27 @@ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#10201a';ctx.fon
 };
 if(d?.objective_x!==undefined){mark(d.objective_x+.5,d.objective_z+.5,'#d1e4b5','diamond','✓',9)}
 if(d){
- const soldier=locate('attacker',fr);
+ const soldier=selectedGroup?null:locate('attacker',fr);
  if(soldier){ctx.lineWidth=3;ctx.strokeStyle='#7fc9e777';ctx.beginPath();let on=false;for(let i=0;i<=step;i++){const e=locate('attacker',frames()[i]);if(e){let x=ox+e.x*S,z=oz+e.z*S;if(!on){ctx.moveTo(x,z);on=true}else ctx.lineTo(x,z)}}ctx.stroke()}
+ if(selectedGroup){
+  // Reconstruct only observed movement for stable UUIDs in this regiment.
+  // No straight-line interpolated or invented orders are displayed.
+  const paths=new Map();
+  for(let i=0;i<=step;i++)for(const e of entityList(frames()[i])){
+   if(groupKey(e)!==selectedGroup||e.role==='projectile')continue;
+   if(!paths.has(e.id))paths.set(e.id,[]);
+   paths.get(e.id).push([e.x,e.z]);
+  }
+  ctx.strokeStyle='#ffe3a0';ctx.lineWidth=2;ctx.setLineDash([4,3]);
+  for(const points of paths.values()){if(points.length<2)continue;ctx.beginPath();points.forEach(([x,z],i)=>{if(i===0)ctx.moveTo(ox+x*S,oz+z*S);else ctx.lineTo(ox+x*S,oz+z*S)});ctx.stroke()}
+  ctx.setLineDash([]);
+  // Recorded order is text-only; a target marker requires observed coordinates.
+ }
  for(const e of entityList(fr)){if(selectedGroup&&e.role!=='projectile'&&groupKey(e)!==selectedGroup)continue;const r=Math.max(2,Math.min(S*.35,e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11));const code=e.role==='artillery'?'C':e.role==='crew'?'E':e.role==='attacker'?'I':e.role==='defender'?'D':'•';
  mark(e.x,e.z,colors[e.role]||'#ddd',e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r);
  if(e.role!=='projectile'&&$('labelMode').value!=='minimal'){
-  const name=$('labelMode').value==='full'?(e.display_name||shortType(e.type))+' ['+String(e.id||'').slice(0,8)+']':shortType(e.type);
+  const key=groupKey(e),label=groupName(key);
+  const name=$('labelMode').value==='full'?label+' · '+shortType(e.type)+' ['+String(e.id||'').slice(0,8)+']':label+' · '+shortType(e.type);
   ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.lineWidth=3;ctx.strokeStyle='#101913';ctx.strokeText(name,ox+e.x*S+8,oz+e.z*S-5);ctx.fillStyle=colors[e.role]||'#eee';ctx.fillText(name,ox+e.x*S+8,oz+e.z*S-5);
  }
  }
