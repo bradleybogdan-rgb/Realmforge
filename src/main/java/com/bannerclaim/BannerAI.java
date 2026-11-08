@@ -1129,8 +1129,14 @@ final class BannerAI {
             c.corridor.record(c.center.x,c.center.z);
         }
         double compressionGoal=0;
-        if(advancing && !contact && !atDestination && c.corridorActive && c.columns>3){
-            if(now-c.lastCompressionSample>=12){
+        // A virtual center may reach its objective while the tail is still
+        // filing through the doorway. Keep the narrow slots until ALL living
+        // members have caught up, rather than restoring a wide box mid-wall.
+        boolean tailStillCrossing=atDestination && c.compressionPassageRemaining>0
+            && c.inRanksThisTick<soldiers.size();
+        if(((advancing && !atDestination) || tailStillCrossing)
+            && !contact && c.corridorActive && c.columns>3){
+            if(advancing && !atDestination && now-c.lastCompressionSample>=12){
                 c.lastCompressionSample=now;
                 c.compressionTarget=travelCompression(c,forwardX,forwardZ);
                 if(c.compressionTarget>=.4){
@@ -1151,7 +1157,7 @@ final class BannerAI {
                 c.compressionPassageRemaining=Math.max(0,
                     c.compressionPassageRemaining-moveStep);
             }else compressionGoal=c.compressionTarget;
-        }else if(!advancing || contact){
+        }else if(!advancing || contact || atDestination){
             c.compressionTarget=0;
             c.compressionPassageRemaining=0;
         }
