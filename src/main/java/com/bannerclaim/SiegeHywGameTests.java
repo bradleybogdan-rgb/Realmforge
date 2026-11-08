@@ -164,6 +164,86 @@ public final class SiegeHywGameTests {
         }
     }
 
+    /**
+     * Real ammunition and real destruction experiment, NOT a scripted breach.
+     * The only test-controlled edits create the target wall BEFORE the shot.
+     * A pass demands native HYW cannon + engineer + siege toggle + position
+     * order cause at least one stone wall block to become non-stone.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1200)
+    public static void native_hyw_cannon_projectile_must_damage_stone_wall(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 7; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        java.util.List<BlockPos> targetBlocks = new java.util.ArrayList<>();
+        for (int x = 4; x <= 10; x++) for (int y = 1; y <= 6; y++) {
+            BlockPos pos = new BlockPos(x, y, 19);
+            helper.setBlock(pos, Blocks.STONE);
+            targetBlocks.add(helper.absolutePos(pos));
+        }
+        Entity gun = BuiltInRegistries.ENTITY_TYPE.get(
+            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "cannon")).create(level);
+        Entity crew = BuiltInRegistries.ENTITY_TYPE.get(
+            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer")).create(level);
+        helper.assertTrue(gun != null && crew != null, "Actual HYW cannon/crew missing");
+        BlockPos from = helper.absolutePos(new BlockPos(7, 1, 3));
+        BlockPos aim = helper.absolutePos(new BlockPos(7, 3, 19));
+        gun.moveTo(from.getX() + .5, from.getY(), from.getZ() + .5, 0, 0);
+        crew.moveTo(from.getX() + 1.5, from.getY(), from.getZ() + 1.5);
+        helper.assertTrue(level.addFreshEntity(gun) && level.addFreshEntity(crew),
+            "HYW cannon/crew failed to spawn");
+        RegimentArtilleryCrew.assign(level,
+            java.util.Map.of(0, gun.getUUID(), 1, crew.getUUID()));
+        helper.assertTrue(crew.getVehicle() == gun, "Real HYW cannon has no crew");
+        try {
+            gun.getClass().getMethod("setSiegeModeEnabled", boolean.class).invoke(gun, true);
+            boolean siegeOn = Boolean.TRUE.equals(gun.getClass()
+                .getMethod("isSiegeModeEnabled").invoke(gun));
+            helper.assertTrue(siegeOn, "Native HYW cannon siege toggle was not enabled");
+            var canFire = gun.getClass().getMethod("canFireAtPosition", Vec3.class);
+            var attack = gun.getClass().getMethod("setPositionTarget", Vec3.class);
+            Vec3 area = Vec3.atCenterOf(aim);
+            BannerClaim.LOGGER.info("Native HYW cannon test: siegeMode={}, canFireAtPosition={}, target={} distance={}",
+                siegeOn, canFire.invoke(gun, area), aim.toShortString(), gun.position().distanceTo(area));
+            // Just as with F4: toggle V first, issue the actual native position order next.
+            attack.invoke(gun, area);
+            helper.assertTrue(Boolean.TRUE.equals(gun.getClass()
+                .getMethod("hasPositionTarget").invoke(gun)),
+                "Native HYW position order was rejected");
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Native HYW cannon siege/position API incompatible", ex);
+        }
+        final int[] observedProjectiles = {0};
+        helper.onEachTick(() -> {
+            int n = level.getEntitiesOfClass(Entity.class,
+                new net.minecraft.world.phys.AABB(from).inflate(28, 12, 28),
+                e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString()
+                    .equals("hundred_years_war:cannonball")).size();
+            observedProjectiles[0] = Math.max(observedProjectiles[0], n);
+        });
+        helper.runAtTickTime(1100, () -> BannerClaim.LOGGER.warn(
+            "HYW native cannon test status: crew={}, gunAlive={}, projectilesObserved={}, targetWallBlocksRemaining={}/{}",
+            crew.getVehicle() == gun, gun.isAlive(), observedProjectiles[0],
+            targetBlocks.stream().filter(pos -> level.getBlockState(pos).is(Blocks.STONE)).count(),
+            targetBlocks.size()));
+        helper.succeedWhen(() -> {
+            long remaining = targetBlocks.stream()
+                .filter(pos -> level.getBlockState(pos).is(Blocks.STONE)).count();
+            helper.assertTrue(remaining < targetBlocks.size(),
+                "No native HYW cannon terrain breach yet: wall still "
+                    + remaining + "/" + targetBlocks.size() + " stone; crewMounted="
+                    + (crew.getVehicle() == gun) + " cannonballsObserved=" + observedProjectiles[0]);
+            BannerClaim.LOGGER.info("HYW cannon actually breached stone: {}/{} blocks removed",
+                targetBlocks.size() - remaining, targetBlocks.size());
+            crew.discard();
+            gun.discard();
+        });
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 250)
     public static void real_hyw_siege_engineer_uses_native_springald_seat(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
