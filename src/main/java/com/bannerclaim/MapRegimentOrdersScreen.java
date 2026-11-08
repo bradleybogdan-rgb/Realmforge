@@ -64,13 +64,16 @@ public final class MapRegimentOrdersScreen extends Screen {
             .bounds(left()+239,27,24,22).build());
         switch(page){
             case "stances" -> {
-                action("Move / March to Destination",0,()->chooseDestination("waypoint"));
-                action("Force March to Destination",1,()->chooseDestination("force_march"));
-                action("Recon to Destination",2,()->chooseDestination("recon"));
-                action("Encamp at Current Position",3,this::encampHere);
-                action("Move and Encamp at Destination",4,()->chooseDestination("encamp"));
-                action("Regiment Roles (holding only)",5,()->next("roles"));
-                action("Back",6,()->next("root"));
+                action("Move to Destination",0,()->chooseDestination("waypoint"));
+                action("Attack Move to Destination",1,()->chooseDestination("attack_move"));
+                action("Queue Patrol Waypoint",2,()->chooseDestination("patrol_waypoint"));
+                action("Close Patrol Loop (click start)",3,()->chooseDestination("patrol_close"));
+                action("Force March",4,()->chooseDestination("force_march"));
+                action("Recon",5,()->chooseDestination("recon"));
+                action("Encamp at Current Position",6,this::encampHere);
+                action("Move and Encamp",7,()->chooseDestination("encamp"));
+                action("Regiment Roles (holding only)",8,()->next("roles"));
+                action("Back",9,()->next("root"));
             }
             case "roles" -> {
                 action("Stealth (role; holding only)",0,()->sendRole("stealth"));
@@ -107,7 +110,8 @@ public final class MapRegimentOrdersScreen extends Screen {
     }
     @Override public void render(GuiGraphics graphics,int mouseX,int mouseY,float partialTick){
         renderBackground(graphics,mouseX,mouseY,partialTick);
-        int tall=page.equals("root")?180:page.equals("info")?290:275;
+        int tall=page.equals("root")?180:page.equals("info")?290:
+            page.equals("stances")?338:275;
         graphics.fill(left(),18,left()+272,Math.min(height-12,18+tall),0xE51D2220);
         graphics.renderOutline(left(),18,272,Math.min(height-12,18+tall)-18,0xFFC6A96B);
         graphics.drawString(font,"REALMFORGE | "+selected.size()+" REGIMENT(S)",
