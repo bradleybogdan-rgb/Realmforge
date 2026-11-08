@@ -4,6 +4,9 @@ import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Set;
+import java.util.HashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
@@ -24,10 +27,16 @@ public final class PatrolMapClick {
     private static boolean lastLeft, lastRight, holdingPending;
     private static final Map<String, Object> destinations = new HashMap<>();
     private static final Map<String, int[]> coords = new HashMap<>();
+    // A movement chain is displayed only for destinations still ahead of
+    // the regiment. Completed nodes are removed from the map as it arrives.
+    // A closed PATROL keeps its route but loses the temporary move marker.
+    private static final Map<String, ArrayList<int[]>> travelRoutes = new HashMap<>();
+    private static final Set<String> patrolCircuits = new HashSet<>();
     private PatrolMapClick() {}
     static void clearSession() {
         selected=null;dimension=null;order="waypoint";holdingPending=false;selectedGroup=List.of();
         lastLeft=lastRight=false;destinations.clear();coords.clear();
+        travelRoutes.clear();patrolCircuits.clear();
     }
 
     static boolean destinationPending(){return selected!=null;}
@@ -110,13 +119,13 @@ public final class PatrolMapClick {
                                 if(Math.abs(tx)>=29999984||Math.abs(tz)>=29999984)continue;
                                 String name=stripPatrolLabel(regiment.name());
                                 PacketDistributor.sendToServer(new PatrolPacket(order,name,dimension,tx,y,tz));
-                                if(!order.equals("patrol_close"))addDestination(name,tx,y,tz);
+                                updateRouteMarker(name,order,tx,y,tz);
                             }
                             if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
                                 order+": "+selectedGroup.size()+" regiment(s) ordered as a group"),true);
                         }else{
                             PacketDistributor.sendToServer(new PatrolPacket(order,selected,dimension,x,y,z));
-                            if(!holdingPending&&!order.equals("patrol_close"))addDestination(selected,x,y,z);
+                            if(!holdingPending)updateRouteMarker(selected,order,x,y,z);
                             if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
                                 holdingPending?"Requested construction of "+selected+" at "+x+", "+z+" — server validating cost and clearance"
                                     :order+": "+selected+" to "+x+", "+z),true);
@@ -132,19 +141,43 @@ public final class PatrolMapClick {
         lastRight = right;
     }
 
-    private static void addDestination(String name, int x, int y, int z) {
-        try {
-            Object set = waypointSet();
-            if (set == null) return;
+    /** A closed patrol loop is a route visualization, not a destination icon.
+     * Queued moves preserve their next target. A replacement move clears the
+     * old chain. Never infer completion from the order click itself. */
+    private static void updateRouteMarker(String name,String action,int x,int y,int z){
+        if("patrol_close".equals(action)){
+            patrolCircuits.add(name);
             removeDestination(name);
-            Class<?> waypointType = Class.forName("xaero.common.minimap.waypoints.Waypoint");
-            Object waypoint = waypointType.getConstructor(int.class,int.class,int.class,String.class,String.class,int.class)
-                    .newInstance(x,y,z,"[Patrol] " + name,"P",2);
+            return;
+        }
+        if("patrol_waypoint".equals(action)){
+            ArrayList<int[]> route=travelRoutes.computeIfAbsent(name,k->new ArrayList<>());
+            if(route.size()<RegimentRouteMath.MAX_WAYPOINTS)
+                route.add(new int[]{x,y,z});
+            if(!patrolCircuits.contains(name)&&!route.isEmpty()&&!destinations.containsKey(name))
+                addDestination(name,route.get(0)[0],route.get(0)[1],route.get(0)[2]);
+            return;
+        }
+        patrolCircuits.remove(name);
+        ArrayList<int[]> route=new ArrayList<>();
+        route.add(new int[]{x,y,z});
+        travelRoutes.put(name,route);
+        addDestination(name,x,y,z);
+    }
+    private static void addDestination(String name,int x,int y,int z){
+        try{
+            Object set=waypointSet();
+            if(set==null)return;
+            removeDestination(name);
+            Class<?> waypointType=Class.forName("xaero.common.minimap.waypoints.Waypoint");
+            Object waypoint=waypointType.getConstructor(int.class,int.class,int.class,
+                    String.class,String.class,int.class)
+                .newInstance(x,y,z,"[Patrol] "+name,"P",2);
             waypointType.getMethod("setTemporary",boolean.class).invoke(waypoint,true);
-            set.getClass().getMethod("add", waypointType).invoke(set,waypoint);
+            set.getClass().getMethod("add",waypointType).invoke(set,waypoint);
             destinations.put(name,waypoint);
             coords.put(name,new int[]{x,y,z});
-        } catch (ReflectiveOperationException | LinkageError ignored) { }
+        }catch(ReflectiveOperationException|LinkageError ignored){}
     }
 
     private static Object waypointSet() throws ReflectiveOperationException {
@@ -169,11 +202,36 @@ public final class PatrolMapClick {
         } catch (ReflectiveOperationException | LinkageError ignored) { }
     }
 
-    public static void onSnapshot(java.util.List<PatrolSnapshot.Entry> patrols) {
-        for (String name : java.util.List.copyOf(destinations.keySet())) {
-            PatrolSnapshot.Entry entry = patrols.stream().filter(p -> p.name().equals(name)).findFirst().orElse(null);
-            int[] target = coords.get(name);
-            if (entry == null || (target != null && Math.hypot(entry.x()-target[0], entry.z()-target[2]) <= 2)) removeDestination(name);
+    public static void onSnapshot(java.util.List<PatrolSnapshot.Entry> patrols){
+        for(String name:List.copyOf(travelRoutes.keySet())){
+            PatrolSnapshot.Entry entry=patrols.stream()
+                .filter(p->p.name().equals(name)).findFirst().orElse(null);
+            if(entry==null){
+                removeDestination(name);
+                travelRoutes.remove(name);patrolCircuits.remove(name);
+                continue;
+            }
+            // Patrol remains visible as a loop, but displays no temporary
+            // move icon, even as the unit repeatedly crosses old waypoints.
+            if(patrolCircuits.contains(name)){
+                removeDestination(name);
+                continue;
+            }
+            ArrayList<int[]> remaining=travelRoutes.get(name);
+            boolean advanced=false;
+            while(!remaining.isEmpty()){
+                int[] target=remaining.get(0);
+                if(!RegimentRouteMath.reached(entry.x(),entry.z(),
+                    target[0],target[2],RegimentRouteMath.WAYPOINT_RADIUS))break;
+                remaining.remove(0);advanced=true;
+            }
+            if(remaining.isEmpty()){
+                removeDestination(name);
+                travelRoutes.remove(name);
+            }else if(advanced||!destinations.containsKey(name)){
+                int[] next=remaining.get(0);
+                addDestination(name,next[0],next[1],next[2]);
+            }
         }
     }
 }
