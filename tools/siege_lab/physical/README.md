@@ -55,9 +55,13 @@ or artificially removed blocks.
 
 ## Known limits
 
-- Current physical fixture is one crewed cannon and one native HYW warrior
-  in a controlled wall experiment, rather than a complete multi-regiment
-  assault on a defended village or claim.
+- The **focused** cannon-to-gap regression deliberately uses one HYW cannon
+  and one native HYW warrior so it can isolate an individual projectile/route.
+  The **full 384×384 battlefield GameTest** models an artillery company as
+  **four real cannons with four mounted siege engineers** and records all
+  eight members under a verified Assault Artillery Company roster.
+- The full battlefield is still an assault observation fixture; it is not
+  proof of a registered NPC claim or a successful red-banner KOTH capture.
 - A passage can become physically two-high and nevertheless fail infantry
   navigation; the replay preserves this diagnostic outcome.
 - Only the controlled wall's state is shown; vertical structures and full
@@ -68,3 +72,18 @@ or artificially removed blocks.
 - `tools/siege_lab/viewer/replay_template.html` remains the separate
   **strategic/mock** viewer; do not mix its cohort JSON format with this real
   physical trace schema `realmforge.siege.physical.replay.v1`.
+
+## Real regiment grouping and commander cost controls
+
+- `SiegePhysicalTrace.registerRegiment` records **explicit** troop UUID membership for
+  the full battlefield and battalion fixtures. The physical replay's Observed entities
+  panel expands a verified regiment into its real troops, roles, types and positions.
+  Older JSON traces remain compatible but show *unverified capture groups*.
+- The deployed physical battlefield commander collects one shared sight report and
+  selects NPC enemies. Regiments in the battlefield also share a **four-search-slices
+  per server tick path budget** across active battlefields. This avoids one
+  simultaneously advancing route planner for every regiment when many formations
+  move together. Per-soldier A* is not used.
+- Minecraft still resolves real entity collision, damage, HYW weapon operation,
+  and short-range combat execution per soldier. Centralized commands do not turn
+  the combat into virtual damage rolls.
