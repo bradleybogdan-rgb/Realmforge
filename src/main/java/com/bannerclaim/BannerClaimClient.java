@@ -83,6 +83,7 @@ public class BannerClaimClient {
         LedgerScreen.clearSession();
         PatrolMapClick.clearSession();
         MapRegimentCommands.clearSession();
+        BattalionClientData.clear();
         RegimentLabClient.clear();
         RegimentRenderLOD.clear();
         XaeroSpyWaypoints.clearSession();
