@@ -9,6 +9,7 @@ on:
       - '.github/workflows/siege-lab.yml'
       - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
@@ -21,6 +22,7 @@ on:
       - '.github/workflows/siege-lab.yml'
       - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
@@ -81,5 +83,20 @@ jobs:
           mkdir -p build/regiment-corner-audit
           javac -d build/regiment-corner-audit src/main/java/dev/bannerpath/core/Grid.java src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/RegimentCornerFollower.java tools/siege_lab/physical/RegimentCornerFollowerAudit.java
           java -cp build/regiment-corner-audit com.bannerclaim.RegimentCornerFollowerAudit
+      - name: Audit nonblocking shared-regiment movement policy
+        run: |
+          mkdir -p build/regiment-cohesion-audit
+          javac -d build/regiment-cohesion-audit src/main/java/com/bannerclaim/RegimentCohesionAdvance.java tools/siege_lab/physical/RegimentCohesionAdvanceAudit.java
+          java -cp build/regiment-cohesion-audit com.bannerclaim.RegimentCohesionAdvanceAudit
+      - name: Build testable NeoForge mod jar
+        run: chmod +x gradlew && ./gradlew --no-daemon jar
+      - name: Upload installable Realmforge mod jar
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realmforge-regiment-cohesion-test-jar
+          path: build/libs/*.jar
+          if-no-files-found: warn
+          retention-days: 14
       - name: Compile actual NeoForge instrumentation (not a physical siege test)
         run: chmod +x gradlew && ./gradlew --no-daemon compileJava
