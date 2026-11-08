@@ -317,6 +317,7 @@ final class BannerAI {
             +",corridor_ticks="+corridorTravelTicks+",temporary_compression_ticks="+compressedTravelTicks
             +",assisted_climb_ticks="+assistedClimbTicks
             +",physical_lag_reroutes="+physicalReplans
+            +",corner_follow_recoveries="+COMPANIES.values().stream().mapToLong(c->c.cornerSoldierRecoveries).sum()
             +",routed_regiment_ticks="+routedTicks
             +",route_transitions="+routeTransitions
             +",rallies="+rallies
@@ -405,7 +406,7 @@ final class BannerAI {
         int nextProbe,probeFailures,curvedTicks,smallSteers;
         int stalled,replans,anchorSwitches,turnTicks;
         int physicallyDelayedTicks,physicalRouteFailures;
-        long centerReanchors,blockedCenterSegments;
+        long centerReanchors,blockedCenterSegments,cornerSoldierRecoveries;
         final Map<UUID,MotionSample> motion=new HashMap<>();
         final Map<UUID,RegimentLocalAvoidance.State> avoidance=new HashMap<>();
         int nudgeStarts,nudgeTicks;
@@ -470,8 +471,9 @@ final class BannerAI {
         void abandonRoute(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;angularStep=0;}
     }
     private static final class MotionSample {
-        double x,z;
+        double x,z,cornerX,cornerZ;
         int stalled;
+        long cornerUntil,cornerNextSample;
         MotionSample(double x,double z){this.x=x;this.z=z;}
     }
     static void clearSession(){profileTicks=profileNanos=profileCombatTicks=profileMembers=profileLastReport=0;
@@ -1022,7 +1024,7 @@ final class BannerAI {
             if(!c.pending&&!c.route.isEmpty()&&Math.hypot(cx-c.progressX,cz-c.progressZ)<STALL_DISTANCE){
                 // Immediately probe the leading edge/corners. Do not keep trying
                 // identical center-based detours while the regiment is blocked.
-                c.stalled++;c.replans++;c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
+                c.stalled++;c.replans++;c.probeFailures++;c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
                 c.abandonRoute();c.retryAt=now+1;
             }
             c.progressX=cx;c.progressZ=cz;c.lastProgressTick=now;
@@ -1034,9 +1036,18 @@ final class BannerAI {
             if(c.terrainSearch.complete){
                 var search=c.terrainSearch;
                 c.terrainSearch=null;c.pending=false;
-                if(search.route.size()>0){
-                    c.route=search.route;c.waypointIndex=0;c.probeFailures=0;
-                    c.retryAt=now+10;
+                if(!search.route.isEmpty()){
+                    Pos end=search.route.get(search.route.size()-1);
+                    double before=Math.hypot(c.targetX-cx,c.targetZ-cz);
+                    double after=Math.hypot(c.targetX-end.x()-.5,c.targetZ-end.z()-.5);
+                    if(!search.goalReached && after>before-1.5){
+                        // A budget-limited "closest" node beside a long wall is
+                        // not an actual detour. Expand the next shared search.
+                        probeFailed(c,now);
+                    }else{
+                        c.route=search.route;c.waypointIndex=0;c.probeFailures=0;
+                        c.retryAt=now+10;
+                    }
                 }else probeFailed(c,now);
             }
         }
@@ -1068,7 +1079,7 @@ final class BannerAI {
             }else{
                 // The grid route is stale or a corner is physically blocked.
                 // Never use a straight-line fallback through the obstruction.
-                c.blockedCenterSegments++;
+                c.blockedCenterSegments++;c.probeFailures++;
                 c.abandonRoute();c.retryAt=now+1;
             }
         }
@@ -1168,7 +1179,7 @@ final class BannerAI {
             else c.physicallyDelayedTicks=0;
             moveStep*=allowance;
             if(c.physicallyDelayedTicks>=STALL_CHECK_TICKS && !c.pending){
-                c.physicalRouteFailures++;
+                c.physicalRouteFailures++;c.probeFailures++;
                 c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
                 c.abandonRoute();c.retryAt=now+1;
                 c.physicallyDelayedTicks=0;
@@ -1179,7 +1190,7 @@ final class BannerAI {
             if(!RegimentSharedTerrainPlanner.clearCenterSegment(
                 c.level,cx,cz,c.center.y,destinationX,destinationZ)){
                 moveStep=0;destinationX=cx;destinationZ=cz;
-                c.blockedCenterSegments++;
+                c.blockedCenterSegments++;c.probeFailures++;
                 c.abandonRoute();c.retryAt=now+1;
             }
         }
@@ -1397,6 +1408,31 @@ final class BannerAI {
             if(error>1.7 && (moved<.035 || m.horizontalCollision))
                 sample.stalled=Math.min(100,sample.stalled+1);
             else sample.stalled=0;
+            // A trailing soldier may face a wall even after its regiment center
+            // has gone around the end. Recover along the SHARED traveled path,
+            // not an independent per-soldier pathfinder or a random wall side.
+            // One bounded projection at most every six ticks per affected unit.
+            if(advancing && !contact && c.corridorActive && sample.stalled>=5)
+                sample.cornerUntil=Math.max(sample.cornerUntil,now+32);
+            if(advancing && !contact && c.corridorActive && sample.cornerUntil>now
+                && error>1.35){
+                if(now>=sample.cornerNextSample){
+                    var recovery=RegimentCornerFollower.next(c.corridor,
+                        m.getX(),m.getZ(),x,z,Math.max(24.0,c.rows*2.8+12.0),
+                        (ax,az,bx2,bz2)->RegimentSharedTerrainPlanner.clearCenterSegment(
+                            c.level,ax,az,m.getY(),bx2,bz2));
+                    sample.cornerNextSample=now+6;
+                    if(recovery!=null){
+                        sample.cornerX=recovery.x();sample.cornerZ=recovery.z();
+                        c.cornerSoldierRecoveries++;
+                    }else sample.cornerUntil=now;
+                }
+                if(sample.cornerUntil>now){
+                    x=sample.cornerX;z=sample.cornerZ;
+                    error=Math.hypot(x-m.getX(),z-m.getZ());
+                    c.avoidance.remove(uid); // corridor takes priority over wall-side nudges
+                }
+            }
             RegimentLocalAvoidance.State steer=c.avoidance.get(uid);
             if(steer==null && sample.stalled>=7 && (now+original)%12==0){
                 steer=RegimentLocalAvoidance.start(m);
@@ -1667,7 +1703,7 @@ final class BannerAI {
             cx=c.center.x;cz=c.center.z;
         }
         RegimentSharedTerrainPlanner.Search search=RegimentSharedTerrainPlanner.begin(
-            c.level,cx,cz,c.center.y,c.targetX,c.targetZ);
+            c.level,cx,cz,c.center.y,c.targetX,c.targetZ,c.probeFailures>0);
         if(search==null){probeFailed(c,now);return;}
         c.terrainSearch=search;c.pending=true;c.route=List.of();c.waypointIndex=0;
         c.retryAt=now+10;
