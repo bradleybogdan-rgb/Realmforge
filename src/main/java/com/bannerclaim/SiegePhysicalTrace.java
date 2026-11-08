@@ -40,6 +40,8 @@ final class SiegePhysicalTrace {
     private final int depth;
     private final int surfaceOffset;
     private int previousProjectiles;
+    private int[] previousWideMasks;
+    private boolean wideStarted;
     private long previousTick = -1;
 
     SiegePhysicalTrace(GameTestHelper helper) {
@@ -47,13 +49,17 @@ final class SiegePhysicalTrace {
     }
 
     SiegePhysicalTrace(GameTestHelper helper, String scenario, int width, int depth, int surfaceOffset) {
+        this(helper, scenario, width, depth, helper.absolutePos(BlockPos.ZERO).above(surfaceOffset));
+    }
+
+    SiegePhysicalTrace(GameTestHelper helper, String scenario, int width, int depth, BlockPos actualOrigin) {
         this.scenario = scenario;
         this.width = width;
         this.depth = depth;
-        this.surfaceOffset = surfaceOffset;
+        this.surfaceOffset = actualOrigin.getY() - helper.absolutePos(BlockPos.ZERO).getY();
         this.helper = helper;
         this.level = helper.getLevel();
-        this.origin = helper.absolutePos(BlockPos.ZERO).above(surfaceOffset);
+        this.origin = actualOrigin;
         document.addProperty("schema", "realmforge.siege.physical.replay.v1");
         document.addProperty("source", "real NeoForge GameTestServer with actual HYW entities");
         document.addProperty("fixture", scenario);
@@ -94,7 +100,8 @@ final class SiegePhysicalTrace {
         out.addProperty("display_name", entity.hasCustomName() ? entity.getCustomName().getString() : shortType);
         out.addProperty("regiment_label", role.equals("artillery") ? "Siege Battery - " + shortType
             : role.equals("crew") ? "Siege Crew - " + shortType
-            : role.equals("attacker") ? "Assault Infantry - " + shortType : "Projectile - " + shortType);
+            : role.equals("attacker") ? "Assault Infantry - " + shortType
+            : role.equals("defender") ? "Garrison - " + shortType : "Projectile - " + shortType);
         out.addProperty("id", entity.getUUID().toString());
         out.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         out.addProperty("x", Math.round((entity.getX() - origin.getX()) * 100.0) / 100.0);
@@ -184,6 +191,89 @@ final class SiegePhysicalTrace {
         }
         frame.add("terrain", terrain);
         frame.add("flags", flags);
+        frames.add(frame);
+    }
+
+
+    /**
+     * Chunk-aligned 384x384 battlefield: sample positions across all 576 chunks,
+     * but record ACTUAL block state changes only in the 96x136 fortress and
+     * artillery corridor. This avoids gigabytes of repeated per-frame terrain.
+     * terrain_updates are [flat_column_index, actual_height_mask] differences.
+     * Only observed native HYW projectile entities are recorded.
+     */
+    void captureWide(java.util.List<? extends Entity> attackers,
+                     java.util.List<? extends Entity> defenders,
+                     java.util.List<? extends Entity> artillery) {
+        if (finished || frames.size() >= MAX_FRAMES) return;
+        long tick = helper.getTick();
+        if (tick == previousTick || tick % 10 != 0) return;
+        previousTick = tick;
+        final int scanX = 152, scanZ = 112, scanW = 96, scanD = 136;
+        if (!wideStarted) {
+            wideStarted = true;
+            previousWideMasks = new int[scanW * scanD];
+            java.util.Arrays.fill(previousWideMasks, -1);
+            JsonObject region = new JsonObject();
+            region.addProperty("x", scanX);
+            region.addProperty("z", scanZ);
+            region.addProperty("width", scanW);
+            region.addProperty("depth", scanD);
+            document.add("terrain_scan", region);
+            document.addProperty("sample_every_ticks", 10);
+            document.addProperty("terrain_recording",
+                "actual voxel occupancy changes around fortress and artillery corridor; other chunks are flat");
+        }
+        JsonObject frame = new JsonObject();
+        frame.addProperty("tick", tick);
+        JsonArray entities = new JsonArray();
+        for (Entity e : attackers) if (e.isAlive()) entities.add(entity(e, "attacker"));
+        for (Entity e : defenders) if (e.isAlive()) entities.add(entity(e, "defender"));
+        for (Entity e : artillery) if (e.isAlive())
+            entities.add(entity(e, e.getType().toString().contains("engineer") ? "crew" : "artillery"));
+        AABB bounds = new AABB(origin.getX(), origin.getY(), origin.getZ(),
+            origin.getX() + width, origin.getY() + 32, origin.getZ() + depth);
+        int projectileCount = 0;
+        for (Projectile e : level.getEntitiesOfClass(Projectile.class, bounds)) {
+            if (!"hundred_years_war".equals(
+                BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace())) continue;
+            if (projectileCount++ < 32) entities.add(entity(e, "projectile"));
+        }
+        if (projectileCount > 0 && previousProjectiles == 0)
+            note(tick, "projectile_in_flight", "Observed real native HYW artillery projectile");
+        previousProjectiles = projectileCount;
+        frame.add("entities", entities);
+
+        JsonArray changes = new JsonArray();
+        JsonArray flags = new JsonArray();
+        for (int z = scanZ; z < scanZ + scanD; z++)
+            for (int x = scanX; x < scanX + scanW; x++) {
+                int mask = 0;
+                for (int y = 1; y <= 17; y++) {
+                    var state = level.getBlockState(origin.offset(x, y, z));
+                    if (!state.isAir()) mask |= 1 << (y - 1);
+                    if (state.is(Blocks.RED_BANNER) || state.is(Blocks.WHITE_BANNER)) {
+                        JsonObject flag = new JsonObject();
+                        flag.addProperty("x", x);
+                        flag.addProperty("y", y);
+                        flag.addProperty("z", z);
+                        flag.addProperty("color", state.is(Blocks.RED_BANNER) ? "red" : "white");
+                        flags.add(flag);
+                    }
+                }
+                int i = (z - scanZ) * scanW + (x - scanX);
+                if (mask != previousWideMasks[i]) {
+                    JsonArray diff = new JsonArray();
+                    diff.add(i);
+                    diff.add(mask);
+                    changes.add(diff);
+                    previousWideMasks[i] = mask;
+                }
+            }
+        frame.add("terrain_updates", changes);
+        frame.add("flags", flags);
+        frame.addProperty("attacker_alive", attackers.stream().filter(Entity::isAlive).count());
+        frame.addProperty("defender_alive", defenders.stream().filter(Entity::isAlive).count());
         frames.add(frame);
     }
 
