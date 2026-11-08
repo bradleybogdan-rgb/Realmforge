@@ -339,11 +339,12 @@ public final class SiegeHywGameTests {
             "Cannot test cannon demolition without an actual mounted HYW engineer");
 
         final java.lang.reflect.Method toggle;
+        final java.lang.reflect.Method retarget;
         try {
             toggle = gun.getClass().getMethod("setSiegeModeEnabled", boolean.class);
+            retarget = gun.getClass().getMethod("setPositionTarget", Vec3.class);
             toggle.invoke(gun, true);
-            gun.getClass().getMethod("setPositionTarget", Vec3.class)
-                .invoke(gun, Vec3.atCenterOf(aim));
+            retarget.invoke(gun, Vec3.atCenterOf(aim));
             helper.assertTrue(Boolean.TRUE.equals(gun.getClass()
                 .getMethod("hasPositionTarget").invoke(gun)),
                 "Native HYW cannon did not accept a fresh siege-mode position order");
@@ -355,16 +356,47 @@ public final class SiegeHywGameTests {
         String[] regiment = {null};
         boolean[] breached = {false}, crossed = {false};
         long[] breachTick = {-1L};
+        int[] retargets = {0};
         double[] previousZ = {Double.NaN};
         BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 22));
         double wallZ = helper.absolutePos(new BlockPos(7, 1, 19)).getZ() + .5;
         helper.onEachTick(() -> {
+            if (!breached[0] && helper.getTick() > 0 && helper.getTick() % 180 == 0) {
+                // Aim subsequent real volleys at remaining obstruction rather
+                // than expecting one stochastic blast to open a complete door.
+                // This retargets a native HYW weapon; it NEVER edits terrain.
+                BlockPos next = null;
+                int leastBlocked = Integer.MAX_VALUE;
+                for (int x = 6; x <= 9; x++) {
+                    int obstructed = 0;
+                    for (int y = 1; y <= 2; y++)
+                        if (!level.getBlockState(helper.absolutePos(new BlockPos(x, y, 19))).isAir()) obstructed++;
+                    if (obstructed == 0) continue;
+                    // Prefer a column already partially opened, with solid footing.
+                    if (level.getBlockState(helper.absolutePos(new BlockPos(x, 0, 19))).isAir()) continue;
+                    if (obstructed < leastBlocked) {
+                        leastBlocked = obstructed;
+                        int y = level.getBlockState(helper.absolutePos(new BlockPos(x, 1, 19))).isAir() ? 2 : 1;
+                        next = helper.absolutePos(new BlockPos(x, y, 19));
+                    }
+                }
+                if (next != null) {
+                    try {
+                        toggle.invoke(gun, true);
+                        retarget.invoke(gun, Vec3.atCenterOf(next));
+                        retargets[0]++;
+                    } catch (ReflectiveOperationException ex) {
+                        throw new IllegalStateException("HYW re-aim after incomplete breach failed", ex);
+                    }
+                }
+            }
             if (!breached[0]) {
                 // Any x near the target is acceptable, but head + feet must
                 // truly be clear. This is actual post-shot world collision.
                 for (int x = 6; x <= 9; x++) {
                     if (!level.getBlockState(helper.absolutePos(new BlockPos(x, 1, 19))).isAir()
-                        || !level.getBlockState(helper.absolutePos(new BlockPos(x, 2, 19))).isAir())
+                        || !level.getBlockState(helper.absolutePos(new BlockPos(x, 2, 19))).isAir()
+                        || level.getBlockState(helper.absolutePos(new BlockPos(x, 0, 19))).isAir())
                         continue;
                     breached[0] = true;
                     breachTick[0] = helper.getTick();
@@ -403,8 +435,8 @@ public final class SiegeHywGameTests {
             }
         });
         helper.runAtTickTime(1650, () -> BannerClaim.LOGGER.warn(
-            "Real HYW breach/advance status: cannonMounted={}, gunAlive={}, opening={}, soldierSpawned={}, crossed={}, tick={}",
-            engineer.getVehicle() == gun, gun.isAlive(), breached[0], soldier[0] != null, crossed[0], breachTick[0]));
+            "Real HYW breach/advance status: cannonMounted={}, gunAlive={}, opening={}, soldierSpawned={}, crossed={}, tick={}, retargets={}",
+            engineer.getVehicle() == gun, gun.isAlive(), breached[0], soldier[0] != null, crossed[0], breachTick[0], retargets[0]));
         helper.succeedWhen(() -> {
             helper.assertTrue(breached[0], "Native HYW cannon has not opened any valid two-high path");
             helper.assertTrue(soldier[0] != null && soldier[0].isAlive(),
