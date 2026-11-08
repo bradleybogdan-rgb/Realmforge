@@ -135,13 +135,14 @@ final class RegimentSharedTerrainPlanner {
     static boolean assistedSlope(ServerLevel level,int x,int z,int nx,int nz,int low,int high){
         if(low==Integer.MIN_VALUE||high==Integer.MIN_VALUE)return false;
         int rise=high-low;
-        // An intermediate-height block SOMEWHERE near the destination is not
-        // an intermediate step ON the route. Allowing a two/three-block rise
-        // here let infantry climb fortress battlements via adjacent stone
-        // ledges even though no reachable staircase connected the cells.
-        // Real stairs are still traversed one walkable cell at a time.
-        if(rise>1 || rise < -3)return false;
-        return true;
+        if(rise<=1)return rise>=-3;
+        if(rise>3)return false;
+        for(int ox=-2;ox<=2;ox++)for(int oz=-2;oz<=2;oz++){
+            if(Math.abs(ox)+Math.abs(oz)>3)continue;
+            int foot=RegimentGroundHeight.near(level,nx+ox,nz+oz,low);
+            if(foot>low && foot<high)return true;
+        }
+        return false;
     }
     static Search begin(ServerLevel level,double sx,double sz,double sy,double gx,double gz){
         return begin(level,sx,sz,sy,gx,gz,false);
