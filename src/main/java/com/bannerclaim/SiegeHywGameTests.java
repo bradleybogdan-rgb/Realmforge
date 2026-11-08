@@ -605,16 +605,16 @@ public final class SiegeHywGameTests {
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
             for (int y = 1; y <= 8; y++) helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
         // Square defensive enclosure, four elevated corners and a compact keep.
-        for (int x = 2; x <= 12; x++) for (int z = 12; z <= 22; z++) {
-            boolean wall = x == 2 || x == 12 || z == 12 || z == 22;
+        for (int x = 1; x <= 13; x++) for (int z = 9; z <= 22; z++) {
+            boolean wall = x == 1 || x == 13 || z == 9 || z == 22;
             if (wall) for (int y = 1; y <= 4; y++)
                 helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.STONE);
         }
-        for (int x = 6; x <= 8; x++) for (int z = 16; z <= 18; z++)
+        for (int x = 5; x <= 9; x++) for (int z = 14; z <= 18; z++)
             for (int y = 1; y <= 6; y++) helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.STONE);
         for (int x = 6; x <= 8; x++) for (int y = 1; y <= 3; y++)
             helper.setBlock(new BlockPos(x, y, 12).above(64), Blocks.AIR);
-        for (int x : new int[]{2, 12}) for (int z : new int[]{12, 22})
+        for (int x : new int[]{1, 13}) for (int z : new int[]{9, 22})
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
                 helper.setBlock(new BlockPos(x + dx, 5, z + dz).above(64), Blocks.STONE);
         final SiegePhysicalTrace trace = new SiegePhysicalTrace(helper, "battalion_vs_battalion_fortified_hold", 15, 24, 64);
@@ -629,8 +629,8 @@ public final class SiegeHywGameTests {
                     ResourceLocation.fromNamespaceAndPath("hundred_years_war", type)).create(level);
                 helper.assertTrue(e instanceof Mob, "Missing real HYW battalion troop " + type);
                 Mob mob = (Mob) e;
-                int x = side == 1 && ranged ? (i % 2 == 0 ? 2 : 12) : 3 + (i % 4) * 2;
-                int z = side == 0 ? 3 + i / 4 * 2 : (ranged ? (i < 10 ? 12 : 22) : 14 + i / 4);
+                int x = side == 1 && ranged ? (i % 2 == 0 ? 1 : 13) : 3 + (i % 4) * 2;
+                int z = side == 0 ? 3 + i / 4 * 2 : (ranged ? (i < 10 ? 9 : 22) : 11 + i / 4);
                 int y = side == 1 && ranged ? 6 : 1;
                 BlockPos at = helper.absolutePos(new BlockPos(x, y, z)).above(64);
                 mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
@@ -640,7 +640,7 @@ public final class SiegeHywGameTests {
                 String key = "lab:battalion:" + side + ":" + mob.getUUID();
                 regimentKeys.add(key);
                 BannerAI.register(key, level, List.of(mob.getUUID()), at.getX(), at.getZ(), mob.position(), 0.0);
-                BlockPos goal = helper.absolutePos(new BlockPos(x, 1, side == 0 ? 18 : 9)).above(64);
+                BlockPos goal = helper.absolutePos(new BlockPos(x, 1, side == 0 ? 17 : 6)).above(64);
                 BannerAI.labOrder(key, Vec3.atCenterOf(goal), true);
             }
         }
@@ -650,7 +650,7 @@ public final class SiegeHywGameTests {
             long attackersAlive = attackers.stream().filter(Entity::isAlive).count();
             long defendersAlive = defenders.stream().filter(Entity::isAlive).count();
             long inside = attackers.stream().filter(m -> m.isAlive()
-                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 12)).above(64).getZ()).count();
+                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 9)).above(64).getZ()).count();
             BannerClaim.LOGGER.info("PHYSICAL_BATTALION_RESULT attackerAlive={} defenderAlive={} attackersInside={} attackerPositions={} defenderPositions={}",
                 attackersAlive, defendersAlive, inside,
                 attackers.stream().map(Entity::position).toList(),
