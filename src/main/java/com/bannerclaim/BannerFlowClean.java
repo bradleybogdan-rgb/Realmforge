@@ -34,7 +34,6 @@ final class BannerFlowClean {
         int quorum=(soldiers.size()*2+2)/3;
         return present>=Math.max(1,quorum) || now-s.arrivedAt>=160;
     }
-    private static final double ROW_SPACING=1.40, COLUMN_SPACING=1.40;
     private static final double NORMAL_SPEED=.29, CAMPAIGN_SPEED=.24;
     private static final WeakHashMap<BannerAI.Company, State> STATES=new WeakHashMap<>();
 
@@ -42,6 +41,14 @@ final class BannerFlowClean {
         double targetX,targetZ;
         long retryAt;
         boolean obstructed;
+        int ordinal=-1,width=-1;
+        BannerFlowSlots.Slot slot;
+        void assign(int member,int columns){
+            if(slot==null || ordinal!=member || width!=columns){
+                ordinal=member;width=columns;
+                slot=BannerFlowSlots.slot(member,columns);
+            }
+        }
     }
     static final class State {
         boolean initialized,active;
@@ -196,17 +203,16 @@ final class BannerFlowClean {
      * obstruction may narrow that individual lane. There are NO per-soldier
      * route searches, no rigid turning and no recovery-to-moving-slot loops.
      */
-    private static double[] target(BannerAI.Company c,State s,Mob mob,
-                                   int ordinal,int width,Walker walker,long now){
-        int row=ordinal/width,col=ordinal%width;
-        double behind=row*ROW_SPACING+.5;
-        double side=(col-(width-1)*.5)*COLUMN_SPACING;
+    private static void target(BannerAI.Company c,State s,Mob mob,
+                               int ordinal,int width,Walker walker,long now){
+        walker.assign(ordinal,width);
+        double behind=walker.slot.behind(),side=walker.slot.side();
         RegimentTravelCorridor.Pose pose=s.traveled.behind(behind);
-        double x=pose.x()+pose.forwardZ()*side;
-        double z=pose.z()-pose.forwardX()*side;
+        BannerFlowSlots.Target open=BannerFlowSlots.target(pose,side,1.0);
+        double x=open.x(),z=open.z();
         if(shortClear(c.level,mob,mob.getX(),mob.getZ(),x,z)){
             walker.obstructed=false;walker.targetX=x;walker.targetZ=z;
-            return new double[]{x,z};
+            return;
         }
         s.obstacleChecks++;
         // Find a short, locally reachable point on the SAME history, not
@@ -215,20 +221,20 @@ final class BannerFlowClean {
             for(double distance:new double[]{behind+2,behind+4,behind+7,behind+10,behind+15,behind+22}){
                 RegimentTravelCorridor.Pose old=s.traveled.behind(distance);
                 for(double squeeze:new double[]{1.0,.5,0.0}){
-                    double tx=old.x()+old.forwardZ()*side*squeeze;
-                    double tz=old.z()-old.forwardX()*side*squeeze;
-                    if(Math.hypot(tx-mob.getX(),tz-mob.getZ())<.4)continue;
-                    if(shortClear(c.level,mob,mob.getX(),mob.getZ(),tx,tz)){
-                        walker.targetX=tx;walker.targetZ=tz;
+                    BannerFlowSlots.Target candidate=BannerFlowSlots.target(old,side,squeeze);
+                    if(Math.hypot(candidate.x()-mob.getX(),
+                        candidate.z()-mob.getZ())<.4)continue;
+                    if(shortClear(c.level,mob,mob.getX(),mob.getZ(),
+                        candidate.x(),candidate.z())){
+                        walker.targetX=candidate.x();walker.targetZ=candidate.z();
                         walker.obstructed=true;walker.retryAt=now+8;
-                        return new double[]{tx,tz};
+                        return;
                     }
                 }
             }
             walker.retryAt=now+8;
         }
         walker.obstructed=true;
-        return new double[]{walker.targetX,walker.targetZ};
     }
     static final class Result {
         final boolean arrived;
@@ -254,18 +260,20 @@ final class BannerFlowClean {
             alive.add(id);
             if(mob.isPassenger()||c.nativeCombatants.contains(id))continue;
             Walker walker=s.walkers.computeIfAbsent(id,ignored->new Walker());
-            double[] aim=target(c,s,mob,i,width,walker,now);
-            if(mob.distanceToSqr(aim[0],mob.getY(),aim[1])<9.0)inRanks++;
+            target(c,s,mob,i,width,walker,now);
+            double ax=walker.targetX,az=walker.targetZ;
+            if(mob.distanceToSqr(ax,mob.getY(),az)<9.0)inRanks++;
             if(MobUnitBridge.hasFlightController(mob)){
-                RegimentMobMovement.followFlying(c.level,mob,aim[0],aim[1]);
+                RegimentMobMovement.followFlying(c.level,mob,ax,az);
             }else if(mob.getBbWidth()>1.6||mob.getBbHeight()>3.2){
-                RegimentMobMovement.followLarge(c.level,mob,aim[0],aim[1],(now+i)%20==0);
+                RegimentMobMovement.followLarge(c.level,mob,ax,az,(now+i)%20==0);
             }else{
                 BannerAI.markFlowControlled(id);
                 if(!mob.getNavigation().isDone())mob.getNavigation().stop();
-                if(step(c.level,mob,aim[0],aim[1])){
+                double towardX=ax-mob.getX(),towardZ=az-mob.getZ();
+                if(step(c.level,mob,ax,az)){
                     s.successfulSteps++;
-                    BannerAI.faceFlowSoldier(mob,aim[0]-mob.getX(),aim[1]-mob.getZ());
+                    BannerAI.faceFlowSoldier(mob,towardX,towardZ);
                 }else s.blockedSteps++;
                 mob.fallDistance=0;
             }
