@@ -21,6 +21,19 @@ import net.minecraft.world.phys.Vec3;
  */
 final class BannerFlowClean {
     private BannerFlowClean() {}
+    // Runtime branch, rather than a compile-time constant, keeps the dormant
+    // legacy block compilable while we remove it in a separate cleanup pass.
+    static boolean enabled(){return true;}
+    static boolean readyForQueuedOrder(BannerAI.Company c,List<Mob> soldiers,long now){
+        State s=STATES.get(c);
+        if(s==null || s.arrivedAt==0)return false;
+        int present=0;
+        double gx=goalX(c),gz=goalZ(c);
+        for(Mob mob:soldiers)if(mob.isAlive()
+            && Math.hypot(gx-mob.getX(),gz-mob.getZ())<6.0)present++;
+        int quorum=(soldiers.size()*2+2)/3;
+        return present>=Math.max(1,quorum) || now-s.arrivedAt>=160;
+    }
     private static final double ROW_SPACING=1.40, COLUMN_SPACING=1.40;
     private static final double NORMAL_SPEED=.29, CAMPAIGN_SPEED=.24;
     private static final WeakHashMap<BannerAI.Company, State> STATES=new WeakHashMap<>();
@@ -81,7 +94,7 @@ final class BannerFlowClean {
     }
     private static void advanceHead(BannerAI.Company c,State s,long now,boolean contact){
         double gx=goalX(c),gz=goalZ(c);
-        if(!c.marching || contact || c.broken){
+        if(!c.marching || (contact && !c.broken)){
             s.search=null;s.route=List.of();
             return;
         }
