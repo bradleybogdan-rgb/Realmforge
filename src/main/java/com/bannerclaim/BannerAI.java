@@ -352,6 +352,12 @@ final class BannerAI {
             ",retry="+c.retryAt+",probeFailures="+c.probeFailures+
             ",physicalDelay="+c.physicallyDelayedTicks+
             ",cornerRecoveries="+c.cornerSoldierRecoveries+
+            ",stalledTroops="+c.motion.values().stream()
+                .filter(m->m.noGainWindows>0).count()+
+            ",sharedRescueSearch="+(c.rejoinSearch==null?"none":
+                c.rejoinSearch.expanded+"/"+c.rejoinSearch.budget)+
+            ",sharedRescueWaypoints="+c.rejoinRoute.size()+
+            ",arrivedAt="+c.arrivedAt+
             ",compression="+c.compressionBlend+",travelBlend="+c.travelBlend;
     }
     private BannerAI(){}
