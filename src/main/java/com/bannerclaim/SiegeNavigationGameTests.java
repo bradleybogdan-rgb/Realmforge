@@ -82,6 +82,71 @@ public final class SiegeNavigationGameTests {
         });
     }
 
+    /**
+     * Real Minecraft regression for an uneven, climbable fortification:
+     * advance 8 troops near the wall and 4 trailing several blocks behind.
+     * The center must keep moving instead of deadlocking when formation
+     * ranks are split across elevations. Any physically valid route counts.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1600)
+    public static void split_regiment_regroups_across_climbable_wall(GameTestHelper helper) {
+        ServerLevel level=helper.getLevel();
+        for(int x=0;x<15;x++)for(int z=0;z<24;z++){
+            helper.setBlock(new BlockPos(x,0,z),Blocks.STONE);
+            for(int y=1;y<=5;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR);
+        }
+        for(int x=4;x<15;x++)for(int y=1;y<=3;y++)
+            helper.setBlock(new BlockPos(x,y,12),Blocks.STONE);
+        // A stepped approach/exit makes climbing a valid alternative to
+        // going around the wall's exposed end. Do not require either route.
+        for(int x=7;x<=11;x++){
+            helper.setBlock(new BlockPos(x,1,10),Blocks.STONE);
+            for(int y=1;y<=2;y++)helper.setBlock(new BlockPos(x,y,11),Blocks.STONE);
+            for(int y=1;y<=2;y++)helper.setBlock(new BlockPos(x,y,13),Blocks.STONE);
+            helper.setBlock(new BlockPos(x,1,14),Blocks.STONE);
+        }
+        Vec3 goal=Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(9,1,20)));
+        java.util.List<Vindicator> soldiers=new java.util.ArrayList<>();
+        java.util.Set<java.util.UUID> crossed=new java.util.HashSet<>();
+        for(int i=0;i<12;i++){
+            // Eight front troops begin near the wall, four are real physical
+            // stragglers. No teleport, fake damage or per-soldier navigation.
+            int x=8+(i%3);
+            int z=i<8?7+(i/3):2+(i-8);
+            BlockPos origin=helper.absolutePos(new BlockPos(x,1,z));
+            Vindicator mob=new Vindicator(EntityType.VINDICATOR,level);
+            mob.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,0,0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob),"Failed to spawn split-regiment soldier "+i);
+            soldiers.add(mob);
+        }
+        Vec3 center=soldiers.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO,Vec3::add).scale(1.0/soldiers.size());
+        String key="lab:gametest:split-regiment:"+soldiers.get(0).getUUID();
+        BannerAI.register(key,level,soldiers.stream().map(Vindicator::getUUID).toList(),
+            (int)center.x,(int)center.z,center,0.0);
+        BannerAI.labOrder(key,goal,true);
+        double farSideZ=helper.absolutePos(new BlockPos(9,1,15)).getZ();
+        helper.onEachTick(()->{
+            if(helper.getTick()%150==0)
+                BannerClaim.LOGGER.info("PHYSICAL_SPLIT_REGIMENT tick={} {}",
+                    helper.getTick(),BannerAI.navigationDebug(key));
+            for(Vindicator mob:soldiers)if(mob.isAlive() && mob.getZ()>farSideZ)
+                crossed.add(mob.getUUID());
+        });
+        helper.succeedWhen(()->{
+            long arrived=soldiers.stream().filter(Vindicator::isAlive)
+                .filter(mob->mob.distanceToSqr(goal)<36).count();
+            helper.assertTrue(crossed.size()>=9 && arrived>=9,
+                "Split climbable wall: "+crossed.size()+"/12 crossed; "
+                +arrived+"/12 regrouped; positions="+soldiers.stream()
+                    .map(Vindicator::position).toList()
+                +" diagnostics="+BannerAI.navigationDebug(key));
+            BannerAI.unregister(key);
+            soldiers.forEach(Vindicator::discard);
+        });
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 500)
     public static void four_soldiers_cross_narrow_gap(GameTestHelper helper) {
         // This reproduces the same physical corridor as the single-unit trials.
