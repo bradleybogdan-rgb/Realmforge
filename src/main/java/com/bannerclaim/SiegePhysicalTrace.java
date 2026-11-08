@@ -39,6 +39,8 @@ final class SiegePhysicalTrace {
     private final int width;
     private final int depth;
     private final int surfaceOffset;
+    private final java.util.Map<java.util.UUID, String> verifiedRegiments = new java.util.HashMap<>();
+    private final java.util.Map<String, String> verifiedOrders = new java.util.HashMap<>();
     private int previousProjectiles;
     private int[] previousWideMasks;
     private boolean wideStarted;
@@ -78,6 +80,12 @@ final class SiegePhysicalTrace {
         note(0, "test_started", "Actual physical HYW GameTest: " + scenario);
     }
 
+    /** Only call after registering these exact UUIDs with BannerAI. */
+    void assignVerifiedRegiment(String key, java.util.List<? extends Entity> members, String order) {
+        for (Entity member : members) verifiedRegiments.put(member.getUUID(), key);
+        verifiedOrders.put(key, order);
+    }
+
     void setGoal(int x, int z) {
         document.addProperty("objective_x", x);
         document.addProperty("objective_z", z);
@@ -112,6 +120,13 @@ final class SiegePhysicalTrace {
                 : role.equals("artillery") ? "observed-artillery" : "observed-crew";
             out.addProperty("observed_group_id", group);
             out.addProperty("group_provenance", "capture-list role; not verified BannerAI regiment assignment");
+        }
+        String verifiedKey = verifiedRegiments.get(entity.getUUID());
+        if (verifiedKey != null) {
+            out.addProperty("observed_group_id", verifiedKey);
+            out.addProperty("regiment_label", verifiedKey);
+            out.addProperty("group_provenance", "verified explicit BannerAI.register UUID assignment");
+            out.addProperty("order", verifiedOrders.getOrDefault(verifiedKey, "not recorded"));
         }
         out.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         out.addProperty("x", Math.round((entity.getX() - origin.getX()) * 100.0) / 100.0);
