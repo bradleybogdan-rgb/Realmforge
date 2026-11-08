@@ -202,7 +202,7 @@ class WarConsequenceTests(unittest.TestCase):
     def test_invalid_succession_does_not_poison_following_tribute_audit(self):
         def event(seq, phase, **facts):
             return json.dumps(dict(type="DECISION_EVALUATION", seq=seq,
-                phase=phase, npcVirtualTime=seq*36000, **facts))+"\\n"
+                phase=phase, npcVirtualTime=seq*36000, **facts))+"\n"
         sample=[
             event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
                   subject="Grukmar",capitalTransferred=False),
