@@ -4433,15 +4433,13 @@ public final class NpcKingdomManager {
         else BannerAI.unregister("npc:"+p.id);
         return complete;
     }
-    /** Preserve the saved battlefield position, not the temporary physical staging line. */
+    /** Retain the true last position reached by this company's live troops. */
     static void virtualizeBattleCompany(MinecraftServer server,NpcPatrol p){
         ResourceLocation dim=ResourceLocation.tryParse(p.dimension);
         if(dim==null)return;
         ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
         if(level==null)return;
-        int x=p.x,z=p.z;
         if(p.deployed)virtualizePhysical(level,p);
-        p.x=x;p.z=z;
         state(server).setDirty();
     }
     private static void virtualizePhysical(ServerLevel level,NpcPatrol p){
@@ -4497,10 +4495,12 @@ public final class NpcKingdomManager {
                     if(n>0){int xx=(int)Math.round(sx/n),zz=(int)Math.round(sz/n);
                         if(p.x!=xx||p.z!=zz){p.x=xx;p.z=zz;s.setDirty();}}
                     BannerAI.ensure("npc:"+p.id,level,p.deployedUnits.values(),p.targetX,p.targetZ);
-                    // A kingdom's tactical AI holds the field until it orders
-                    // withdrawal. Physical units then follow the SAME target.
-                    BannerAI.refresh("npc:"+p.id,p.targetX,p.targetZ,
-                        p.battlefieldRetreating||"REORGANIZE".equals(p.order)||"WITHDRAW".equals(p.order));
+                    // Keep the kingdom's own movement order authoritative in
+                    // a Battlefield. No forced halt or synthetic deployment line:
+                    // advancing, reinforcing and withdrawing all use BannerAI.
+                    boolean moving=!"HOLD".equals(p.order)
+                        && distSq(p.x,p.z,p.targetX,p.targetZ)>16L*16L;
+                    BannerAI.refresh("npc:"+p.id,p.targetX,p.targetZ,moving);
                 }else BannerAI.unregister("npc:"+p.id);
                 continue;
             }
