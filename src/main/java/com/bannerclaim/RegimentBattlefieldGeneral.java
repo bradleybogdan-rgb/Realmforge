@@ -30,6 +30,36 @@ final class RegimentBattlefieldGeneral {
 
     // The field is 8 chunks in radius, thus two opposite edges are 16
     // chunks apart. An unblocked field-wide view may span that diameter.
+    static final int MAX_ROUTE_SEARCHES_PER_TICK=4;
+    private static int routeCursor;
+    private static long routedSearchSlices;
+    private static int pendingRouteSearches;
+
+    /**
+     * All battlefield paths advance through ONE global bounded scheduler.
+     * A* still computes one terrain-safe formation centerline per different
+     * destination, not one per soldier. At most four 80-node search slices
+     * run per server tick, regardless of battlefield or regiment count.
+     * Round-robin avoids starving a rear regiment during large sieges.
+     */
+    static void advancePaths(java.util.List<RegimentSharedTerrainPlanner.Search> searches){
+        pendingRouteSearches=searches.size();
+        if(searches.isEmpty())return;
+        int count=Math.min(MAX_ROUTE_SEARCHES_PER_TICK,searches.size());
+        int start=Math.floorMod(routeCursor,searches.size());
+        for(int i=0;i<count;i++){
+            var search=searches.get((start+i)%searches.size());
+            if(!search.complete){search.tick();routedSearchSlices++;}
+        }
+        routeCursor=(start+count)%searches.size();
+    }
+
+    static String pathBudgetStatus(){
+        return ",battlefield_path_searches_pending="+pendingRouteSearches
+            +",battlefield_path_slices="+routedSearchSlices
+            +",battlefield_max_searches_per_tick="+MAX_ROUTE_SEARCHES_PER_TICK;
+    }
+
     static final double SIGHT_RADIUS = BattlefieldMath.ENTRY_RADIUS*2;
     private static final double SIGHT_RADIUS_SQ = SIGHT_RADIUS * SIGHT_RADIUS;
 
