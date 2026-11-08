@@ -1486,7 +1486,7 @@ final class BannerAI {
             // infantry no longer run the legacy fixed-slot chase/recovery loop.
             // Native combatants, mounted engineers, flyers and oversized mobs
             // took their dedicated branches above, unchanged.
-            if(BannerFlowController.follow(c,m,x,z,original,now)){
+            if(BannerFlowController.follow(c,m,x,z,original,side,now)){
                 m.fallDistance=0;
                 continue;
             }
