@@ -38,7 +38,7 @@ footer{color:var(--dim);font-size:12px;line-height:1.6;margin-top:17px}.hint{mar
 <section class="panel">
 <div class="maphead"><div><strong id="testName">Physical HYW GameTest</strong><div class="small" id="provenance">GameTestServer observations</div></div><label for="file" class="fileLabel">Load physical trace JSON</label><input id="file" type="file" accept=".json,application/json"></div>
 <div class="controls"><button id="zoomOut">− Zoom</button><button id="zoomIn">+ Zoom</button><button id="fit">Fit battlefield</button><span class="small" id="zoomValue">100%</span></div><canvas width="900" height="900" id="map" aria-label="Top-down replay of actual siege experiment showing an evolving wall and physical unit positions" role="img"></canvas>
-<div class="legend"><span><i style="background:#a6a8a9"></i>Intact wall</span><span><i style="background:#e1ba71"></i>New opening</span><span><i style="background:#e3ab65;border-radius:50%"></i>HYW cannon</span><span><i style="background:#83d4fa;border-radius:50%"></i>HYW infantry</span><span><i style="background:#ed8c4d;border-radius:50%"></i>Projectiles</span></div>
+<div class="legend"><span><i style="background:#a6a8a9"></i>Intact wall</span><span><i style="background:#e1ba71"></i>New opening</span><span><i style="background:#e3ab65;border-radius:50%"></i>HYW cannon</span><span><i style="background:#83d4fa;border-radius:50%"></i>Attackers</span><span><i style="background:#f48c82;border-radius:50%"></i>Defenders</span><span><i style="background:#ed8c4d;border-radius:50%"></i>Projectiles</span></div>
 <div class="controls"><button class="primary" id="play">▶ Play</button><button id="reset">↺ Restart</button><button id="breach">Jump to breach</button><button id="cross">Jump to crossing</button><label for="speed" class="small">Speed</label><select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
 <input id="slider" type="range" min="0" max="1" value="0" aria-label="Scrub through physical siege recording">
 <div class="time"><span id="clock">Tick —</span><span id="end">—</span></div><div class="hint" id="hover">Hover over the battlefield to inspect a Minecraft block column.</div>
@@ -72,7 +72,7 @@ function draw(){
 const {W,H,N,D,S,ox,oz}=viewport(),fr=current();
 $('zoomValue').textContent=Math.round(zoom*100)+'%';
 ctx.clearRect(0,0,W,H);ctx.fillStyle='#283c30';ctx.fillRect(0,0,W,H);
-for(let z=0;z<D;z++)for(let x=0;x<N;x++){
+if(N*D<=20000) for(let z=0;z<D;z++)for(let x=0;x<N;x++){
 const px=ox+x*S,pz=oz+z*S,noise=((x*71+z*31+17)%17)/17;
 ctx.fillStyle=noise>.65?'#52624d':noise>.3?'#475c49':'#415746';ctx.fillRect(px,pz,S+.3,S+.3);
 ctx.fillStyle='#a8bda214';ctx.fillRect(px+3,pz+5,S*.43,S*.08);
@@ -89,7 +89,24 @@ if(d&&z===(d.wall_z||19)){
  ctx.strokeStyle='#e1bb70';ctx.lineWidth=2;ctx.strokeRect(px+3,pz+3,S-6,S-6);
  }
  }}
-ctx.strokeStyle='#d4e8cb24';ctx.lineWidth=1;for(let x=0;x<=N;x++){let u=ox+x*S;ctx.beginPath();ctx.moveTo(u,oz);ctx.lineTo(u,oz+D*S);ctx.stroke()}for(let z=0;z<=D;z++){let v=oz+z*S;ctx.beginPath();ctx.moveTo(ox,v);ctx.lineTo(ox+N*S,v);ctx.stroke()}
+else {
+  ctx.fillStyle='#415746';ctx.fillRect(ox,oz,N*S,D*S);
+  const region=d?.terrain_scan;
+  if(region) {
+    const masks=new Uint32Array(region.width*region.depth);
+    for(let j=0;j<=step;j++)
+      for(const pair of frames()[j]?.terrain_updates||[]) masks[pair[0]]=pair[1];
+    for(let z=0;z<region.depth;z++)
+      for(let x=0;x<region.width;x++){
+        const mask=masks[z*region.width+x];
+        if(!mask)continue;
+        const px=ox+(region.x+x)*S,pz=oz+(region.z+z)*S;
+        ctx.fillStyle=mask&0x7f000?'#c1c0b7':mask&0x3f0?'#999f97':'#7d8581';
+        ctx.fillRect(px,pz,Math.max(1,S),Math.max(1,S));
+      }
+  }
+}
+ctx.strokeStyle='#d4e8cb24';ctx.lineWidth=1;if(S>=9)for(let x=0;x<=N;x++){let u=ox+x*S;ctx.beginPath();ctx.moveTo(u,oz);ctx.lineTo(u,oz+D*S);ctx.stroke()}if(S>=9)for(let z=0;z<=D;z++){let v=oz+z*S;ctx.beginPath();ctx.moveTo(ox,v);ctx.lineTo(ox+N*S,v);ctx.stroke()}
 if(d?.world_origin_x!==undefined){ctx.strokeStyle='#e4b86588';ctx.lineWidth=2;for(let x=0;x<=N;x++){if((d.world_origin_x+x)%16===0){let u=ox+x*S;ctx.beginPath();ctx.moveTo(u,oz);ctx.lineTo(u,oz+D*S);ctx.stroke()}}for(let z=0;z<=D;z++){if((d.world_origin_z+z)%16===0){let v=oz+z*S;ctx.beginPath();ctx.moveTo(ox,v);ctx.lineTo(ox+N*S,v);ctx.stroke()}}}
 for(const flag of fr?.flags||[]){ctx.fillStyle=flag.color==='red'?'#ff5757':'#f8f2d6';ctx.fillRect(ox+flag.x*S+S*.25,oz+flag.z*S+S*.25,S*.5,S*.5)}
 ctx.strokeStyle='#d8e7c29c';ctx.lineWidth=3;ctx.strokeRect(ox+1,oz+1,N*S-2,D*S-2);
@@ -99,25 +116,25 @@ if(shape==='triangle'){ctx.moveTo(px,pz-r);ctx.lineTo(px-r,pz+r*.7);ctx.lineTo(p
 else if(shape==='diamond'){ctx.moveTo(px,pz-r);ctx.lineTo(px+r,pz);ctx.lineTo(px,pz+r);ctx.lineTo(px-r,pz);ctx.closePath()}
 else ctx.arc(px,pz,r,0,Math.PI*2);
 ctx.fill();ctx.stroke();
-ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#10201a';ctx.font='bold 13px system-ui';ctx.fillText(label,px,pz+1)
+ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#10201a';ctx.font='bold 13px system-ui';if(S>10)ctx.fillText(label,px,pz+1)
 };
 if(d?.objective_x!==undefined){mark(d.objective_x+.5,d.objective_z+.5,'#d1e4b5','diamond','✓',9)}
 if(d){
  const soldier=locate('attacker',fr);
  if(soldier){ctx.lineWidth=3;ctx.strokeStyle='#7fc9e777';ctx.beginPath();let on=false;for(let i=0;i<=step;i++){const e=locate('attacker',frames()[i]);if(e){let x=ox+e.x*S,z=oz+e.z*S;if(!on){ctx.moveTo(x,z);on=true}else ctx.lineTo(x,z)}}ctx.stroke()}
- for(const e of entityList(fr)){const r=e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11;const code=e.role==='artillery'?'C':e.role==='crew'?'E':e.role==='attacker'?'I':'•';
+ for(const e of entityList(fr)){const r=Math.max(2,Math.min(S*.35,e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11));const code=e.role==='artillery'?'C':e.role==='crew'?'E':e.role==='attacker'?'I':e.role==='defender'?'D':'•';
  mark(e.x,e.z,colors[e.role]||'#ddd',e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r)}
 }else{ctx.fillStyle='#f0e1c7';ctx.font='24px Georgia,serif';ctx.textAlign='center';ctx.fillText('Load a real physical siege trace',W/2,H/2)}
 if(mouse){const [x,z]=mouse;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(ox+x*S,oz+z*S,S,S)}
 $('clock').textContent=fr?`Tick ${fr.tick} · ${(fr.tick/20).toFixed(2)}s`:'Tick —';
 $('end').textContent=d?`${d.elapsed_ticks} recorded ticks · ${frames().length} samples`:'No trace loaded';
 $('slider').max=Math.max(1,frames().length-1);$('slider').value=step;
-$('removed').textContent=fr?Math.max(0,(d.width*d.wall_height)-fr.wall_blocks_remaining):'—';
-$('openings').textContent=fr?fr.two_high_open_columns:'—';
+$('removed').textContent=fr&&fr.wall_blocks_remaining!==undefined?Math.max(0,(d.width*d.wall_height)-fr.wall_blocks_remaining):'—';
+$('openings').textContent=fr&&fr.two_high_open_columns!==undefined?fr.two_high_open_columns:'—';
 $('units').textContent=fr?entityList(fr).filter(e=>e.role==='attacker').length:'—';
-$('outcome').textContent=!d?'—':d.outcome==='passed'?'PASSED':d.outcome.startsWith('fail')?'FAILED':'INCOMPLETE';
+$('outcome').textContent=!d?'—':d.outcome==='passed'?'PASSED':d.outcome==='completed_observation'?'OBSERVED':String(d.outcome||'').startsWith('fail')?'FAILED':'INCOMPLETE';
 $('status').textContent=!d?'Load a recorded GameTest to inspect actual block damage and movement.':(d.events||[]).filter(e=>e.tick<=fr.tick).at(-1)?.description||'Native HYW test running';
-$('testName').textContent=d?'Real HYW cannon breach → infantry movement':'HYW Cannon Breach & Infantry Advance';
+$('testName').textContent=d?(d.fixture||'Physical HYW siege').replaceAll('_',' '):'HYW GameTest';
 $('provenance').textContent=d?`${frames().length} physical coordinate samples · ${d.source}`:'GameTestServer observations';
 const groups=$('unitList');groups.replaceChildren();for(const e of entityList(fr)){let div=document.createElement('div');div.className='unit';let label=document.createElement('div');label.className='unithead';const left=document.createElement('span'),dot=document.createElement('span');dot.className='dot';dot.style.background=colors[e.role]||'#ddd';left.append(dot,document.createTextNode(e.regiment_label||e.display_name||e.role.toUpperCase()));const right=document.createElement('strong');right.textContent=`(${e.x.toFixed(1)}, ${e.z.toFixed(1)})`;label.append(left,right);div.append(label);const detail=document.createElement('small');detail.textContent=e.type+' · ID '+String(e.id||'unknown').slice(0,8);div.append(detail);groups.append(div)}
 const evs=$('events');evs.replaceChildren();for(const e of [...(d?.events||[])].reverse()){let b=document.createElement('button');b.className='event'+(fr&&Math.abs(e.tick-fr.tick)<3?' current':'');const time=document.createElement('time');time.textContent='T'+e.tick;const desc=document.createElement('span');desc.textContent=e.description;b.append(time,desc);b.onclick=()=>{stop();go(nearest(e.tick))};evs.append(b)}
