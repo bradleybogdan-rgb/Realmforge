@@ -1527,7 +1527,10 @@ final class BannerAI {
             // the original strength. Real deaths reduce this count; unloaded
             // soldier bodies still belong to the authoritative roster.
             int missing=Math.max(0,c.originalStrength-c.slots.size());
-            int confirmedLost=Math.max(missing,c.confirmedCasualties.size());
+            // Death notifications survive later reinforcements. Don't count
+            // an earlier death again after a replacement has joined the
+            // current authoritative roster.
+            int confirmedLost=missing;
             int effectiveAlive=Math.max(0,c.originalStrength-confirmedLost);
             double closeFactor=loaded==0?0:c.inRanksThisTick/(double)loaded;
             int projectedClose=(int)Math.round(closeFactor*effectiveAlive);
