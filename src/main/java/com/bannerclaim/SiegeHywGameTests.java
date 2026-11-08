@@ -244,6 +244,123 @@ public final class SiegeHywGameTests {
         });
     }
 
+    /**
+     * Complete real HYW breach-to-movement chain. The test NEVER removes wall
+     * blocks after combat starts. A real cannon must first open at least two
+     * blocks of headroom, then a real HYW warrior controlled by BannerAI must
+     * physically cross that exact new gap.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1800)
+    public static void native_hyw_cannon_breach_allows_real_warrior_to_cross(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 7; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        // A fully closed 15-wide, 4-high stone cross-wall: no initial hole.
+        for (int x = 0; x < 15; x++) for (int y = 1; y <= 4; y++)
+            helper.setBlock(new BlockPos(x, y, 19), Blocks.STONE);
+        Entity gun = BuiltInRegistries.ENTITY_TYPE.get(
+            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "cannon")).create(level);
+        Entity engineer = BuiltInRegistries.ENTITY_TYPE.get(
+            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer")).create(level);
+        helper.assertTrue(gun != null && engineer != null, "Native HYW cannon and crew unavailable");
+        BlockPos cannonPos = helper.absolutePos(new BlockPos(7, 1, 3));
+        BlockPos aim = helper.absolutePos(new BlockPos(7, 2, 19));
+        gun.moveTo(cannonPos.getX() + .5, cannonPos.getY(), cannonPos.getZ() + .5, 0, 0);
+        engineer.moveTo(cannonPos.getX() + 1.5, cannonPos.getY(), cannonPos.getZ() + 1.5);
+        helper.assertTrue(level.addFreshEntity(gun) && level.addFreshEntity(engineer),
+            "Native cannon and engineer could not spawn");
+        RegimentArtilleryCrew.assign(level,
+            java.util.Map.of(0, gun.getUUID(), 1, engineer.getUUID()));
+        helper.assertTrue(engineer.getVehicle() == gun,
+            "Cannot test cannon demolition without an actual mounted HYW engineer");
+
+        final java.lang.reflect.Method toggle;
+        try {
+            toggle = gun.getClass().getMethod("setSiegeModeEnabled", boolean.class);
+            toggle.invoke(gun, true);
+            gun.getClass().getMethod("setPositionTarget", Vec3.class)
+                .invoke(gun, Vec3.atCenterOf(aim));
+            helper.assertTrue(Boolean.TRUE.equals(gun.getClass()
+                .getMethod("hasPositionTarget").invoke(gun)),
+                "Native HYW cannon did not accept a fresh siege-mode position order");
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Native HYW F4 V/area-attack API mismatch", ex);
+        }
+
+        Entity[] soldier = {null};
+        String[] regiment = {null};
+        boolean[] breached = {false}, crossed = {false};
+        int[] breachTick = {-1};
+        double[] previousZ = {Double.NaN};
+        BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 22));
+        double wallZ = helper.absolutePos(new BlockPos(7, 1, 19)).getZ() + .5;
+        helper.onEachTick(() -> {
+            if (!breached[0]) {
+                // Any x near the target is acceptable, but head + feet must
+                // truly be clear. This is actual post-shot world collision.
+                for (int x = 6; x <= 9; x++) {
+                    if (!level.getBlockState(helper.absolutePos(new BlockPos(x, 1, 19))).isAir()
+                        || !level.getBlockState(helper.absolutePos(new BlockPos(x, 2, 19))).isAir())
+                        continue;
+                    breached[0] = true;
+                    breachTick[0] = helper.getTick();
+                    try {
+                        // Coordinated army doctrine: cease artillery once an
+                        // actually usable corridor exists.
+                        toggle.invoke(gun, false);
+                    } catch (ReflectiveOperationException ex) {
+                        throw new IllegalStateException("HYW siege-mode disable failed", ex);
+                    }
+                    Entity created = BuiltInRegistries.ENTITY_TYPE.get(
+                        ResourceLocation.fromNamespaceAndPath("hundred_years_war", "warrior")).create(level);
+                    helper.assertTrue(created instanceof Mob, "Actual native HYW warrior missing");
+                    Mob warrior = (Mob) created;
+                    BlockPos staging = helper.absolutePos(new BlockPos(x, 1, 12));
+                    warrior.moveTo(staging.getX() + .5, staging.getY(), staging.getZ() + .5, 0, 0);
+                    warrior.setPersistenceRequired();
+                    helper.assertTrue(level.addFreshEntity(warrior), "Native HYW warrior failed to spawn after breach");
+                    soldier[0] = warrior;
+                    previousZ[0] = warrior.getZ();
+                    regiment[0] = "lab:hyw-breach:" + warrior.getUUID();
+                    BannerAI.register(regiment[0], level, List.of(warrior.getUUID()),
+                        staging.getX(), staging.getZ(), warrior.position(), 0.0);
+                    BannerAI.labOrder(regiment[0], Vec3.atCenterOf(goal), true);
+                    BannerClaim.LOGGER.info("Real HYW projectile opened foot-and-head passage at {} on tick {}. Ordered real HYW warrior through.",
+                        helper.absolutePos(new BlockPos(x, 1, 19)).toShortString(), breachTick[0]);
+                    break;
+                }
+            }
+            if (soldier[0] != null) {
+                Entity walker = soldier[0];
+                if (previousZ[0] < wallZ && walker.getZ() >= wallZ
+                    && Math.abs(walker.getX() - helper.absolutePos(new BlockPos(7, 1, 19)).getX() - 0.5) < 3.5)
+                    crossed[0] = true;
+                previousZ[0] = walker.getZ();
+            }
+        });
+        helper.runAtTickTime(1650, () -> BannerClaim.LOGGER.warn(
+            "Real HYW breach/advance status: cannonMounted={}, gunAlive={}, opening={}, soldierSpawned={}, crossed={}, tick={}",
+            engineer.getVehicle() == gun, gun.isAlive(), breached[0], soldier[0] != null, crossed[0], breachTick[0]));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(breached[0], "Native HYW cannon has not opened any valid two-high path");
+            helper.assertTrue(soldier[0] != null && soldier[0].isAlive(),
+                "Actual HYW warrior not alive after opening");
+            helper.assertTrue(crossed[0], "HYW warrior did not physically cross the cannon-created opening");
+            helper.assertTrue(soldier[0].distanceToSqr(Vec3.atCenterOf(goal)) <= 9.0,
+                "HYW warrior crossed but did not reach post-breach objective: " + soldier[0].position());
+            BannerClaim.LOGGER.info("Verified actual HYW cannon breach and real infantry passage after {} ticks",
+                helper.getTick() - breachTick[0]);
+            BannerAI.unregister(regiment[0]);
+            soldier[0].discard();
+            engineer.discard();
+            gun.discard();
+        });
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 250)
     public static void real_hyw_siege_engineer_uses_native_springald_seat(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
