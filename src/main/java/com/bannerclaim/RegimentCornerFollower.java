@@ -17,6 +17,32 @@ final class RegimentCornerFollower {
 
     record Target(double x,double z,double distanceBehind) {}
 
+    /**
+     * Read the current SHARED planned A* route when the center hasn't yet
+     * rounded a corner. Historical center positions alone cannot tell the
+     * front ranks where to go if the entire company is held back by its tail.
+     * Try nearby waypoints from furthest-ahead to nearest, always requiring
+     * physical clearance. At most ten sampled waypoints, no route searches.
+     */
+    static Target planned(java.util.List<dev.bannerpath.core.Grid.Pos> route,
+                          int centerWaypoint,double soldierX,double soldierZ,
+                          double slotX,double slotZ,ClearSegment clearance) {
+        if(route.isEmpty() || Math.hypot(slotX-soldierX,slotZ-soldierZ)<1.35)
+            return null;
+        int end=Math.min(route.size()-1,Math.max(0,centerWaypoint)+7);
+        int first=Math.max(0,Math.max(0,centerWaypoint)-13);
+        int attempts=0;
+        for(int i=end;i>=first && attempts++<11;i-=2){
+            dev.bannerpath.core.Grid.Pos p=route.get(i);
+            double px=p.x()+.5,pz=p.z()+.5;
+            double distance=Math.hypot(px-soldierX,pz-soldierZ);
+            if(distance<.48||distance>9.0)continue;
+            if(clearance.clear(soldierX,soldierZ,px,pz))
+                return new Target(px,pz,i);
+        }
+        return null;
+    }
+
     static Target next(RegimentTravelCorridor corridor,double soldierX,double soldierZ,
                        double actualSlotX,double actualSlotZ,double searchLimit,
                        ClearSegment clearance) {
