@@ -3157,10 +3157,21 @@ public final class PatrolManager {
                 NpcKingdomManager.NpcPatrol na=npcs.get(a),nb=npcs.get(b);
                 boolean physicalA=pa!=null?pa.deployed:na.deployed;
                 boolean physicalB=pb!=null?pb.deployed:nb.deployed;
-                // Native AI can temporarily lose a target during close combat;
-                // nearby enemies must not split during that moment.
+                // Native AI can temporarily lose a target. Keep an existing
+                // link while its regiments still meet the relevant combat
+                // commitment range; otherwise a physical pair would split,
+                // immediately become a virtual/physical pair, and re-link.
+                // New links between physical groups still require native
+                // targeting or actual close combat, not mere spotting.
                 if(physicalA&&physicalB){
-                    if(distanceSq<=32.0*32.0)ENGAGEMENTS.observe(a,b,now);
+                    double activeRange=128.0;
+                    if(pa!=null&&pb!=null)
+                        activeRange=Math.min(128.0,Math.max(engagementChunks(pa),engagementChunks(pb))*16.0);
+                    else if(pa!=null||pb!=null)
+                        activeRange=Math.min(128.0,effectiveSightChunks(pa!=null?pa:pb)*16.0);
+                    if(distanceSq<=32.0*32.0
+                        ||(ENGAGEMENTS.linked(a,b,now)&&distanceSq<=activeRange*activeRange))
+                        ENGAGEMENTS.observe(a,b,now);
                     continue;
                 }
                 if(na!=null&&nb!=null){
