@@ -19,6 +19,17 @@ final class RegimentDetourRecoveryPolicy {
         return sharedRoute && netTravel>=1.4;
     }
 
+    /** The virtual center reaching a queued checkpoint does not mean its
+     * physical ranks have made it around the wall. Give them a bounded
+     * regroup interval, then continue if a few are still stranded; the
+     * shared rescue route handles the stragglers.
+     */
+    static boolean queuedWaypointReady(int living,int arrived,long waitTicks) {
+        if(living<=0)return true;
+        int quorum=Math.max(1,(living*2+2)/3);
+        return arrived>=quorum || waitTicks>=160;
+    }
+
     /** A stationary center at a complex wall corner should temporarily
      * loosen its ranks, not keep them squeezed against the same obstacle.
      * Block collision remains authoritative; this never moves through stone.
