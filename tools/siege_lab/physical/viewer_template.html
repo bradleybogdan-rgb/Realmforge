@@ -116,10 +116,14 @@ function refreshInitial(){
   if(g.seenTicks.at(-1)!==frame.tick)g.seenTicks.push(frame.tick);
   if(!g.entities.has(e.id))g.entities.set(e.id,e);
  }
- for(const [k,g] of observedRoster)initialCounts[k]=g.entities.size;
+ for(const [k,g] of observedRoster){
+  const firstFrame=frames().find(frame=>frame.tick===g.firstTick);
+  initialCounts[k]=entityList(firstFrame).filter(e=>e.role!=='projectile'&&groupKey(e)===k).length;
+ }
 }
 function shortType(type){return String(type||'unknown').split(':').at(-1).replaceAll('_',' ')}
-function weaponSummary(g){return [...g.types].map(([type,count])=>count+'× '+shortType(type)).join(', ')}
+function weaponSummary(g){return [...g.types].map(([type,count])=>count+'× '+String(type||'unknown')).join(', ')}
+function compactComposition(g){return [...g.types].map(([type,count])=>count+'×'+shortType(type)).join(' + ')}
 function roleGlyph(e){return e.role==='artillery'?'◆':e.role==='crew'?'⚒':e.role==='defender'?'■':e.role==='attacker'?'▲':'·'}
 function groupColor(e){return colors[e.role]||'#ddd'}
 function selectGroup(key){selectedGroup=selectedGroup===key?null:key;draw()}
@@ -137,12 +141,12 @@ function renderRoster(fr){
   const composition=[...types].map(([type,count])=>count+'× '+shortType(type)).join(', ')||'no entities visible in this sample';
   const initialTypes=new Map();for(const e of all)initialTypes.set(e.type,(initialTypes.get(e.type)||0)+1);
   const initialComposition=[...initialTypes].map(([type,count])=>count+'× '+shortType(type)).join(', ');
-  const first=live[0]||all[0],label=groupName(key);
+  const first=live[0]||all[0],label=groupName(key),firstCount=initialCounts[key]||0;
   const match=(label+' '+key+' '+composition+' '+initialComposition+' '+all.map(e=>e.id+' '+e.display_name).join(' ')).toLowerCase();
   if(search&&!match.includes(search))continue;
   const b=document.createElement('button');b.className='event'+(selectedGroup===key?' current':'');
-  b.textContent=roleGlyph(first)+' '+label+' · '+(notYetObserved?'—':live.length)+'/'+all.length+' unique observed · '+observationStatus+' · '+recency+' · '+composition;
-  b.title='Recorded composition across all samples: '+initialComposition+'; first seen tick '+firstSeen+'. Absence from a sample does not prove casualty.';
+  b.textContent=roleGlyph(first)+' '+label+' · '+(notYetObserved?'—':live.length)+' visible / '+firstCount+' first-sample / '+all.length+' ever observed · '+observationStatus+' · '+recency+' · '+composition;
+  b.title='Recorded composition across all samples: '+initialComposition+'; first seen tick '+firstSeen+'. First-sample strength is not necessarily deployment strength. Absence from a sample does not prove casualty.';
   b.style.borderLeft='4px solid '+groupColor(first);b.onclick=()=>selectGroup(key);host.append(b);
  }
  if(selectedGroup){
@@ -151,8 +155,8 @@ function renderRoster(fr){
   const provenance=member?.group_provenance||'capture-list group, not verified regiment';
   const order=member?.order||'no verified order recorded';
   const liveTypes=new Map(),seenTypes=new Map();for(const e of live)liveTypes.set(e.type,(liveTypes.get(e.type)||0)+1);for(const e of history?.entities.values()||[])seenTypes.set(e.type,(seenTypes.get(e.type)||0)+1);
-  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+(fr.tick<history.firstTick?'NOT YET OBSERVED':live.length?'CURRENTLY OBSERVED':'NOT VISIBLE IN THIS SAMPLE')+' · CURRENT: '+weaponSummary({types:liveTypes})+' · EVER OBSERVED: '+weaponSummary({types:seenTypes})+' · '+provenance+' · order: '+order+'. Dashed lines show actual sampled movement, not an issued target path. Counts are observed UUIDs, not asserted spawn strength.';
- }else $('groupDetail').textContent='Roster persists across missing samples. A missing entity is not automatically dead; strength denominators are unique UUIDs observed across frames, not fabricated starting troop counts. Exact recorded HYW types are shown for every group.';
+  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+(fr.tick<history.firstTick?'NOT YET OBSERVED':live.length?'CURRENTLY OBSERVED':'NOT VISIBLE IN THIS SAMPLE')+' · CURRENT: '+weaponSummary({types:liveTypes})+' · EVER OBSERVED: '+weaponSummary({types:seenTypes})+' · '+provenance+' · order: '+order+'. Dashed lines show actual sampled movement, not an issued target path. Counts are observed UUIDs; first-sample strength is not asserted deployment strength.';
+ }else $('groupDetail').textContent='Roster persists across missing samples. A missing entity is not automatically dead; label denominators are first-sample observed UUIDs, not fabricated starting troop counts. Roster separately reports unique UUIDs ever observed. Exact recorded HYW types are shown for every group.';
 }
 function draw(){
 const {W,H,N,D,S,ox,oz}=viewport(),fr=current();
@@ -230,12 +234,15 @@ if(d){
  const labelMode=$('labelMode').value;
  for(const g of groupRoster(fr)){
   if(selectedGroup&&g.key!==selectedGroup)continue;
-  const first=g.entities[0],count=g.entities.length,total=initialCounts[g.key]||count;
+  const first=g.entities[0],count=g.entities.length,total=initialCounts[g.key]||0;
   const x=g.entities.reduce((sum,e)=>sum+e.x,0)/count,z=g.entities.reduce((sum,e)=>sum+e.z,0)/count;
   const label=groupName(g.key),role=roleGlyph(first);
-  const line=labelMode==='minimal'?role+' '+g.key+' '+count+'/'+total:
-   labelMode==='short'?role+' '+label+' '+count+'/'+total:
-   role+' '+label+' '+count+'/'+total+' · '+weaponSummary(g);
+  // Compact modes still identify observed weapon types and counts; no generic battery labels.
+  // The denominator is first-observed strength, never invented initial deployment strength.
+  const equipment=compactComposition(g);
+  const line=labelMode==='minimal'?role+' '+g.key+' '+count+'/'+total+' · '+equipment:
+   labelMode==='short'?role+' '+label+' '+count+'/'+total+' · '+equipment:
+   role+' '+label+' '+count+'/'+total+' first seen · '+weaponSummary(g);
   const px=ox+x*S+8,pz=oz+z*S-8;
   ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.lineWidth=4;ctx.strokeStyle='#101913';ctx.strokeText(line,px,pz);ctx.fillStyle=groupColor(first);ctx.fillText(line,px,pz);
  }
