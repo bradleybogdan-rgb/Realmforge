@@ -103,7 +103,14 @@ final class BannerAI {
             net.minecraft.world.item.ProjectileWeaponItem
             ||mob instanceof net.minecraft.world.entity.monster.RangedAttackMob;
         boolean frontline=slot/Math.max(1,c.columns)<2;
-        return RegimentStationaryTargetPolicy.allows(c.marching,c.attackMove,c.broken,
+        // An order may still have marching=true for a brief arrival interval.
+        // Once the regiment center has reached its destination it is planted;
+        // don't let a stale marching flag restart a native target chase.
+        boolean advancing=c.marching && (c.center==null ||
+            Math.hypot(c.targetX+(c.manualOverride?.5:0)-c.center.x,
+                c.targetZ+(c.manualOverride?.5:0)-c.center.z)
+                >(c.manualOverride?.48:1.7));
+        return RegimentStationaryTargetPolicy.allows(advancing,c.attackMove,c.broken,
             ranged,frontline,mob.distanceToSqr(candidate));
     }
     static long totalControllerNanos(){return profileNanos;}
