@@ -1467,6 +1467,7 @@ public final class PatrolManager {
         final List<BlockPos> patrolRoute=new ArrayList<>();
         int patrolIndex=-1;
         boolean patrolLoop,attackMove;
+        RegimentBehavior behavior=RegimentBehavior.OFFENSIVE;
         boolean combatPaused;
         boolean battleAnchored;
         int battleX, battleY, battleZ;
@@ -1592,6 +1593,7 @@ public final class PatrolManager {
                     Math.clamp(t.getInt("patrolIndex"),0,p.patrolRoute.size()-1);
                 p.patrolLoop=p.patrolRoute.size()>=2 && t.getBoolean("patrolLoop");
                 p.attackMove=t.getBoolean("attackMove");
+                p.behavior=RegimentBehavior.read(t.getString("regimentBehavior"));
                 p.departureTick=t.getLong("departureTick");p.durationTicks=t.getLong("durationTicks");p.marching=t.getBoolean("marching");p.combatPaused=t.getBoolean("combatPaused");p.adminTest=t.getBoolean("adminTest");try {p.role=Role.valueOf(t.getString("role"));} catch (IllegalArgumentException ignored) {p.role=Role.LINE;}try { p.order=Order.valueOf(t.getString("order")); } catch (IllegalArgumentException ignored) { p.order=Order.MOVE; }p.battleAnchored=t.getBoolean("battleAnchored");p.battleX=t.getInt("battleX");p.battleY=t.getInt("battleY");p.battleZ=t.getInt("battleZ");p.disorganizedStacks=t.getInt("disorganizedStacks");
                 p.disorganizationWork=Math.max(0,t.getDouble("disorganizationWork"));
                 p.recoveryLastTick=t.getLong("recoveryLastTick");
@@ -1661,6 +1663,7 @@ public final class PatrolManager {
                 t.putInt("patrolIndex",p.patrolIndex);
                 t.putBoolean("patrolLoop",p.patrolLoop);
                 t.putBoolean("attackMove",p.attackMove);
+                t.putString("regimentBehavior",p.behavior.name());
                 t.putInt("formationColumns",p.formationColumns);
                 t.putString("deploymentDesignation",p.deploymentDesignation);
                 t.putBoolean("ledgerEquipped",p.ledgerEquipped);
@@ -2386,6 +2389,18 @@ public final class PatrolManager {
         if(name.isBlank()||name.length()>32) {player.sendSystemMessage(Component.literal("Patrol name must be 1-32 characters."));return;}
         Patrol p=get(s,player.getUUID(),name);
         switch(packet.action()) {
+            case "behavior_hold", "behavior_defensive", "behavior_offensive" -> {
+                if(p==null)return;
+                RegimentBehavior selected=RegimentBehavior.read(
+                    packet.action().substring("behavior_".length()));
+                setRegimentBehavior(player,p,selected);
+                player.sendSystemMessage(Component.literal(
+                    p.name+": "+selected.name()+" behavior"
+                    +(selected==RegimentBehavior.HOLD?" — holds current position"
+                    :selected==RegimentBehavior.DEFENSIVE
+                        ?" — defends itself and nearby allies"
+                        :" — seeks detected enemies and returns to its rally point")));
+            }
             case "create" -> {
                 if(p!=null) {player.sendSystemMessage(Component.literal("You already have a patrol with that name."));return;}
                 if(s.patrols.stream().filter(q->q.owner.equals(player.getUUID())).count()>=16) {player.sendSystemMessage(Component.literal("Maximum 16 patrols per player."));return;}
@@ -2706,6 +2721,26 @@ public final class PatrolManager {
                 state(player.server).setDirty();return;
             }
     }
+    private static void setRegimentBehavior(ServerPlayer player,Patrol p,
+                                             RegimentBehavior selected){
+        if(selected==RegimentBehavior.HOLD){
+            if(p.deployed)refreshPhysicalPosition(player.server,p);
+            else position(player.server,p);
+            cancelCommanderRoute(player,p.id);
+        }
+        p.behavior=selected;
+        state(player.server).setDirty();
+        BannerAI.setBehavior("player:"+p.id,selected);
+    }
+    static boolean commanderBehavior(ServerPlayer player,UUID regiment,
+                                     RegimentBehavior selected){
+        for(Patrol p:state(player.server).patrols)
+            if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
+                setRegimentBehavior(player,p,selected);
+                return true;
+            }
+        return false;
+    }
     static void commanderAttackMode(ServerPlayer player,UUID regiment,boolean attacking){
         for(Patrol p:state(player.server).patrols)
             if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
@@ -2717,6 +2752,7 @@ public final class PatrolManager {
     private static void syncPhysicalAttackMove(Patrol p){
         String key="player:"+p.id;
         if(!BannerAI.manages(key))return;
+        BannerAI.setBehavior(key,p.behavior);
         if(BannerAI.attackMoving(key)!=p.attackMove)
             BannerAI.order(key,new BlockPos(p.targetX,p.targetY,p.targetZ),
                 p.attackMove?"attack":"peace");
@@ -2921,6 +2957,7 @@ public final class PatrolManager {
             BannerAI.ensure("player:"+p.id,level,p.active.values(),p.targetX,p.targetZ);
             if(!already){BannerAI.labFormation("player:"+p.id,p.formation);
                 if(p.formationColumns>0)BannerAI.restoreFrontage("player:"+p.id,p.formationColumns);}
+            syncPhysicalAttackMove(p);
             return;
         }
         p.active.clear();p.deployed=true;p.legacyNeedsAdoption=false;
@@ -3009,6 +3046,7 @@ public final class PatrolManager {
     static boolean TARGETED_VIRTUALIZATION=true;
     private static long targetedVirtualizations,globalVirtualizationSweepsAvoided;
     private static void virtualize(MinecraftServer server,Patrol p) {
+        boolean returningFromFight=BannerAI.pursuing("player:"+p.id);
         MobUnitBridge.clearCompanyOrder(p.id);
         var regimentLevel=server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(p.dimension)));
         if(regimentLevel!=null)RegimentCommandBridge.detach(p.id,regimentLevel);
@@ -3066,6 +3104,14 @@ public final class PatrolManager {
         // Battlefield. Old anchored saves migrate to free movement above.
         p.active.clear();p.deployed=false;p.legacyNeedsAdoption=false;
         p.remainderX=p.remainderY=p.remainderZ=0;
+        // If a stationary offensive/defensive regiment is virtualized mid-
+        // pursuit, the actual last soldier position becomes its virtual
+        // starting point and its saved rally point remains the destination.
+        // This avoids leaving a virtual regiment stranded at an enemy's camp.
+        if(returningFromFight && !p.marching
+            &&p.behavior!=RegimentBehavior.HOLD
+            &&Math.hypot((double)p.targetX-p.x,(double)p.targetZ-p.z)>3.5)
+            p.marching=true;
         if(p.marching) {
             double remainingBlocks=Math.hypot((double)p.targetX-p.x,(double)p.targetZ-p.z);
             p.durationTicks=travelTicks(remainingBlocks,p.order,p.role);
@@ -3627,6 +3673,7 @@ public final class PatrolManager {
                     if(activeLevel!=null){
                         BannerAI.ensure("player:"+p.id,activeLevel,p.active.values(),p.targetX,p.targetZ);
                         BannerAI.refresh("player:"+p.id,p.targetX,p.targetZ,p.marching);
+                        syncPhysicalAttackMove(p);
                     }
                 }else BannerAI.unregister("player:"+p.id);
                 continue;
@@ -3667,6 +3714,7 @@ public final class PatrolManager {
                 if(activeLevel!=null){
                     BannerAI.ensure("player:"+p.id,activeLevel,p.active.values(),p.targetX,p.targetZ);
                     BannerAI.refresh("player:"+p.id,p.targetX,p.targetZ,p.marching);
+                    syncPhysicalAttackMove(p);
                 }else BannerAI.unregister("player:"+p.id);
                 if(!RegimentChunkloadTest.isPinned("player:"+p.id)
                     && !nearby(server,p,DEACTIVATE_DISTANCE)){
