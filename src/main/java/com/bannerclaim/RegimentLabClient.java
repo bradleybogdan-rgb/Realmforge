@@ -401,8 +401,11 @@ public final class RegimentLabClient {
         if(group.isEmpty())return;
         List<RegimentDeploymentMath.Unit> units=new ArrayList<>();
         for(var c:group)units.add(new RegimentDeploymentMath.Unit(c.soldiers(),RegimentTypes.Role.valueOf(c.role())));
-        var plans=RegimentDeploymentMath.layout(units,dragAnchorPoint.x,dragAnchorPoint.z,
-            dragSmoothPoint.x,dragSmoothPoint.z,reverse);
+        var plans=group.size()>1
+            ?RegimentDeploymentMath.layoutSpread(units,dragAnchorPoint.x,dragAnchorPoint.z,
+                dragSmoothPoint.x,dragSmoothPoint.z,reverse)
+            :RegimentDeploymentMath.layout(units,dragAnchorPoint.x,dragAnchorPoint.z,
+                dragSmoothPoint.x,dragSmoothPoint.z,reverse);
         for(int i=0;i<plans.size();i++){
             var c=group.get(i);var p=plans.get(i);
             int x=net.minecraft.util.Mth.floor(p.x()),z=net.minecraft.util.Mth.floor(p.z());
@@ -582,7 +585,7 @@ public final class RegimentLabClient {
         }
         if(draggingRight && dragAnchor!=null){
             g.drawString(mc.font,dragGhosts.isEmpty()?"Release: Move | Drag: Draw battle line":
-                "DEPLOY "+dragGhosts.size()+" regiments | Shift: Reverse facing | Release: Confirm",
+                "SPREAD "+dragGhosts.size()+" regiments | Drag farther: wider spacing | Shift: Reverse",
                 mc.getWindow().getGuiScaledWidth()/2-110,mc.getWindow().getGuiScaledHeight()-42,0xFFBDEBF0,false);
         }
         if(draggingMiddle){
@@ -673,7 +676,8 @@ public final class RegimentLabClient {
                 GhostVisual v=ghostVisuals.computeIfAbsent(ghost.member().id(),id->new GhostVisual(target));
                 v.follow(target);
                 var p=new RegimentSyncPayload.Entry(target.id(),target.name(),v.x,v.y,v.z,
-                    target.soldiers(),target.shared(),v.heading,target.columns(),target.rows(),target.role(),target.formation());
+                    target.soldiers(),target.shared(),v.heading,target.columns(),target.rows(),
+                    target.role(),target.formation(),target.heraldry());
                 pose.pushPose();pose.translate(p.x()-eye.x,p.y()-eye.y,p.z()-eye.z);
                 drawGhostPerimeter(pose,ghostLines,p,v.columns,v.rows);
                 double fx=Math.sin(v.heading),fz=Math.cos(v.heading);
