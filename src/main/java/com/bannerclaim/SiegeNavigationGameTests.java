@@ -72,7 +72,9 @@ public final class SiegeNavigationGameTests {
         helper.succeedWhen(()->{
             long arrived=soldiers.stream().filter(Vindicator::isAlive)
                 .filter(mob->mob.distanceToSqr(goal)<6*6).count();
-            helper.assertTrue(crossedWall.size()>=7 && arrived>=7,
+            // Passing with 7/10 still leaves three real soldiers stuck.
+            // Every surviving regiment member must physically arrive.
+            helper.assertTrue(crossedWall.size()==soldiers.size() && arrived==soldiers.size(),
                 "Corner march: "+crossedWall.size()+"/10 passed the wall (any physical route); "
                 +arrived+"/10 reached the far side; troop positions="
                 +soldiers.stream().map(Vindicator::position).toList()
@@ -137,7 +139,8 @@ public final class SiegeNavigationGameTests {
         helper.succeedWhen(()->{
             long arrived=soldiers.stream().filter(Vindicator::isAlive)
                 .filter(mob->mob.distanceToSqr(goal)<36).count();
-            helper.assertTrue(crossed.size()>=9 && arrived>=9,
+            // A partially regrouped regiment is a failed navigation test.
+            helper.assertTrue(crossed.size()==soldiers.size() && arrived==soldiers.size(),
                 "Split climbable wall: "+crossed.size()+"/12 crossed; "
                 +arrived+"/12 regrouped; positions="+soldiers.stream()
                     .map(Vindicator::position).toList()
