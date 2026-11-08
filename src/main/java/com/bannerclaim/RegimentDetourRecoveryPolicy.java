@@ -19,6 +19,14 @@ final class RegimentDetourRecoveryPolicy {
         return sharedRoute && netTravel>=1.4;
     }
 
+    /** A stationary center at a complex wall corner should temporarily
+     * loosen its ranks, not keep them squeezed against the same obstacle.
+     * Block collision remains authoritative; this never moves through stone.
+     */
+    static double obstructedCompression(int stagnantWindows) {
+        return stagnantWindows>=3?0.35:1.0;
+    }
+
     /** Keep the two lanes during the actual bottleneck, but don't leave the
      * survivors squeezed indefinitely once the virtual center has arrived.
      * Their shared recorded history remains available while they regroup.
