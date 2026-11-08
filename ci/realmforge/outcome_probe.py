@@ -188,6 +188,9 @@ def summarize(events, report=None):
     # in this recording, so their absence is not treated as an error.
     feudal_warnings=[]
     known_lieges={}
+    # Unknown at recording start is not proof of independence: initial
+    # subjects may predate the trace. An observed release, however, is proof.
+    explicitly_released=set()
     # EVENT_TIMELINE is written in applied/sequence order. Replay changes in
     # that exact order: a lawful autonomy event ends the old obligation before
     # the same subject can submit again to an old or a different liege.
@@ -201,6 +204,8 @@ def summarize(events, report=None):
                     "subject":subject,"recorded_former_liege":former,
                     "expected_liege":known_lieges[subject]})
             known_lieges.pop(subject,None)
+            if subject:
+                explicitly_released.add(subject)
             continue
         if phase=="VASSAL_OVERLORD_SUCCESSION":
             # When an independent liege submits its own last capital, all its
@@ -217,12 +222,16 @@ def summarize(events, report=None):
                 or event.get("emeraldsTransferred")!=0):
                 feudal_warnings.append({"kind":"succession_created_resources_or_transferred_capital",
                     "subject":subject})
+            if subject in explicitly_released and subject not in known_lieges:
+                feudal_warnings.append({"kind":"succession_after_recorded_release",
+                    "subject":subject,"recorded_former_liege":former})
             if subject in known_lieges and known_lieges[subject]!=former:
                 feudal_warnings.append({"kind":"succession_wrong_former_liege",
                     "subject":subject,"recorded":former,
                     "expected":known_lieges[subject]})
             if subject and successor:
                 known_lieges[subject]=successor
+                explicitly_released.discard(subject)
             continue
         if phase=="VASSALIZATION_APPLIED":
             item={"cycle":event.get("cycle"),"liege":event.get("kingdom"),
@@ -240,6 +249,7 @@ def summarize(events, report=None):
                 feudal_warnings.append({"kind":"repeat_submission","submission":item,
                     "previous_liege":known_lieges[subject]})
             known_lieges[subject]=liege
+            explicitly_released.discard(subject)
             continue
         if phase!="VASSAL_TRIBUTE_SETTLEMENT":
             continue
