@@ -352,6 +352,7 @@ public final class SiegeHywGameTests {
             throw new IllegalStateException("Native HYW F4 V/area-attack API mismatch", ex);
         }
 
+        final SiegePhysicalTrace trace = new SiegePhysicalTrace(helper);
         Entity[] soldier = {null};
         String[] regiment = {null};
         boolean[] breached = {false}, crossed = {false};
@@ -361,6 +362,7 @@ public final class SiegeHywGameTests {
         BlockPos[] goal = {helper.absolutePos(new BlockPos(7, 1, 22))};
         double wallZ = helper.absolutePos(new BlockPos(7, 1, 19)).getZ() + .5;
         helper.onEachTick(() -> {
+            trace.capture(gun, engineer, soldier[0]);
             if (!breached[0] && helper.getTick() > 0 && helper.getTick() % 180 == 0) {
                 // Aim subsequent real volleys at remaining obstruction rather
                 // than expecting one stochastic blast to open a complete door.
@@ -385,6 +387,7 @@ public final class SiegeHywGameTests {
                         toggle.invoke(gun, true);
                         retarget.invoke(gun, Vec3.atCenterOf(next));
                         retargets[0]++;
+                        trace.note(helper.getTick(), "artillery_retarget", "Native HYW cannon retargeted remaining stone");
                     } catch (ReflectiveOperationException ex) {
                         throw new IllegalStateException("HYW re-aim after incomplete breach failed", ex);
                     }
@@ -400,6 +403,7 @@ public final class SiegeHywGameTests {
                         continue;
                     breached[0] = true;
                     breachTick[0] = helper.getTick();
+                    trace.note(breachTick[0], "breach_opened", "Actual HYW cannon fire cleared a two-high passage through the stone wall");
                     try {
                         // Coordinated army doctrine: cease artillery once an
                         // actually usable corridor exists.
@@ -424,6 +428,7 @@ public final class SiegeHywGameTests {
                     BannerAI.register(regiment[0], level, List.of(warrior.getUUID()),
                         staging.getX(), staging.getZ(), warrior.position(), 0.0);
                     BannerAI.labOrder(regiment[0], Vec3.atCenterOf(goal[0]), true);
+                    trace.note(helper.getTick(), "infantry_order", "Real HYW warrior ordered through cannon-created wall opening");
                     BannerClaim.LOGGER.info("Real HYW projectile opened foot-and-head passage at {} on tick {}. Ordered real HYW warrior through.",
                         helper.absolutePos(new BlockPos(x, 1, 19)).toShortString(), breachTick[0]);
                     break;
@@ -433,10 +438,15 @@ public final class SiegeHywGameTests {
                 Entity walker = soldier[0];
                 if (previousZ[0] < wallZ && walker.getZ() >= wallZ
                     && Math.abs(walker.getX() - helper.absolutePos(new BlockPos(7, 1, 19)).getX() - 0.5) < 3.5)
-                    crossed[0] = true;
+                    {
+                        crossed[0] = true;
+                        trace.note(helper.getTick(), "infantry_crossed", "Real HYW warrior physically crossed the wall plane");
+                    }
                 previousZ[0] = walker.getZ();
             }
         });
+        // Always keep a replay when the physical trial does not complete.
+        helper.runAtTickTime(1770, () -> trace.finish("failed_or_unfinished"));
         helper.runAtTickTime(1650, () -> BannerClaim.LOGGER.warn(
             "Real HYW breach/advance status: cannonMounted={}, gunAlive={}, opening={}, soldierSpawned={}, crossed={}, tick={}, retargets={}, unitPos={}, goal={}, AI={}",
             engineer.getVehicle() == gun, gun.isAlive(), breached[0], soldier[0] != null, crossed[0], breachTick[0], retargets[0],
@@ -449,6 +459,9 @@ public final class SiegeHywGameTests {
                 + soldier[0].position() + " goal=" + goal[0] + " AI=" + BannerAI.status());
             helper.assertTrue(soldier[0].distanceToSqr(Vec3.atCenterOf(goal[0])) <= 9.0,
                 "HYW warrior crossed but did not reach post-breach objective: " + soldier[0].position());
+            trace.capture(gun, engineer, soldier[0]);
+            trace.note(helper.getTick(), "objective_reached", "Real HYW warrior reached the far-side objective");
+            trace.finish("passed");
             BannerClaim.LOGGER.info("Verified actual HYW cannon breach and real infantry passage after {} ticks",
                 helper.getTick() - breachTick[0]);
             BannerAI.unregister(regiment[0]);
