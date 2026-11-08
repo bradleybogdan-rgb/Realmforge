@@ -1198,9 +1198,21 @@ final class BannerAI {
             else c.physicallyDelayedTicks=0;
             moveStep*=allowance;
             if(c.physicallyDelayedTicks>=STALL_CHECK_TICKS && !c.pending){
-                c.physicalRouteFailures++;c.probeFailures++;
-                c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
-                c.abandonRoute();c.retryAt=now+1;
+                c.physicalRouteFailures++;
+                // A good centerline MUST survive ordinary formation lag at a
+                // wall. Destroying it every 12 ticks leaves soldiers no shared
+                // path around the corner and causes endless wall-side replans.
+                // Instead narrow ranks and let delayed soldiers target the
+                // validated planned route. Stale center steps still trigger
+                // the actual collision-safe reroute below.
+                if(!c.route.isEmpty() && c.waypointIndex<c.route.size()){
+                    c.compressionPassageRemaining=Math.max(
+                        c.compressionPassageRemaining,Math.max(16.0,c.rows*1.4+12));
+                }else{
+                    c.probeFailures++;
+                    c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
+                    c.abandonRoute();c.retryAt=now+1;
+                }
                 c.physicallyDelayedTicks=0;
             }
         }
@@ -1438,10 +1450,16 @@ final class BannerAI {
                 && error>1.35){
                 if(now>=sample.cornerNextSample || Math.hypot(
                     sample.cornerX-m.getX(),sample.cornerZ-m.getZ())<.55){
-                    var recovery=RegimentCornerFollower.next(c.corridor,
-                        m.getX(),m.getZ(),x,z,Math.max(24.0,c.rows*2.8+12.0),
+                    RegimentCornerFollower.ClearSegment clear=
                         (ax,az,bx2,bz2)->RegimentSharedTerrainPlanner.clearCenterSegment(
-                            c.level,ax,az,m.getY(),bx2,bz2));
+                            c.level,ax,az,m.getY(),bx2,bz2);
+                    // The planned path leads the company around an obstacle
+                    // *before* its virtual center gets there; the recorded path
+                    // then handles soldiers left behind after the corner.
+                    var recovery=RegimentCornerFollower.planned(
+                        c.route,c.waypointIndex,m.getX(),m.getZ(),x,z,clear);
+                    if(recovery==null)recovery=RegimentCornerFollower.next(c.corridor,
+                        m.getX(),m.getZ(),x,z,Math.max(24.0,c.rows*2.8+12.0),clear);
                     sample.cornerNextSample=now+6;
                     if(recovery!=null){
                         sample.cornerX=recovery.x();sample.cornerZ=recovery.z();
