@@ -216,6 +216,28 @@ class WarConsequenceTests(unittest.TestCase):
         self.assertIn("succession_after_recorded_release",
             {row["kind"] for row in result["feudal_integrity_warnings"]})
 
+    def test_tribute_after_observed_release_requires_renewed_fealty(self):
+        def event(seq, phase, **facts):
+            return json.dumps(dict(type="DECISION_EVALUATION", seq=seq,
+                phase=phase, npcVirtualTime=seq*36000, **facts))+"\n"
+        sample=[
+            event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
+                  subject="Grukmar",capitalTransferred=False),
+            event(2,"VASSAL_INDEPENDENCE_NEGOTIATED",kingdom="Grukmar",
+                  formerOverlord="Khazrad"),
+            event(3,"VASSAL_TRIBUTE_SETTLEMENT",kingdom="Grukmar",
+                  overlord="Khazrad",paid=2,unpaid=0,
+                  subjectTreasuryBefore=20,subjectTreasuryAfter=18,
+                  overlordTreasuryBefore=10,overlordTreasuryAfter=12)]
+        result=summarize(sample,{"completedCycles":4})
+        self.assertIn("tribute_after_recorded_release",
+            {row["kind"] for row in result["feudal_integrity_warnings"]})
+        # The same recipient becomes lawful only after an actual new submission.
+        sample.insert(2,event(4,"VASSALIZATION_APPLIED",kingdom="Khazrad",
+            subject="Grukmar",capitalTransferred=False))
+        result=summarize(sample,{"completedCycles":5})
+        self.assertEqual(result["metrics"]["feudal_integrity_warnings"],0)
+
     def test_initially_unknown_fealty_is_not_assumed_independent(self):
         # A recording can begin after lawful subject creation.
         sample=[json.dumps(dict(type="DECISION_EVALUATION",seq=1,
