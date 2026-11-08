@@ -1215,7 +1215,7 @@ final class BannerAI {
             }else{
                 // No phantom progression through an untraversable center column.
                 moveStep=0;destinationX=cx;destinationZ=cz;
-                c.abandonRoute();c.retryAt=now+1;
+                c.probeFailures++;c.abandonRoute();c.retryAt=now+1;
             }
         }
         // The corridor is an actual history of BannerAI's virtual center;
@@ -1268,7 +1268,8 @@ final class BannerAI {
         if(advancing && !atDestination && c.corridorActive){
             RegimentTravelCorridor.Pose trailing=c.corridor.behind(4.0);
             double dot=forwardX*trailing.forwardX()+forwardZ*trailing.forwardZ();
-            if(dot<.985)travelGoal=Math.min(.85,(1-dot)*2.5+.15);
+            if(dot<.90)travelGoal=1.0; // sharp corners: trailing ranks must follow the traveled lane
+            else if(dot<.985)travelGoal=Math.min(.85,(1-dot)*2.5+.15);
         }
         travelGoal=Math.max(travelGoal,c.compressionBlend);
         c.travelBlend=approachBlend(c.travelBlend,travelGoal,.07);
@@ -1416,7 +1417,8 @@ final class BannerAI {
                 sample.cornerUntil=Math.max(sample.cornerUntil,now+32);
             if(advancing && !contact && c.corridorActive && sample.cornerUntil>now
                 && error>1.35){
-                if(now>=sample.cornerNextSample){
+                if(now>=sample.cornerNextSample || Math.hypot(
+                    sample.cornerX-m.getX(),sample.cornerZ-m.getZ())<.55){
                     var recovery=RegimentCornerFollower.next(c.corridor,
                         m.getX(),m.getZ(),x,z,Math.max(24.0,c.rows*2.8+12.0),
                         (ax,az,bx2,bz2)->RegimentSharedTerrainPlanner.clearCenterSegment(
