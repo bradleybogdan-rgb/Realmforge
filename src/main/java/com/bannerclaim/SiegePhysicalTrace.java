@@ -1,0 +1,146 @@
+package com.bannerclaim;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
+import java.util.zip.GZIPOutputStream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * Read-only overhead recording of ACTUAL NeoForge HYW GameTest positions and
+ * block states. A standalone replay can be generated from its JSON.
+ * No synthetic movement, simulated projectiles or scripted terrain changes.
+ */
+final class SiegePhysicalTrace {
+    private static final int SAMPLE_EVERY_TICKS = 5;
+    private static final int MAX_FRAMES = 420;
+    private final GameTestHelper helper;
+    private final ServerLevel level;
+    private final BlockPos origin;
+    private final JsonObject document = new JsonObject();
+    private final JsonArray frames = new JsonArray();
+    private final JsonArray events = new JsonArray();
+    private boolean finished;
+    private int previousProjectiles;
+    private long previousTick = -1;
+
+    SiegePhysicalTrace(GameTestHelper helper) {
+        this.helper = helper;
+        this.level = helper.getLevel();
+        this.origin = helper.absolutePos(BlockPos.ZERO);
+        document.addProperty("schema", "realmforge.siege.physical.replay.v1");
+        document.addProperty("source", "real NeoForge GameTestServer with actual HYW entities");
+        document.addProperty("fixture", "native_hyw_cannon_breach_allows_real_warrior_to_cross");
+        document.addProperty("width", 15);
+        document.addProperty("depth", 24);
+        document.addProperty("wall_z", 19);
+        document.addProperty("wall_height", 4);
+        document.addProperty("sample_every_ticks", SAMPLE_EVERY_TICKS);
+        document.add("frames", frames);
+        document.add("events", events);
+        note(0, "test_started", "Real HYW cannon and siege engineer; solid stone wall");
+    }
+
+    void note(long tick, String type, String description) {
+        if (finished) return;
+        JsonObject event = new JsonObject();
+        event.addProperty("tick", tick);
+        event.addProperty("type", type);
+        event.addProperty("description", description);
+        events.add(event);
+    }
+
+    private JsonObject entity(Entity entity, String role) {
+        JsonObject out = new JsonObject();
+        out.addProperty("role", role);
+        out.addProperty("id", entity.getUUID().toString());
+        out.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+        out.addProperty("x", Math.round((entity.getX() - origin.getX()) * 100.0) / 100.0);
+        out.addProperty("y", Math.round((entity.getY() - origin.getY()) * 100.0) / 100.0);
+        out.addProperty("z", Math.round((entity.getZ() - origin.getZ()) * 100.0) / 100.0);
+        return out;
+    }
+
+    void capture(Entity cannon, Entity engineer, Entity soldier) {
+        if (finished || frames.size() >= MAX_FRAMES) return;
+        long tick = helper.getTick();
+        if (tick == previousTick || tick % SAMPLE_EVERY_TICKS != 0) return;
+        previousTick = tick;
+        JsonObject frame = new JsonObject();
+        frame.addProperty("tick", tick);
+        JsonArray entities = new JsonArray();
+        if (cannon != null && cannon.isAlive()) entities.add(entity(cannon, "artillery"));
+        if (engineer != null && engineer.isAlive()) entities.add(entity(engineer, "crew"));
+        if (soldier != null && soldier.isAlive()) entities.add(entity(soldier, "attacker"));
+        AABB view = new AABB(helper.absolutePos(new BlockPos(0, 0, 0)))
+            .inflate(30, 16, 30);
+        int projectiles = 0;
+        for (Projectile projectile : level.getEntitiesOfClass(Projectile.class, view)) {
+            if (!"hundred_years_war".equals(BuiltInRegistries.ENTITY_TYPE.getKey(projectile.getType()).getNamespace())) continue;
+            if (projectiles < 12) entities.add(entity(projectile, "projectile"));
+            projectiles++;
+        }
+        if (projectiles > 0 && previousProjectiles == 0)
+            note(tick, "projectile_in_flight", "Native HYW projectile observed in Minecraft world");
+        previousProjectiles = projectiles;
+        frame.add("entities", entities);
+        JsonArray wall = new JsonArray();
+        int solids = 0;
+        int clearColumns = 0;
+        for (int x = 0; x < 15; x++) {
+            int mask = 0;
+            for (int y = 1; y <= 4; y++) {
+                if (!level.getBlockState(helper.absolutePos(new BlockPos(x, y, 19))).isAir())
+                    mask |= 1 << (y - 1);
+            }
+            wall.add(mask);
+            solids += Integer.bitCount(mask);
+            if ((mask & 3) == 0) clearColumns++;
+        }
+        frame.add("wall", wall);
+        frame.addProperty("wall_blocks_remaining", solids);
+        frame.addProperty("two_high_open_columns", clearColumns);
+        frames.add(frame);
+    }
+
+    void finish(String outcome) {
+        if (finished) return;
+        note(helper.getTick(), "test_finished", outcome);
+        finished = true;
+        document.addProperty("outcome", outcome);
+        document.addProperty("elapsed_ticks", helper.getTick());
+        document.addProperty("recorded_frames", frames.size());
+        try {
+            Path target = level.getServer().getWorldPath(LevelResource.ROOT)
+                .resolve("realmforge-siege-replays")
+                .resolve("hyw-cannon-breach-" + origin.getX() + "-" + origin.getZ() + ".json");
+            Files.createDirectories(target.getParent());
+            String json = new GsonBuilder().disableHtmlEscaping().create().toJson(document);
+            Files.writeString(target, json, StandardCharsets.UTF_8);
+            BannerClaim.LOGGER.info("PHYSICAL_REPLAY_FILE: {} frames={} outcome={}", target, frames.size(), outcome);
+            // Gzip/base64 in logs is a resilient CI fallback when an upload
+            // path varies by GameTest server working directory.
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (GZIPOutputStream gzip = new GZIPOutputStream(bytes)) {
+                gzip.write(json.getBytes(StandardCharsets.UTF_8));
+            }
+            BannerClaim.LOGGER.info("PHYSICAL_REPLAY_GZIP_BASE64: {}", Base64.getEncoder().encodeToString(bytes.toByteArray()));
+        } catch (IOException ex) {
+            BannerClaim.LOGGER.error("Failed to write real physical overhead trace", ex);
+        }
+    }
+}
