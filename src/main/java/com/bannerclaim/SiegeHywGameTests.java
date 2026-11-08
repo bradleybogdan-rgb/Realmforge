@@ -534,9 +534,9 @@ public final class SiegeHywGameTests {
         ServerLevel level = helper.getLevel();
         buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
-            for (int y = 1; y <= 5; y++) helper.setBlock(new BlockPos(x, y, z).above(64).above(64), Blocks.AIR);
+            for (int y = 1; y <= 5; y++) helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
         for (int x = 0; x < 15; x++) if (x < 5 || x > 9)
-            for (int y = 1; y <= 4; y++) helper.setBlock(new BlockPos(x, y, 14).above(64).above(64), Blocks.STONE);
+            for (int y = 1; y <= 4; y++) helper.setBlock(new BlockPos(x, y, 14).above(64), Blocks.STONE);
         java.util.List<Mob> troops = new java.util.ArrayList<>();
         java.util.List<String> keys = new java.util.ArrayList<>();
         for (int i = 0; i < types.length; i++) {
@@ -545,7 +545,7 @@ public final class SiegeHywGameTests {
             helper.assertTrue(spawned instanceof Mob, "Missing physical HYW troop " + id);
             Mob mob = (Mob) spawned;
             int x = 6 + i % 3;
-            BlockPos at = helper.absolutePos(new BlockPos(x, 1, 3 + i / 3 * 2)).above(64).above(64);
+            BlockPos at = helper.absolutePos(new BlockPos(x, 1, 3 + i / 3 * 2)).above(64);
             mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
             mob.setPersistenceRequired();
             helper.assertTrue(level.addFreshEntity(mob), "Failed to spawn actual HYW " + id);
@@ -554,14 +554,14 @@ public final class SiegeHywGameTests {
             keys.add(key);
             BannerAI.register(key, level, List.of(mob.getUUID()),
                 at.getX(), at.getZ(), mob.position(), 0.0);
-            BlockPos target = helper.absolutePos(new BlockPos(x, 1, 20)).above(64).above(64);
+            BlockPos target = helper.absolutePos(new BlockPos(x, 1, 20)).above(64);
             BannerAI.labOrder(key, Vec3.atCenterOf(target), true);
         }
         BannerClaim.LOGGER.info("PHYSICAL_MULTI_REGIMENT_START scenario={} realHYWTypes={} uuids={}",
             scenario, java.util.Arrays.toString(types), troops.stream().map(Entity::getUUID).toList());
         helper.succeedWhen(() -> {
             long reached = troops.stream().filter(m -> m.isAlive()
-                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 18)).above(64).above(64).getZ()).count();
+                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 18)).above(64).getZ()).count();
             helper.assertTrue(reached == troops.size(),
                 "Physical " + scenario + " reached=" + reached + "/" + troops.size()
                     + " positions=" + troops.stream().map(Entity::position).toList()
