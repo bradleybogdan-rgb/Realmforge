@@ -281,6 +281,11 @@ final class SiegePhysicalProbe {
                                 ctx.getSource().sendFailure(Component.literal("No physical HYW members spawned. Check loaded chunks and HYW installation."));
                                 return 0;
                             }
+                            if (!BannerAI.manages("player:" + regiment) || BannerAI.routed("player:" + regiment)) {
+                                PatrolManager.cleanupSiegeTrialPreset(player.server, owner, regiment);
+                                ctx.getSource().sendFailure(Component.literal("Trial soldiers were not registered with a working BannerAI controller."));
+                                return 0;
+                            }
                             probe.goal = dest;
                             ACTIVE.put(owner, probe);
                             BannerAI.order("player:" + regiment, dest, "move");
