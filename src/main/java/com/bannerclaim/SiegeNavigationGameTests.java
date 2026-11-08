@@ -23,6 +23,73 @@ public final class SiegeNavigationGameTests {
     private SiegeNavigationGameTests() {}
 
     /**
+     * Physical regression for a defect hidden by wall-only testing:
+     * soldiers were voluntarily switching to the SAME centerline waypoint
+     * whenever they fell >5.2 blocks from an individual formation slot,
+     * even when the open ground ahead was completely unobstructed.
+     * This test explicitly rejects an open-field single-file/blob collapse.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1200)
+    public static void open_field_regiment_keeps_formation_width(GameTestHelper helper) {
+        ServerLevel level=helper.getLevel();
+        for(int x=0;x<15;x++)for(int z=0;z<24;z++){
+            helper.setBlock(new BlockPos(x,0,z),Blocks.STONE);
+            for(int y=1;y<=4;y++)helper.setBlock(new BlockPos(x,y,z),Blocks.AIR);
+        }
+        java.util.List<Vindicator> soldiers=new java.util.ArrayList<>();
+        for(int i=0;i<10;i++){
+            BlockPos start=helper.absolutePos(new BlockPos(6+i%4,1,3+i/4));
+            Vindicator mob=new Vindicator(EntityType.VINDICATOR,level);
+            mob.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob),"Open-ground soldier spawn failed "+i);
+            soldiers.add(mob);
+        }
+        Vec3 center=soldiers.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO,Vec3::add).scale(1.0/soldiers.size());
+        Vec3 goal=Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(7,1,20)));
+        String key="lab:gametest:open-field-flow:"+soldiers.get(0).getUUID();
+        BannerAI.register(key,level,soldiers.stream().map(Vindicator::getUUID).toList(),
+            (int)center.x,(int)center.z,center,0.0);
+        BannerAI.labOrder(key,goal,true);
+        int[] sampled={0},collapsed={0};
+        helper.onEachTick(()->{
+            if(helper.getTick()%5!=0)return;
+            double minX=Double.POSITIVE_INFINITY,maxX=Double.NEGATIVE_INFINITY;
+            double meanZ=0;int live=0;
+            for(Vindicator mob:soldiers)if(mob.isAlive()){
+                minX=Math.min(minX,mob.getX());maxX=Math.max(maxX,mob.getX());
+                meanZ+=mob.getZ();live++;
+            }
+            if(live!=10)return;
+            meanZ/=live;
+            double startZ=helper.absolutePos(new BlockPos(7,1,3)).getZ();
+            if(meanZ>startZ+6 && meanZ<startZ+14){
+                sampled++;
+                if(maxX-minX<2.2)collapsed++;
+                if(helper.getTick()%50==0)
+                    BannerClaim.LOGGER.info("PHYSICAL_OPEN_FORMATION tick={} width={} samples={} collapsed={} {}",
+                        helper.getTick(),maxX-minX,sampled[0],collapsed[0],
+                        BannerAI.navigationDebug(key));
+            }
+        });
+        helper.succeedWhen(()->{
+            long arrived=soldiers.stream().filter(Vindicator::isAlive)
+                .filter(mob->mob.distanceToSqr(goal)<5.0*5.0).count();
+            double minX=soldiers.stream().mapToDouble(Vindicator::getX).min().orElse(0);
+            double maxX=soldiers.stream().mapToDouble(Vindicator::getX).max().orElse(0);
+            helper.assertTrue(arrived==10 && sampled[0]>=4 &&
+                collapsed[0]*3<sampled[0] && maxX-minX>=2.5,
+                "Open-ground march must NOT collapse into a shared centerline: arrived="
+                +arrived+"/10 width="+(maxX-minX)+" inMotionSamples="+sampled[0]
+                +" collapsedSamples="+collapsed[0]+" diagnostics="
+                +BannerAI.navigationDebug(key));
+            BannerAI.unregister(key);
+            soldiers.forEach(Vindicator::discard);
+        });
+    }
+
+    /**
      * Physical repro for a real player report: ten members arrive at a
      * long three-high wall, navigate past it freely by whatever physical
      * route is available, and regroup at the assigned destination.
