@@ -37,7 +37,7 @@ footer{color:var(--dim);font-size:12px;line-height:1.6;margin-top:17px}.hint{mar
 <div class="cols">
 <section class="panel">
 <div class="maphead"><div><strong id="testName">Physical HYW GameTest</strong><div class="small" id="provenance">GameTestServer observations</div></div><label for="file" class="fileLabel">Load physical trace JSON</label><input id="file" type="file" accept=".json,application/json"></div>
-<canvas width="600" height="960" id="map" aria-label="Top-down replay of actual siege experiment showing an evolving wall and physical unit positions" role="img"></canvas>
+<div class="controls"><button id="zoomOut">− Zoom</button><button id="zoomIn">+ Zoom</button><button id="fit">Fit battlefield</button><span class="small" id="zoomValue">100%</span></div><canvas width="900" height="900" id="map" aria-label="Top-down replay of actual siege experiment showing an evolving wall and physical unit positions" role="img"></canvas>
 <div class="legend"><span><i style="background:#a6a8a9"></i>Intact wall</span><span><i style="background:#e1ba71"></i>New opening</span><span><i style="background:#e3ab65;border-radius:50%"></i>HYW cannon</span><span><i style="background:#83d4fa;border-radius:50%"></i>HYW infantry</span><span><i style="background:#ed8c4d;border-radius:50%"></i>Projectiles</span></div>
 <div class="controls"><button class="primary" id="play">▶ Play</button><button id="reset">↺ Restart</button><button id="breach">Jump to breach</button><button id="cross">Jump to crossing</button><label for="speed" class="small">Speed</label><select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
 <input id="slider" type="range" min="0" max="1" value="0" aria-label="Scrub through physical siege recording">
@@ -55,7 +55,7 @@ footer{color:var(--dim);font-size:12px;line-height:1.6;margin-top:17px}.hint{mar
 <script>
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('map'),ctx=canvas.getContext('2d');
-let d=null,step=0,playing=false,timer=null,mouse=null;
+let d=null,step=0,playing=false,timer=null,mouse=null,zoom=1,panX=0,panZ=0,drag=null;
 try{const x=JSON.parse($('physical-trace').textContent);if(x?.schema==='realmforge.siege.physical.replay.v1')d=x}catch(e){}
 const colors={artillery:'#e2b467',crew:'#bca7d4',attacker:'#82d1f7',defender:'#f48c82',projectile:'#ff9e56'};
 function frames(){return d?.frames||[]}
@@ -67,8 +67,10 @@ function play(){if(!d||!frames().length)return;if(playing){stop();return}if(step
 function jump(type){if(!d)return;let e=(d.events||[]).find(x=>x.type===type);if(e){stop();go(nearest(e.tick))}}
 function entityList(frame){return frame?.entities||[]}
 function locate(role,frame){return entityList(frame).find(e=>e.role===role)}
+function viewport(){const W=canvas.width,H=canvas.height,N=d?.width||15,D=d?.depth||24,S=Math.min(W/N,H/D)*zoom;return {W,H,N,D,S,ox:(W-S*N)/2+panX,oz:(H-S*D)/2+panZ}}
 function draw(){
-const W=canvas.width,H=canvas.height,N=d?.width||15,D=d?.depth||24,S=Math.min(W/N,H/D),ox=(W-S*N)/2,oz=(H-S*D)/2,fr=current();
+const {W,H,N,D,S,ox,oz}=viewport(),fr=current();
+$('zoomValue').textContent=Math.round(zoom*100)+'%';
 ctx.clearRect(0,0,W,H);ctx.fillStyle='#283c30';ctx.fillRect(0,0,W,H);
 for(let z=0;z<D;z++)for(let x=0;x<N;x++){
 const px=ox+x*S,pz=oz+z*S,noise=((x*71+z*31+17)%17)/17;
@@ -121,10 +123,17 @@ const groups=$('unitList');groups.replaceChildren();for(const e of entityList(fr
 const evs=$('events');evs.replaceChildren();for(const e of [...(d?.events||[])].reverse()){let b=document.createElement('button');b.className='event'+(fr&&Math.abs(e.tick-fr.tick)<3?' current':'');const time=document.createElement('time');time.textContent='T'+e.tick;const desc=document.createElement('span');desc.textContent=e.description;b.append(time,desc);b.onclick=()=>{stop();go(nearest(e.tick))};evs.append(b)}
 }
 function load(payload){if(!payload||payload.schema!=='realmforge.siege.physical.replay.v1'||!Array.isArray(payload.frames)||!payload.frames.length||!Array.isArray(payload.events))throw Error('Unsupported file: expected realmforge.siege.physical.replay.v1 with frames and events');d=payload;step=0;stop();draw()}
+$('zoomIn').onclick=()=>{zoom=Math.min(32,zoom*1.5);draw()};
+$('zoomOut').onclick=()=>{zoom=Math.max(.5,zoom/1.5);draw()};
+$('fit').onclick=()=>{zoom=1;panX=0;panZ=0;draw()};
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(32,zoom*(e.deltaY<0?1.2:1/1.2)));draw()},{passive:false});
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,z:e.clientY,panX,panZ};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const rect=canvas.getBoundingClientRect();panX=drag.panX+(e.clientX-drag.x)*canvas.width/rect.width;panZ=drag.panZ+(e.clientY-drag.z)*canvas.height/rect.height;draw()});
+canvas.addEventListener('pointerup',()=>drag=null);
 $('play').onclick=play;$('reset').onclick=()=>{stop();go(0)};$('slider').oninput=e=>{stop();go(Number(e.target.value))};$('breach').onclick=()=>jump('breach_opened');$('cross').onclick=()=>jump('infantry_crossed');
 $('file').onchange=async e=>{try{const f=e.target.files?.[0];if(f)load(JSON.parse(await f.text()))}catch(err){alert('Unable to load physical trace: '+err.message)}e.target.value=''};
 document.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()});document.addEventListener('drop',async e=>{if(!e.dataTransfer?.files?.length)return;e.preventDefault();try{load(JSON.parse(await e.dataTransfer.files[0].text()))}catch(err){alert(err.message)}});
-canvas.addEventListener('mousemove',e=>{const box=canvas.getBoundingClientRect(),xx=(e.clientX-box.left)*canvas.width/box.width,zz=(e.clientY-box.top)*canvas.height/box.height,N=d?.width||15,D=d?.depth||24,S=Math.min(canvas.width/N,canvas.height/D),ox=(canvas.width-N*S)/2,oz=(canvas.height-D*S)/2,x=Math.floor((xx-ox)/S),z=Math.floor((zz-oz)/S);mouse=x>=0&&z>=0&&x<N&&z<D?[x,z]:null;if(mouse){let mask=z===(d?.wall_z||19)?(current()?.wall?.[x]??15):0;$('hover').textContent=`Minecraft column x=${x}, z=${z}${z===(d?.wall_z||19)?` · wall mask ${mask.toString(2).padStart(4,'0')} (ground-up Y1–Y4)`:''}`;}draw()});
+canvas.addEventListener('mousemove',e=>{const box=canvas.getBoundingClientRect(),xx=(e.clientX-box.left)*canvas.width/box.width,zz=(e.clientY-box.top)*canvas.height/box.height,N=d?.width||15,D=d?.depth||24,S=viewport().S,ox=viewport().ox,oz=viewport().oz,x=Math.floor((xx-ox)/S),z=Math.floor((zz-oz)/S);mouse=x>=0&&z>=0&&x<N&&z<D?[x,z]:null;if(mouse){let mask=z===(d?.wall_z||19)?(current()?.wall?.[x]??15):0;$('hover').textContent=`Minecraft column x=${x}, z=${z}${z===(d?.wall_z||19)?` · wall mask ${mask.toString(2).padStart(4,'0')} (ground-up Y1–Y4)`:''}`;}draw()});
 canvas.addEventListener('mouseleave',()=>{mouse=null;$('hover').textContent='Hover over the battlefield to inspect a Minecraft block column.';draw()});
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target?.tagName))return;if(e.code==='Space'){e.preventDefault();play()}if(e.code==='ArrowRight'){stop();go(step+1)}if(e.code==='ArrowLeft'){stop();go(step-1)}});
 if(d)load(d);else draw();
