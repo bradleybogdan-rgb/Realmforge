@@ -49,6 +49,15 @@ public final class RegimentCornerFollowerAudit {
         check(lead!=null,"soldier must follow future regiment route even before center rounds wall");
         check(clear(5.3,3.5,lead.x(),lead.z()),
             "future route follower must never cut through an intact wall");
+        var sharedRescue=RegimentCornerFollower.rejoin(
+            planned,5.3,3.5,0,10,RegimentCornerFollowerAudit::clear);
+        check(sharedRescue!=null,
+            "separated soldier must find a safe node on a shared rescue route");
+        check(clear(5.3,3.5,sharedRescue.x(),sharedRescue.z()),
+            "rescue path must not cut through a wall to shortcut a corner");
+        check(RegimentCornerFollower.rejoin(planned,5.3,3.5,0,10,
+            (sx,sz,gx,gz)->false)==null,
+            "fully occluded rescue path must leave the soldier in safe avoidance mode");
         check(RegimentCornerFollower.next(path,5.3,3.5,5.4,3.6,40,
             RegimentCornerFollowerAudit::clear)==null,
             "in-rank soldiers should never be redirected");
