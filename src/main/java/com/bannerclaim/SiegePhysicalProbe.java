@@ -98,7 +98,7 @@ final class SiegePhysicalProbe {
                 entities.add(e);
                 storedSamples++;
             }
-            if (!entities.isEmpty()) {
+            if (entities.size() > 0) {
                 JsonObject frame = new JsonObject();
                 frame.addProperty("tick", now - started);
                 frame.add("entities", entities);
