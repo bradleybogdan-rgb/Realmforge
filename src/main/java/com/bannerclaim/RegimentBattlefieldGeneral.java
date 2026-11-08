@@ -127,8 +127,11 @@ final class RegimentBattlefieldGeneral {
             loaded.put(force.key,living(level,force));
             for(UUID id:force.roster)forceOf.put(id,force.key);
         }
-        var bounds=new AABB(centerX-SIGHT_RADIUS,level.getMinBuildHeight(),centerZ-SIGHT_RADIUS,
-            centerX+SIGHT_RADIUS,level.getMaxBuildHeight(),centerZ+SIGHT_RADIUS);
+        // Only targets physically inside this battlefield can be reported.
+        // The 256-block sight reach above covers the diameter, not extra zones.
+        double field=BattlefieldMath.ENTRY_RADIUS;
+        var bounds=new AABB(centerX-field,level.getMinBuildHeight(),centerZ-field,
+            centerX+field,level.getMaxBuildHeight(),centerZ+field);
         List<LivingEntity> candidates=level.getEntitiesOfClass(LivingEntity.class,bounds,
             entity->entity.isAlive() && !entity.isSpectator());
         Set<UUID> processedOwners=new HashSet<>();
