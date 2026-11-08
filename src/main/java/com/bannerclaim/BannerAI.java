@@ -1378,12 +1378,10 @@ final class BannerAI {
                 // Compress onto two to four lanes only while crossing constrained
                 // ground; original dragged formation remains fully malleable.
                 int lanes=Math.max(2,Math.min(c.columns,(int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
-                // A two-lane formation at a one-block corner traps every
-                // second soldier on the wall side. As the passage narrows,
-                // collapse BOTH lanes to the collision-checked centerline.
-                // Restore their original lateral spacing after clearing it.
-                double narrowedSide=((original%lanes)-(lanes-1)*.5)*1.4
-                    *(1.0-c.compressionBlend);
+                // Narrow temporarily, but retain separate lanes. Forcing
+                // all soldiers into one corridor point caused pile-ups on
+                // ledge tops when half of the troops were already climbing.
+                double narrowedSide=((original%lanes)-(lanes-1)*.5)*1.4;
                 int narrowRows=(c.originalCount+lanes-1)/lanes;
                 double narrowedBack=((original/lanes)-(narrowRows-1)*.5)*1.4;
                 double trailSide=side+(narrowedSide-side)*c.compressionBlend;
@@ -1715,8 +1713,7 @@ final class BannerAI {
                     (int)Math.ceil(Math.sqrt(c.originalCount)*.32)));
                 int narrowRows=(c.originalCount+lanes-1)/lanes;
                 double narrowBack=((slot/lanes)-(narrowRows-1)*.5)*1.4;
-                double narrowSide=((slot%lanes)-(lanes-1)*.5)*1.4
-                    *(1.0-c.compressionBlend);
+                double narrowSide=((slot%lanes)-(lanes-1)*.5)*1.4;
                 back+=(narrowBack-back)*c.compressionBlend;
                 side+=(narrowSide-side)*c.compressionBlend;
             }
