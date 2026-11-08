@@ -829,10 +829,15 @@ final class BannerAI {
         // Nonbattlefield/Lab regiments retain their ordinary bounded route
         // computation. No independent per-soldier A* searches are introduced.
         java.util.List<RegimentSharedTerrainPlanner.Search> fieldSearches=new java.util.ArrayList<>();
-        for(Company company:COMPANIES.values())
+        for(Company company:COMPANIES.values()){
             if(company.terrainSearch!=null
                 && company.level.getGameTime()<=company.battlefieldRouteExpires)
                 fieldSearches.add(company.terrainSearch);
+            // Straggler rescue shares the SAME global round-robin budget as
+            // battlefield A*: at most four 80-node slices for every regiment
+            // combined, never an unbounded search per stranded soldier.
+            if(company.rejoinSearch!=null)fieldSearches.add(company.rejoinSearch);
+        }
         RegimentBattlefieldGeneral.advancePaths(fieldSearches);
         for(Iterator<Map.Entry<String,Company>> it=COMPANIES.entrySet().iterator();it.hasNext();){
             var entry=it.next();
@@ -1829,8 +1834,8 @@ final class BannerAI {
     /**
      * One extra incremental A* ONLY when a company has visibly stranded
      * troops on a different accessible part/elevation of a fortification.
-     * One shared rescue path per company, throttled to 80 expansions every
-     * third tick, and no new chunk loads. Normally the recorded company
+     * One shared rescue path per company, included in the global four-search
+     * round-robin scheduler, and no new chunk loads. Normally the recorded company
      * corridor handles catch-up without any new search at all.
      */
     private static void tickRejoinSearch(Company c,List<Mob> soldiers,long now,boolean contact){
@@ -1842,7 +1847,8 @@ final class BannerAI {
             c.rejoinRoute=List.of();
         }
         if(c.rejoinSearch!=null){
-            if(Math.floorMod(now+c.idlePhase,3)==0)c.rejoinSearch.tick();
+            // Advanced by RegimentBattlefieldGeneral.advancePaths() in the
+            // one global four-search budget. Never tick independently here.
             if(c.rejoinSearch.complete){
                 var search=c.rejoinSearch;
                 c.rejoinSearch=null;
