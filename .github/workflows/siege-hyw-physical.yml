@@ -1,0 +1,35 @@
+name: Realmforge Real-HYW Siege Integration (experimental)
+on:
+  push:
+    branches:
+      - 'feat/siege-lab-*'
+    paths:
+      - 'src/main/java/com/bannerclaim/SiegeHywGameTests.java'
+      - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
+      - 'build.gradle'
+      - '.github/workflows/siege-hyw-physical.yml'
+  workflow_dispatch:
+
+jobs:
+  actual-hyw-headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Run actual HYW NeoForge GameTests (no mocks)
+        run: chmod +x gradlew && ./gradlew --no-daemon runGameTestServer -PsiegeHywRuntime=true
+      - name: Upload diagnostics (no HYW jar included)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-hyw-gametest-logs
+          path: |
+            run/logs/**
+            run-gametest/logs/**
+            build/reports/**
+          retention-days: 14
