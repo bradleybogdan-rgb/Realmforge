@@ -1,7 +1,9 @@
 package com.bannerclaim;
 
 import java.util.Locale;
-import net.minecraft.core.Holder;
+import java.util.Map;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -29,6 +31,13 @@ import net.minecraft.world.level.block.entity.BannerPatterns;
 public final class KingdomBannerItem extends BannerItem {
     public KingdomBannerItem(Properties properties){
         super(Blocks.WHITE_BANNER,Blocks.WHITE_WALL_BANNER,properties);
+    }
+
+    /** Do not replace Minecraft's vanilla block-to-item lookup for white
+     * banner blocks. This branded item shares their placement behavior, not
+     * their canonical drops or pick-block identity. */
+    @Override public void registerBlocks(Map<Block,Item> blockToItemMap,Item item){
+        // Vanilla white banner remains the canonical item of these blocks.
     }
 
     @Override public InteractionResult useOn(UseOnContext context){
@@ -70,6 +79,7 @@ public final class KingdomBannerItem extends BannerItem {
         return super.useOn(context);
     }
     private static DyeColor dye(String color){
+        if("gold".equals(color))return DyeColor.YELLOW;
         try{return DyeColor.valueOf(color.toUpperCase(Locale.ROOT));}
         catch(IllegalArgumentException ignored){return DyeColor.WHITE;}
     }
