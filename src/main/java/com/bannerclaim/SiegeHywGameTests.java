@@ -703,4 +703,104 @@ public final class SiegeHywGameTests {
         engine.discard();
         helper.succeed();
     }
+
+    /**
+     * Regression for rigid-formation corner clipping. Two identical real
+     * NeoForge/HYW regiments assault a stone enclosure; one has no opening.
+     * A passing sealed-wall case proves the troops cannot slip through via
+     * formation rotation, local steering, group-path anchor, or native motion.
+     * The open-gate variant proves narrowing lets the rear ranks follow.
+     *
+     * This focused fixture is intentionally separate from the 384x384 battle
+     * replay; it is cheap enough to run alongside the existing HYW GameTests.
+     */
+    private static void physicalRegimentVersusWall(GameTestHelper helper, boolean gateway) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        buildDeepBattlefieldFloor(helper, 15, 24);
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
+            for (int y = 1; y <= 8; y++)
+                helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
+        // A fully enclosed five-high stone perimeter cannot be flanked.
+        for (int x = 2; x <= 12; x++) for (int z = 10; z <= 20; z++) {
+            boolean perimeter = x == 2 || x == 12 || z == 10 || z == 20;
+            if (perimeter && !(gateway && z == 10 && x >= 6 && x <= 8))
+                for (int y = 1; y <= 5; y++)
+                    helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.STONE);
+        }
+        java.util.List<Mob> soldiers = new java.util.ArrayList<>();
+        java.util.List<java.util.UUID> soldierIds = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            Entity entity = BuiltInRegistries.ENTITY_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("hundred_years_war", "warrior")).create(level);
+            helper.assertTrue(entity instanceof Mob, "Required real HYW warrior not registered");
+            Mob soldier = (Mob) entity;
+            BlockPos start = helper.absolutePos(
+                new BlockPos(4 + (i % 4) * 2, 1, 3 + (i / 4) * 2)).above(64);
+            soldier.moveTo(start.getX() + .5, start.getY(), start.getZ() + .5, 0, 0);
+            soldier.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(soldier), "Failed to spawn real HYW formation member");
+            soldiers.add(soldier);
+            soldierIds.add(soldier.getUUID());
+        }
+        String key = "lab:wall-regression:" + (gateway ? "gate:" : "sealed:") + soldierIds.get(0);
+        BlockPos start = helper.absolutePos(new BlockPos(7, 1, 5)).above(64);
+        BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 16)).above(64);
+        BannerAI.register(key, level, soldierIds, start.getX(), start.getZ(),
+            Vec3.atCenterOf(start), 0.0);
+        BannerAI.labOrder(key, new Vec3(goal.getX() + .5, goal.getY(), goal.getZ() + .5), true);
+        BlockPos insideMin = helper.absolutePos(new BlockPos(3, 1, 11)).above(64);
+        BlockPos insideMax = helper.absolutePos(new BlockPos(11, 1, 19)).above(64);
+        helper.onEachTick(() -> {
+            for (Mob soldier : soldiers) {
+                if (!soldier.isAlive()) continue;
+                // Validate entire hitbox, not merely the blue marker/leader.
+                helper.assertTrue(!level.getBlockCollisions(soldier,
+                    soldier.getBoundingBox().inflate(-.025)).iterator().hasNext(),
+                    "Real HYW soldier overlapped a solid wall during rotation: "
+                        + soldier.position());
+                boolean inside = soldier.getX() >= insideMin.getX()
+                    && soldier.getX() <= insideMax.getX() + 1
+                    && soldier.getZ() >= insideMin.getZ()
+                    && soldier.getZ() <= insideMax.getZ() + 1;
+                if (!gateway) helper.assertTrue(!inside,
+                    "Sealed stone wall penetrated by regiment at tick "
+                        + helper.getTick() + ": " + soldier.position());
+            }
+        });
+        helper.runAfterDelay(gateway ? 1050 : 700, () -> {
+            long entered = soldiers.stream().filter(Mob::isAlive)
+                .filter(soldier -> soldier.getX() >= insideMin.getX()
+                    && soldier.getX() <= insideMax.getX() + 1
+                    && soldier.getZ() >= insideMin.getZ()
+                    && soldier.getZ() <= insideMax.getZ() + 1).count();
+            int wallBlocks = 0;
+            for (int y = 1; y <= 5; y++)
+                for (int x = 6; x <= 8; x++)
+                    if (level.getBlockState(helper.absolutePos(
+                        new BlockPos(x, y, 10)).above(64)).is(Blocks.STONE)) wallBlocks++;
+            helper.assertTrue(wallBlocks == (gateway ? 0 : 15),
+                "Unexpected wall destruction in formation-only regression");
+            helper.assertTrue(gateway ? entered >= 8 : entered == 0,
+                "Regiment crossing test " + (gateway ? "gate" : "sealed")
+                    + " arrived=" + entered + "/12"
+                    + " positions=" + soldiers.stream().map(Entity::position).toList()
+                    + " AI=" + BannerAI.status());
+            BannerClaim.LOGGER.info("PHYSICAL_REGIMENT_WALL_PASS variant={} arrived={}/12; real HYW bounding boxes remained collision-safe",
+                gateway ? "three-wide-gate" : "sealed", entered);
+            BannerAI.unregister(key);
+            soldiers.forEach(Entity::discard);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 900)
+    public static void physical_twelve_warriors_cannot_cross_sealed_stone_wall(GameTestHelper helper) {
+        physicalRegimentVersusWall(helper, false);
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 1250)
+    public static void physical_twelve_warriors_use_three_wide_gateway(GameTestHelper helper) {
+        physicalRegimentVersusWall(helper, true);
+    }
 }
