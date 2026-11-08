@@ -25,7 +25,9 @@ public final class RegimentCommandBridge {
         if(RegimentLab.tryCommand(player,order))return;
         String action=order.action();
         boolean movement=action.equals("move")||action.startsWith("move@")
-            ||action.equals("queue")||action.startsWith("queue@");
+            ||action.equals("queue")||action.startsWith("queue@")
+            ||action.equals("attack_move")||action.startsWith("attack_move@")
+            ||action.equals("patrol_close");
         if(!movement && !Set.of("hold","line","column","square",
             "wedge","split","box","circle","shield_wall","pike_hedge","loose_order","schiltron","volley_line","reserve","frontline","attack","peace","reform","regroup").contains(action))return;
         if(!PatrolManager.regimentOwnedBy(player,order.company()))return;
@@ -63,12 +65,25 @@ public final class RegimentCommandBridge {
                 ?"Regiment designated as rear-center reserve":"Regiment restored to its equipment-based deployment role"),true);
             return;
         }
-        BannerAI.order(key,target,action);
-        if(Set.of("line","column","square","wedge","split","box","circle","shield_wall",
-            "pike_hedge","loose_order","schiltron","volley_line").contains(action))
-            PatrolManager.saveRegimentGeometry(player.server,order.company(),BannerAI.formation(key),0);
-        else if(movement)
+        if(!movement){
+            if(Set.of("hold","reform","regroup").contains(action))
+                PatrolManager.cancelCommanderRoute(player,order.company());
+            else if(action.equals("attack")||action.equals("peace"))
+                PatrolManager.commanderAttackMode(player,order.company(),action.equals("attack"));
+        }
+        if(movement){
+            if(!PatrolManager.commanderRoute(player,order.company(),action,target)){
+                player.displayClientMessage(Component.literal(
+                    "Cannot queue waypoint or close patrol loop at this position"),true);
+                return;
+            }
             PatrolManager.saveRegimentGeometry(player.server,order.company(),null,BannerAI.columns(key));
+        }else{
+            BannerAI.order(key,target,action);
+            if(Set.of("line","column","square","wedge","split","box","circle","shield_wall",
+                "pike_hedge","loose_order","schiltron","volley_line").contains(action))
+                PatrolManager.saveRegimentGeometry(player.server,order.company(),BannerAI.formation(key),0);
+        }
         player.displayClientMessage(Component.literal("Regiment "+action+" — "+members.size()+" soldiers"),true);
     }
     static void restoreLegacyControl(Mob mob){

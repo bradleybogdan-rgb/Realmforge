@@ -1,15 +1,35 @@
 package com.bannerclaim;
 
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Commander orders for BannerAI. These are orders, not switches between AIs. */
+/** One commander menu for physical regiment formations and saved battalions.
+ * No redundant attack-move toggle, reserve, frontline, reform or old regroup.
+ * F6's right-click/double-right-click control handles Move/Attack Move.
+ */
 public final class RegimentWheelScreen extends Screen {
     RegimentWheelScreen(){super(Component.literal("Regiment Orders"));}
     private String page="main";
-    private void open(String target){page=target;clearWidgets();init();}
+
+    void refreshBattalionLabels(){
+        if(page.equals("battalions")||page.equals("slots"))rebuildWidgets();
+    }
+    private void open(String target){
+        page=target;
+        if(page.equals("battalions"))BattalionClientData.request();
+        clearWidgets();init();
+    }
+    private void battalion(String action){
+        int slot=action.endsWith("_all")?0:BattalionClientData.activeSlot();
+        List<String> selection=action.equals("set")
+            ?RegimentLabClient.selectedBattalionNames():List.of();
+        PacketDistributor.sendToServer(new BattalionOrderPayload(action,slot,selection));
+        onClose();
+    }
     @Override protected void init(){
         String[][] options=switch(page){
             case "formations" -> new String[][]{
@@ -17,32 +37,60 @@ public final class RegimentWheelScreen extends Screen {
                 {"Pike Hedge","pike_hedge"},{"Loose Order","loose_order"},
                 {"Schiltron","schiltron"},{"Volley Line","volley_line"},
                 {"Box","box"},{"Split","split"},{"Back","back"}};
-            case "stances" -> new String[][]{
-                {"Attack Move ON","attack"},{"Attack Move OFF","peace"},
-                {"Hold Position","hold"},{"Reform","reform"},{"Regroup","regroup"},
-                {"Set Reserve","reserve"},{"Frontline Role","frontline"},{"Back","back"}};
-            default -> new String[][]{{"Formations","formations"},{"Stances & Orders","stances"},
-                {"Hold Position","hold"},{"Reform","reform"},{"Regroup","regroup"}};
+            case "battalions" -> new String[][]{
+                {BattalionClientData.label(BattalionClientData.activeSlot()),"slots"},
+                {"Set Battalion","set"},{"Regroup This","regroup"},
+                {"Form Up This","form_up"},{"Select Battalion","slots"},
+                {"Back","back"}};
+            case "slots" -> new String[][]{
+                {BattalionClientData.label(1),"slot1"},
+                {BattalionClientData.label(2),"slot2"},
+                {BattalionClientData.label(3),"slot3"},
+                {BattalionClientData.label(4),"slot4"},
+                {BattalionClientData.label(5),"slot5"},
+                {BattalionClientData.label(6),"slot6"},
+                {"Back","battalions"}};
+            default -> new String[][]{
+                {"Formations","formations"},{"Form Up","form_up_all"},
+                {"Regroup","regroup_all"},{"Battalions","battalions"},
+                {"Close","close"}};
         };
+        int buttonWidth=page.equals("slots")?122:page.equals("battalions")?114:108;
         for(int i=0;i<options.length;i++){
             final String action=options[i][1];
             double angle=-Math.PI/2+i*2*Math.PI/options.length;
             int cx=width/2,cy=height/2;
-            int x=cx+(int)Math.round(Math.cos(angle)*137)-48;
-            int y=cy+(int)Math.round(Math.sin(angle)*93)-12;
+            int x=cx+(int)Math.round(Math.cos(angle)*Math.min(170,width*.35))-buttonWidth/2;
+            int y=cy+(int)Math.round(Math.sin(angle)*Math.min(111,height*.28))-12;
             addRenderableWidget(Button.builder(Component.literal(options[i][0]),b->{
-                if(action.equals("back"))open("main");
-                else if(action.equals("formations")||action.equals("stances"))open(action);
-                else {RegimentLabClient.order(action);onClose();}
-            }).bounds(x,y,96,24).build());
+                if(action.equals("close"))onClose();
+                else if(action.equals("back"))open("main");
+                else if(action.equals("formations")||action.equals("battalions")||action.equals("slots"))
+                    open(action);
+                else if(action.startsWith("slot")){
+                    BattalionClientData.selectSlot(Integer.parseInt(action.substring(4)));
+                    open("battalions");
+                }else if(action.equals("set")||action.equals("regroup")
+                    ||action.equals("form_up")||action.equals("regroup_all")
+                    ||action.equals("form_up_all"))battalion(action);
+                else{RegimentLabClient.order(action);onClose();}
+            }).bounds(x,y,buttonWidth,24).build());
         }
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick){
         int cx=width/2,cy=height/2;
-        g.fill(cx-192,cy-132,cx+192,cy+132,0xC0182925);
-        g.fill(cx-65,cy-18,cx+65,cy+18,0xEB263B37);
-        g.drawCenteredString(font,page.equals("main")?"ORDERS":page.toUpperCase(java.util.Locale.ROOT),cx,cy-4,0xFFE6B0);
-        g.drawCenteredString(font,"Middle-click hold • select option",cx,cy+37,0xE0E0E0);
+        g.fill(cx-192,cy-139,cx+192,cy+139,0xC0182925);
+        g.fill(cx-79,cy-23,cx+79,cy+25,0xEB263B37);
+        g.drawCenteredString(font,page.equals("main")?"ORDERS":page.toUpperCase(java.util.Locale.ROOT),
+            cx,cy-10,0xFFE6B0);
+        String detail=page.equals("battalions")||page.equals("slots")
+            ?"Saved positions | Player-relative"
+            :page.equals("main")?"Regiments: "+RegimentLabClient.selectedRegimentCount()
+            :"Choose formation";
+        g.drawCenteredString(font,detail,cx,cy+6,0xD0E1DA);
+        g.drawCenteredString(font,
+            page.equals("main")?"RMB Move | Double RMB Attack Move | Ctrl RMB Patrol":"",
+            cx,cy+47,0xE0E0E0);
         super.render(g,mouseX,mouseY,partialTick);
     }
     @Override public boolean isPauseScreen(){return false;}

@@ -71,7 +71,11 @@ public final class RegimentLabClient {
     private static double startYaw,startPitch,endYaw,endPitch;
     private static double pressX,pressY,cursorX,cursorY;
     private static BlockPos pendingMove;
-    private static boolean pendingQueue;
+    private static boolean pendingQueue,pendingAttackMove;
+    private static long lastRightOrderMillis;
+    private static BlockPos lastRightOrderPoint;
+    private static final Set<UUID> lastRightOrderSelection=new LinkedHashSet<>();
+    private static final Map<UUID,BlockPos> patrolStartPoints=new HashMap<>();
     private static double dragHeading;
     private static boolean hasDragHeading;
     private static final Map<UUID,ArrayList<BlockPos>> previewRoutes=new HashMap<>();
@@ -133,13 +137,27 @@ public final class RegimentLabClient {
         if(!append)selection.clear();
         selection.add(id);selected=id;lastDestination=null;
     }
+    /** Selected physical company names are advisory only; the battalion
+     * server validates each name against the player's saved roster. */
+    static List<String> selectedBattalionNames(){
+        List<String> names=new ArrayList<>();
+        for(var company:companies)if(selection.contains(company.id())
+            &&!company.name().startsWith("Hostile")){
+            names.add(company.name());
+        }
+        return names;
+    }
+    static int selectedRegimentCount(){return selection.size();}
     static void order(String command){
         if(selection.isEmpty())return;
         Minecraft mc=Minecraft.getInstance();
         BlockPos pos=mc.player==null?BlockPos.ZERO:mc.player.blockPosition();
         for(UUID id:selection)PacketDistributor.sendToServer(new RegimentCommandPayload(id,command,pos));
     }
-    public static void clear(){ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();prevF6=prevRight=prevMiddle=prevR=prevLeft=prevG=false;}
+    public static void clear(){
+        patrolStartPoints.clear();lastRightOrderSelection.clear();
+        lastRightOrderPoint=null;lastRightOrderMillis=0;pendingAttackMove=false;
+        ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();prevF6=prevRight=prevMiddle=prevR=prevLeft=prevG=false;}
     private static RegimentSyncPayload.Entry lookAtBanner(Minecraft mc){
         Vec3 eye=mc.player.getEyePosition(),look=mc.player.getLookAngle();
         RegimentSyncPayload.Entry closest=null;double best=-1.0;
@@ -233,7 +251,7 @@ public final class RegimentLabClient {
                     selected=c==null?null:c.id();lastDestination=null;
                 }
                 if(!middle)middleCommandHold=0;
-                if(r&&!prevR && selected!=null && !draggingRight)mc.setScreen(new RegimentWheelScreen());
+                if(r&&!prevR && !draggingRight)mc.setScreen(new RegimentWheelScreen());
                 if(gKey&&!prevG){
                     List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
                     int found=-1;
@@ -249,6 +267,13 @@ public final class RegimentLabClient {
                         dragAnchorPoint=new Vec3(ground.getX()+.5,ground.getY(),ground.getZ()+.5);
                         dragSmoothPoint=dragAnchorPoint;
                         pendingQueue=ctrl;
+                        long clickedAt=System.currentTimeMillis();
+                        pendingAttackMove=!ctrl && lastRightOrderPoint!=null
+                            && clickedAt-lastRightOrderMillis<=380
+                            && clickedAt>=lastRightOrderMillis
+                            && lastRightOrderSelection.equals(selection)
+                            && RegimentRouteMath.reached(ground.getX(),ground.getZ(),
+                                lastRightOrderPoint.getX(),lastRightOrderPoint.getZ(),8);
                         dragReverseFacing=false;
                         draggingRight=true;
                         beginDrag(mc,window);
@@ -271,16 +296,26 @@ public final class RegimentLabClient {
                             Vec3 released=cursorGroundPoint(mc);
                             if(released!=null){dragSmoothPoint=released;
                                 updateDragPreview(mc,dragReverseFacing);}
-                            if(dragGhosts.isEmpty())issueGroupMove(mc,dragAnchor,pendingQueue,null);
+                            if(dragGhosts.isEmpty())
+                                issueGroupMove(mc,dragAnchor,pendingQueue,pendingAttackMove,null);
                             else for(Ghost ghost:dragGhosts){
-                                String action=(pendingQueue?"queue":"move")+"@"
-                                    +String.format(java.util.Locale.ROOT,"%.4f",ghost.heading())+"#"+ghost.columns();
-                                PacketDistributor.sendToServer(new RegimentCommandPayload(ghost.member().id(),action,ghost.target()));
-                                ArrayList<BlockPos> route=previewRoutes.computeIfAbsent(ghost.member().id(),id->new ArrayList<>());
-                                if(!pendingQueue)route.clear();
-                                if(route.size()<32)route.add(ghost.target());
+                                String action=routeAction(ghost.member(),ghost.target(),
+                                    pendingQueue,pendingAttackMove)
+                                    +"@"+String.format(java.util.Locale.ROOT,"%.4f",ghost.heading())
+                                    +"#"+ghost.columns();
+                                // Patrol closure is a standalone intent, never a
+                                // frontage/heading change or a fresh move.
+                                if(action.startsWith("patrol_close@"))action="patrol_close";
+                                PacketDistributor.sendToServer(new RegimentCommandPayload(
+                                    ghost.member().id(),action,ghost.target()));
+                                updatePreviewRoute(ghost.member(),ghost.target(),
+                                    action,pendingQueue);
                             }
                             lastDestination=dragAnchor;
+                            lastRightOrderMillis=System.currentTimeMillis();
+                            lastRightOrderPoint=dragAnchor;
+                            lastRightOrderSelection.clear();
+                            lastRightOrderSelection.addAll(selection);
                         }
                         draggingRight=false;dragAnchor=dragEnd=null;dragGhosts.clear();ghostVisuals.clear();
                         mc.mouseHandler.grabMouse();
@@ -421,7 +456,30 @@ public final class RegimentLabClient {
         selected=selection.stream().findFirst().orElse(null);
     }
     private static double windowHeight(Minecraft mc){return mc.getWindow().getHeight();}
-    private static void issueGroupMove(Minecraft mc,BlockPos destination,boolean queue,Double facing){
+    private static String routeAction(RegimentSyncPayload.Entry unit,BlockPos destination,
+                                     boolean queue,boolean attackMove){
+        if(queue){
+            BlockPos origin=patrolStartPoints.get(unit.id());
+            if(origin!=null && RegimentRouteMath.isLoopClosure(origin.getX(),origin.getZ(),
+                destination.getX(),destination.getZ(),
+                previewRoutes.getOrDefault(unit.id(),new ArrayList<>()).size()+1))
+                return "patrol_close";
+            return "queue";
+        }
+        return attackMove?"attack_move":"move";
+    }
+    private static void updatePreviewRoute(RegimentSyncPayload.Entry unit,BlockPos target,
+                                            String action,boolean queue){
+        ArrayList<BlockPos> route=previewRoutes.computeIfAbsent(unit.id(),id->new ArrayList<>());
+        if(action.startsWith("patrol_close"))return;
+        if(!queue){
+            route.clear();
+            patrolStartPoints.put(unit.id(),new BlockPos((int)unit.x(),(int)unit.y(),(int)unit.z()));
+        }
+        if(route.size()<RegimentRouteMath.MAX_WAYPOINTS)route.add(target);
+    }
+    private static void issueGroupMove(Minecraft mc,BlockPos destination,
+                                       boolean queue,boolean attackMove,Double facing){
         List<RegimentSyncPayload.Entry> group=new ArrayList<>();
         for(var c:companies)if(selection.contains(c.id()))group.add(c);
         if(group.isEmpty())return;
@@ -437,11 +495,11 @@ public final class RegimentLabClient {
             int dx=(int)Math.round(destination.getX()+offset.x);
             int dz=(int)Math.round(destination.getZ()+offset.z);
             BlockPos target=new BlockPos(dx,destination.getY(),dz);
-            String command=(queue?"queue":"move")+(facing==null?"":"@"+String.format(java.util.Locale.ROOT,"%.4f",facing));
+            String intent=routeAction(c,target,queue,attackMove);
+            String command=intent+(facing==null || intent.equals("patrol_close")?""
+                :"@"+String.format(java.util.Locale.ROOT,"%.4f",facing));
             PacketDistributor.sendToServer(new RegimentCommandPayload(c.id(),command,target));
-            ArrayList<BlockPos> route=previewRoutes.computeIfAbsent(c.id(),id->new ArrayList<>());
-            if(!queue)route.clear();
-            if(route.size()<32)route.add(target);
+            updatePreviewRoute(c,target,intent,queue);
         }
     }
     /** Prevent the same click from picking a block or using an item in Minecraft. */
@@ -472,7 +530,7 @@ public final class RegimentLabClient {
             g.drawString(mc.font,mc.font.plainSubstrByWidth(""+status+"  |  "+kind,panelWidth-16),
                 x+8,y+43,status.equals("ROUTED")?0xFFFF9385:0xFFEAC988,false);
         }
-        g.drawString(mc.font,"G Browse  |  MMB Orders  |  RMB Drag",x+8,y+65,0xFFE9E1D0,false);
+        g.drawString(mc.font,"G Browse | RMB Move | RMB x2 Attack | Ctrl+RMB Patrol",x+8,y+65,0xFFE9E1D0,false);
         // The top-right cards ARE the roster. Holding G expands it in place;
         // scrolling only changes the highlighted entry, never the hotbar.
         if(mc.getWindow().getGuiScaledWidth()>=440){

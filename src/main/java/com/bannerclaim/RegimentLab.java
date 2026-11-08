@@ -355,7 +355,8 @@ public final class RegimentLab {
         for(Group group:owned(player))if(group.id.equals(packet.company())){
             if(group.hostile||!authorized(player,group))return true;
             BlockPos goal=packet.destination();String action=packet.action();
-            if((action.startsWith("move")||action.startsWith("queue")) &&
+            if((action.startsWith("move")||action.startsWith("queue")
+                ||action.startsWith("attack_move")||action.equals("patrol_close")) &&
                 (!player.serverLevel().hasChunkAt(goal)||
                  !player.serverLevel().getWorldBorder().isWithinBounds(goal)||
                  goal.distSqr(player.blockPosition())>256*256))return true;

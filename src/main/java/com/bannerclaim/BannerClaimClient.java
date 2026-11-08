@@ -55,6 +55,14 @@ public class BannerClaimClient {
             for(Button option:controls)option.visible=visible;
         }).bounds(event.getScreen().width-152,42,144,20).build();
         event.addListener(parent);
+        Button commands=Button.builder(mapCommandLabel(),b->{
+            MapRegimentCommands.toggleMode();
+            b.setMessage(mapCommandLabel());
+        }).bounds(event.getScreen().width-152,17,144,20).build();
+        event.addListener(commands);
+    }
+    private static Component mapCommandLabel(){
+        return Component.literal("Regiment Select: "+(MapRegimentCommands.commandMode()?"ON":"OFF"));
     }
 
     private static Component iconLabel(String key){
@@ -74,6 +82,8 @@ public class BannerClaimClient {
         PatrolScreen.receive(new PatrolSnapshot(java.util.List.of(),java.util.List.of()));
         LedgerScreen.clearSession();
         PatrolMapClick.clearSession();
+        MapRegimentCommands.clearSession();
+        BattalionClientData.clear();
         RegimentLabClient.clear();
         RegimentRenderLOD.clear();
         XaeroSpyWaypoints.clearSession();

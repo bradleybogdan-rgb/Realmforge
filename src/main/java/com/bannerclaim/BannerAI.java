@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -83,9 +84,44 @@ final class BannerAI {
         return ids;
     }
     static boolean manages(String key){return COMPANIES.containsKey(key);}
+    static boolean attackMoving(String key){
+        Company controller=COMPANIES.get(key);
+        return controller!=null && controller.attackMove;
+    }
     static boolean manages(Mob mob){return REGIMENT_OF.containsKey(mob.getUUID());}
     static boolean formationManages(Mob mob){return manages(mob) && !isInNativeCombat(mob);}
     static boolean isNativeCombatant(Mob mob){return isInNativeCombat(mob);}
+    /** Keep stationary rank soldiers from acquiring a faraway native pursuit
+     * target and then being dragged back into BannerAI's formation slot.
+     * Native combat at realistic local ranges remains in full control of HYW.
+     * This does not affect the kingdom's 12-chunk intelligence sight radius,
+     * the 8-chunk Battlefield entry rule, or explicit attack/march orders. */
+    static boolean allowsNativeTarget(Mob mob,LivingEntity candidate){
+        if(candidate==null || !candidate.isAlive())return false;
+        String key=REGIMENT_OF.get(mob.getUUID());
+        Company c=key==null?null:COMPANIES.get(key);
+        if(c==null||c.laboratory||mob.isPassenger()||MobUnitBridge.hasFlightController(mob)
+            ||mob.getBbWidth()>1.6||mob.getBbHeight()>3.2)return true;
+        int slot=c.slotById.getOrDefault(mob.getUUID(),-1);
+        if(slot<0)return true;
+        boolean ranged=mob.getMainHandItem().getItem() instanceof
+            net.minecraft.world.item.ProjectileWeaponItem
+            ||mob instanceof net.minecraft.world.entity.monster.RangedAttackMob;
+        boolean frontline=slot/Math.max(1,c.columns)<2;
+        // An order may still have marching=true for a brief arrival interval.
+        // Once the regiment center has reached its destination it is planted;
+        // don't let a stale marching flag restart a native target chase.
+        boolean advancing=c.marching && (c.center==null ||
+            Math.hypot(c.targetX+(c.manualOverride?.5:0)-c.center.x,
+                c.targetZ+(c.manualOverride?.5:0)-c.center.z)
+                >(c.manualOverride?.48:1.7));
+        // Ordinary MOVE follows its regiment-wide route and defends only
+        // locally. ATTACK MOVE may pursue targets; NPC generals preserve
+        // their autonomous tactical pursuit while advancing.
+        boolean autonomousAdvance=advancing && key.startsWith("npc:");
+        return RegimentStationaryTargetPolicy.allows(autonomousAdvance,c.attackMove,c.broken,
+            ranged,frontline,mob.distanceToSqr(candidate));
+    }
     static long totalControllerNanos(){return profileNanos;}
     static long totalControllerTicks(){return profileTicks;}
     static double integrity(String key){Company c=COMPANIES.get(key);return c==null?100:c.integrity;}
@@ -360,8 +396,17 @@ final class BannerAI {
         /** Live only for operator-controlled lab tests, never overrides deployed diplomacy. */
         final Set<UUID> authorizedEnemies=new HashSet<>();
         final ArrayDeque<OrderWaypoint> queuedOrders=new ArrayDeque<>();
+        // Ephemeral Regiment Lab route history. Campaign regiments persist their
+        // route in PatrolManager and feed one destination at a time instead.
+        final List<OrderWaypoint> loopWaypoints=new ArrayList<>();
+        int loopIndex=-1;
+        boolean looping;
         Double finalHeading;
         boolean manualOverride,attackMove;
+        UUID attackPursuitTarget;
+        int attackPursuitResumeX,attackPursuitResumeZ;
+        boolean attackPursuitResumeMarching,attackPursuitResumeManual;
+        long attackPursuitLastSeen;
         final boolean laboratory;
         boolean campaignRegiment;
         boolean broken;
@@ -624,13 +669,30 @@ final class BannerAI {
             labFormation(key,action);return;
         }
         if(action.equals("hold")||action.equals("reform")||action.equals("regroup")){
-            c.queuedOrders.clear();c.finalHeading=null;c.broken=false;
+            c.queuedOrders.clear();c.loopWaypoints.clear();c.loopIndex=-1;
+            c.looping=false;c.attackMove=false;c.attackPursuitTarget=null;
+            c.finalHeading=null;c.broken=false;
             c.integrity=Math.max(c.integrity,60.0);
             setOrder(c,Mth.floor(c.center==null?c.targetX:c.center.x),
                 Mth.floor(c.center==null?c.targetZ:c.center.z),false,true);
         }else if(action.equals("attack")){c.attackMove=true;}
-        else if(action.equals("peace")){c.attackMove=false;}
-        else if(action.equals("move")||action.startsWith("move@")
+        else if(action.equals("peace")){
+            c.attackMove=false;
+            resumeAttackMoveRoute(c);
+        }
+        else if(action.equals("patrol_close")){
+            if(c.loopWaypoints.size()<2)return;
+            OrderWaypoint start=c.loopWaypoints.get(0);
+            if(!RegimentRouteMath.isLoopClosure((int)start.position().x,(int)start.position().z,
+                destination.getX(),destination.getZ(),c.loopWaypoints.size()))return;
+            c.looping=true;
+            if(!c.marching && c.queuedOrders.isEmpty()){
+                c.loopIndex=0;
+                faceMovementOrder(c,(int)start.position().x,(int)start.position().z);
+                setOrder(c,(int)start.position().x,(int)start.position().z,true,true);
+            }
+        }else if(action.equals("move")||action.startsWith("move@")
+                ||action.equals("attack_move")||action.startsWith("attack_move@")
                 ||action.equals("queue")||action.startsWith("queue@")){
             Double heading=null;
             int separator=action.indexOf('@');
@@ -647,8 +709,23 @@ final class BannerAI {
             }catch(NumberFormatException ignored){}
             OrderWaypoint point=new OrderWaypoint(Vec3.atBottomCenterOf(destination),heading);
             if(action.startsWith("queue") && (c.marching || !c.queuedOrders.isEmpty())){
-                if(c.queuedOrders.size()<32)c.queuedOrders.addLast(point);
+                if(c.queuedOrders.size()<RegimentRouteMath.MAX_WAYPOINTS){
+                    c.queuedOrders.addLast(point);
+                    if(c.loopWaypoints.size()<RegimentRouteMath.MAX_WAYPOINTS)
+                        c.loopWaypoints.add(point);
+                    c.looping=false;
+                }
             }else{
+                if(!action.startsWith("queue")){
+                    c.attackPursuitTarget=null;
+                    c.loopWaypoints.clear();
+                    c.loopWaypoints.add(new OrderWaypoint(
+                        c.center==null?new Vec3(c.targetX+.5,destination.getY(),c.targetZ+.5):c.center,null));
+                    c.attackMove=action.startsWith("attack_move");
+                }
+                if(c.loopWaypoints.size()<RegimentRouteMath.MAX_WAYPOINTS)
+                    c.loopWaypoints.add(point);
+                c.loopIndex=c.loopWaypoints.size()-1;c.looping=false;
                 c.queuedOrders.clear();c.finalHeading=heading;
                 faceMovementOrder(c,destination.getX(),destination.getZ());
                 setOrder(c,destination.getX(),destination.getZ(),true,true);
@@ -663,6 +740,60 @@ final class BannerAI {
         if(c==null)return;
         c.authorizedEnemies.clear();c.authorizedEnemies.addAll(opponents);c.wake();
     }
+    /** A single, bounded tactical detour for ATTACK MOVE only. The entire
+     * regiment follows one BannerPath centerline toward a native-authorized
+     * enemy. Individual infantry do not launch independent long-distance
+     * pathfinders and ordinary MOVE never changes destination for a target.
+     * Saved campaign waypoints remain in PatrolManager, untouched by detours.
+     */
+    private static void updateAttackMovePursuit(Company c,List<Mob> soldiers){
+        if(!c.attackMove||c.broken||!c.campaignRegiment||c.center==null){
+            if(c.attackPursuitTarget!=null)resumeAttackMoveRoute(c);
+            return;
+        }
+        long now=c.level.getGameTime();
+        if(now%10!=0)return;
+        LivingEntity preferred=null;
+        double best=96.0*96.0;
+        for(Mob soldier:soldiers){
+            LivingEntity candidate=soldier.getTarget();
+            if(candidate==null||!candidate.isAlive()||candidate.level()!=c.level
+                ||MobUnitBridge.allies(c.level.getServer(),soldier,candidate))continue;
+            double distance=candidate.distanceToSqr(c.center);
+            if(distance<best){preferred=candidate;best=distance;}
+        }
+        if(preferred!=null){
+            c.attackPursuitLastSeen=now;
+            if(c.attackPursuitTarget==null){
+                c.attackPursuitResumeX=c.targetX;c.attackPursuitResumeZ=c.targetZ;
+                c.attackPursuitResumeMarching=c.marching;
+                c.attackPursuitResumeManual=c.manualOverride;
+            }
+            c.attackPursuitTarget=preferred.getUUID();
+        }
+        if(c.attackPursuitTarget==null)return;
+        Entity tracked=c.level.getEntity(c.attackPursuitTarget);
+        if(!(tracked instanceof LivingEntity enemy)||!enemy.isAlive()
+            ||now-c.attackPursuitLastSeen>60){
+            resumeAttackMoveRoute(c);
+            return;
+        }
+        int tx=enemy.getBlockX(),tz=enemy.getBlockZ();
+        double dx=(double)tx-c.targetX,dz=(double)tz-c.targetZ;
+        // Replan only after meaningful enemy movement; an 8-block deadband
+        // avoids churning BannerPath every time the target sidesteps.
+        if(dx*dx+dz*dz>=64.0 || !c.marching){
+            faceMovementOrder(c,tx,tz);
+            setOrder(c,tx,tz,true,true);
+        }
+    }
+    private static void resumeAttackMoveRoute(Company c){
+        if(c.attackPursuitTarget==null)return;
+        c.attackPursuitTarget=null;
+        setOrder(c,c.attackPursuitResumeX,c.attackPursuitResumeZ,
+            c.attackPursuitResumeMarching,c.attackPursuitResumeManual);
+    }
+
     private static void setOrder(Company c,int x,int z,boolean marching,boolean manual){
         boolean changed=c.marching!=marching || c.targetX!=x || c.targetZ!=z;
         if(changed || manual!=c.manualOverride)c.wake();
@@ -700,6 +831,7 @@ final class BannerAI {
         // A new strategic destination explicitly releases that override.
         if(c.strategicX!=x || c.strategicZ!=z){
             c.strategicX=x;c.strategicZ=z;c.manualOverride=false;c.queuedOrders.clear();
+            c.attackPursuitTarget=null; // New strategic orders override an old enemy detour.
         }
         c.strategicMarching=marching;
         if(c.manualOverride)return;
@@ -838,6 +970,14 @@ final class BannerAI {
             if(entity instanceof Mob mob&&mob.isAlive()){
                 int slot=slotEntry.getKey();
                 RegimentNativeGoalControl.control(mob);
+                // A saved/previous native target may predate the stationary
+                // guard. Clear it once before tactical ownership is assessed.
+                // Without this, native HYW AI can chase every tick while
+                // BannerAI simultaneously pushes the soldier back into ranks.
+                if(mob.getTarget()!=null && !allowsNativeTarget(mob,mob.getTarget())){
+                    mob.setTarget(null);
+                    stopNativeNavigation(mob);
+                }
                 soldiers.add(mob);
                 meanX+=mob.getX();meanY+=mob.getY();meanZ+=mob.getZ();
                 lowestMemberY=Math.min(lowestMemberY,mob.getY());
@@ -904,6 +1044,7 @@ final class BannerAI {
         // HYW owns shield use in actual combat. Formation only controls positioning
         // and defensive combat rules; never force useItem() during the march.
         if(!c.nativeCombatants.isEmpty())profileCombatTicks++;
+        updateAttackMovePursuit(c,soldiers);
         double cx=c.center.x,cz=c.center.z;
         // The battle line stays planted when it makes physical contact. Rear ranks
         // continue correcting their slots instead of dropping into expensive
@@ -918,10 +1059,20 @@ final class BannerAI {
         boolean atDestination=remaining<(c.manualOverride?.48:1.7);
         if(atDestination && !c.queuedOrders.isEmpty()){
             OrderWaypoint next=c.queuedOrders.removeFirst();
+            c.loopIndex=Math.min(c.loopWaypoints.size()-1,c.loopIndex+1);
             c.finalHeading=next.heading();
             faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
             setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
             atDestination=false;advancing=true;
+        }else if(atDestination && c.looping && c.loopWaypoints.size()>=2){
+            int nextIndex=RegimentRouteMath.next(c.loopIndex,c.loopWaypoints.size(),true);
+            if(nextIndex>=0){
+                OrderWaypoint next=c.loopWaypoints.get(nextIndex);
+                c.loopIndex=nextIndex;c.finalHeading=next.heading();
+                faceMovementOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z));
+                setOrder(c,Mth.floor(next.position().x),Mth.floor(next.position().z),true,true);
+                atDestination=false;advancing=true;
+            }
         }
         if(!advancing || atDestination){
             if(c.finalHeading==null)c.angularStep=0;
