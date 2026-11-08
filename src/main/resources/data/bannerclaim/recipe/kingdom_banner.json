@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "pattern": [
+    " B ",
+    " S "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:white_banner"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "bannerclaim:kingdom_banner",
+    "count": 1
+  }
+}
