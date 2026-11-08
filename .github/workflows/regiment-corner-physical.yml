@@ -8,6 +8,8 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
       - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - '.github/workflows/regiment-corner-physical.yml'
   pull_request:
@@ -16,6 +18,8 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentSharedTerrainPlanner.java'
       - 'src/main/java/com/bannerclaim/RegimentLocalAvoidance.java'
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
+      - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - '.github/workflows/regiment-corner-physical.yml'
   workflow_dispatch:
