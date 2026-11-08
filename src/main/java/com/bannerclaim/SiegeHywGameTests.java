@@ -36,12 +36,12 @@ public final class SiegeHywGameTests {
      */
     private static void buildDeepBattlefieldFloor(GameTestHelper helper, int width, int depth) {
         ServerLevel level = helper.getLevel();
-        BlockPos surface = helper.absolutePos(BlockPos.ZERO);
+        BlockPos surface = helper.absolutePos(BlockPos.ZERO).above(64);
         int bottomY = surface.getY() - 63;
         helper.assertTrue(bottomY >= level.getMinBuildHeight(),
             "GameTest fixture is too low for the required 64-block-deep siege battlefield");
         for (int x = 0; x < width; x++) for (int z = 0; z < depth; z++) {
-            BlockPos top = helper.absolutePos(new BlockPos(x, 0, z));
+            BlockPos top = helper.absolutePos(new BlockPos(x, 0, z)).above(64);
             for (int y = bottomY; y <= top.getY(); y++)
                 level.setBlock(new BlockPos(top.getX(), y, top.getZ()), Blocks.STONE.defaultBlockState(), 3);
         }
@@ -96,16 +96,16 @@ public final class SiegeHywGameTests {
         // Isolated fixture: real floor, two-block-wide gap, no synthetic teleport.
         buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
-            for (int y = 1; y <= 3; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+            for (int y = 1; y <= 3; y++) helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
         }
         for (int x = 0; x < 15; x++) if (x != 7 && x != 8)
             for (int y = 1; y <= 3; y++)
-                helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, y, 12).above(64), Blocks.STONE);
         Entity entity = BuiltInRegistries.ENTITY_TYPE.get(id).create(level);
         helper.assertTrue(entity instanceof Mob, "Native HYW infantry is not a Mob: " + id);
         Mob mob = (Mob) entity;
-        BlockPos source = helper.absolutePos(new BlockPos(7, 1, 3));
-        BlockPos targetBlock = helper.absolutePos(new BlockPos(7, 1, 20));
+        BlockPos source = helper.absolutePos(new BlockPos(7, 1, 3)).above(64);
+        BlockPos targetBlock = helper.absolutePos(new BlockPos(7, 1, 20)).above(64);
         Vec3 goal = new Vec3(targetBlock.getX() + .5, targetBlock.getY(), targetBlock.getZ() + .5);
         mob.moveTo(source.getX() + .5, source.getY(), source.getZ() + .5, 0, 0);
         mob.setPersistenceRequired();
@@ -116,7 +116,7 @@ public final class SiegeHywGameTests {
         BannerAI.register(key, level, List.of(mob.getUUID()),
             source.getX(), source.getZ(), mob.position(), 0.0);
         BannerAI.labOrder(key, goal, true);
-        double wallZ = helper.absolutePos(new BlockPos(7, 1, 12)).getZ() + .5;
+        double wallZ = helper.absolutePos(new BlockPos(7, 1, 12)).above(64).getZ() + .5;
         boolean[] crossed = {false};
         double[] prior = {mob.getZ()};
         helper.onEachTick(() -> {
@@ -255,7 +255,7 @@ public final class SiegeHywGameTests {
         buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
             for (int y = 1; y <= 7; y++)
-                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
         }
         java.util.List<BlockPos> targetBlocks = new java.util.ArrayList<>();
         for (int x = 4; x <= 10; x++) for (int y = 1; y <= 6; y++) {
@@ -268,8 +268,8 @@ public final class SiegeHywGameTests {
         Entity crew = BuiltInRegistries.ENTITY_TYPE.get(
             ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer")).create(level);
         helper.assertTrue(gun != null && crew != null, "Actual HYW cannon/crew missing");
-        BlockPos from = helper.absolutePos(new BlockPos(7, 1, 3));
-        BlockPos aim = helper.absolutePos(new BlockPos(7, 3, 19));
+        BlockPos from = helper.absolutePos(new BlockPos(7, 1, 3)).above(64);
+        BlockPos aim = helper.absolutePos(new BlockPos(7, 3, 19)).above(64);
         gun.moveTo(from.getX() + .5, from.getY(), from.getZ() + .5, 0, 0);
         crew.moveTo(from.getX() + 1.5, from.getY(), from.getZ() + 1.5);
         helper.assertTrue(level.addFreshEntity(gun) && level.addFreshEntity(crew),
@@ -335,18 +335,18 @@ public final class SiegeHywGameTests {
         buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
             for (int y = 1; y <= 7; y++)
-                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
         }
         // A fully closed 15-wide, 4-high stone cross-wall: no initial hole.
         for (int x = 0; x < 15; x++) for (int y = 1; y <= 4; y++)
-            helper.setBlock(new BlockPos(x, y, 19), Blocks.STONE);
+            helper.setBlock(new BlockPos(x, y, 19).above(64), Blocks.STONE);
         Entity gun = BuiltInRegistries.ENTITY_TYPE.get(
             ResourceLocation.fromNamespaceAndPath("hundred_years_war", "cannon")).create(level);
         Entity engineer = BuiltInRegistries.ENTITY_TYPE.get(
             ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer")).create(level);
         helper.assertTrue(gun != null && engineer != null, "Native HYW cannon and crew unavailable");
-        BlockPos cannonPos = helper.absolutePos(new BlockPos(7, 1, 3));
-        BlockPos aim = helper.absolutePos(new BlockPos(7, 2, 19));
+        BlockPos cannonPos = helper.absolutePos(new BlockPos(7, 1, 3)).above(64);
+        BlockPos aim = helper.absolutePos(new BlockPos(7, 2, 19)).above(64);
         gun.moveTo(cannonPos.getX() + .5, cannonPos.getY(), cannonPos.getZ() + .5, 0, 0);
         engineer.moveTo(cannonPos.getX() + 1.5, cannonPos.getY(), cannonPos.getZ() + 1.5);
         helper.assertTrue(level.addFreshEntity(gun) && level.addFreshEntity(engineer),
@@ -377,8 +377,8 @@ public final class SiegeHywGameTests {
         long[] breachTick = {-1L};
         int[] retargets = {0};
         double[] previousZ = {Double.NaN};
-        BlockPos[] goal = {helper.absolutePos(new BlockPos(7, 1, 22))};
-        double wallZ = helper.absolutePos(new BlockPos(7, 1, 19)).getZ() + .5;
+        BlockPos[] goal = {helper.absolutePos(new BlockPos(7, 1, 22)).above(64)};
+        double wallZ = helper.absolutePos(new BlockPos(7, 1, 19)).above(64).getZ() + .5;
         helper.onEachTick(() -> {
             trace.capture(gun, engineer, soldier[0]);
             if (!breached[0] && helper.getTick() > 0 && helper.getTick() % 180 == 0) {
@@ -390,14 +390,14 @@ public final class SiegeHywGameTests {
                 for (int x = 6; x <= 9; x++) {
                     int obstructed = 0;
                     for (int y = 1; y <= 2; y++)
-                        if (!level.getBlockState(helper.absolutePos(new BlockPos(x, y, 19))).isAir()) obstructed++;
+                        if (!level.getBlockState(helper.absolutePos(new BlockPos(x, y, 19)).above(64)).isAir()) obstructed++;
                     if (obstructed == 0) continue;
                     // Prefer a column already partially opened, with solid footing.
-                    if (level.getBlockState(helper.absolutePos(new BlockPos(x, 0, 19))).isAir()) continue;
+                    if (level.getBlockState(helper.absolutePos(new BlockPos(x, 0, 19)).above(64)).isAir()) continue;
                     if (obstructed < leastBlocked) {
                         leastBlocked = obstructed;
-                        int y = level.getBlockState(helper.absolutePos(new BlockPos(x, 1, 19))).isAir() ? 2 : 1;
-                        next = helper.absolutePos(new BlockPos(x, y, 19));
+                        int y = level.getBlockState(helper.absolutePos(new BlockPos(x, 1, 19)).above(64)).isAir() ? 2 : 1;
+                        next = helper.absolutePos(new BlockPos(x, y, 19)).above(64);
                     }
                 }
                 if (next != null) {
@@ -415,9 +415,9 @@ public final class SiegeHywGameTests {
                 // Any x near the target is acceptable, but head + feet must
                 // truly be clear. This is actual post-shot world collision.
                 for (int x = 6; x <= 9; x++) {
-                    if (!level.getBlockState(helper.absolutePos(new BlockPos(x, 1, 19))).isAir()
-                        || !level.getBlockState(helper.absolutePos(new BlockPos(x, 2, 19))).isAir()
-                        || level.getBlockState(helper.absolutePos(new BlockPos(x, 0, 19))).isAir())
+                    if (!level.getBlockState(helper.absolutePos(new BlockPos(x, 1, 19)).above(64)).isAir()
+                        || !level.getBlockState(helper.absolutePos(new BlockPos(x, 2, 19)).above(64)).isAir()
+                        || level.getBlockState(helper.absolutePos(new BlockPos(x, 0, 19)).above(64)).isAir())
                         continue;
                     breached[0] = true;
                     breachTick[0] = helper.getTick();
@@ -435,9 +435,9 @@ public final class SiegeHywGameTests {
                     Mob warrior = (Mob) created;
                     // Approach from precisely the opening's column so the
                     // path test examines the actual created corridor.
-                    goal[0] = helper.absolutePos(new BlockPos(x, 1, 22));
+                    goal[0] = helper.absolutePos(new BlockPos(x, 1, 22)).above(64);
                     trace.setGoal(x, 22);
-                    BlockPos staging = helper.absolutePos(new BlockPos(x, 1, 12));
+                    BlockPos staging = helper.absolutePos(new BlockPos(x, 1, 12)).above(64);
                     warrior.moveTo(staging.getX() + .5, staging.getY(), staging.getZ() + .5, 0, 0);
                     warrior.setPersistenceRequired();
                     helper.assertTrue(level.addFreshEntity(warrior), "Native HYW warrior failed to spawn after breach");
@@ -449,14 +449,14 @@ public final class SiegeHywGameTests {
                     BannerAI.labOrder(regiment[0], Vec3.atCenterOf(goal[0]), true);
                     trace.note(helper.getTick(), "infantry_order", "Real HYW warrior ordered through cannon-created wall opening");
                     BannerClaim.LOGGER.info("Real HYW projectile opened foot-and-head passage at {} on tick {}. Ordered real HYW warrior through.",
-                        helper.absolutePos(new BlockPos(x, 1, 19)).toShortString(), breachTick[0]);
+                        helper.absolutePos(new BlockPos(x, 1, 19)).above(64).toShortString(), breachTick[0]);
                     break;
                 }
             }
             if (soldier[0] != null) {
                 Entity walker = soldier[0];
                 if (previousZ[0] < wallZ && walker.getZ() >= wallZ
-                    && Math.abs(walker.getX() - helper.absolutePos(new BlockPos(7, 1, 19)).getX() - 0.5) < 3.5)
+                    && Math.abs(walker.getX() - helper.absolutePos(new BlockPos(7, 1, 19)).above(64).getX() - 0.5) < 3.5)
                     {
                         crossed[0] = true;
                         trace.note(helper.getTick(), "infantry_crossed", "Real HYW warrior physically crossed the wall plane");
@@ -500,9 +500,9 @@ public final class SiegeHywGameTests {
         Entity engineer = BuiltInRegistries.ENTITY_TYPE.get(crewId).create(level);
         helper.assertTrue(gun != null && engineer != null,
             "HYW springald and siege_engineer must instantiate");
-        BlockPos at = helper.absolutePos(new BlockPos(7, 1, 6));
-        helper.setBlock(new BlockPos(7, 0, 6), Blocks.STONE);
-        helper.setBlock(new BlockPos(8, 0, 6), Blocks.STONE);
+        BlockPos at = helper.absolutePos(new BlockPos(7, 1, 6)).above(64);
+        helper.setBlock(new BlockPos(7, 0, 6).above(64), Blocks.STONE);
+        helper.setBlock(new BlockPos(8, 0, 6).above(64), Blocks.STONE);
         gun.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5);
         engineer.moveTo(at.getX() + 1.5, at.getY(), at.getZ() + .5);
         helper.assertTrue(level.addFreshEntity(gun) && level.addFreshEntity(engineer),
@@ -534,9 +534,9 @@ public final class SiegeHywGameTests {
         ServerLevel level = helper.getLevel();
         buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
-            for (int y = 1; y <= 5; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+            for (int y = 1; y <= 5; y++) helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
         for (int x = 0; x < 15; x++) if (x < 5 || x > 9)
-            for (int y = 1; y <= 4; y++) helper.setBlock(new BlockPos(x, y, 14), Blocks.STONE);
+            for (int y = 1; y <= 4; y++) helper.setBlock(new BlockPos(x, y, 14).above(64), Blocks.STONE);
         java.util.List<Mob> troops = new java.util.ArrayList<>();
         java.util.List<String> keys = new java.util.ArrayList<>();
         for (int i = 0; i < types.length; i++) {
@@ -545,7 +545,7 @@ public final class SiegeHywGameTests {
             helper.assertTrue(spawned instanceof Mob, "Missing physical HYW troop " + id);
             Mob mob = (Mob) spawned;
             int x = 6 + i % 3;
-            BlockPos at = helper.absolutePos(new BlockPos(x, 1, 3 + i / 3 * 2));
+            BlockPos at = helper.absolutePos(new BlockPos(x, 1, 3 + i / 3 * 2)).above(64);
             mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
             mob.setPersistenceRequired();
             helper.assertTrue(level.addFreshEntity(mob), "Failed to spawn actual HYW " + id);
@@ -554,14 +554,14 @@ public final class SiegeHywGameTests {
             keys.add(key);
             BannerAI.register(key, level, List.of(mob.getUUID()),
                 at.getX(), at.getZ(), mob.position(), 0.0);
-            BlockPos target = helper.absolutePos(new BlockPos(x, 1, 20));
+            BlockPos target = helper.absolutePos(new BlockPos(x, 1, 20)).above(64);
             BannerAI.labOrder(key, Vec3.atCenterOf(target), true);
         }
         BannerClaim.LOGGER.info("PHYSICAL_MULTI_REGIMENT_START scenario={} realHYWTypes={} uuids={}",
             scenario, java.util.Arrays.toString(types), troops.stream().map(Entity::getUUID).toList());
         helper.succeedWhen(() -> {
             long reached = troops.stream().filter(m -> m.isAlive()
-                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 18)).getZ()).count();
+                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 18)).above(64).getZ()).count();
             helper.assertTrue(reached == troops.size(),
                 "Physical " + scenario + " reached=" + reached + "/" + troops.size()
                     + " positions=" + troops.stream().map(Entity::position).toList()
@@ -603,20 +603,20 @@ public final class SiegeHywGameTests {
         ServerLevel level = helper.getLevel();
         buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
-            for (int y = 1; y <= 8; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+            for (int y = 1; y <= 8; y++) helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
         // Square defensive enclosure, four elevated corners and a compact keep.
         for (int x = 2; x <= 12; x++) for (int z = 12; z <= 22; z++) {
             boolean wall = x == 2 || x == 12 || z == 12 || z == 22;
             if (wall) for (int y = 1; y <= 4; y++)
-                helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.STONE);
         }
         for (int x = 6; x <= 8; x++) for (int z = 16; z <= 18; z++)
-            for (int y = 1; y <= 6; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+            for (int y = 1; y <= 6; y++) helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.STONE);
         for (int x = 6; x <= 8; x++) for (int y = 1; y <= 3; y++)
-            helper.setBlock(new BlockPos(x, y, 12), Blocks.AIR);
+            helper.setBlock(new BlockPos(x, y, 12).above(64), Blocks.AIR);
         for (int x : new int[]{2, 12}) for (int z : new int[]{12, 22})
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
-                helper.setBlock(new BlockPos(x + dx, 5, z + dz), Blocks.STONE);
+                helper.setBlock(new BlockPos(x + dx, 5, z + dz).above(64), Blocks.STONE);
         java.util.List<Mob> attackers = new java.util.ArrayList<>();
         java.util.List<Mob> defenders = new java.util.ArrayList<>();
         java.util.List<String> regimentKeys = new java.util.ArrayList<>();
@@ -631,7 +631,7 @@ public final class SiegeHywGameTests {
                 int x = side == 1 && ranged ? (i % 2 == 0 ? 2 : 12) : 3 + (i % 4) * 2;
                 int z = side == 0 ? 3 + i / 4 * 2 : (ranged ? (i < 10 ? 12 : 22) : 14 + i / 4);
                 int y = side == 1 && ranged ? 6 : 1;
-                BlockPos at = helper.absolutePos(new BlockPos(x, y, z));
+                BlockPos at = helper.absolutePos(new BlockPos(x, y, z)).above(64);
                 mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
                 mob.setPersistenceRequired();
                 helper.assertTrue(level.addFreshEntity(mob), "Failed spawning battalion " + side + " " + type);
@@ -639,7 +639,7 @@ public final class SiegeHywGameTests {
                 String key = "lab:battalion:" + side + ":" + mob.getUUID();
                 regimentKeys.add(key);
                 BannerAI.register(key, level, List.of(mob.getUUID()), at.getX(), at.getZ(), mob.position(), 0.0);
-                BlockPos goal = helper.absolutePos(new BlockPos(x, 1, side == 0 ? 18 : 9));
+                BlockPos goal = helper.absolutePos(new BlockPos(x, 1, side == 0 ? 18 : 9)).above(64);
                 BannerAI.labOrder(key, Vec3.atCenterOf(goal), true);
             }
         }
@@ -648,7 +648,7 @@ public final class SiegeHywGameTests {
             long attackersAlive = attackers.stream().filter(Entity::isAlive).count();
             long defendersAlive = defenders.stream().filter(Entity::isAlive).count();
             long inside = attackers.stream().filter(m -> m.isAlive()
-                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 12)).getZ()).count();
+                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 12)).above(64).getZ()).count();
             BannerClaim.LOGGER.info("PHYSICAL_BATTALION_RESULT attackerAlive={} defenderAlive={} attackersInside={} attackerPositions={} defenderPositions={}",
                 attackersAlive, defendersAlive, inside,
                 attackers.stream().map(Entity::position).toList(),
