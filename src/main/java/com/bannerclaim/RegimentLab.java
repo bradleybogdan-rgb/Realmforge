@@ -214,48 +214,8 @@ public final class RegimentLab {
         return 1;
     }
     @SubscribeEvent public void commands(RegisterCommandsEvent event){
-        var root=Commands.literal("regimentlab").requires(s->s.hasPermission(2));
-        for(String type:new String[]{"frontline","flank","rear","uneven","reserves","encirclement"}){
-            root.then(Commands.literal("scenario").then(Commands.literal(type)
-                .executes(c->scenario(c.getSource().getPlayerOrException(),type))));
-            root.then(Commands.literal("productionscenario").then(Commands.literal(type)
-                .executes(c->scenario(c.getSource().getPlayerOrException(),type))));
-        }
-        for(RegimentTypes.Role role:RegimentTypes.Role.values()){
-            String type=role.name().toLowerCase(java.util.Locale.ROOT);
-            root.then(Commands.literal("spawn").then(Commands.literal(type)
-                .executes(c->spawnTyped(c.getSource().getPlayerOrException(),role.name()))));
-        }
-        for(String type:new String[]{"matchlock","rifle","crossbow","reserve"}){
-            root.then(Commands.literal("spawn").then(Commands.literal(type)
-                .executes(c->spawnTyped(c.getSource().getPlayerOrException(),type.toUpperCase(java.util.Locale.ROOT)))));
-        }
-        for(boolean hostile:new boolean[]{false,true}){
-            root.then(Commands.literal("spawn").then(Commands.literal(hostile?"hostile":"friendly")
-                .executes(c->spawnOne(c.getSource().getPlayerOrException(),hostile,100))
-                .then(Commands.argument("count",IntegerArgumentType.integer(1,MAX_COUNT))
-                    .executes(c->spawnOne(c.getSource().getPlayerOrException(),hostile,
-                        IntegerArgumentType.getInteger(c,"count"))))));
-        }
-        for(boolean combat:new boolean[]{false,true}){
-            String name=combat?"currentcombat":"current";
-            root.then(Commands.literal("start").then(Commands.literal(name)
-                .executes(c->startCurrent(c.getSource().getPlayerOrException(),100,60,combat))
-                .then(Commands.argument("count",IntegerArgumentType.integer(1,MAX_COUNT))
-                    .executes(c->startCurrent(c.getSource().getPlayerOrException(),
-                        IntegerArgumentType.getInteger(c,"count"),60,combat))
-                    .then(Commands.argument("seconds",IntegerArgumentType.integer(1,1800))
-                        .executes(c->startCurrent(c.getSource().getPlayerOrException(),
-                            IntegerArgumentType.getInteger(c,"count"),
-                            IntegerArgumentType.getInteger(c,"seconds"),combat))))));
-        }
-        root.then(Commands.literal("clear").executes(c->clear(c.getSource().getPlayerOrException())));
-        root.then(Commands.literal("stop").executes(c->clear(c.getSource().getPlayerOrException())));
-        root.then(Commands.literal("terrainstatus").executes(c->status(c.getSource().getPlayerOrException())));
-        root.then(Commands.literal("productionprofile").executes(c->{
-            c.getSource().sendSuccess(()->Component.literal("BannerAI "+BannerAI.productionCombatProfile()),false);return 1;
-        }));
-        event.getDispatcher().register(root);
+        // In-game RegimentLab scenario/spawn/start commands retired. The
+        // production /bannerai diagnostics below remain available.
         var bannerRoot=Commands.literal("bannerai")
             .requires(source->source.hasPermission(2))
             .then(Commands.literal("status").executes(ctx->{
