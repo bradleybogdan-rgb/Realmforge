@@ -1,9 +1,9 @@
 {
-  "source_sha": "edf0192fc1a83428aa64c9787ad8e2eb62be00e1",
+  "source_sha": "f4ba0e57a1f3f3d88b0456ef86c035772359cb76",
   "cycles": 260,
   "seed": 20261217,
   "scenario_file": "ci/realmforge/scenarios/feudal_long_mixed_260.json",
-  "purpose": "260-cycle direct A/B comparison to prior real NeoForge long-term feudal run with the exact same scenario and seed, after production negotiated independence recognizes a 12-cycle bilateral truce. Must exercise actual rebellion, paid buyout, tribute, later wars and vassalization; every real negotiated release must have recorded 12-cycle truce and the former liege cannot recapture the subject inside that interval. No physical battles.",
+  "purpose": "260-cycle real NeoForge 1.21.1 regression with updated chronological feudal audit (lawful overlord succession, independence and re-vassalization, invalid succession and capital submissions must not corrupt reconstructed state). Pin exact gameplay SHA; verify zero genuine integrity warnings, recognition truce, saved UUID graph and treasury conservation. This is strategic-only; physical combat requires separate coverage.",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 7,
