@@ -58,6 +58,7 @@ final class RegimentBattlefieldGeneral {
 
     static final class SightReport {
         final Map<String,Map<String,Contact>> seenByRegiment=new LinkedHashMap<>();
+        final Map<String,String> assignedEnemyForces=new LinkedHashMap<>();
         int observedHostileBodies,visibleHostileBodies,regimentsAssigned;
     }
 
@@ -199,6 +200,7 @@ final class RegimentBattlefieldGeneral {
                 continue;
             }
             commitments.merge(chosen.key,1,Integer::sum);
+            report.assignedEnemyForces.put(own.key,chosen.key);
             // The general orders the FORMATION toward the enemy formation.
             // An active siege-banner objective still takes positional priority.
             BannerAI.generalAssignment(own.key,chosen.members,
