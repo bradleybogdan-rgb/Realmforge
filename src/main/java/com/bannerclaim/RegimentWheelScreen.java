@@ -37,6 +37,11 @@ public final class RegimentWheelScreen extends Screen {
                 {"Pike Hedge","pike_hedge"},{"Loose Order","loose_order"},
                 {"Schiltron","schiltron"},{"Volley Line","volley_line"},
                 {"Box","box"},{"Split","split"},{"Back","back"}};
+            case "behavior" -> new String[][]{
+                {"Hold Position","behavior_hold"},
+                {"Defensive","behavior_defensive"},
+                {"Offensive (Default)","behavior_offensive"},
+                {"Back","back"}};
             case "battalions" -> new String[][]{
                 {BattalionClientData.label(BattalionClientData.activeSlot()),"slots"},
                 {"Set Battalion","set"},{"Regroup This","regroup"},
@@ -53,7 +58,7 @@ public final class RegimentWheelScreen extends Screen {
             default -> new String[][]{
                 {"Formations","formations"},{"Form Up","form_up_all"},
                 {"Regroup","regroup_all"},{"Battalions","battalions"},
-                {"Close","close"}};
+                {"Behavior","behavior"},{"Close","close"}};
         };
         int buttonWidth=page.equals("slots")?122:page.equals("battalions")?114:108;
         for(int i=0;i<options.length;i++){
@@ -65,7 +70,8 @@ public final class RegimentWheelScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal(options[i][0]),b->{
                 if(action.equals("close"))onClose();
                 else if(action.equals("back"))open("main");
-                else if(action.equals("formations")||action.equals("battalions")||action.equals("slots"))
+                else if(action.equals("formations")||action.equals("battalions")
+                    ||action.equals("slots")||action.equals("behavior"))
                     open(action);
                 else if(action.startsWith("slot")){
                     BattalionClientData.selectSlot(Integer.parseInt(action.substring(4)));
@@ -86,6 +92,7 @@ public final class RegimentWheelScreen extends Screen {
         String detail=page.equals("battalions")||page.equals("slots")
             ?"Saved positions | Player-relative"
             :page.equals("main")?"Regiments: "+RegimentLabClient.selectedRegimentCount()
+            :page.equals("behavior")?"Choose engagement behavior"
             :"Choose formation";
         g.drawCenteredString(font,detail,cx,cy+6,0xD0E1DA);
         g.drawCenteredString(font,

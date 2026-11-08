@@ -29,7 +29,8 @@ public final class RegimentCommandBridge {
             ||action.equals("attack_move")||action.startsWith("attack_move@")
             ||action.equals("patrol_close");
         if(!movement && !Set.of("hold","line","column","square",
-            "wedge","split","box","circle","shield_wall","pike_hedge","loose_order","schiltron","volley_line","reserve","frontline","attack","peace","reform","regroup").contains(action))return;
+            "wedge","split","box","circle","shield_wall","pike_hedge","loose_order","schiltron","volley_line","reserve","frontline","attack","peace","reform","regroup",
+            "behavior_hold","behavior_defensive","behavior_offensive").contains(action))return;
         if(!PatrolManager.regimentOwnedBy(player,order.company()))return;
         List<Mob> members=PatrolManager.regimentMembers(player.server,order.company());
         if(members.isEmpty())return;
@@ -63,6 +64,14 @@ public final class RegimentCommandBridge {
             PatrolManager.setReserveDesignation(player.server,order.company(),action.equals("reserve"));
             player.displayClientMessage(Component.literal(action.equals("reserve")
                 ?"Regiment designated as rear-center reserve":"Regiment restored to its equipment-based deployment role"),true);
+            return;
+        }
+        if(action.startsWith("behavior_")){
+            RegimentBehavior behavior=RegimentBehavior.read(
+                action.substring("behavior_".length()));
+            if(PatrolManager.commanderBehavior(player,order.company(),behavior))
+                player.displayClientMessage(Component.literal(
+                    "Regiment behavior: "+behavior.name()),true);
             return;
         }
         if(!movement){

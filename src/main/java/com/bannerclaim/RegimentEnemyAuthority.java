@@ -16,21 +16,36 @@ import net.minecraft.world.phys.AABB;
 final class RegimentEnemyAuthority {
     private RegimentEnemyAuthority(){}
     static LivingEntity nearest(ServerLevel level,Mob scout,java.util.Set<UUID> ownRoster){
+        return nearest(level,scout,ownRoster,18,false);
+    }
+    /** One bounded query PER regiment, not per soldier. Campaign regiments
+     * use this for an offensive combat commitment or defensive ally rescue.
+     * This is physical tactical detection, separate from virtual kingdom
+     * intelligence and the battlefield membership boundary. */
+    static LivingEntity nearest(ServerLevel level,Mob scout,java.util.Set<UUID> ownRoster,
+                                double radius,boolean onlyAggressors){
         if(!KingdomMobAllegiance.affiliated(level.getServer(),scout))return null;
-        double best=18.0*18.0;
+        double best=radius*radius;
         LivingEntity chosen=null;
-        // One bounded scan per regiment acquisition window, not one per soldier.
         for(LivingEntity other:level.getEntitiesOfClass(LivingEntity.class,
-            new AABB(scout.getX()-18,scout.getY()-6,scout.getZ()-18,
-                scout.getX()+18,scout.getY()+8,scout.getZ()+18),
+            new AABB(scout.getX()-radius,scout.getY()-12,scout.getZ()-radius,
+                scout.getX()+radius,scout.getY()+12,scout.getZ()+radius),
             entity->entity.isAlive() && entity!=scout)){
             if(other instanceof Player || ownRoster.contains(other.getUUID())
                 || scout.isAlliedTo(other))continue;
-            // A tagged, enlisted or tamed mob has explicit allegiance,
-            // regardless of whether it's a Zombie, HYW or future custom unit.
+            // Existing diplomatic authorization remains authoritative.
             if(KingdomMobAllegiance.affiliated(level.getServer(),other)){
                 if(!KingdomMobAllegiance.hostile(level.getServer(),scout,other))continue;
             }else if(!(other instanceof Monster))continue;
+            if(onlyAggressors){
+                if(!(other instanceof Mob enemy))continue;
+                LivingEntity victim=enemy.getTarget();
+                // Defensive behavior may respond to attackers of ANY allied
+                // regiment, not just attackers of the current formation.
+                if(victim==null||!victim.isAlive()
+                    ||!(ownRoster.contains(victim.getUUID())
+                        ||MobUnitBridge.allies(level.getServer(),scout,victim)))continue;
+            }
             double distance=scout.distanceToSqr(other);
             if(distance<best){best=distance;chosen=other;}
         }

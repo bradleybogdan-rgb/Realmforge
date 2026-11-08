@@ -88,6 +88,30 @@ final class BannerAI {
         Company controller=COMPANIES.get(key);
         return controller!=null && controller.attackMove;
     }
+    static RegimentBehavior behavior(String key){
+        Company controller=COMPANIES.get(key);
+        return controller==null?RegimentBehavior.OFFENSIVE:controller.behavior;
+    }
+    static boolean pursuing(String key){
+        Company controller=COMPANIES.get(key);
+        return controller!=null&&(controller.attackPursuitTarget!=null
+            ||controller.returningFromPursuit);
+    }
+    static void setBehavior(String key,RegimentBehavior requested){
+        Company c=COMPANIES.get(key);
+        if(c==null||requested==null||c.behavior==requested)return;
+        c.behavior=requested;
+        c.wake();
+        if(requested==RegimentBehavior.HOLD){
+            c.attackMove=false;
+            c.attackPursuitTarget=null;c.returningFromPursuit=false;
+            // A saved HOLD posture may accompany a new explicit MOVE order.
+            // Stopping/canceling the route happens only when the player
+            // actually selects Hold, not whenever a company respawns.
+        }else if(c.attackPursuitTarget!=null){
+            resumeAttackMoveRoute(c);
+        }
+    }
     static boolean manages(Mob mob){return REGIMENT_OF.containsKey(mob.getUUID());}
     static boolean formationManages(Mob mob){return manages(mob) && !isInNativeCombat(mob);}
     static boolean isNativeCombatant(Mob mob){return isInNativeCombat(mob);}
@@ -119,7 +143,10 @@ final class BannerAI {
         // locally. ATTACK MOVE may pursue targets; NPC generals preserve
         // their autonomous tactical pursuit while advancing.
         boolean autonomousAdvance=advancing && key.startsWith("npc:");
-        return RegimentStationaryTargetPolicy.allows(autonomousAdvance,c.attackMove,c.broken,
+        boolean committed=c.behavior!=RegimentBehavior.HOLD
+            &&candidate.getUUID().equals(c.attackPursuitTarget);
+        return RegimentStationaryTargetPolicy.allows(autonomousAdvance,
+            c.attackMove||committed,c.broken,
             ranged,frontline,mob.distanceToSqr(candidate));
     }
     static long totalControllerNanos(){return profileNanos;}
@@ -386,6 +413,7 @@ final class BannerAI {
         long eligibilityCheckedAt=Long.MIN_VALUE,chargeExpires;
         int eligibilityPercent;
         boolean marching=true;
+        RegimentBehavior behavior=RegimentBehavior.OFFENSIVE;
         boolean engaged;
         boolean sleeping;
         int idleStableFrames;
@@ -407,6 +435,7 @@ final class BannerAI {
         Double finalHeading;
         boolean manualOverride,attackMove;
         UUID attackPursuitTarget;
+        boolean returningFromPursuit;
         int attackPursuitResumeX,attackPursuitResumeZ;
         boolean attackPursuitResumeMarching,attackPursuitResumeManual;
         long attackPursuitLastSeen;
@@ -682,9 +711,18 @@ final class BannerAI {
             "shield_wall","pike_hedge","loose_order","schiltron","volley_line","battery").contains(action)){
             labFormation(key,action);return;
         }
+        if(action.startsWith("behavior_")){
+            RegimentBehavior posture=RegimentBehavior.read(
+                action.substring("behavior_".length()));
+            setBehavior(key,posture);
+            if(posture==RegimentBehavior.HOLD)
+                order(key,destination,"hold");
+            return;
+        }
         if(action.equals("hold")||action.equals("reform")||action.equals("regroup")){
             c.queuedOrders.clear();c.loopWaypoints.clear();c.loopIndex=-1;
             c.looping=false;c.attackMove=false;c.attackPursuitTarget=null;
+            c.returningFromPursuit=false;
             c.finalHeading=null;c.broken=false;
             c.integrity=Math.max(c.integrity,60.0);
             setOrder(c,Mth.floor(c.center==null?c.targetX:c.center.x),
@@ -708,6 +746,8 @@ final class BannerAI {
         }else if(action.equals("move")||action.startsWith("move@")
                 ||action.equals("attack_move")||action.startsWith("attack_move@")
                 ||action.equals("queue")||action.startsWith("queue@")){
+            if(action.startsWith("attack_move")&&c.behavior==RegimentBehavior.HOLD)
+                setBehavior(key,RegimentBehavior.OFFENSIVE);
             Double heading=null;
             int separator=action.indexOf('@');
             if(separator>=0)try{
@@ -731,7 +771,7 @@ final class BannerAI {
                 }
             }else{
                 if(!action.startsWith("queue")){
-                    c.attackPursuitTarget=null;
+                    c.attackPursuitTarget=null;c.returningFromPursuit=false;
                     c.loopWaypoints.clear();
                     c.loopWaypoints.add(new OrderWaypoint(
                         c.center==null?new Vec3(c.targetX+.5,destination.getY(),c.targetZ+.5):c.center,null));
@@ -754,36 +794,40 @@ final class BannerAI {
         if(c==null)return;
         c.authorizedEnemies.clear();c.authorizedEnemies.addAll(opponents);c.wake();
     }
-    /** A single, bounded tactical detour for ATTACK MOVE only. The entire
-     * regiment follows one BannerPath centerline toward a native-authorized
-     * enemy. Individual infantry do not launch independent long-distance
-     * pathfinders and ordinary MOVE never changes destination for a target.
-     * Saved campaign waypoints remain in PatrolManager, untouched by detours.
-     */
+    /** One bounded regiment-level pursuit. Move orders still take precedence
+     * until arrival; explicit Attack Move may diverge along its route.
+     * Defensive only pursues enemies targeting this regiment or allied troops,
+     * and Hold never pursues. The saved destination (not the enemy position)
+     * remains the return/rally point after the hostile goes away. */
     private static void updateAttackMovePursuit(Company c,List<Mob> soldiers){
-        if(!c.attackMove||c.broken||!c.campaignRegiment||c.center==null){
+        // NPC battlefield generals own their existing tactical decisions:
+        // player-selected behaviors must not grant autonomous NPC detours.
+        if(c.broken||!c.campaignRegiment||c.center==null
+            ||c.behavior==RegimentBehavior.HOLD
+            ||(!c.playerRegiment&&!c.attackMove)){
             if(c.attackPursuitTarget!=null)resumeAttackMoveRoute(c);
             return;
         }
         long now=c.level.getGameTime();
-        if(now%10!=0)return;
-        LivingEntity preferred=null;
-        double best=96.0*96.0;
-        for(Mob soldier:soldiers){
-            LivingEntity candidate=soldier.getTarget();
-            if(candidate==null||!candidate.isAlive()||candidate.level()!=c.level
-                ||MobUnitBridge.allies(c.level.getServer(),soldier,candidate))continue;
-            double distance=candidate.distanceToSqr(c.center);
-            if(distance<best){preferred=candidate;best=distance;}
+        if(now%10!=c.idlePhase%10)return;
+        boolean pursuing=c.attackPursuitTarget!=null;
+        if(!RegimentBehavior.mayPursue(c.behavior,
+            c.marching,c.attackMove,false,pursuing)){
+            if(pursuing)resumeAttackMoveRoute(c);
+            return;
         }
-        if(preferred!=null){
-            c.attackPursuitLastSeen=now;
-            if(c.attackPursuitTarget==null){
-                c.attackPursuitResumeX=c.targetX;c.attackPursuitResumeZ=c.targetZ;
-                c.attackPursuitResumeMarching=c.marching;
-                c.attackPursuitResumeManual=c.manualOverride;
+        if(!pursuing && (c.behavior==RegimentBehavior.OFFENSIVE||c.attackMove)){
+            LivingEntity preferred=null;
+            double best=128.0*128.0;
+            for(Mob soldier:soldiers){
+                LivingEntity candidate=soldier.getTarget();
+                if(candidate==null||!candidate.isAlive()||candidate.level()!=c.level
+                    ||MobUnitBridge.allies(c.level.getServer(),soldier,candidate))continue;
+                double distance=candidate.distanceToSqr(c.center);
+                if(distance<best){preferred=candidate;best=distance;}
             }
-            c.attackPursuitTarget=preferred.getUUID();
+            if(preferred!=null && insideRallyLeash(c,preferred))
+                startPursuit(c,preferred,now);
         }
         if(c.attackPursuitTarget==null)return;
         Entity tracked=c.level.getEntity(c.attackPursuitTarget);
@@ -792,20 +836,53 @@ final class BannerAI {
             resumeAttackMoveRoute(c);
             return;
         }
+        double fromRally=Math.hypot(enemy.getX()-c.attackPursuitResumeX,
+            enemy.getZ()-c.attackPursuitResumeZ);
+        if(fromRally>RegimentBehavior.leashBlocks()
+            ||Math.hypot(c.center.x-c.attackPursuitResumeX,
+                c.center.z-c.attackPursuitResumeZ)>RegimentBehavior.leashBlocks()){
+            resumeAttackMoveRoute(c);
+            return;
+        }
         int tx=enemy.getBlockX(),tz=enemy.getBlockZ();
         double dx=(double)tx-c.targetX,dz=(double)tz-c.targetZ;
-        // Replan only after meaningful enemy movement; an 8-block deadband
-        // avoids churning BannerPath every time the target sidesteps.
+        // Never replan for every step of a fleeing mob. Once our current
+        // pursuit target is no longer detected, fall back after three seconds.
         if(dx*dx+dz*dz>=64.0 || !c.marching){
             faceMovementOrder(c,tx,tz);
             setOrder(c,tx,tz,true,true);
         }
     }
+    private static boolean insideRallyLeash(Company c,LivingEntity enemy){
+        int rallyX=c.attackPursuitTarget==null?c.targetX:c.attackPursuitResumeX;
+        int rallyZ=c.attackPursuitTarget==null?c.targetZ:c.attackPursuitResumeZ;
+        return Math.hypot(enemy.getX()-rallyX,enemy.getZ()-rallyZ)
+            <=RegimentBehavior.leashBlocks();
+    }
+    private static void startPursuit(Company c,LivingEntity enemy,long now){
+        if(c.attackPursuitTarget==null){
+            c.returningFromPursuit=false;
+            c.attackPursuitResumeX=c.targetX;c.attackPursuitResumeZ=c.targetZ;
+            c.attackPursuitResumeMarching=c.marching;
+            c.attackPursuitResumeManual=c.manualOverride;
+        }
+        c.attackPursuitTarget=enemy.getUUID();
+        c.attackPursuitLastSeen=now;
+        c.wake();
+    }
     private static void resumeAttackMoveRoute(Company c){
         if(c.attackPursuitTarget==null)return;
         c.attackPursuitTarget=null;
+        // If pursuit began while the regiment was stationary, returning to
+        // its former target requires a NEW march. Simply restoring false
+        // marching left the soldiers stranded beside their former enemy.
+        boolean displaced=c.center!=null &&
+            Math.hypot(c.center.x-c.attackPursuitResumeX,
+                c.center.z-c.attackPursuitResumeZ)>2.0;
+        c.returningFromPursuit=displaced&&!c.attackPursuitResumeMarching;
         setOrder(c,c.attackPursuitResumeX,c.attackPursuitResumeZ,
-            c.attackPursuitResumeMarching,c.attackPursuitResumeManual);
+            displaced||c.attackPursuitResumeMarching,
+            c.returningFromPursuit||c.attackPursuitResumeManual);
     }
 
     private static void setOrder(Company c,int x,int z,boolean marching,boolean manual){
@@ -851,7 +928,7 @@ final class BannerAI {
         // A new strategic destination explicitly releases that override.
         if(c.strategicX!=x || c.strategicZ!=z){
             c.strategicX=x;c.strategicZ=z;c.manualOverride=false;c.queuedOrders.clear();
-            c.attackPursuitTarget=null; // New strategic orders override an old enemy detour.
+            c.attackPursuitTarget=null;c.returningFromPursuit=false; // New strategic orders override an old enemy detour.
         }
         c.strategicMarching=marching;
         if(c.manualOverride)return;
@@ -948,29 +1025,39 @@ final class BannerAI {
         boolean contact=false;
         double meanX=0,meanY=0,meanZ=0;
         double lowestMemberY=Double.POSITIVE_INFINITY;
-        // Identical contact / posture decisions to the Lab, using native HYW
-        // targets instead of scenario-assigned enemies. No new targeting authority.
-        if(c.attackMove && !c.broken && c.authorizedEnemies.isEmpty() && c.level.getGameTime()%12==0){
-            // One shared acquisition for the whole regiment, never per-soldier world scans.
-            // HYW units continue using their own diplomatic/native target authority.
+        // Physical enemy acquisition is one shared bounded query per
+        // regiment once per second, never a per-soldier target or path scan.
+        // Virtual warfare still uses its round-based engagement model.
+        boolean wantOffensive=(c.playerRegiment&&c.behavior==RegimentBehavior.OFFENSIVE
+            &&(!c.marching||c.attackMove||c.attackPursuitTarget!=null))
+            ||c.attackMove;
+        boolean wantDefensive=c.playerRegiment&&c.behavior==RegimentBehavior.DEFENSIVE
+            &&!c.attackMove;
+        if((wantOffensive||wantDefensive)&&!c.broken
+            &&c.campaignRegiment && c.authorizedEnemies.isEmpty()
+            &&c.level.getGameTime()%20==c.idlePhase%20){
             Mob enlisted=null;
             for(UUID id:c.slotById.keySet()){
                 Entity entity=c.level.getEntity(id);
-                if(entity instanceof Mob mob && MobUnitBridge.owner(mob)!=null){
-                    enlisted=mob;break;
-                }
+                if(entity instanceof Mob mob && mob.isAlive()
+                    &&MobUnitBridge.owner(mob)!=null){enlisted=mob;break;}
             }
             if(enlisted!=null){
-                net.minecraft.world.entity.LivingEntity enemy=RegimentEnemyAuthority.nearest(
-                    c.level,enlisted,c.slotById.keySet());
-                if(enemy!=null && !c.slotById.containsKey(enemy.getUUID())){
+                LivingEntity enemy=RegimentEnemyAuthority.nearest(c.level,enlisted,
+                    c.slotById.keySet(),128.0,wantDefensive);
+                if(enemy!=null && insideRallyLeash(c,enemy)
+                    && !c.slotById.containsKey(enemy.getUUID())){
+                    // The pursuit point is a *regiment* order. Native targets
+                    // are set only when diplomacy authorizes the opponent.
+                    startPursuit(c,enemy,c.level.getGameTime());
                     for(UUID id:c.slotById.keySet()){
                         Entity entity=c.level.getEntity(id);
                         if(entity instanceof Mob mob && mob.isAlive()
-                            && MobUnitBridge.owner(mob)!=null
-                            && !MobUnitBridge.allies(c.level.getServer(),mob,enemy)){
+                            &&MobUnitBridge.owner(mob)!=null
+                            &&!MobUnitBridge.allies(c.level.getServer(),mob,enemy)){
                             mob.setTarget(enemy);
-                            if(mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)==null)
+                            if(mob.getAttribute(
+                                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)==null)
                                 MobUnitBridge.setRegimentFallbackAttack(mob,enemy);
                         }
                     }
@@ -1014,7 +1101,8 @@ final class BannerAI {
                     if(mob.getTarget()!=null)mob.setTarget(null);
                 }else if(decision.posture()==RegimentTacticalController.Posture.CONTACT){
                     c.nativeCombatants.add(mob.getUUID());contact=true;
-                }else if(decision.posture()==RegimentTacticalController.Posture.NATIVE_PURSUIT){
+                }else if(decision.posture()==RegimentTacticalController.Posture.NATIVE_PURSUIT
+                    &&c.behavior!=RegimentBehavior.HOLD){
                     // Melee soldiers behind the first two ranks stay in formation.
                     // Ranged troops retain native projectile AI and targeting.
                     boolean ranged=mob.getMainHandItem().getItem() instanceof
@@ -1081,6 +1169,10 @@ final class BannerAI {
         double goalZ=c.manualOverride?c.targetZ+.5:c.targetZ;
         double remaining=Math.hypot(goalX-cx,goalZ-cz);
         boolean atDestination=remaining<(c.manualOverride?.48:1.7);
+        if(atDestination && c.returningFromPursuit){
+            c.returningFromPursuit=false;
+            setOrder(c,c.targetX,c.targetZ,false,false);
+        }
         if(atDestination && !c.queuedOrders.isEmpty()){
             OrderWaypoint next=c.queuedOrders.removeFirst();
             c.loopIndex=Math.min(c.loopWaypoints.size()-1,c.loopIndex+1);

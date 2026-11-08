@@ -55,6 +55,13 @@ public final class MapRegimentOrdersScreen extends Screen {
                 " regiment(s). Holding, cost and eligibility checked by server."),false);
         mc.setScreen(map);
     }
+    private void sendBehavior(String behavior){
+        for(var regiment:selected)
+            PacketDistributor.sendToServer(new PatrolPacket("behavior_"+behavior,
+                PatrolMapClick.stripPatrolLabel(regiment.name()),
+                regiment.dimension(),regiment.x(),0,regiment.z()));
+        Minecraft.getInstance().setScreen(map);
+    }
     private void sendFormation(String formation){
         for(var regiment:selected)
             PacketDistributor.sendToServer(new PatrolPacket("formation_"+formation,
@@ -95,6 +102,12 @@ public final class MapRegimentOrdersScreen extends Screen {
                 action("Move and Encamp",7,()->chooseDestination("encamp"));
                 action("Regiment Roles",8,()->next("roles"));
                 action("Back",9,()->next("root"));
+            }
+            case "behavior" -> {
+                action("Hold Position",0,()->sendBehavior("hold"));
+                action("Defensive — Protect Allies",1,()->sendBehavior("defensive"));
+                action("Offensive — Seek Enemies (Default)",2,()->sendBehavior("offensive"));
+                action("Back",3,()->next("root"));
             }
             case "formations" -> {
                 String[] choices={"line","column","square","wedge","shield_wall",
@@ -158,17 +171,18 @@ public final class MapRegimentOrdersScreen extends Screen {
                 action("Form Up Battalions",3,()->battalion("form_up_all"));
                 action("Regroup Battalions",4,()->battalion("regroup_all"));
                 action("Battalions",5,()->next("battalions"));
-                action("Clear Selection",6,()->{
+                action("Behavior",6,()->next("behavior"));
+                action("Clear Selection",7,()->{
                     MapRegimentCommands.clearSelection();Minecraft.getInstance().setScreen(map);
                 });
-                action("Return to Map",7,()->Minecraft.getInstance().setScreen(map));
+                action("Return to Map",8,()->Minecraft.getInstance().setScreen(map));
             }
         }
     }
     @Override public void render(GuiGraphics graphics,int mouseX,int mouseY,float partialTick){
         renderBackground(graphics,mouseX,mouseY,partialTick);
         int tall=switch(page){
-            case "root" -> 272;
+            case "root" -> 317;
             case "movement","formations" -> 345;
             case "info" -> 296;
             default -> 265;
