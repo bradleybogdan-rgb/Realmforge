@@ -23,6 +23,86 @@ public final class SiegeNavigationGameTests {
     private SiegeNavigationGameTests() {}
 
     /**
+     * Clean BannerFlow milestone: real 50-body superflat marching, a
+     * 90-degree order and a full reversal with NO wall, pit or doorway.
+     * The regiment must NOT converge onto one shared world position.
+     * Use a larger 35x45 physical floor than the small built-in template.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 1200)
+    public static void fresh_fifty_open_ground_turns_keep_width(GameTestHelper helper){
+        ServerLevel level=helper.getLevel();
+        for(int x=0;x<35;x++)for(int z=0;z<45;z++){
+            helper.setBlock(new BlockPos(x,0,z),Blocks.STONE);
+            for(int y=1;y<=4;y++)
+                helper.setBlock(new BlockPos(x,y,z),Blocks.AIR);
+        }
+        java.util.List<Vindicator> troops=new java.util.ArrayList<>();
+        for(int i=0;i<50;i++){
+            BlockPos at=helper.absolutePos(new BlockPos(8+i%10,1,4+i/10));
+            Vindicator mob=new Vindicator(EntityType.VINDICATOR,level);
+            mob.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob),
+                "Unable to create real marching soldier "+i);
+            troops.add(mob);
+        }
+        Vec3 start=troops.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO,Vec3::add).scale(1.0/50);
+        String key="lab:gametest:fresh-fifty:"+troops.get(0).getUUID();
+        BannerAI.register(key,level,troops.stream().map(Vindicator::getUUID).toList(),
+            (int)start.x,(int)start.z,start,0.0);
+        Vec3 north=Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(15,1,28)));
+        Vec3 east=Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(27,1,28)));
+        Vec3 back=Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(15,1,8)));
+        BannerAI.labOrder(key,north,true);
+        helper.runAtTickTime(180,()->BannerAI.labOrder(key,east,true));
+        helper.runAtTickTime(360,()->BannerAI.labOrder(key,back,true));
+        int[] samples={0},collapsed={0},overlapped={0};
+        helper.onEachTick(()->{
+            int tick=helper.getTick();
+            if(tick%10!=0)return;
+            // Only stable straight stretches after each corner is completed.
+            boolean northLeg=tick>=75&&tick<150;
+            boolean eastLeg=tick>=260&&tick<340;
+            boolean returnLeg=tick>=510&&tick<690;
+            if(!northLeg&&!eastLeg&&!returnLeg)return;
+            double minX=Double.POSITIVE_INFINITY,maxX=Double.NEGATIVE_INFINITY;
+            double minZ=Double.POSITIVE_INFINITY,maxZ=Double.NEGATIVE_INFINITY;
+            java.util.List<Vec3> positions=new java.util.ArrayList<>();
+            for(Vindicator mob:troops)if(mob.isAlive()){
+                Vec3 pos=mob.position();positions.add(pos);
+                minX=Math.min(minX,pos.x);maxX=Math.max(maxX,pos.x);
+                minZ=Math.min(minZ,pos.z);maxZ=Math.max(maxZ,pos.z);
+            }
+            if(positions.size()!=50)return;
+            samples[0]++;
+            // A complete 10-column line spans >12 blocks; our conservative
+            // threshold only rejects the obvious 50-body blob.
+            double across=eastLeg?maxZ-minZ:maxX-minX;
+            if(across<4.5)collapsed[0]++;
+            int pairs=0;
+            for(int i=0;i<positions.size();i++)for(int j=i+1;j<positions.size();j++)
+                if(positions.get(i).distanceToSqr(positions.get(j))<.30*.30)pairs++;
+            if(pairs>45)overlapped[0]++;
+            if(tick%100==0)
+                BannerClaim.LOGGER.info("PHYSICAL_CLEAN_BANNERFLOW tick={} width={} overlapPairs={} samples={} {}",
+                    tick,across,pairs,samples[0],BannerAI.navigationDebug(key));
+        });
+        helper.succeedWhen(()->{
+            helper.assertTrue(helper.getTick()>730,
+                "Await the straight, corner and reverse marching samples");
+            helper.assertTrue(samples[0]>=20,
+                "Insufficient real open-field movement measurements "+samples[0]);
+            helper.assertTrue(collapsed[0]<=2 && overlapped[0]<=2,
+                "50 bodies collapsed on open ground: samples="+samples[0]
+                +" collapsed="+collapsed[0]+" overlap="+overlapped[0]
+                +" debug="+BannerAI.navigationDebug(key));
+            BannerAI.unregister(key);
+            troops.forEach(Vindicator::discard);
+        });
+    }
+
+    /**
      * Physical regression for a defect hidden by wall-only testing:
      * soldiers were voluntarily switching to the SAME centerline waypoint
      * whenever they fell >5.2 blocks from an individual formation slot,
