@@ -523,6 +523,74 @@ public final class SiegeHywGameTests {
         });
     }
 
+
+    /**
+     * Concurrent GameTest fixtures exercise actual multi-regiment HYW movement.
+     * The pre-existing wall opening isolates troop coordination/pathing from
+     * the separate native-cannon demolition experiment.
+     */
+    private static void multiRegimentPhysicalAssault(GameTestHelper helper, String scenario, String[] types) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        buildDeepBattlefieldFloor(helper, 15, 24);
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
+            for (int y = 1; y <= 5; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        for (int x = 0; x < 15; x++) if (x < 5 || x > 9)
+            for (int y = 1; y <= 4; y++) helper.setBlock(new BlockPos(x, y, 14), Blocks.STONE);
+        java.util.List<Mob> troops = new java.util.ArrayList<>();
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (int i = 0; i < types.length; i++) {
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("hundred_years_war", types[i]);
+            Entity spawned = BuiltInRegistries.ENTITY_TYPE.get(id).create(level);
+            helper.assertTrue(spawned instanceof Mob, "Missing physical HYW troop " + id);
+            Mob mob = (Mob) spawned;
+            int x = 6 + i % 3;
+            BlockPos at = helper.absolutePos(new BlockPos(x, 1, 3 + i / 3 * 2));
+            mob.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob), "Failed to spawn actual HYW " + id);
+            troops.add(mob);
+            String key = "lab:physical-mixed:" + scenario + ":" + mob.getUUID();
+            keys.add(key);
+            BannerAI.register(key, level, List.of(mob.getUUID()),
+                at.getX(), at.getZ(), mob.position(), 0.0);
+            BlockPos target = helper.absolutePos(new BlockPos(x, 1, 20));
+            BannerAI.labOrder(key, Vec3.atCenterOf(target), true);
+        }
+        BannerClaim.LOGGER.info("PHYSICAL_MULTI_REGIMENT_START scenario={} realHYWTypes={} uuids={}",
+            scenario, java.util.Arrays.toString(types), troops.stream().map(Entity::getUUID).toList());
+        helper.succeedWhen(() -> {
+            long reached = troops.stream().filter(m -> m.isAlive()
+                && m.getZ() >= helper.absolutePos(new BlockPos(7, 1, 18)).getZ()).count();
+            helper.assertTrue(reached == troops.size(),
+                "Physical " + scenario + " reached=" + reached + "/" + troops.size()
+                    + " positions=" + troops.stream().map(Entity::position).toList()
+                    + " AI=" + BannerAI.status());
+            BannerClaim.LOGGER.info("PHYSICAL_MULTI_REGIMENT_PASS scenario={} arrived={}/{}",
+                scenario, reached, troops.size());
+            for (String key : keys) BannerAI.unregister(key);
+            troops.forEach(Entity::discard);
+        });
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 1000)
+    public static void physical_three_warrior_regiments_assault(GameTestHelper helper) {
+        multiRegimentPhysicalAssault(helper, "three_warriors",
+            new String[]{"warrior", "warrior", "warrior"});
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 1000)
+    public static void physical_mixed_warrior_archer_regiments_assault(GameTestHelper helper) {
+        multiRegimentPhysicalAssault(helper, "warriors_archer",
+            new String[]{"warrior", "archer", "warrior"});
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 1000)
+    public static void physical_mixed_warrior_crossbow_regiments_assault(GameTestHelper helper) {
+        multiRegimentPhysicalAssault(helper, "warriors_crossbow",
+            new String[]{"warrior", "crossbowman", "warrior"});
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 80)
     public static void real_hyw_siege_implement_instantiates(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
