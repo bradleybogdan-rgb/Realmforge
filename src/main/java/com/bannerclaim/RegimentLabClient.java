@@ -737,16 +737,97 @@ public final class RegimentLabClient {
         out.addVertex(mat.pose(),ax,ay,az).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
         out.addVertex(mat.pose(),bx,by,bz).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
     }
-    private static void bannerSprite(PoseStack pose,MultiBufferSource.BufferSource buffers,RegimentSyncPayload.Entry company,boolean selected){
+    private static final ResourceLocation HERALDRY_PIXEL=
+        ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png");
+
+    /** An actual visual halo, not a collision/selection entity. It is drawn
+     * behind the existing enlarged selected banner without affecting world AI.
+     * The cloth, field division, charge and trim share the same saved kingdom
+     * heraldry sent by the server for this regiment. */
+    private static void bannerSprite(PoseStack pose,MultiBufferSource.BufferSource buffers,
+                                     RegimentSyncPayload.Entry company,boolean selected){
         boolean hostile=company.name().toLowerCase(java.util.Locale.ROOT).contains("hostile");
-        VertexConsumer out=buffers.getBuffer(RenderType.entityCutoutNoCull(hostile?HOSTILE_BANNER:FRIENDLY_BANNER));
+        Heraldry.Design design=Heraldry.design(company.heraldry());
         var m=pose.last().pose();
         int light=15728880,overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
         float w=selected?33f:30f,h=selected?50f:46f;
-        out.addVertex(m,-w,-h,0).setColor(255,255,255,255).setUv(0,0).setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(m,w,-h,0).setColor(255,255,255,255).setUv(1,0).setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(m,w,0,0).setColor(255,255,255,255).setUv(1,1).setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(m,-w,0,0).setColor(255,255,255,255).setUv(0,1).setOverlay(overlay).setLight(light).setNormal(0,0,1);
+        ResourceLocation cloth=hostile?HOSTILE_BANNER:FRIENDLY_BANNER;
+        if(selected){
+            VertexConsumer halo=buffers.getBuffer(RenderType.entityTranslucent(cloth));
+            // Three overlapping fullbright sleeves give a soft cyan selection
+            // glow, instead of only enlarging the banner sprite.
+            emitHeraldryQuad(halo,m,-w-10,-h-10,w+10,8,-.08f,0x46BDEEFF,light,overlay);
+            emitHeraldryQuad(halo,m,-w-6,-h-6,w+6,6,-.06f,0x6BBDEEFF,light,overlay);
+            emitHeraldryQuad(halo,m,-w-3,-h-3,w+3,3,-.04f,0x95DFFFFF,light,overlay);
+        }
+        VertexConsumer banner=buffers.getBuffer(RenderType.entityCutoutNoCull(cloth));
+        int field=Heraldry.rgb(design.field());
+        emitHeraldryQuad(banner,m,-w,-h,w,0,0,0xFF000000|field,light,overlay);
+
+        VertexConsumer paint=buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_PIXEL));
+        int trim=Heraldry.rgb(design.trim().equals("none")?design.charge():design.trim());
+        int charge=Heraldry.rgb(design.charge());
+        int accent=0xEE000000|trim;
+        // Divisions deliberately follow the same simple heraldic geometry
+        // used in official placed-banner native pattern layers.
+        switch(design.layout()){
+            case "split"->emitHeraldryQuad(paint,m,-w,-h,0,0,.018f,accent,light,overlay);
+            case "quartered"->{
+                emitHeraldryQuad(paint,m,-w,-h/2,0,0,.018f,accent,light,overlay);
+                emitHeraldryQuad(paint,m,0,-h,w,-h/2,.018f,accent,light,overlay);
+            }
+            case "cross"->{
+                emitHeraldryQuad(paint,m,-3,-h,3,0,.018f,accent,light,overlay);
+                emitHeraldryQuad(paint,m,-w,-h*.56f,w,-h*.44f,.018f,accent,light,overlay);
+            }
+            case "diagonal"->{
+                // A stepped diagonal avoids per-banner generated textures.
+                for(int i=0;i<10;i++){
+                    float x=-w+i*2*w/10;
+                    emitHeraldryQuad(paint,m,x,-h+(9-i)*h/10,x+2*w/10,0,
+                        .018f,accent,light,overlay);
+                }
+            }
+            case "chevron"->{
+                for(int i=0;i<8;i++){
+                    float x=-w+i*w/4f;
+                    float y=-h*.64f+Math.abs(i-3.5f)*h*.1f;
+                    emitHeraldryQuad(paint,m,x,y,x+w/4f,y+4,.018f,accent,light,overlay);
+                }
+            }
+            default->{}
+        }
+        String[] glyph=HeraldryGlyphs.pixels(design.device());
+        float pixel=Math.min(w*1.10f/9f,h*.67f/9f);
+        float glyphWidth=9*pixel,left=-glyphWidth/2,top=-h*.81f;
+        int ink=0xFF000000|charge;
+        for(int yy=0;yy<9;yy++)for(int xx=0;xx<9;xx++){
+            if(glyph[yy].charAt(xx)!='#')continue;
+            float leftX=left+xx*pixel,topY=top+yy*pixel;
+            emitHeraldryQuad(paint,m,leftX,topY,leftX+pixel+.1f,topY+pixel+.1f,
+                .042f,ink,light,overlay);
+        }
+        if(!design.trim().equals("none")){
+            int border=0xFF000000|Heraldry.rgb(design.trim());
+            float thick=Math.max(1.6f,w*.055f);
+            emitHeraldryQuad(paint,m,-w,-h,-w+thick,0,.05f,border,light,overlay);
+            emitHeraldryQuad(paint,m,w-thick,-h,w,0,.05f,border,light,overlay);
+            emitHeraldryQuad(paint,m,-w,-h,w,-h+thick,.05f,border,light,overlay);
+            emitHeraldryQuad(paint,m,-w,-thick,w,0,.05f,border,light,overlay);
+        }
+    }
+    private static void emitHeraldryQuad(VertexConsumer out,org.joml.Matrix4f matrix,
+                                         float x1,float y1,float x2,float y2,float z,
+                                         int argb,int light,int overlay){
+        int a=(argb>>>24)&255,r=(argb>>>16)&255,g=(argb>>>8)&255,b=argb&255;
+        out.addVertex(matrix,x1,y1,z).setColor(r,g,b,a).setUv(0,0)
+            .setOverlay(overlay).setLight(light).setNormal(0,0,1);
+        out.addVertex(matrix,x2,y1,z).setColor(r,g,b,a).setUv(1,0)
+            .setOverlay(overlay).setLight(light).setNormal(0,0,1);
+        out.addVertex(matrix,x2,y2,z).setColor(r,g,b,a).setUv(1,1)
+            .setOverlay(overlay).setLight(light).setNormal(0,0,1);
+        out.addVertex(matrix,x1,y2,z).setColor(r,g,b,a).setUv(0,1)
+            .setOverlay(overlay).setLight(light).setNormal(0,0,1);
     }
     /** Ray from formation center to the next commanded waypoint, intersected
      * with the same rotated rectangular perimeter drawn on the ground. */
