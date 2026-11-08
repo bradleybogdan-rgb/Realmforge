@@ -2413,6 +2413,29 @@ public final class PatrolManager {
                 catch(IllegalArgumentException failure){player.sendSystemMessage(Component.literal(failure.getMessage()));}
                 return;
             }
+            case "formation_line", "formation_column", "formation_square",
+                "formation_wedge", "formation_shield_wall", "formation_loose_order",
+                "formation_volley_line", "formation_box", "formation_split",
+                "formation_circle", "formation_pike_hedge", "formation_schiltron" -> {
+                if(p==null)return;
+                String formation=packet.action().substring("formation_".length());
+                String key="player:"+p.id;
+                boolean requiresEquipment=Set.of("shield_wall","volley_line",
+                    "pike_hedge","schiltron").contains(formation);
+                if(requiresEquipment && !BannerAI.manages(key)){
+                    player.sendSystemMessage(Component.literal(
+                        "Specialized formations require a physical regiment for equipment validation."));
+                    return;
+                }
+                if(BannerAI.manages(key) && !BannerAI.canSelectFormation(key,formation)){
+                    player.sendSystemMessage(Component.literal(
+                        p.name+" lacks the equipment for "+formation.replace('_',' ')+"."));
+                    return;
+                }
+                p.formation=formation;
+                if(BannerAI.manages(key))BannerAI.labFormation(key,formation);
+                s.setDirty();
+            }
             case "role_line", "role_stealth", "role_scout", "role_strike", "role_artillery", "role_sentinel", "role_raider", "role_support", "role_ranger" -> {
                 if(p==null) return;
                 // Validate the patrol's current location on the server, not the player's
