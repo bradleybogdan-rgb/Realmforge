@@ -53,6 +53,27 @@ public class RegimentDeploymentMathTest {
             var plans=RegimentDeploymentMath.layout(four,0,0,d,0,false);
             System.out.println("4 x 100, drag="+d+" blocks: "+plans.stream().map(p->p.columns()+"x"+p.rows()).toList());
         }
-        System.out.println("PASS: "+count+" randomized multi-regiment layouts, width/depth caps, front-corner anchor, mirror/rotation");
+        // Manual multi-regiment RMB drags override automatic rear-rank
+        // staging. Even mixed infantry/archer/cavalry selections must spread
+        // progressively, not freeze after reaching a column-count cap.
+        var mixed=List.of(
+            new RegimentDeploymentMath.Unit(10,RegimentTypes.Role.ARCHER),
+            new RegimentDeploymentMath.Unit(6,RegimentTypes.Role.INFANTRY),
+            new RegimentDeploymentMath.Unit(4,RegimentTypes.Role.CAVALRY));
+        var shortDrag=RegimentDeploymentMath.layoutSpread(mixed,0,0,18,0,false);
+        var longDrag=RegimentDeploymentMath.layoutSpread(mixed,0,0,100,0,false);
+        if(shortDrag.size()!=3||longDrag.size()!=3)throw new AssertionError("all selected regiments must deploy");
+        for(int k=0;k<mixed.size()-1;k++){
+            double shortGap=Math.hypot(shortDrag.get(k+1).x()-shortDrag.get(k).x(),
+                shortDrag.get(k+1).z()-shortDrag.get(k).z());
+            double longGap=Math.hypot(longDrag.get(k+1).x()-longDrag.get(k).x(),
+                longDrag.get(k+1).z()-longDrag.get(k).z());
+            if(longGap<=shortGap+10)throw new AssertionError("drag must increase regiment spacing");
+        }
+        if(RegimentDeploymentMath.maxColumns(4)<2)
+            throw new AssertionError("depleted regiment must not be forced into single file");
+        if(!RegimentDeploymentMath.layoutSpread(mixed,0,0,0,0,false).isEmpty())
+            throw new AssertionError("zero-width drag should be a normal move, not a spread");
+        System.out.println("PASS: "+count+" randomized layouts; elastic mixed-role spread; small-survivor frontage");
     }
 }

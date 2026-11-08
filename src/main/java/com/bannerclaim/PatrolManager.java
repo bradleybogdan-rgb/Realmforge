@@ -342,7 +342,10 @@ public final class PatrolManager {
     private enum Role { LINE, STEALTH, SCOUT, STRIKE, ARTILLERY, SENTINEL, RAIDER, SUPPORT, RANGER }
     private static final int ROLE_COST = 100;
     // Global virtual company mobility and reconnaissance adjustment.
-    private static final double COMPANY_SPEED_MULTIPLIER = 1.50;
+    // 16 blocks / 200 ticks * 3.75 = 0.30 blocks per tick, matching
+    // player regiments' loaded BannerAI MOVE pace. NPC virtual marching
+    // remains independently governed by NpcKingdomManager.
+    private static final double COMPANY_SPEED_MULTIPLIER = 3.75;
     private static final double COMPANY_DETECTION_MULTIPLIER = 1.25;
     private static int baseSight(Role role) {
         return switch(role) {

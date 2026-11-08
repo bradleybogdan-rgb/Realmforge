@@ -248,10 +248,13 @@ final class BannerAI {
         return c!=null&&formationEligible(c,kind);
     }
     private static final int WINDOW=49, HALF=24;
-    private static final double SPEED=0.17;
-    // NPC virtual travel advances ~24 blocks per 200 ticks; player virtual
-    // travel uses the same 2.4 blocks/second baseline. Match both when loaded.
-    private static final double CAMPAIGN_MARCH_SPEED=0.12;
+    // A player sprint is ~0.28 blocks/tick; player-controlled regiments
+    // should not fall hopelessly behind a moving commander in Form Up.
+    // Keep physical and virtual player regiments at the same 0.30 b/t pace.
+    // NPC campaign travel retains its existing 0.12 b/t strategic cadence.
+    private static final double SPEED=0.27;
+    private static final double PLAYER_MARCH_SPEED=0.30;
+    private static final double NPC_MARCH_SPEED=0.12;
     // Performance pass knobs: revert individually without changing combat rules.
     private static boolean IDLE_SLEEP_ENABLED=true;
     private static final int IDLE_POLL_TICKS=10; // 2 Hz formation maintenance once settled
@@ -408,7 +411,7 @@ final class BannerAI {
         boolean attackPursuitResumeMarching,attackPursuitResumeManual;
         long attackPursuitLastSeen;
         final boolean laboratory;
-        boolean campaignRegiment;
+        boolean campaignRegiment,playerRegiment;
         boolean broken;
         double integrity=100;
         int formationGraceTicks=180;
@@ -433,7 +436,7 @@ final class BannerAI {
         boolean corridorActive;
         double travelBlend,compressionBlend,compressionTarget;
         long lastCompressionSample;
-        int originalCount,columns,rows;
+        int originalCount,originalStrength,columns,rows;
         RegimentFormationKernel.Bounds bounds;
         boolean initialized;
         int nextProbe,probeFailures,curvedTicks,smallSteers;
@@ -451,23 +454,33 @@ final class BannerAI {
         }
         /** Roster updates happen every 40 ticks, not every formation tick. */
         void assignMembers(Collection<UUID> members){
-            slots.clear();slotById.clear();
-            int fallback=0;
+            // Physical slots remain ordered by each unit's saved regiment slot,
+            // but are repacked to 0..(survivors-1) after confirmed casualties.
+            // No unloaded entity is ever considered dead: only the incoming
+            // authoritative roster or a confirmed death removes a member.
+            Map<UUID,Integer> oldRanks=new HashMap<>(slotById);
+            Map<UUID,Integer> originalSlots=new HashMap<>();
             for(UUID id:members){
                 Entity entity=level.getEntity(id);
-                int slot=fallback;
-                if(entity!=null){
-                    var tag=entity.getPersistentData();
-                    if(tag.contains("BannerClaimPatrolSlot"))slot=tag.getInt("BannerClaimPatrolSlot");
-                    else if(tag.contains("BannerClaimNpcSlot"))slot=tag.getInt("BannerClaimNpcSlot");
-                    else if(tag.contains("BannerClaimGarrisonSlot"))slot=tag.getInt("BannerClaimGarrisonSlot");
-                }
-                while(slots.containsKey(slot))slot++;
-                slots.put(slot,id);slotById.put(id,slot);fallback++;
+                if(entity==null)continue;
+                var tag=entity.getPersistentData();
+                if(tag.contains("BannerClaimPatrolSlot"))
+                    originalSlots.put(id,tag.getInt("BannerClaimPatrolSlot"));
+                else if(tag.contains("BannerClaimNpcSlot"))
+                    originalSlots.put(id,tag.getInt("BannerClaimNpcSlot"));
+                else if(tag.contains("BannerClaimGarrisonSlot"))
+                    originalSlots.put(id,tag.getInt("BannerClaimGarrisonSlot"));
+            }
+            var survivors=RegimentRosterMath.compact(members,oldRanks,
+                originalSlots,confirmedCasualties);
+            slots.clear();slotById.clear();
+            int compact=0;
+            for(UUID id:survivors){
+                slots.put(compact,id);slotById.put(id,compact);compact++;
             }
             eligibilityCheckedAt=Long.MIN_VALUE;
-            originalCount=Math.max(originalCount,slots.isEmpty()?0:slots.lastKey()+1);
-            originalCount=Math.max(1,originalCount);
+            originalStrength=Math.max(originalStrength,members.size());
+            originalCount=Math.max(1,slots.size());
             // Preserve an expressly dragged frontage across the regular roster
             // reconciliation. Otherwise every replacement troop resets the shape.
             columns=frontageOrdered
@@ -535,7 +548,8 @@ final class BannerAI {
         ensureServer(level.getServer());
         unregister(key);
         Company c=new Company(level,soldiers,x,z,key.startsWith("lab:"));
-        c.campaignRegiment=key.startsWith("player:")||key.startsWith("npc:");
+        c.playerRegiment=key.startsWith("player:");
+        c.campaignRegiment=c.playerRegiment||key.startsWith("npc:");
         if(spawnCenter!=null && spawnHeading!=null){
             int ground=RegimentGroundHeight.near(level,Mth.floor(spawnCenter.x),
                 Mth.floor(spawnCenter.z),spawnCenter.y);
@@ -807,7 +821,13 @@ final class BannerAI {
         ensureServer(level.getServer());
         Company c=COMPANIES.get(key);
         if(c==null||c.level!=level){register(key,level,soldiers,x,z);return;}
-        if(c.slotById.size()!=soldiers.size() || !c.slotById.keySet().containsAll(soldiers)){
+        int eligibleRoster=0;
+        boolean changed=false;
+        for(UUID id:soldiers)if(!c.confirmedCasualties.contains(id)){
+            eligibleRoster++;
+            if(!c.slotById.containsKey(id))changed=true;
+        }
+        if(changed||c.slotById.size()!=eligibleRoster){
             for(UUID id:c.slotById.keySet()){
                 REGIMENT_OF.remove(id,key);
                 restoreStepHeight(c.level,id);
@@ -871,6 +891,10 @@ final class BannerAI {
         Company c=regiment==null?null:COMPANIES.get(regiment);
         if(c!=null){
             c.confirmedCasualties.add(event.getEntity().getUUID());
+            // Compact the surviving formation immediately. The original
+            // soldier count remains separately available for cohesion/losses.
+            c.assignMembers(new ArrayList<>(c.slotById.keySet()));
+            REGIMENT_OF.remove(event.getEntity().getUUID());
             c.eligibilityCheckedAt=Long.MIN_VALUE;c.wake();
         }
         RegimentNativeGoalControl.forget(event.getEntity().getUUID());
@@ -1172,7 +1196,9 @@ final class BannerAI {
         if((advancing && !atDestination && wantedLength>.001) || arrivalTurn){
             double desiredFx=arrivalTurn?Math.sin(c.finalHeading):toX/wantedLength;
             double desiredFz=arrivalTurn?Math.cos(c.finalHeading):toZ/wantedLength;
-            double formationSpeed=(c.campaignRegiment?CAMPAIGN_MARCH_SPEED:SPEED)
+            double baseSpeed=c.playerRegiment?PLAYER_MARCH_SPEED:
+                c.campaignRegiment?NPC_MARCH_SPEED:SPEED;
+            double formationSpeed=baseSpeed
                 *RegimentFormationRules.speed(c.formation);
             double translationX=arrivalTurn?0:toX/wantedLength*formationSpeed;
             double translationZ=arrivalTurn?0:toZ/wantedLength*formationSpeed;
@@ -1208,7 +1234,9 @@ final class BannerAI {
             && (!c.route.isEmpty() || (!c.pending && remaining<4.0
                 && RegimentSharedTerrainPlanner.clearCenterSegment(
                     c.level,cx,cz,c.center.y,goalX,goalZ)))
-            ?Math.min(c.campaignRegiment?CAMPAIGN_MARCH_SPEED:SPEED,remaining):0;
+            ?Math.min((c.playerRegiment?PLAYER_MARCH_SPEED:
+                c.campaignRegiment?NPC_MARCH_SPEED:SPEED)
+                *RegimentFormationRules.speed(c.formation),remaining):0;
         // Follow the collision-tested route itself, not the smoothed facing.
         // This prevents a large regiment from cutting corners through walls.
         double directionX=wantedLength>.001?toX/wantedLength:forwardX;
@@ -1495,14 +1523,18 @@ final class BannerAI {
         // One cohesion sample per regiment, not one AI morale goal per soldier.
         if(now%10==0){
             int loaded=soldiers.size();
-            int missing=Math.max(0,c.originalCount-c.slots.size());
-            // The lab retains original UUID slots after deaths; production rosters
-            // may remove them. Count either source once, never treat unload as dead.
-            int confirmedLost=Math.max(missing,c.confirmedCasualties.size());
-            int effectiveAlive=Math.max(0,c.originalCount-confirmedLost);
+            // The live formation geometry is compact, but morale remembers
+            // the original strength. Real deaths reduce this count; unloaded
+            // soldier bodies still belong to the authoritative roster.
+            int missing=Math.max(0,c.originalStrength-c.slots.size());
+            // Death notifications survive later reinforcements. Don't count
+            // an earlier death again after a replacement has joined the
+            // current authoritative roster.
+            int confirmedLost=missing;
+            int effectiveAlive=Math.max(0,c.originalStrength-confirmedLost);
             double closeFactor=loaded==0?0:c.inRanksThisTick/(double)loaded;
             int projectedClose=(int)Math.round(closeFactor*effectiveAlive);
-            double desired=RegimentCohesion.target(projectedClose,effectiveAlive,c.originalCount,
+            double desired=RegimentCohesion.target(projectedClose,effectiveAlive,c.originalStrength,
                 contact?c.threatSide:0,c.formationGraceTicks>0);
             c.integrity=RegimentCohesion.approach(c.integrity,desired,c.broken);
             if(c.formationGraceTicks>0)c.formationGraceTicks=Math.max(0,c.formationGraceTicks-10);
