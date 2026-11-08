@@ -80,18 +80,27 @@ function groupRoster(frame){
 let observedRoster=new Map();
 // Reconstruct sparse physical terrain updates once on load, not on every playback frame.
 let terrainSnapshots=[],terrainDimensions=null;
+const TERRAIN_CHECKPOINT_INTERVAL=64;
+function terrainAtFrame(index){
+ if(!terrainDimensions)return new Uint32Array(0);
+ const base=Math.floor(index/TERRAIN_CHECKPOINT_INTERVAL)*TERRAIN_CHECKPOINT_INTERVAL;
+ const state=(terrainSnapshots[base/TERRAIN_CHECKPOINT_INTERVAL]||new Uint32Array(terrainDimensions.width*terrainDimensions.depth)).slice();
+ for(let i=base+1;i<=index;i++)for(const [position,mask] of frames()[i]?.terrain_updates||[])state[position]=mask>>>0;
+ return state;
+}
 function rebuildTerrainSnapshots(){
  terrainSnapshots=[];terrainDimensions=d?.terrain_scan||null;
  if(!terrainDimensions)return;
  const count=terrainDimensions.width*terrainDimensions.depth;
  if(!Number.isSafeInteger(count)||count<=0||count>512*512)throw Error('Invalid physical terrain scan dimensions');
  let state=new Uint32Array(count);
- for(const frame of frames()){
+ for(let frameIndex=0;frameIndex<frames().length;frameIndex++){
+  const frame=frames()[frameIndex];
   for(const pair of frame.terrain_updates||[]){
    if(!Array.isArray(pair)||pair.length!==2||!Number.isInteger(pair[0])||pair[0]<0||pair[0]>=count)throw Error('Invalid physical terrain update index');
    state[pair[0]]=pair[1]>>>0;
   }
-  terrainSnapshots.push(state.slice());
+  if(frameIndex%TERRAIN_CHECKPOINT_INTERVAL===0)terrainSnapshots.push(state.slice());
  }
 }
 
@@ -163,7 +172,7 @@ else {
   ctx.fillStyle='#415746';ctx.fillRect(ox,oz,N*S,D*S);
   const region=d?.terrain_scan;
   if(region) {
-    const masks=terrainSnapshots[step]||new Uint32Array(0);
+    const masks=terrainAtFrame(step);
     for(let z=0;z<region.depth;z++)
       for(let x=0;x<region.width;x++){
         const mask=masks[z*region.width+x];
