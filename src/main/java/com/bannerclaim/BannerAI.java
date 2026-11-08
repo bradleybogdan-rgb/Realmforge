@@ -698,6 +698,15 @@ final class BannerAI {
         c.wake();
     }
 
+    /** Target-change authorization while the battlefield general is in command.
+     * Native HYW combat can execute its orders but may not pick another force. */
+    static boolean generalAllowsTarget(Mob soldier,net.minecraft.world.entity.LivingEntity target){
+        String regiment=REGIMENT_OF.get(soldier.getUUID());
+        Company c=regiment==null?null:COMPANIES.get(regiment);
+        if(c==null||!c.generalActive||c.level.getGameTime()>c.generalExpires)return true;
+        return c.generalEnemyRoster.contains(target.getUUID());
+    }
+
     /** Scenario target authorization is the only difference in Lab: same tactical decisions thereafter. */
     static void setLabOpponents(String key,Collection<UUID> opponents){
         Company c=COMPANIES.get(key);
@@ -842,35 +851,9 @@ final class BannerAI {
                 c.marching=false;c.abandonRoute();
             }
         }
-        if(c.generalActive && !c.broken && c.level.getGameTime()%12==0){
-            // The general selected this enemy FORCE, not each soldier's
-            // personal target. Each front rank picks a nearby, actually visible
-            // body ONLY from that force; the native HYW attack AI does combat.
-            for(UUID id:c.slotById.keySet()){
-                Entity entity=c.level.getEntity(id);
-                if(!(entity instanceof Mob mob)||!mob.isAlive())continue;
-                net.minecraft.world.entity.LivingEntity current=mob.getTarget();
-                if(current!=null && !c.generalEnemyRoster.contains(current.getUUID()))
-                    mob.setTarget(null);
-                net.minecraft.world.entity.LivingEntity selected=null;
-                double best=24.0*24.0;
-                for(UUID enemyId:c.generalEnemyRoster){
-                    Entity enemy=c.level.getEntity(enemyId);
-                    if(!(enemy instanceof net.minecraft.world.entity.LivingEntity living)
-                        ||!living.isAlive()||living.level()!=c.level
-                        ||!KingdomMobAllegiance.hostile(c.level.getServer(),mob,living)
-                            && !(living instanceof net.minecraft.world.entity.monster.Monster
-                                && !KingdomMobAllegiance.affiliated(c.level.getServer(),living))
-                        ||!mob.hasLineOfSight(living))continue;
-                    double distance=mob.distanceToSqr(living);
-                    if(distance<best){best=distance;selected=living;}
-                }
-                if(mob.getTarget()!=selected)mob.setTarget(selected);
-                if(selected!=null && mob.getAttribute(
-                    net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)==null)
-                    MobUnitBridge.setRegimentFallbackAttack(mob,selected);
-            }
-        }
+        // The battlefield general owns enemy sight and target allocation.
+        // BannerAI only follows the received formation/attack orders; it
+        // never runs its own enemy search while the general is active.
         if(!c.generalActive && c.attackMove && !c.broken && c.authorizedEnemies.isEmpty()
             && c.level.getGameTime()%12==0){
             // One shared acquisition for the whole regiment, never per-soldier world scans.
