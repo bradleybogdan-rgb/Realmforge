@@ -243,13 +243,14 @@ def koth_strength(s, groups, flag):
     return total
 
 
-def simulate(s, seed):
+def simulate(s, seed, trace=False):
     rng = random.Random(seed)
     tiles = [r[:] for r in s.tiles]
     units = deepcopy(s.groups)
     n = 2 * s.radius + 1
     breached = [[False] * n for _ in range(n)]
     events = []
+    frames = [] if trace else None
     stats = Counter()
     progress = 0
     focus = None
@@ -268,11 +269,29 @@ def simulate(s, seed):
     def attackers():
         return [g for g in units if g['side'] == 'attacker' and g['count'] > 0]
 
+    def record_frame(tick):
+        if frames is None:
+            return
+        frames.append({
+            'tick': tick,
+            'groups': [{'id': g['id'], 'side': g['side'], 'type': g['type'],
+                        'pos': list(g['pos']), 'count': g['count']}
+                       for g in units],
+            'focus': list(focus) if focus is not None else None,
+            'flag': list(flag) if flag is not None else None,
+            'flag_planted': flag_planted,
+            'meter': progress,
+            'breaches': stats['captured_chunks'],
+            'engineering_remaining': engineering,
+            'siege_weapons_remaining': artillery,
+        })
+
     for tick in range(s.max_ticks):
         stats['ticks'] = tick + 1
         if not attackers():
             winner = 'defender_survived'
             emit(tick, 'attacker_eliminated')
+            record_frame(tick)
             break
         if focus is None:
             # One distance map per cohort, then score all eligible frontier cells.
@@ -295,6 +314,7 @@ def simulate(s, seed):
                 stuck += 1
                 emit(tick, 'no_reachable_frontier', artillery=artillery, engineers=engineering)
                 winner = 'unreachable_frontier'
+                record_frame(tick)
                 break
             _, cx, cz, ix, iz = min(options)
             focus = (cx, cz)
@@ -397,6 +417,7 @@ def simulate(s, seed):
             emit(tick, 'chunk_breached', chunk=list(focus))
             if focus == (s.core, s.core):
                 winner = 'attacker_victory'
+                record_frame(tick)
                 break
             focus, flag = None, None
             flag_planted = False
@@ -407,12 +428,15 @@ def simulate(s, seed):
             if stuck >= 20:
                 emit(tick, 'stalled_no_progress')
                 winner = 'stalled'
+                record_frame(tick)
                 break
         else:
             stuck = 0
+        record_frame(tick)
     if winner is None:
         winner = 'timeout'
     return {
+        **({'frames': frames} if frames is not None else {}),
         'scenario': s.name, 'seed': seed, 'outcome': winner, 'ticks': stats['ticks'],
         'captured_chunks': stats['captured_chunks'], 'placed_flags': sum(e['event'] == 'red_banner_placed' for e in events), 'engineered_cells': stats['engineered_cells'],
         'siege_demolitions': stats['siege_demolitions'], 'combat_losses': stats['combat_losses'],
@@ -455,11 +479,12 @@ def main():
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--out', type=Path, default=Path('build/siege-lab'))
+    parser.add_argument('--trace', action='store_true', help='record actual abstract cohort positions for replay (first run only)')
     args = parser.parse_args()
     if not 1 <= args.runs <= 100000:
         parser.error('runs must be 1..100000')
     s = Scenario(json.loads(args.scenario.read_text()))
-    results = [simulate(s, args.seed + i) for i in range(args.runs)]
+    results = [simulate(s, args.seed + i, trace=args.trace and i == 0) for i in range(args.runs)]
     summary = write_reports(s, results, args.out)
     print(json.dumps(summary, indent=2))
 
