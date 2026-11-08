@@ -78,7 +78,8 @@ public final class PatrolManager {
     /** Read-only player-owned company coordinates for Battalion creation.
      * The server is authoritative; client-supplied names never supply positions.
      * Virtual movement is reconciled without forcing terrain or soldier spawns. */
-    record BattalionRegiment(UUID id,String name,String dimension,int x,int y,int z){}
+    record BattalionRegiment(UUID id,String name,String dimension,int x,int y,int z,
+                            int targetX,int targetZ){}
     static List<BattalionRegiment> battalionSelection(ServerPlayer player,List<String> names){
         Set<String> selected=new LinkedHashSet<>(names);
         List<BattalionRegiment> result=new ArrayList<>();
@@ -86,7 +87,8 @@ public final class PatrolManager {
             && selected.contains(p.name)&&count(p)>0&&result.size()<64){
             if(p.deployed)refreshPhysicalPosition(player.server,p);
             else position(player.server,p);
-            result.add(new BattalionRegiment(p.id,p.name,p.dimension,p.x,p.y,p.z));
+            result.add(new BattalionRegiment(p.id,p.name,p.dimension,
+                p.x,p.y,p.z,p.targetX,p.targetZ));
         }
         return result;
     }
@@ -97,7 +99,8 @@ public final class PatrolManager {
             && selected.contains(p.id)&&count(p)>0){
             if(p.deployed)refreshPhysicalPosition(player.server,p);
             else position(player.server,p);
-            result.add(new BattalionRegiment(p.id,p.name,p.dimension,p.x,p.y,p.z));
+            result.add(new BattalionRegiment(p.id,p.name,p.dimension,
+                p.x,p.y,p.z,p.targetX,p.targetZ));
         }
         return result;
     }
@@ -2484,6 +2487,7 @@ public final class PatrolManager {
             }
             case "encamp" -> {
                 if(p==null || inCombat(player.server,s,p)) return;
+                BattalionManager.stopFollowingRegiment(player.server,p.id);
                 p.patrolRoute.clear();p.patrolIndex=-1;p.patrolLoop=false;p.attackMove=false;
                 position(player.server,p);
                 if(p.role==Role.RAIDER) {player.sendSystemMessage(Component.literal("Raider regiments can only Force March."));return;}
@@ -2542,6 +2546,7 @@ public final class PatrolManager {
                         return;
                     }
                 }
+                BattalionManager.stopFollowingRegiment(player.server,p.id);
                 syncPhysicalAttackMove(p);
                 s.setDirty();
             }
@@ -2670,6 +2675,7 @@ public final class PatrolManager {
         boolean movingBefore=p.marching;
         int previousX=p.targetX,previousZ=p.targetZ;
         if(!routeCommand(player.server,p,action,target))return false;
+        BattalionManager.stopFollowingRegiment(player.server,p.id);
         String key="player:"+regiment;
         String verb=action.contains("@")?action.substring(0,action.indexOf('@')):action;
         boolean moved=previousX!=p.targetX||previousZ!=p.targetZ
@@ -2691,6 +2697,7 @@ public final class PatrolManager {
         for(Patrol p:state(player.server).patrols)
             if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
                 p.patrolRoute.clear();p.patrolIndex=-1;p.patrolLoop=false;p.attackMove=false;
+                BattalionManager.stopFollowingRegiment(player.server,p.id);
                 p.marching=false;p.durationTicks=0;p.targetX=p.x;p.targetY=p.y;p.targetZ=p.z;
                 state(player.server).setDirty();return;
             }
@@ -2698,7 +2705,9 @@ public final class PatrolManager {
     static void commanderAttackMode(ServerPlayer player,UUID regiment,boolean attacking){
         for(Patrol p:state(player.server).patrols)
             if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
-                p.attackMove=attacking;state(player.server).setDirty();return;
+                p.attackMove=attacking;
+                BattalionManager.stopFollowingRegiment(player.server,p.id);
+                state(player.server).setDirty();return;
             }
     }
     private static void syncPhysicalAttackMove(Patrol p){
