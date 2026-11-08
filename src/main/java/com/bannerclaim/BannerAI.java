@@ -1040,12 +1040,23 @@ final class BannerAI {
         long now=c.level.getGameTime();
         if(c.lastProgressTick==0){c.lastProgressTick=now;c.progressX=cx;c.progressZ=cz;}
         if(advancing && !atDestination && now-c.lastProgressTick>=STALL_CHECK_TICKS){
-            if(!c.pending&&!c.route.isEmpty()&&Math.hypot(cx-c.progressX,cz-c.progressZ)<STALL_DISTANCE){
-                // Immediately probe the leading edge/corners. Do not keep trying
-                // identical center-based detours while the regiment is blocked.
-                c.stalled++;c.replans++;c.probeFailures++;c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
-                c.abandonRoute();c.retryAt=now+1;
-            }
+            double travel=Math.hypot(cx-c.progressX,cz-c.progressZ);
+            if(!c.pending&&!c.route.isEmpty()&&travel<STALL_DISTANCE){
+                c.stalled++;
+                // Rank congestion does not invalidate the A* centerline. Only
+                // replan when the next center waypoint is actually obstructed,
+                // allowing the physical soldier catch-up path to work.
+                Pos waypoint=c.route.get(Math.min(c.waypointIndex,c.route.size()-1));
+                boolean open=RegimentSharedTerrainPlanner.clearCenterSegment(
+                    c.level,cx,cz,c.center.y,waypoint.x()+.5,waypoint.z()+.5);
+                if(!open){
+                    c.replans++;c.probeFailures++;c.nextProbe=(c.nextProbe+1)%PROBE_COUNT;
+                    c.abandonRoute();c.retryAt=now+1;
+                }else{
+                    c.compressionPassageRemaining=Math.max(c.compressionPassageRemaining,
+                        Math.max(12.0,c.rows*1.4+8));
+                }
+            }else if(travel>=STALL_DISTANCE)c.stalled=0;
             c.progressX=cx;c.progressZ=cz;c.lastProgressTick=now;
         }
         if(advancing && !atDestination && c.terrainSearch!=null){
@@ -1314,7 +1325,11 @@ final class BannerAI {
         c.travelBlend=approachBlend(c.travelBlend,travelGoal,.07);
         if(c.compressionBlend>.1)compressedTravelTicks++;
         if(c.travelBlend>.1)corridorTravelTicks++;
-        if(atDestination && c.travelBlend<.001)c.corridorActive=false;
+        // Once the center arrives, maintain the traveled lane until the
+        // lagging *physical* ranks also arrive. Otherwise they lose their only
+        // safe shared corner route exactly when they need it most.
+        if(atDestination && c.travelBlend<.001 && c.inRanksThisTick>=soldiers.size())
+            c.corridorActive=false;
         c.corridorPoses.clear();
         int[] vacantAhead=c.vacantRanks;
         Arrays.fill(vacantAhead,0);
@@ -1453,8 +1468,7 @@ final class BannerAI {
             // trapped below. Sample only stragglers near a *known* constriction,
             // at most once per eight ticks per soldier. The test checks actual
             // feet/head clearance to their desired slot, not entity proximity.
-            if(advancing && !contact && c.corridorActive
-                && (c.compressionBlend>.10 || c.travelBlend>.10)
+            if(c.marching && !contact && c.corridorActive
                 && error>1.7 && error<=11.5 && now>=sample.cornerProbeAt){
                 sample.cornerProbeAt=now+8+(original%3);
                 if(!RegimentSharedTerrainPlanner.clearCenterSegment(
@@ -1464,12 +1478,12 @@ final class BannerAI {
                 }
             }
             // A trailing soldier may face a wall even after its regiment center
-            // has gone around the end. Recover along the SHARED traveled path,
+            // has arrived. Recover along the SHARED traveled path,
             // not an independent per-soldier pathfinder or a random wall side.
             // One bounded projection at most every six ticks per affected unit.
-            if(advancing && !contact && c.corridorActive && sample.stalled>=5)
+            if(c.marching && !contact && c.corridorActive && sample.stalled>=5)
                 sample.cornerUntil=Math.max(sample.cornerUntil,now+32);
-            if(advancing && !contact && c.corridorActive && sample.cornerUntil>now
+            if(c.marching && !contact && c.corridorActive && sample.cornerUntil>now
                 && error>1.35){
                 if(now>=sample.cornerNextSample || Math.hypot(
                     sample.cornerX-m.getX(),sample.cornerZ-m.getZ())<.55){
@@ -1495,8 +1509,13 @@ final class BannerAI {
                     c.avoidance.remove(uid); // corridor takes priority over wall-side nudges
                 }
             }
+            // A validated shared-route catch-up waypoint has priority over
+            // independent wall-edge nudging. Don't undo the path correction
+            // by starting avoidance again on the very same tick.
+            boolean sharedCatchup=sample.cornerUntil>now
+                && c.corridorActive && c.marching && !contact && error>1.35;
             RegimentLocalAvoidance.State steer=c.avoidance.get(uid);
-            if(steer==null && sample.stalled>=7 && (now+original)%12==0){
+            if(steer==null && !sharedCatchup && sample.stalled>=7 && (now+original)%12==0){
                 steer=RegimentLocalAvoidance.start(m);
                 c.avoidance.put(uid,steer);c.nudgeStarts++;
             }
@@ -1703,14 +1722,11 @@ final class BannerAI {
                 if(sample!=null && sample.stalled>=6)stuckBehind++;
             }
         }
-        if(checked<3)return 1.0;
-        // A normal about-face temporarily reassigns many slots; slow, don't
-        // deadlock. A physical wall blocks nearly everybody and triggers reroute.
-        if(stuckBehind*3>=checked)return 0.0;
-        if(farBehind*3>=checked*2)return .15;
-        if(farBehind*2>=checked)return .45;
-        if(farBehind*3>=checked)return .75;
-        return 1.0;
+        // Only actual centerline block collision may stop a regiment.
+        // Being out of formation is not the same thing as being unable to
+        // navigate: let the leader keep moving, with a bounded slow-down,
+        // so obstructed troops can join the cleared terrain ahead.
+        return RegimentCohesionAdvance.fraction(checked,farBehind,stuckBehind);
     }
 
     /** Upper-shelf support must be physical and near the marching edge. */
