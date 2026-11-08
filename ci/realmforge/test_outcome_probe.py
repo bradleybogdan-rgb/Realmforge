@@ -113,7 +113,7 @@ class WarConsequenceTests(unittest.TestCase):
     def test_rejected_submission_does_not_rewrite_liege_or_release_status(self):
         def event(seq, phase, **facts):
             return json.dumps(dict(type="DECISION_EVALUATION", seq=seq,
-                phase=phase, npcVirtualTime=seq*36000, **facts))+"\\n"
+                phase=phase, npcVirtualTime=seq*36000, **facts))+"\n"
         sample=[
             event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
                   subject="Grukmar",capitalTransferred=False),
