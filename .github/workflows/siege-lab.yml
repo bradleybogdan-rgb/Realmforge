@@ -7,12 +7,14 @@ on:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
+      - 'src/main/java/com/bannerclaim/PatrolManager.java'
       - 'src/main/java/com/bannerclaim/BannerClaim.java'
   pull_request:
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
+      - 'src/main/java/com/bannerclaim/PatrolManager.java'
       - 'src/main/java/com/bannerclaim/BannerClaim.java'
   workflow_dispatch:
 
