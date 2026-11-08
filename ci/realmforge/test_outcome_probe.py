@@ -102,13 +102,42 @@ class WarConsequenceTests(unittest.TestCase):
              "seq":2,"cycle":4,"kingdom":"Saharim","subject":"Khazrad",
              "capitalTransferred":True},
             {"type":"DECISION_EVALUATION","phase":"VASSAL_TRIBUTE_SETTLEMENT",
-             "seq":3,"kingdom":"Khazrad","overlord":"Eastfold","paid":5,"unpaid":0,
+             "seq":3,"kingdom":"Khazrad","overlord":"Saharim","paid":5,"unpaid":0,
              "subjectTreasuryBefore":200,"subjectTreasuryAfter":200,
              "overlordTreasuryBefore":300,"overlordTreasuryAfter":305}]
         result=summarize([json.dumps(e)+"\n" for e in events],{"completedCycles":5})
         kinds={e["kind"] for e in result["feudal_integrity_warnings"]}
         self.assertTrue({"repeat_submission","capital_not_preserved",
                          "tribute_balance_mismatch","tribute_wrong_liege"}<=kinds)
+
+    def test_rejected_submission_does_not_rewrite_liege_or_release_status(self):
+        def event(seq, phase, **facts):
+            return json.dumps(dict(type="DECISION_EVALUATION", seq=seq,
+                phase=phase, npcVirtualTime=seq*36000, **facts))+"\\n"
+        sample=[
+            event(1,"VASSALIZATION_APPLIED",kingdom="Khazrad",
+                  subject="Grukmar",capitalTransferred=False),
+            event(2,"VASSALIZATION_APPLIED",kingdom="Eastfold",
+                  subject="Grukmar",capitalTransferred=False),
+            event(3,"VASSAL_TRIBUTE_SETTLEMENT",kingdom="Grukmar",
+                  overlord="Eastfold",paid=2,unpaid=0,
+                  subjectTreasuryBefore=20,subjectTreasuryAfter=18,
+                  overlordTreasuryBefore=10,overlordTreasuryAfter=12)]
+        result=summarize(sample,{"completedCycles":4})
+        kinds=[row["kind"] for row in result["feudal_integrity_warnings"]]
+        self.assertIn("repeat_submission",kinds)
+        self.assertIn("tribute_wrong_liege",kinds)
+        # Invalid submission cannot establish fealty after observed release.
+        sample=[event(1,"VASSAL_INDEPENDENCE_NEGOTIATED",
+                      kingdom="Grukmar",formerOverlord="Khazrad"),
+                event(2,"VASSALIZATION_APPLIED",kingdom="Grukmar",
+                      subject="Grukmar",capitalTransferred=False),
+                event(3,"VASSAL_TRIBUTE_SETTLEMENT",kingdom="Grukmar",
+                      overlord="Grukmar",paid=2,unpaid=0)]
+        kinds=[row["kind"] for row in summarize(sample,{"completedCycles":4})
+               ["feudal_integrity_warnings"]]
+        self.assertIn("self_vassalization",kinds)
+        self.assertIn("tribute_after_recorded_release",kinds)
 
     def test_lawful_independence_allows_repeat_submission_with_balanced_tribute(self):
         # Same kingdom legitimately submits twice, with a negotiated release
