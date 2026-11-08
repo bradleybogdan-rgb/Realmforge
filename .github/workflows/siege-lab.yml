@@ -79,7 +79,7 @@ jobs:
       - name: Audit real regiment wall-corner follower (pure production logic)
         run: |
           mkdir -p build/regiment-corner-audit
-          javac -d build/regiment-corner-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/RegimentCornerFollower.java tools/siege_lab/physical/RegimentCornerFollowerAudit.java
+          javac -d build/regiment-corner-audit src/main/java/dev/bannerpath/core/Grid.java src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/RegimentCornerFollower.java tools/siege_lab/physical/RegimentCornerFollowerAudit.java
           java -cp build/regiment-corner-audit com.bannerclaim.RegimentCornerFollowerAudit
       - name: Compile actual NeoForge instrumentation (not a physical siege test)
         run: chmod +x gradlew && ./gradlew --no-daemon compileJava
