@@ -59,6 +59,10 @@ def populate_group(group, spec, profiles):
         merged[unit] += count
     group['roster'] = [{**deepcopy(profiles[unit]), 'count': n} for unit, n in sorted(merged.items())]
     group['regiment_role'] = spec.get('regiment_role', 'mixed')
+    damage_mode = spec.get('block_damage_enabled', False)
+    if not isinstance(damage_mode, bool):
+        raise ValueError(f"{group['id']}: block_damage_enabled must be a boolean")
+    group['block_damage_enabled'] = damage_mode
     refresh(group)
 
 def refresh(group):
@@ -75,7 +79,11 @@ def refresh(group):
     group['speed'] = min(u['speed'] for u in alive)
     group['mobility'] = 'ground' if any(u['mobility'] == 'ground' for u in alive) else alive[0]['mobility']
     group['capture_power'] = sum(u['count'] * u['capture'] for u in alive)
-    group['siege_damage'] = sum(u['count'] * u['siege_damage'] for u in alive)
+    # F4 V is a distinct terrain-damage mode; an artillery piece can fire at
+    # troops while its block destruction is disabled. Do not infer block damage
+    # from the artillery role or ordinary anti-personnel firepower.
+    group['siege_damage'] = (sum(u['count'] * u['siege_damage'] for u in alive)
+                             if group.get('block_damage_enabled', False) else 0)
     group['range_cells'] = max(u['range_cells'] for u in alive)
     group['firepower'] = sum(u['count'] * u['power'] for u in alive)
     group['anti_cavalry'] = sum(u['count'] * u['anti_cavalry'] for u in alive)
