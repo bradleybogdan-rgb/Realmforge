@@ -18,7 +18,7 @@ import org.lwjgl.glfw.GLFW;
  * only while Commander is active. Unlike KeyMapping.isDown(), polling the
  * current mapped physical input supports overlapping default bindings.
  */
-@EventBusSubscriber(modid=BannerClaim.MODID,bus=EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
+@EventBusSubscriber(modid=BannerClaim.MODID,value=Dist.CLIENT)
 public final class RegimentCommanderKeys {
     private static final String CATEGORY="key.categories.bannerclaim";
     private static KeyMapping toggle,browse;
