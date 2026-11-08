@@ -19,6 +19,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * Server-authoritative, player-saved battalion formations. This is a movement
@@ -33,6 +35,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 final class BattalionManager {
     private BattalionManager(){}
     static final int MAX_SLOTS=6,MAX_MEMBERS=64;
+    // Active Form Up follows a player's movement, not their camera yaw.
+    // A fixed yaw for the current follow session prevents troops repeatedly
+    // repositioning every time the commander glances left or right.
+    private static MinecraftServer followServer;
+    private static final Map<UUID,Map<Integer,Float>> FOLLOWING=new HashMap<>();
+    private static void ensureServer(MinecraftServer server){
+        if(followServer!=server){FOLLOWING.clear();followServer=server;}
+    }
     private record Member(UUID id,double dx,double dz){}
     private static final class Battalion {
         int slot;
@@ -106,6 +116,7 @@ final class BattalionManager {
         PacketDistributor.sendToPlayer(player,new BattalionSnapshotPayload(list));
     }
     static void handle(ServerPlayer player,BattalionOrderPayload packet){
+        ensureServer(player.server);
         String action=packet.action();
         if(!Set.of("list","set","regroup","form_up","regroup_all","form_up_all").contains(action))return;
         State state=state(player.server);
@@ -152,6 +163,11 @@ final class BattalionManager {
                 if(previous.getValue().members.size()<2)iterator.remove();
             }
             saved.put(slot,battalion);
+            Map<Integer,Float> follow=FOLLOWING.get(player.getUUID());
+            if(follow!=null){
+                follow.remove(slot);
+                follow.keySet().retainAll(saved.keySet());
+            }
             state.setDirty();snapshot(player,state);
             player.sendSystemMessage(Component.literal(
                 "Battalion "+slot+" saved: "+available.size()+" regiments, their spacing, and your position within the formation."));
@@ -165,8 +181,11 @@ final class BattalionManager {
             return;
         }
         boolean followPlayer=action.startsWith("form_up");
+        Map<Integer,Float> follow=FOLLOWING.computeIfAbsent(player.getUUID(),id->new HashMap<>());
         int ordered=0,unavailable=0;
         for(Battalion b:targets){
+            if(!followPlayer)follow.remove(b.slot);
+            int groupOrdered=0;
             String dimension=player.serverLevel().dimension().location().toString();
             if(followPlayer&&!b.dimension.equals(dimension)){unavailable+=b.members.size();continue;}
             Map<UUID,PatrolManager.BattalionRegiment> known=new LinkedHashMap<>();
@@ -191,12 +210,78 @@ final class BattalionManager {
                 int x=(int)Math.round(target[0]),z=(int)Math.round(target[1]);
                 if(Math.abs(x)>29999983||Math.abs(z)>29999983){unavailable++;continue;}
                 if(PatrolManager.orderBattalionRegiment(player,m.id(),
-                    new BlockPos(x,current.y(),z)))ordered++;
+                    new BlockPos(x,current.y(),z))){ordered++;groupOrdered++;}
                 else unavailable++;
             }
+            if(followPlayer&&groupOrdered>0)follow.put(b.slot,player.getYRot());
         }
         player.sendSystemMessage(Component.literal(
             (followPlayer?"Form Up":"Regroup")+": "+ordered+" regiment(s) ordered"
+            +(followPlayer&&ordered>0?"; following your movement until a direct order or regroup.":"")
             +(unavailable>0?"; "+unavailable+" unavailable (missing, dimension or terrain).":"")+"."));
+    }
+    /** Direct orders to any member release their battalion's follow command.
+     * Regroup and Set Battalion also release it, but changing formations doesn't. */
+    static void stopFollowingRegiment(MinecraftServer server,UUID regiment){
+        ensureServer(server);
+        if(FOLLOWING.isEmpty())return;
+        State state=state(server);
+        for(var owner:FOLLOWING.entrySet()){
+            Map<Integer,Battalion> saved=state.owners.get(owner.getKey());
+            if(saved==null)continue;
+            owner.getValue().keySet().removeIf(slot->{
+                Battalion b=saved.get(slot);
+                return b!=null&&b.members.stream().anyMatch(m->m.id().equals(regiment));
+            });
+        }
+        FOLLOWING.values().removeIf(Map::isEmpty);
+    }
+
+    /** One update per 40 server ticks, only for online commanders who have
+     * explicitly issued Form Up. Each company retains its own BannerPath and
+     * uses a six-block deadband against its existing saved destination.
+     * Nothing is ever teleported, physicalized or chunkloaded by this loop. */
+    @SubscribeEvent public static void tick(ServerTickEvent.Post event){
+        MinecraftServer server=event.getServer();
+        ensureServer(server);
+        if(FOLLOWING.isEmpty()||server.overworld().getGameTime()%40!=0)return;
+        State state=state(server);
+        var iterator=FOLLOWING.entrySet().iterator();
+        while(iterator.hasNext()){
+            var entry=iterator.next();
+            ServerPlayer player=server.getPlayerList().getPlayer(entry.getKey());
+            if(player==null){iterator.remove();continue;}
+            Map<Integer,Battalion> saved=state.owners.get(entry.getKey());
+            if(saved==null){iterator.remove();continue;}
+            var slots=entry.getValue().entrySet().iterator();
+            while(slots.hasNext()){
+                var session=slots.next();
+                Battalion b=saved.get(session.getKey());
+                if(b==null){slots.remove();continue;}
+                if(!b.dimension.equals(player.serverLevel().dimension().location().toString()))
+                    continue; // Pause while the commander visits another dimension.
+                double rotation=session.getValue()-b.savedPlayerYaw;
+                double[] center=BattalionFormationMath.anchorAtPlayer(
+                    player.getX(),player.getZ(),b.playerOffsetX,b.playerOffsetZ,rotation);
+                Map<UUID,PatrolManager.BattalionRegiment> available=new HashMap<>();
+                for(var position:PatrolManager.battalionPositions(player,
+                        b.members.stream().map(Member::id).toList()))
+                    if(position.dimension().equals(b.dimension))
+                        available.put(position.id(),position);
+                for(Member member:b.members){
+                    var regiment=available.get(member.id());
+                    if(regiment==null)continue;
+                    double[] point=BattalionFormationMath.position(
+                        center[0],center[1],member.dx(),member.dz(),rotation);
+                    int x=(int)Math.round(point[0]),z=(int)Math.round(point[1]);
+                    double dx=x-regiment.targetX(),dz=z-regiment.targetZ();
+                    if(dx*dx+dz*dz<=6.0*6.0)continue;
+                    if(Math.abs(x)>29999983||Math.abs(z)>29999983)continue;
+                    PatrolManager.orderBattalionRegiment(player,member.id(),
+                        new BlockPos(x,regiment.y(),z));
+                }
+            }
+            if(entry.getValue().isEmpty())iterator.remove();
+        }
     }
 }
