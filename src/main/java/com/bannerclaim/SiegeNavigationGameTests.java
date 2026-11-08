@@ -22,6 +22,61 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class SiegeNavigationGameTests {
     private SiegeNavigationGameTests() {}
 
+    @GameTest(template = "siege_lane", timeoutTicks = 500)
+    public static void four_soldiers_cross_narrow_gap(GameTestHelper helper) {
+        // This reproduces the same physical corridor as the single-unit trials.
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+        }
+        for (int x = 0; x < 15; x++) if (x != 7 && x != 8)
+            for (int y = 1; y <= 3; y++)
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE);
+        ServerLevel level = helper.getLevel();
+        BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 20));
+        Vec3 target = new Vec3(goal.getX() + .5, goal.getY(), goal.getZ() + .5);
+        java.util.List<Vindicator> soldiers = new java.util.ArrayList<>();
+        java.util.Map<java.util.UUID, Double> previousZ = new java.util.HashMap<>();
+        java.util.Set<java.util.UUID> crossed = new java.util.HashSet<>();
+        for (int i = 0; i < 4; i++) {
+            BlockPos origin = helper.absolutePos(new BlockPos(6 + i % 2, 1, 3 + i / 2));
+            Vindicator mob = new Vindicator(EntityType.VINDICATOR, level);
+            mob.moveTo(origin.getX() + .5, origin.getY(), origin.getZ() + .5, 0, 0);
+            mob.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(mob), "Could not spawn group soldier " + i);
+            soldiers.add(mob);
+            previousZ.put(mob.getUUID(), mob.getZ());
+        }
+        String key = "lab:gametest:formation:" + soldiers.get(0).getUUID();
+        Vec3 center = soldiers.stream().map(Vindicator::position)
+            .reduce(Vec3.ZERO, Vec3::add).scale(1.0 / soldiers.size());
+        BannerAI.register(key, level, soldiers.stream().map(Vindicator::getUUID).toList(),
+            (int)center.x, (int)center.z, center, 0.0);
+        BannerAI.labOrder(key, target, true);
+        double wallZ = helper.absolutePos(new BlockPos(7, 1, 12)).getZ() + .5;
+        double wallX = helper.absolutePos(new BlockPos(7, 1, 12)).getX() + 1.0;
+        helper.onEachTick(() -> {
+            for (Vindicator mob : soldiers) {
+                double previous = previousZ.get(mob.getUUID());
+                if (previous < wallZ && mob.getZ() >= wallZ
+                    && Math.abs(mob.getX() - wallX) < 2.0)
+                    crossed.add(mob.getUUID());
+                previousZ.put(mob.getUUID(), mob.getZ());
+            }
+        });
+        helper.succeedWhen(() -> {
+            long arrived = soldiers.stream().filter(Vindicator::isAlive)
+                .filter(mob -> mob.distanceToSqr(target) <= 16.0).count();
+            helper.assertTrue(crossed.size() >= 3 && arrived >= 3,
+                "Formation congestion: " + crossed.size() + "/4 crossed, "
+                + arrived + "/4 arrived; positions="
+                + soldiers.stream().map(m -> m.position().toString()).toList());
+            BannerAI.unregister(key);
+            soldiers.forEach(Vindicator::discard);
+        });
+    }
+
     @GameTest(template = "siege_lane", timeoutTicks = 450)
     public static void vanilla_navigator_crosses_wall_gap(GameTestHelper helper) {
         runCorridor(helper, false, false);
