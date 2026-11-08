@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def evaluate(report, *, min_arrived=.6, min_passage=0, max_stalled=1.0,
-             require_opening=False):
+             require_opening=False, require_native_hyw_explosion=False):
     if report.get("schema") != "realmforge.siege.physical.observation.v1":
         raise ValueError("not a supported NeoForge physical-probe report")
     spawned = report.get("trial_soldiers_spawned", 0)
@@ -34,6 +34,12 @@ def evaluate(report, *, min_arrived=.6, min_passage=0, max_stalled=1.0,
         and "minecraft:air" in str(b.get("after", ""))
         and "minecraft:air" not in str(b.get("before", ""))
     ]
+    native_explosions = report.get("native_hyw_source_explosions", 0)
+    corroborated = report.get("native_hyw_explosion_correlated_block_changes", 0)
+    if any(not isinstance(n, int) or n < 0 for n in (native_explosions, corroborated)):
+        raise ValueError("invalid native HYW explosion evidence counters")
+    if corroborated > len(changes):
+        raise ValueError("cannot correlate more native-explosion edits than total block changes")
     failures = []
     if reached / spawned < min_arrived:
         failures.append("too_few_soldiers_reached_goal")
@@ -43,6 +49,13 @@ def evaluate(report, *, min_arrived=.6, min_passage=0, max_stalled=1.0,
         failures.append("excessive_no_progress")
     if require_opening and not openings:
         failures.append("no_opened_block_observed")
+    if require_native_hyw_explosion:
+        if native_explosions < 1:
+            failures.append("no_native_hyw_sourced_explosion_observed")
+        if corroborated < 1:
+            failures.append("no_post_explosion_native_hyw_block_change")
+        if not openings:
+            failures.append("no_breached_air_block_observed")
     return {
         "schema": "realmforge.siege.physical.verdict.v1",
         "status": "pass" if not failures else "fail",
@@ -52,7 +65,9 @@ def evaluate(report, *, min_arrived=.6, min_passage=0, max_stalled=1.0,
         "passage_crossing_ratio": round(crossed / spawned, 4),
         "stalled_ratio": round(stalled / spawned, 4),
         "observed_opened_blocks": len(openings),
-        "attribution": "Block diffs are observations only. No weapon provenance verified.",
+        "native_hyw_source_explosions": native_explosions,
+        "native_hyw_explosion_correlated_block_changes": corroborated,
+        "attribution": "Native HYW entity sourced explosion + diff is corroborated only, not exclusive proof of which siege weapon fired.",
         "physical_truth": "Real server Mob positions, not mock cohort positions.",
     }
 
@@ -64,11 +79,14 @@ def main():
     p.add_argument("--min-passage", type=float, default=0)
     p.add_argument("--max-stalled", type=float, default=1.0)
     p.add_argument("--require-opening", action="store_true")
+    p.add_argument("--require-native-hyw-explosion", action="store_true",
+                   help="fail unless native HYW explosion, correlated changed block and air opening are all observed")
     p.add_argument("--out", type=Path)
     args = p.parse_args()
     verdict = evaluate(json.loads(args.report.read_text()), min_arrived=args.min_arrived,
                        min_passage=args.min_passage, max_stalled=args.max_stalled,
-                       require_opening=args.require_opening)
+                       require_opening=args.require_opening,
+                       require_native_hyw_explosion=args.require_native_hyw_explosion)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(verdict, indent=2) + "\n")
