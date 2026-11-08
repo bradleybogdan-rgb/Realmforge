@@ -96,4 +96,41 @@ The example includes mixed foot soldiers, pikes, shields, archers, cavalry, a sp
 
 ## Physical observation in NeoForge
 
-A separately gated, OP-only `/siegeprobe` tool now records real mob movement and before/after block changes in an actual NeoForge world. See `docs/testing/SIEGE_LAB_PHYSICAL_PROTOCOL_2026-11-07.md`. It is **not yet an automated physical siege runner** and does not prove actual HYW artillery caused demolition or that block restoration succeeds. A successful mod compile is only the first gate; actual HYW/NeoForge movement, artillery and KOTH scenarios still must run.
+A separately gated, OP-only `/siegeprobe` tool now records real mob movement and before/after block changes in an actual NeoForge world. See `docs/testing/SIEGE_LAB_PHYSICAL_PROTOCOL_2026-11-07.md`. It now includes **automated physical movement trials**, but is not yet an automated full siege runner and does not prove actual HYW artillery caused demolition or that block restoration succeeds. A successful mod compile is only the first gate; actual HYW/NeoForge movement, artillery and KOTH scenarios still must run.
+
+## v0.3: matched-seed military scenarios and real-HYW movement trial
+
+### Compare arbitrary force and terrain configurations with identical seeds
+
+```bash
+python tools/siege_lab/matrix.py --matrix tools/siege_lab/scenarios/hyw_force_matrix.json --runs 20 --seed 42 --out build/siege-lab/comparison
+```
+
+The matrix input contains a base scenario and named variations. Each variant can remove groups, move any group to an exact coordinate, override a unit roster, append map obstacles, select the attacker edge, or change the engineering and siege budgets. This generates `comparison.json` and `comparison.csv` with win rates, casualties, breach count, path-search work, and a seed-by-seed result table. **The same seeds run under every variant.** Never interpret this proxy as measured HYW unit balance.
+
+### Automated real-HYW path trial in a disposable test world
+
+Install a compatible HYW mod alongside this experimental Realmforge build. Stand where the test army should be staged and **face the intended destination**, 70–120 blocks away in loaded terrain. Optionally build a narrow opening or wall at the midpoint. Then run:
+
+```mcfunction
+/siegeprobe trial infantry <goalX> <goalY> <goalZ> 180
+/siegeprobe trial cavalry <goalX> <goalY> <goalZ> 180
+/siegeprobe trial artillery <goalX> <goalY> <goalZ> 180
+```
+
+Run **one trial at a time**. This creates a real disposable, player-owned HYW regiment through Realmforge's production spawning pathway, issues the actual `BannerAI` move order, then logs each physical soldier's coordinates, unique goal arrivals, no-progress events, and passage-plane crossings. A 17³ block snapshot is centered halfway between the player and goal to observe a gap/wall. The spawned test regiment is deleted when the observation finishes or `/siegeprobe stop` is used; `/siegeprobe cleanup` can clear unfinished trial regiments left after a crash. Normal regiments are protected by a persisted dedicated test marker, not by their names.
+
+Reports are written in the test world's `realmforge-siege-probes/` folder. For a strict automated verdict:
+
+```bash
+python tools/siege_lab/physical/analyze_trial.py path/to/siege-REPORT.json --min-arrived 0.6 --min-passage 0.5 --max-stalled 0.3 --out build/trial-verdict.json
+```
+
+Add `--require-opening` only when an independent wall demolition is **expected**. The observation distinguishes blocks changing from non-air to air, but **cannot attribute those changes to a real HYW projectile** without an isolated weapon experiment. The trial does not autonomously build a wall, plant siege flags, fire artillery, grant breach permissions or restore other block changes. This is genuine Minecraft soldier movement evidence, not proof of a complete siege.
+
+### Remaining acceptance gates
+
+- Run real HYW trials on an instrumented NeoForge server and collect reproducible positive and negative cases.
+- Build isolated wall/gap/pit test fixtures with safe automatic restoration including block entities and inventories.
+- Automate a separate genuine HYW siege-weapon firing fixture that verifies projectile origin and block destruction.
+- Only then integrate commander siege planning, 3×3 KOTH, red-banner placement and NPC engineering with actual physical soldiers.
