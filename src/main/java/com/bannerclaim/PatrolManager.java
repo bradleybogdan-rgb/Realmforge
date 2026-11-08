@@ -2604,12 +2604,29 @@ public final class PatrolManager {
         if(verb.equals("move")||verb.equals("attack_move")||moved){
             // A queued waypoint must not prematurely replace the currently
             // executing BannerPath destination.
-            String formationAction=action.contains("@")&&verb.equals("move")
-                ?action:"move";
+            String formationAction=action.contains("@")
+                &&(verb.equals("move")||verb.equals("attack_move"))
+                ?"move"+action.substring(action.indexOf('@')):"move";
             BannerAI.order(key,new BlockPos(p.targetX,p.targetY,p.targetZ),formationAction);
         }
         syncPhysicalAttackMove(p);
         return true;
+    }
+    /** Cancel the saved patrol so a Hold/Reform order cannot be silently
+     * replaced by a previous virtual waypoint after materialization. */
+    static void cancelCommanderRoute(ServerPlayer player,UUID regiment){
+        for(Patrol p:state(player.server).patrols)
+            if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
+                p.patrolRoute.clear();p.patrolIndex=-1;p.patrolLoop=false;p.attackMove=false;
+                p.marching=false;p.durationTicks=0;p.targetX=p.x;p.targetY=p.y;p.targetZ=p.z;
+                state(player.server).setDirty();return;
+            }
+    }
+    static void commanderAttackMode(ServerPlayer player,UUID regiment,boolean attacking){
+        for(Patrol p:state(player.server).patrols)
+            if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
+                p.attackMove=attacking;state(player.server).setDirty();return;
+            }
     }
     private static void syncPhysicalAttackMove(Patrol p){
         String key="player:"+p.id;
