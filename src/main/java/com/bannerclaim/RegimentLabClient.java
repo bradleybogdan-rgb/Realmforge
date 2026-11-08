@@ -666,7 +666,8 @@ public final class RegimentLabClient {
                         float nextX=dest.getX()+0.5f,nextY=dest.getY()+0.18f,nextZ=dest.getZ()+0.5f;
                         line(route,routeOut,toX,toY,toZ,nextX,nextY,nextZ);
                         toX=nextX;toY=nextY;toZ=nextZ;
-                        if(!completedPatrolLoops.contains(c.id()))
+                        if(RegimentVisualRoutePolicy.showMoveMarker(
+                            completedPatrolLoops.contains(c.id()),true))
                             drawDestinationCross(route,routeOut,toX,toY,toZ);
                     }
                     if(completedPatrolLoops.contains(c.id())){
@@ -728,8 +729,8 @@ public final class RegimentLabClient {
                 ||completedPatrolLoops.contains(company.id()))continue;
             while(!route.isEmpty()){
                 BlockPos next=route.get(0);
-                if(!RegimentRouteMath.reached(company.x(),company.z(),
-                        next.getX(),next.getZ(),3.5))break;
+                if(!RegimentVisualRoutePolicy.reached(company.x(),company.z(),
+                        next.getX(),next.getZ(),RegimentRouteMath.WAYPOINT_RADIUS))break;
                 route.remove(0);
             }
             if(route.isEmpty()){
