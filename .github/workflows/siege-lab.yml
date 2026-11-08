@@ -12,6 +12,7 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
       - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
@@ -26,6 +27,7 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCornerFollower.java'
       - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
+      - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
       - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
@@ -90,6 +92,11 @@ jobs:
           mkdir -p build/regiment-cohesion-audit
           javac -d build/regiment-cohesion-audit src/main/java/com/bannerclaim/RegimentCohesionAdvance.java tools/siege_lab/physical/RegimentCohesionAdvanceAudit.java
           java -cp build/regiment-cohesion-audit com.bannerclaim.RegimentCohesionAdvanceAudit
+      - name: Audit long-detour progress and release policy
+        run: |
+          mkdir -p build/regiment-detour-audit
+          javac -d build/regiment-detour-audit src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java tools/siege_lab/physical/RegimentDetourRecoveryAudit.java
+          java -cp build/regiment-detour-audit com.bannerclaim.RegimentDetourRecoveryAudit
       - name: Build testable NeoForge mod jar
         run: chmod +x gradlew && ./gradlew --no-daemon jar
       - name: Upload installable Realmforge mod jar
