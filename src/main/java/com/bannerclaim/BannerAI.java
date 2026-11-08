@@ -340,6 +340,7 @@ final class BannerAI {
     static String navigationDebug(String key){
         Company c=COMPANIES.get(key);
         if(c==null)return "regiment not registered: "+key;
+        if(BannerFlowClean.enabled())return BannerFlowClean.debug(c);
         String route=c.route.isEmpty()?"none":("next="+
             c.route.get(Math.min(c.waypointIndex,c.route.size()-1))+
             ",last="+c.route.get(c.route.size()-1)+",length="+c.route.size());
