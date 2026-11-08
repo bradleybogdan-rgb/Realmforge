@@ -37,8 +37,8 @@ import org.lwjgl.glfw.GLFW;
  */
 @EventBusSubscriber(modid=BannerClaim.MODID,value=Dist.CLIENT)
 public final class RegimentLabClient {
-    private static final ResourceLocation FRIENDLY_BANNER=ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"textures/gui/regiment_fantasy_banner.png");
-    private static final ResourceLocation HOSTILE_BANNER=ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"textures/gui/regiment_hostile_banner.png");
+    // Heraldry cloth is now rendered from shape-masked textures. The old
+    // red/gold fantasy shield sprite is no longer used by troop banners.
     private static final ResourceLocation TACTICAL_PANEL=ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"textures/gui/regiment_tactical_panel.png");
     private static boolean enabled,prevRight,prevMiddle,prevR,prevLeft,prevBrowse;
     private static final RegimentCommanderDoubleTap COMMAND_TAPS=new RegimentCommanderDoubleTap();
@@ -741,96 +741,101 @@ public final class RegimentLabClient {
         out.addVertex(mat.pose(),ax,ay,az).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
         out.addVertex(mat.pose(),bx,by,bz).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
     }
-    private static final ResourceLocation HERALDRY_PIXEL=
-        ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png");
+    // All masks are WHITE with transparent pixels outside the pointed royal
+    // standard. Tinting the same masks with kingdom field/trim colors avoids
+    // baking 16 dye palettes into separate assets or falling back to the old
+    // hard-coded red-and-gold fantasy banner artwork.
+    private static final ResourceLocation HERALDRY_FIELD=heraldryMask("field");
+    private static final ResourceLocation HERALDRY_TRIM=heraldryMask("trim");
+    private static final ResourceLocation HERALDRY_GLOW=heraldryMask("glow");
+    private static final java.util.Map<String,ResourceLocation> HERALDRY_DIVISIONS=
+        java.util.Map.of(
+            "split",heraldryMask("split"),
+            "quartered",heraldryMask("quartered"),
+            "cross",heraldryMask("cross"),
+            "diagonal",heraldryMask("diagonal"),
+            "chevron",heraldryMask("chevron")
+        );
+    private static final java.util.Map<String,ResourceLocation> HERALDRY_CRESTS=
+        java.util.stream.Stream.of(Heraldry.DEVICES).collect(java.util.stream.Collectors.toUnmodifiableMap(
+            name->name,
+            name->ResourceLocation.fromNamespaceAndPath(
+                BannerClaim.MODID,"textures/entity/banner/"+name+".png")));
+    private static ResourceLocation heraldryMask(String name){
+        return ResourceLocation.fromNamespaceAndPath(
+            BannerClaim.MODID,"textures/gui/heraldry_"+name+".png");
+    }
 
-    /** An actual visual halo, not a collision/selection entity. It is drawn
-     * behind the existing enlarged selected banner without affecting world AI.
-     * The cloth, field division, charge and trim share the same saved kingdom
-     * heraldry sent by the server for this regiment. */
+    /** One coherent royal standard instead of rectangular overlays on the old
+     * fantasy banner. Every field, pattern, edge and selection effect uses an
+     * alpha-clipped pointed pennant silhouette. This is visual only: the
+     * regiment banner has no physical entity, bounding box, or pathfinding. */
     private static void bannerSprite(PoseStack pose,MultiBufferSource.BufferSource buffers,
                                      RegimentSyncPayload.Entry company,boolean selected){
-        boolean hostile=company.name().toLowerCase(java.util.Locale.ROOT).contains("hostile");
         Heraldry.Design design=Heraldry.design(company.heraldry());
-        var m=pose.last().pose();
-        int light=15728880,overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
-        float w=selected?33f:30f,h=selected?50f:46f;
-        ResourceLocation cloth=hostile?HOSTILE_BANNER:FRIENDLY_BANNER;
-        if(selected){
-            VertexConsumer halo=buffers.getBuffer(RenderType.entityTranslucent(cloth));
-            // Three overlapping fullbright sleeves give a soft cyan selection
-            // glow, instead of only enlarging the banner sprite.
-            emitHeraldryQuad(halo,m,-w-10,-h-10,w+10,8,-.08f,0x46BDEEFF,light,overlay);
-            emitHeraldryQuad(halo,m,-w-6,-h-6,w+6,6,-.06f,0x6BBDEEFF,light,overlay);
-            emitHeraldryQuad(halo,m,-w-3,-h-3,w+3,3,-.04f,0x95DFFFFF,light,overlay);
-        }
-        VertexConsumer banner=buffers.getBuffer(RenderType.entityCutoutNoCull(cloth));
-        int field=Heraldry.rgb(design.field());
-        emitHeraldryQuad(banner,m,-w,-h,w,0,0,0xFF000000|field,light,overlay);
+        var matrix=pose.last().pose();
+        int light=15728880;
+        int overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        // Match the tall pointed banner in the Royal Identity designer.
+        // Selected companies retain the previous noticeable size increase.
+        float w=selected?22f:20f,h=selected?64f:58f;
+        int field=0xFF000000|Heraldry.rgb(design.field());
+        int charge=0xFF000000|Heraldry.rgb(design.charge());
+        String accentName="none".equals(design.trim())?design.charge():design.trim();
+        int accent=0xFF000000|Heraldry.rgb(accentName);
 
-        VertexConsumer paint=buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_PIXEL));
-        int trim=Heraldry.rgb(design.trim().equals("none")?design.charge():design.trim());
-        int charge=Heraldry.rgb(design.charge());
-        int accent=0xEE000000|trim;
-        // Divisions deliberately follow the same simple heraldic geometry
-        // used in official placed-banner native pattern layers.
-        switch(design.layout()){
-            case "split"->emitHeraldryQuad(paint,m,-w,-h,0,0,.018f,accent,light,overlay);
-            case "quartered"->{
-                emitHeraldryQuad(paint,m,-w,-h/2,0,0,.018f,accent,light,overlay);
-                emitHeraldryQuad(paint,m,0,-h,w,-h/2,.018f,accent,light,overlay);
-            }
-            case "cross"->{
-                emitHeraldryQuad(paint,m,-3,-h,3,0,.018f,accent,light,overlay);
-                emitHeraldryQuad(paint,m,-w,-h*.56f,w,-h*.44f,.018f,accent,light,overlay);
-            }
-            case "diagonal"->{
-                // A stepped diagonal avoids per-banner generated textures.
-                for(int i=0;i<10;i++){
-                    float x=-w+i*2*w/10;
-                    emitHeraldryQuad(paint,m,x,-h+(9-i)*h/10,x+2*w/10,0,
-                        .018f,accent,light,overlay);
-                }
-            }
-            case "chevron"->{
-                for(int i=0;i<8;i++){
-                    float x=-w+i*w/4f;
-                    float y=-h*.64f+Math.abs(i-3.5f)*h*.1f;
-                    emitHeraldryQuad(paint,m,x,y,x+w/4f,y+4,.018f,accent,light,overlay);
-                }
-            }
-            default->{}
+        if(selected){
+            // Alpha is nonzero ONLY around the banner contour. This cannot
+            // produce the white rectangle that the old full-frame sprite did.
+            emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_GLOW)),
+                matrix,-w-7,-h-8,w+7,8,-.035f,0xE07DDFFF,light,overlay);
         }
-        // One tinted atlas quad per crest instead of up to 81 translucent
-        // pixel quads per banner. The source mask is exactly the same image
-        // used by Minecraft's placeable banner-pattern renderer.
-        float pixel=Math.min(w*1.10f/9f,h*.67f/9f);
-        float glyphWidth=9*pixel,left=-glyphWidth/2,top=-h*.81f;
-        ResourceLocation crestTexture=ResourceLocation.fromNamespaceAndPath(
-            BannerClaim.MODID,"textures/entity/banner/"+design.device()+".png");
-        VertexConsumer crest=buffers.getBuffer(RenderType.entityTranslucent(crestTexture));
-        emitHeraldryQuad(crest,m,left,top,left+glyphWidth,top+glyphWidth,
-            .042f,0xFF000000|charge,light,overlay);
-        if(!design.trim().equals("none")){
-            int border=0xFF000000|Heraldry.rgb(design.trim());
-            float thick=Math.max(1.6f,w*.055f);
-            emitHeraldryQuad(paint,m,-w,-h,-w+thick,0,.05f,border,light,overlay);
-            emitHeraldryQuad(paint,m,w-thick,-h,w,0,.05f,border,light,overlay);
-            emitHeraldryQuad(paint,m,-w,-h,w,-h+thick,.05f,border,light,overlay);
-            emitHeraldryQuad(paint,m,-w,-thick,w,0,.05f,border,light,overlay);
+        emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_FIELD)),
+            matrix,-w,-h,w,0,0,field,light,overlay);
+
+        ResourceLocation division=HERALDRY_DIVISIONS.get(design.layout());
+        if(division!=null){
+            emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(division)),
+                matrix,-w,-h,w,0,.014f,accent,light,overlay);
+        }
+        // Crest masks are transparent outside their 9x9 icon; one texture
+        // quad, not 81 individual particles or solid square geometry.
+        float emblemWidth=Math.min(w*1.35f,h*.55f);
+        float left=-emblemWidth*.5f,bottom=-h*.77f;
+        ResourceLocation crest=HERALDRY_CRESTS.getOrDefault(
+            design.device(),HERALDRY_CRESTS.get("star"));
+        emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(crest)),
+            matrix,left,bottom,left+emblemWidth,bottom+emblemWidth,
+            .032f,charge,light,overlay);
+
+        if(!"none".equals(design.trim())){
+            // The trim texture follows five actual cloth edges, including
+            // the pointed bottom, rather than drawing an axis-aligned frame.
+            emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_TRIM)),
+                matrix,-w,-h,w,0,.053f,
+                0xFF000000|Heraldry.rgb(design.trim()),light,overlay);
+        }
+        if(selected){
+            // A narrow cyan edge reinforces the glow on the pennant itself.
+            // This uses the SAME irregular contour as its colored trim.
+            emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_TRIM)),
+                matrix,-w,-h,w,0,.066f,0x6ACBFFFF,light,overlay);
         }
     }
     private static void emitHeraldryQuad(VertexConsumer out,org.joml.Matrix4f matrix,
                                          float x1,float y1,float x2,float y2,float z,
                                          int argb,int light,int overlay){
         int a=(argb>>>24)&255,r=(argb>>>16)&255,g=(argb>>>8)&255,b=argb&255;
-        out.addVertex(matrix,x1,y1,z).setColor(r,g,b,a).setUv(0,0)
+        // The first coordinate is the banner BOTTOM; v=1 is the bottom of
+        // the PNG. Use an upright texture map, not the old vertically mirrored
+        // mapping (which was hidden by the symmetric fantasy shield art).
+        out.addVertex(matrix,x1,y1,z).setColor(r,g,b,a).setUv(0,1)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(matrix,x2,y1,z).setColor(r,g,b,a).setUv(1,0)
+        out.addVertex(matrix,x2,y1,z).setColor(r,g,b,a).setUv(1,1)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(matrix,x2,y2,z).setColor(r,g,b,a).setUv(1,1)
+        out.addVertex(matrix,x2,y2,z).setColor(r,g,b,a).setUv(1,0)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
-        out.addVertex(matrix,x1,y2,z).setColor(r,g,b,a).setUv(0,1)
+        out.addVertex(matrix,x1,y2,z).setColor(r,g,b,a).setUv(0,0)
             .setOverlay(overlay).setLight(light).setNormal(0,0,1);
     }
     /** Ray from formation center to the next commanded waypoint, intersected

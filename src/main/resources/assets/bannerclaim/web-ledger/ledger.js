@@ -444,7 +444,7 @@ function heraldryDesigner(dip){
       if(cell==='#')pixel.style.backgroundColor=ink;
       chargeShape.append(pixel);
     }});
-    border.style.borderColor=trimColor;
+    border.style.backgroundColor=trimColor;
     border.style.display=trim.select.value==='none'?'none':'block';
     caption.textContent=pretty(field.select.value)+' '+pretty(device.select.value)
       +' • '+pretty(layout.select.value);

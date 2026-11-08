@@ -65,7 +65,7 @@ dialog{max-width:450px;width:calc(100% - 30px);border:1px solid #bca17b;border-r
 .heraldry-preview{display:flex;align-items:center;gap:19px;padding:16px;background:#e4d2b2;
  border:1px solid #c7ac7e;border-radius:7px;min-height:177px}
 .heraldry-cloth{position:relative;flex:0 0 99px;width:99px;height:143px;
- overflow:hidden;clip-path:polygon(0 0,100% 0,100% 91%,50% 100%,0 91%);
+ overflow:hidden;clip-path:polygon(0 0,100% 0,100% 90%,50% 100%,0 90%);
  box-shadow:inset 0 0 15px #0003;display:grid;place-items:center}
 .heraldry-cloth:before{content:'';position:absolute;z-index:4;inset:0;
  border-left:4px solid #ffffff26;border-top:3px solid #ffffff20;pointer-events:none}
@@ -86,7 +86,15 @@ dialog{max-width:450px;width:calc(100% - 30px);border:1px solid #bca17b;border-r
  width:78px;height:78px;filter:drop-shadow(0 2px 2px #0007)}
 .heraldry-pixel{display:block;width:100%;height:100%;background:transparent}
 .heraldry-pixel.lit{box-shadow:inset 0 0 0 .2px #0002}
-.heraldry-border{position:absolute;z-index:3;inset:5px 5px 14px;border:5px solid transparent;pointer-events:none}
+.heraldry-border{
+ position:absolute;z-index:3;inset:0;pointer-events:none;
+ border:0;background:transparent;
+ /* A true hollow five-edge pennant rim; the diagonal bottom follows the
+    clipped cloth instead of keeping the previous rectangular CSS border. */
+ clip-path:polygon(evenodd,
+   0% 0%,100% 0%,100% 90%,50% 100%,0% 90%,0% 0%,
+   5% 5%,5% 85%,50% 93.5%,95% 85%,95% 5%,5% 5%);
+}
 .heraldry-caption{font-family:Georgia,serif;font-size:1rem;color:#513820;line-height:1.45}
 .heraldry-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
 .heraldry-controls .field{min-width:0}
