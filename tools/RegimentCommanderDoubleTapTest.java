@@ -11,9 +11,13 @@ public final class RegimentCommanderDoubleTapTest {
         check(tap.update(true,1240),true,"double tap toggles on second press");
         check(tap.update(true,1260),false,"held key must not repeat");
         check(tap.update(false,1300),false,"second release");
+        check(tap.update(true,1360),false,"third press is not a second double-tap");
+        check(tap.update(false,1390),false,"third release");
         check(tap.update(true,1800),false,"gap expired");
         tap.reset();
         check(tap.update(true,1000),false,"hold starts");
+        check(tap.shortPress(1100),true,"quick press hides tab list flicker");
+        check(tap.shortPress(1400),false,"long hold permits vanilla tab list");
         check(tap.update(false,1450),false,"hold isn't a tap");
         check(tap.update(true,1580),false,"hold then tap isn't a double tap");
         tap.reset();
