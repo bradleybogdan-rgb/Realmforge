@@ -4,6 +4,7 @@ on:
     branches:
       - 'feat/siege-lab-*'
       - 'fix/regiment-wall-corner-*'
+      - 'feat/bannerflow-clean-slate-*'
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
@@ -13,6 +14,8 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowClean.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowSlots.java'
       - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
@@ -30,6 +33,8 @@ on:
       - 'src/main/java/com/bannerclaim/RegimentCohesionAdvance.java'
       - 'src/main/java/com/bannerclaim/RegimentTravelCorridor.java'
       - 'src/main/java/com/bannerclaim/BannerFlowController.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowClean.java'
+      - 'src/main/java/com/bannerclaim/BannerFlowSlots.java'
       - 'src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java'
       - 'src/main/java/com/bannerclaim/RegimentDetourRecoveryPolicy.java'
       - 'src/main/java/com/bannerclaim/BannerAI.java'
@@ -111,6 +116,11 @@ jobs:
           mkdir -p build/bannerflow-regroup-audit
           javac -d build/bannerflow-regroup-audit src/main/java/com/bannerclaim/BannerFlowRegroupPolicy.java tools/siege_lab/physical/BannerFlowRegroupAudit.java
           java -cp build/bannerflow-regroup-audit com.bannerclaim.BannerFlowRegroupAudit
+      - name: Audit clean-slate BannerFlow formation on 50 marching units
+        run: |
+          mkdir -p build/bannerflow-clean-audit
+          javac -d build/bannerflow-clean-audit src/main/java/com/bannerclaim/RegimentTravelCorridor.java src/main/java/com/bannerclaim/BannerFlowSlots.java tools/siege_lab/physical/BannerFlowCleanGeometryAudit.java
+          java -cp build/bannerflow-clean-audit com.bannerclaim.BannerFlowCleanGeometryAudit
       - name: Build testable NeoForge mod jar
         run: chmod +x gradlew && ./gradlew --no-daemon jar
       - name: Upload installable Realmforge mod jar
