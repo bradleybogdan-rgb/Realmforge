@@ -5,118 +5,155 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Single shared pathfinding brain with fluid, terrain-colliding followers.
- * BannerAI owns the one A* route and virtual center. No soldier performs
- * individual A* searches or is teleported to a formation slot.
- */
+/** One shared A* brain; physical followers preserve corridor progress rather
+ * than repeatedly chasing changing formation slots through obstacles. */
 final class BannerFlowController {
     private BannerFlowController() {}
-
-    private static final WeakHashMap<Mob, State> MEMBERS = new WeakHashMap<>();
+    private static final WeakHashMap<Mob,State> MEMBERS=new WeakHashMap<>();
     private static final class State {
-        double targetX,targetZ,checkX,checkZ;
-        long nextSample=-1,lastCheck,turnAgain;
+        boolean initialized,followingRoute,hasRouteTarget,edgeSteering;
+        double targetX,targetZ,routeBehind,targetBehind,leaderX,leaderZ;
+        double sampleX,sampleZ;
         int side,stalled;
+        long lastSample,expiry,nextReattach,changeSideAt;
     }
-    private static boolean visible(ServerLevel level,double x,double z,double y,
-                                   double targetX,double targetZ) {
-        return Math.hypot(targetX-x,targetZ-z)<=11.75
-            && RegimentSharedTerrainPlanner.clearCenterSegment(
-                level,x,z,y,targetX,targetZ);
+    private static boolean clear(ServerLevel level,double x,double z,double y,double tx,double tz){
+        double distance=Math.hypot(tx-x,tz-z);
+        return distance<11.8 && RegimentSharedTerrainPlanner.clearCenterSegment(
+            level,x,z,y,tx,tz);
     }
-    private static boolean move(ServerLevel level,Mob soldier,double x,double y,double z,
-                                double tx,double tz) {
-        double dx=tx-x,dz=tz-z, distance=Math.hypot(dx,dz);
-        if(distance<.08)return true;
-        double stride=Math.min(distance,Math.min(.58,.25+distance*.045));
+    private static boolean walk(ServerLevel level,Mob mob,double x,double y,double z,
+                                double tx,double tz){
+        double dx=tx-x,dz=tz-z,distance=Math.hypot(dx,dz);
+        if(distance<.075)return true;
+        // Followers can catch the center, but native collision/gravity and the
+        // existing three-block assisted step rules remain authoritative.
+        double stride=Math.min(distance,Math.min(.59,.36+distance*.030));
         double vx=dx/distance*stride,vz=dz/distance*stride;
         int bx=(int)Math.floor(x+vx),bz=(int)Math.floor(z+vz);
         int nextY=RegimentGroundHeight.near(level,bx,bz,y);
         if(nextY==Integer.MIN_VALUE)return false;
         double rise=nextY-y;
-        if(rise>3.05||rise< -3.25)return false;
+        if(rise>3.05 || rise< -3.25)return false;
         if(rise>1.35 && !RegimentSharedTerrainPlanner.assistedSlope(
             level,(int)Math.floor(x),(int)Math.floor(z),bx,bz,
             (int)Math.floor(y),nextY))return false;
-        return RegimentFormationKernel.moveWithTerrainStep(level,soldier,vx,vz,nextY);
+        return RegimentFormationKernel.moveWithTerrainStep(level,mob,vx,vz,nextY);
     }
-    /** Called only for ordinary ground units, after the combat/flying/large/
-     * passenger movement branches have already been selected by BannerAI. */
-    static boolean follow(BannerAI.Company company,Mob soldier,
-                          double slotX,double slotZ,int slot,long now) {
-        if(company==null||company.center==null)return false;
-        ServerLevel level=company.level;
-        Vec3 center=company.center;
-        double x=soldier.getX(),y=soldier.getY(),z=soldier.getZ();
-        State state=MEMBERS.computeIfAbsent(soldier,unused->new State());
-        if(state.nextSample<0){
-            state.side=(slot&1)==0?1:-1;
-            state.checkX=x;state.checkZ=z;state.lastCheck=now;
-        }
-        if(now-state.lastCheck>=16){
-            double traveled=Math.hypot(x-state.checkX,z-state.checkZ);
-            double error=Math.hypot(state.targetX-x,state.targetZ-z);
-            state.stalled=(traveled<.34 && error>1.5)
-                ?Math.min(12,state.stalled+1):0;
-            state.checkX=x;state.checkZ=z;state.lastCheck=now;
-        }
-        // Bounded collision probes on a 7-tick cadence normally; obstructed
-        // units probe every 3 ticks. No independent mob pathfinder ever runs.
-        if(state.nextSample<0||now>=state.nextSample){
-            state.nextSample=now+(state.stalled>0?3:7);
-            double slotDistance=Math.hypot(slotX-x,slotZ-z);
-            double centerDistance=Math.hypot(center.x-x,center.z-z);
-            boolean slotVisible=visible(level,x,z,y,slotX,slotZ);
-            state.targetX=slotX;state.targetZ=slotZ;
-            if(!slotVisible||(slotDistance>=3.4&&centerDistance>=5)){
-                boolean routed=false;
-                RegimentTravelCorridor history=company.corridor;
-                if(history!=null && history.recordedPoints()>1){
-                    double behind=history.nearestDistanceBehind(x,z,520);
-                    for(double advance:new double[]{5.0,3.2,1.8,.65,0,-1.5,-3.0,-5.5,-8}){
-                        double d=Math.max(0,behind-advance);
-                        RegimentTravelCorridor.Pose pose=history.behind(d);
-                        if(Math.hypot(pose.x()-x,pose.z()-z)<.45)continue;
-                        if(visible(level,x,z,y,pose.x(),pose.z())){
-                            state.targetX=pose.x();state.targetZ=pose.z();
-                            routed=true;break;
-                        }
-                    }
-                }
-                if(!routed&&!slotVisible){
-                    // Maintain an edge choice and slide around geometry,
-                    // instead of oscillating into the same blocked slot.
-                    double dx=slotX-x,dz=slotZ-z;
-                    double norm=Math.hypot(dx,dz);
-                    if(norm<.001){dx=center.x-x;dz=center.z-z;norm=Math.hypot(dx,dz);}
-                    if(norm<.001){dx=1;dz=0;norm=1;}
-                    dx/=norm;dz/=norm;
-                    boolean found=false;
-                    for(double turn:new double[]{.55,1.10,1.55,2.10,2.65,3.14}){
-                        double sin=Math.sin(turn)*state.side,cos=Math.cos(turn);
-                        double vx=dx*cos-dz*sin,vz=dx*sin+dz*cos;
-                        double tx=x+vx*2.4,tz=z+vz*2.4;
-                        if(visible(level,x,z,y,tx,tz)){
-                            state.targetX=tx;state.targetZ=tz;
-                            found=true;break;
-                        }
-                    }
-                    if(!found){
-                        state.side=-state.side;state.targetX=x;state.targetZ=z;
-                    }
-                }
+    private static void setRouteTarget(State s,double x,double z,double behind,long tick){
+        s.targetX=x;s.targetZ=z;s.targetBehind=behind;
+        s.hasRouteTarget=true;s.edgeSteering=false;s.expiry=tick+40;
+    }
+    /** Lock a waypoint until reached or physically blocked; never re-project
+     * toward an unrelated part of a curved route on a seven-tick timer. */
+    private static void chooseRouteTarget(ServerLevel level,RegimentTravelCorridor path,
+                                          State s,double x,double y,double z,long tick){
+        double forward=Math.max(0,s.routeBehind-3.4);
+        for(double offset:new double[]{0,-1.5,-3.0,1.8,4.0,7.0,11.0,18.0}){
+            double behind=Math.max(0,forward+offset);
+            if(behind>s.routeBehind+18.0)continue;
+            RegimentTravelCorridor.Pose p=path.behind(behind);
+            double distance=Math.hypot(p.x()-x,p.z()-z);
+            if(distance<.50 && behind>=s.routeBehind-1.0)continue;
+            if(clear(level,x,z,y,p.x(),p.z())){
+                setRouteTarget(s,p.x(),p.z(),behind,tick);
+                return;
             }
         }
-        if(!soldier.getNavigation().isDone())soldier.getNavigation().stop();
-        boolean ok=move(level,soldier,x,y,z,state.targetX,state.targetZ);
-        if(!ok){
-            state.nextSample=now+1;
-            state.stalled=Math.min(12,state.stalled+1);
+        // Shared path is temporarily occluded: slide along the wall rather
+        // than stepping through stone or teleporting to the formation slot.
+        RegimentTravelCorridor.Pose p=path.behind(Math.max(0,s.routeBehind-3.0));
+        double dx=p.x()-x,dz=p.z()-z,norm=Math.hypot(dx,dz);
+        if(norm<.001){dx=1;dz=0;norm=1;}
+        dx/=norm;dz/=norm;
+        for(double angle:new double[]{.48,.95,1.42,1.80,2.30,2.80,3.10}){
+            double cos=Math.cos(angle),sin=Math.sin(angle)*s.side;
+            double vx=dx*cos-dz*sin,vz=dx*sin+dz*cos;
+            double tx=x+vx*2.6,tz=z+vz*2.6;
+            if(clear(level,x,z,y,tx,tz)){
+                s.targetX=tx;s.targetZ=tz;
+                s.hasRouteTarget=true;s.edgeSteering=true;s.expiry=tick+10;
+                return;
+            }
         }
-        if(state.stalled>=3&&now>=state.turnAgain){
-            state.side=-state.side;
-            state.nextSample=now+1;state.turnAgain=now+24;
+        s.targetX=x;s.targetZ=z;
+        s.hasRouteTarget=false;s.edgeSteering=true;s.expiry=tick+4;
+    }
+    /** Called only for ordinary physical ground soldiers. Combat-controlled,
+     * flying, oversized and riding entities use their existing locomotion. */
+    static boolean follow(BannerAI.Company company,Mob mob,
+                          double slotX,double slotZ,int slot,long tick){
+        if(company==null || company.center==null)return false;
+        ServerLevel level=company.level;
+        RegimentTravelCorridor path=company.corridor;
+        Vec3 leader=company.center;
+        double x=mob.getX(),y=mob.getY(),z=mob.getZ();
+        State s=MEMBERS.computeIfAbsent(mob,unused->new State());
+        if(!s.initialized){
+            s.initialized=true;s.leaderX=leader.x;s.leaderZ=leader.z;
+            s.routeBehind=path.nearestDistanceBehind(x,z,520);
+            s.targetX=x;s.targetZ=z;s.sampleX=x;s.sampleZ=z;
+            s.side=(slot&1)==0?1:-1;s.lastSample=tick;
+        }
+        double centerStep=Math.hypot(leader.x-s.leaderX,leader.z-s.leaderZ);
+        if(centerStep>3.5){
+            s.routeBehind=path.nearestDistanceBehind(x,z,520);
+            s.hasRouteTarget=false;
+        }else if(centerStep>.001){
+            s.routeBehind=Math.min(520,s.routeBehind+centerStep);
+        }
+        s.leaderX=leader.x;s.leaderZ=leader.z;
+        if(tick-s.lastSample>=16){
+            double moved=Math.hypot(x-s.sampleX,z-s.sampleZ);
+            double targetDist=Math.hypot(s.targetX-x,s.targetZ-z);
+            s.stalled=(moved<.40 && targetDist>1.4)
+                ?Math.min(12,s.stalled+1):Math.max(0,s.stalled-1);
+            s.lastSample=tick;s.sampleX=x;s.sampleZ=z;
+            if(s.stalled>=3 && tick>=s.changeSideAt){
+                s.side=-s.side;s.changeSideAt=tick+55;
+                s.expiry=0;s.hasRouteTarget=false;
+            }
+        }
+        if(s.stalled>=3 && tick>=s.nextReattach){
+            double measured=path.nearestDistanceBehind(x,z,520);
+            if(Math.abs(measured-s.routeBehind)<14.0)
+                s.routeBehind=Math.min(s.routeBehind,measured);
+            s.nextReattach=tick+56;
+        }
+        double slotDist=Math.hypot(slotX-x,slotZ-z);
+        double leaderDist=Math.hypot(leader.x-x,leader.z-z);
+        boolean nearRanks=slotDist<5.2 && leaderDist<
+            Math.max(8.0,Math.min(22.0,company.rows*1.5+5.0));
+        boolean slotClear=nearRanks && clear(level,x,z,y,slotX,slotZ);
+        boolean canReform=slotClear && (!s.followingRoute ||
+            s.routeBehind<Math.max(8.0,company.rows*1.5+2.0));
+        if(canReform){
+            s.followingRoute=false;s.hasRouteTarget=false;
+            s.targetX=slotX;s.targetZ=slotZ;
+            // Do not accumulate fictitious route lag for hours of straight
+            // open-ground marching while following a reachable formation slot.
+            s.routeBehind=Math.min(s.routeBehind,Math.max(0,leaderDist+2.0));
+        }else{
+            if(!s.followingRoute){
+                // Re-project ONCE upon entering a bottleneck, not every seven
+                // ticks while negotiating corners and gaps.
+                s.routeBehind=path.nearestDistanceBehind(x,z,520);
+                s.hasRouteTarget=false;
+            }
+            s.followingRoute=true;
+            double targetDist=Math.hypot(s.targetX-x,s.targetZ-z);
+            if(s.hasRouteTarget && !s.edgeSteering && targetDist<.85){
+                s.routeBehind=Math.min(s.routeBehind,s.targetBehind);
+                s.hasRouteTarget=false;
+            }
+            if(!s.hasRouteTarget || tick>=s.expiry || (s.edgeSteering && targetDist<.7))
+                chooseRouteTarget(level,path,s,x,y,z,tick);
+        }
+        if(!mob.getNavigation().isDone())mob.getNavigation().stop();
+        boolean ok=walk(level,mob,x,y,z,s.targetX,s.targetZ);
+        if(!ok){
+            s.hasRouteTarget=false;s.expiry=tick+1;
+            s.stalled=Math.min(12,s.stalled+1);
         }
         return true;
     }
