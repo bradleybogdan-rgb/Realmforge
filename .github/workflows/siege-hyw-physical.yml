@@ -3,8 +3,14 @@ on:
   push:
     branches:
       - 'feat/siege-lab-*'
+      - 'feat/battlefield-command-*'
     paths:
       - 'src/main/java/com/bannerclaim/SiegeHywGameTests.java'
+      - 'src/main/java/com/bannerclaim/RegimentBattlefieldGeneral.java'
+      - 'src/main/java/com/bannerclaim/BannerAI.java'
+      - 'src/main/java/com/bannerclaim/PatrolManager.java'
+      - 'src/main/java/com/bannerclaim/NpcKingdomManager.java'
+      - 'src/main/java/com/bannerclaim/MobUnitBridge.java'
       - 'src/main/java/com/bannerclaim/SiegeFullBattlefieldGameTests.java'
       - 'src/main/resources/data/bannerclaim/structure/siege_field_24_chunks.nbt'
       - 'src/main/java/com/bannerclaim/SiegeNavigationGameTests.java'
