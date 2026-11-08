@@ -89,11 +89,11 @@ public final class SiegeFullBattlefieldGameTests {
         fill(level, origin, HOLD_MIN, HOLD_MIN + 2, HOLD_MIN, HOLD_MAX, 1, 7, wall);
         fill(level, origin, HOLD_MAX - 2, HOLD_MAX, HOLD_MIN, HOLD_MAX, 1, 7, wall);
 
-        // The south-facing 8-block gateway is initially closed above height 4;
-        // artillery may damage other parts of the REAL wall. This is not a
-        // pre-scripted cannon breach.
+        // Fully CLOSED eight-block-wide timber gate. Any opening in this gate
+        // must be caused by physical HYW weapons or entity-driven world edits,
+        // never a pre-scripted breach.
         fill(level, origin, GATE_MIN, GATE_MAX, HOLD_MIN, HOLD_MIN + 2, 1, 4,
-            Blocks.AIR.defaultBlockState());
+            Blocks.OAK_PLANKS.defaultBlockState());
 
         // Four solid towers, 7x7 at the wall corners, with real roof platforms.
         for (int x : new int[]{158, 235})
@@ -106,6 +106,18 @@ public final class SiegeFullBattlefieldGameTests {
         // Physical white banner is an OBSERVATION MARKER, not registered
         // claim data and not a simulated KOTH or NPC siege capture.
         place(level, origin, 200, 16, 200, Blocks.WHITE_BANNER.defaultBlockState());
+
+        // A long, walkable approach road across the real 12-chunk-radius field.
+        for (int z = 32; z < 160; z++)
+            for (int x = 196; x <= 203; x++)
+                place(level, origin, x, 0, z, Blocks.COARSE_DIRT.defaultBlockState());
+
+        // Shallow defender-side ditches and attacker-side earthworks create
+        // authentic pathfinding obstructions without blocking the central road.
+        fill(level, origin, 155, 176, 149, 153, 0, 0, Blocks.AIR.defaultBlockState());
+        fill(level, origin, 224, 246, 149, 153, 0, 0, Blocks.AIR.defaultBlockState());
+        fill(level, origin, 145, 165, 125, 129, 1, 2, Blocks.DIRT.defaultBlockState());
+        fill(level, origin, 231, 252, 132, 137, 1, 2, Blocks.DIRT.defaultBlockState());
 
         // A few genuine low stone cover positions on the outer approach.
         for (int x : new int[]{174, 190, 210, 226})
@@ -159,15 +171,16 @@ public final class SiegeFullBattlefieldGameTests {
         List<Mob> attackers = new ArrayList<>();
         List<Mob> defenders = new ArrayList<>();
         List<Mob> attackerInfantry = new ArrayList<>();
+        List<Mob> attackerReserve = new ArrayList<>();
         List<Mob> attackerArchers = new ArrayList<>();
         List<Mob> defenderInfantry = new ArrayList<>();
         List<String> regimentKeys = new ArrayList<>();
         List<Entity> artillery = new ArrayList<>();
 
         for (int i = 0; i < 16; i++) {
-            Mob a = soldier(helper, level, origin, "warrior", 184 + (i % 8) * 4, 1, 119 + (i / 8) * 4);
+            Mob a = soldier(helper, level, origin, "warrior", 184 + (i % 8) * 4, 1, i < 8 ? 68 : 119);
             attackers.add(a);
-            attackerInfantry.add(a);
+            (i < 8 ? attackerReserve : attackerInfantry).add(a);
             Mob d = soldier(helper, level, origin, "warrior", 174 + (i % 8) * 8, 1, 178 + (i / 8) * 4);
             defenders.add(d);
             defenderInfantry.add(d);
@@ -181,6 +194,8 @@ public final class SiegeFullBattlefieldGameTests {
             defenders.add(soldier(helper, level, origin, "archer", x + (i % 2), 12, z + (i / 4)));
         }
 
+        commandRegiment(level, attackerReserve, Vec3.atCenterOf(origin.offset(200, 1, 143)),
+            regimentKeys, "reserve-warriors");
         commandRegiment(level, attackerInfantry, Vec3.atCenterOf(origin.offset(200, 1, 180)),
             regimentKeys, "assault-warriors");
         commandRegiment(level, attackerArchers, Vec3.atCenterOf(origin.offset(200, 1, 152)),
@@ -211,7 +226,7 @@ public final class SiegeFullBattlefieldGameTests {
             throw new IllegalStateException("Native HYW artillery command API mismatch", ex);
         }
         trace.note(0, "assault_started",
-            "24 real HYW attackers and 24 real defenders, three BannerAI regiment orders, one mounted native HYW cannon");
+            "24 real HYW attackers and 24 real defenders, four BannerAI regiment orders, one mounted native HYW cannon");
 
         helper.onEachTick(() -> trace.captureWide(attackers, defenders, artillery));
         helper.runAtTickTime(1550, () -> trace.finish("completed_observation"));
