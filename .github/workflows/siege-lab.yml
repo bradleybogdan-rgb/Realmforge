@@ -6,10 +6,14 @@ on:
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
+      - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
+      - 'src/main/java/com/bannerclaim/BannerClaim.java'
   pull_request:
     paths:
       - 'tools/siege_lab/**'
       - '.github/workflows/siege-lab.yml'
+      - 'src/main/java/com/bannerclaim/SiegePhysicalProbe.java'
+      - 'src/main/java/com/bannerclaim/BannerClaim.java'
   workflow_dispatch:
 
 jobs:
@@ -50,5 +54,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Audit actual production BannerPath route finder
+        run: |
+          mkdir -p build/bannerpath-siege-audit
+          javac -d build/bannerpath-siege-audit src/main/java/dev/bannerpath/core/Grid.java src/main/java/dev/bannerpath/core/RouteFinder.java tools/siege_lab/physical/BannerPathSiegeRouteAudit.java
+          java -cp build/bannerpath-siege-audit dev.bannerpath.core.BannerPathSiegeRouteAudit
       - name: Compile actual NeoForge instrumentation (not a physical siege test)
         run: chmod +x gradlew && ./gradlew --no-daemon compileJava
