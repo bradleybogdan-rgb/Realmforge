@@ -358,7 +358,7 @@ public final class SiegeHywGameTests {
         long[] breachTick = {-1L};
         int[] retargets = {0};
         double[] previousZ = {Double.NaN};
-        BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 22));
+        BlockPos[] goal = {helper.absolutePos(new BlockPos(7, 1, 22))};
         double wallZ = helper.absolutePos(new BlockPos(7, 1, 19)).getZ() + .5;
         helper.onEachTick(() -> {
             if (!breached[0] && helper.getTick() > 0 && helper.getTick() % 180 == 0) {
@@ -411,6 +411,9 @@ public final class SiegeHywGameTests {
                         ResourceLocation.fromNamespaceAndPath("hundred_years_war", "warrior")).create(level);
                     helper.assertTrue(created instanceof Mob, "Actual native HYW warrior missing");
                     Mob warrior = (Mob) created;
+                    // Approach from precisely the opening's column so the
+                    // path test examines the actual created corridor.
+                    goal[0] = helper.absolutePos(new BlockPos(x, 1, 22));
                     BlockPos staging = helper.absolutePos(new BlockPos(x, 1, 12));
                     warrior.moveTo(staging.getX() + .5, staging.getY(), staging.getZ() + .5, 0, 0);
                     warrior.setPersistenceRequired();
@@ -420,7 +423,7 @@ public final class SiegeHywGameTests {
                     regiment[0] = "lab:hyw-breach:" + warrior.getUUID();
                     BannerAI.register(regiment[0], level, List.of(warrior.getUUID()),
                         staging.getX(), staging.getZ(), warrior.position(), 0.0);
-                    BannerAI.labOrder(regiment[0], Vec3.atCenterOf(goal), true);
+                    BannerAI.labOrder(regiment[0], Vec3.atCenterOf(goal[0]), true);
                     BannerClaim.LOGGER.info("Real HYW projectile opened foot-and-head passage at {} on tick {}. Ordered real HYW warrior through.",
                         helper.absolutePos(new BlockPos(x, 1, 19)).toShortString(), breachTick[0]);
                     break;
@@ -435,14 +438,16 @@ public final class SiegeHywGameTests {
             }
         });
         helper.runAtTickTime(1650, () -> BannerClaim.LOGGER.warn(
-            "Real HYW breach/advance status: cannonMounted={}, gunAlive={}, opening={}, soldierSpawned={}, crossed={}, tick={}, retargets={}",
-            engineer.getVehicle() == gun, gun.isAlive(), breached[0], soldier[0] != null, crossed[0], breachTick[0], retargets[0]));
+            "Real HYW breach/advance status: cannonMounted={}, gunAlive={}, opening={}, soldierSpawned={}, crossed={}, tick={}, retargets={}, unitPos={}, goal={}, AI={}",
+            engineer.getVehicle() == gun, gun.isAlive(), breached[0], soldier[0] != null, crossed[0], breachTick[0], retargets[0],
+            soldier[0] == null ? "none" : soldier[0].position(), goal[0], BannerAI.status()));
         helper.succeedWhen(() -> {
             helper.assertTrue(breached[0], "Native HYW cannon has not opened any valid two-high path");
             helper.assertTrue(soldier[0] != null && soldier[0].isAlive(),
                 "Actual HYW warrior not alive after opening");
-            helper.assertTrue(crossed[0], "HYW warrior did not physically cross the cannon-created opening");
-            helper.assertTrue(soldier[0].distanceToSqr(Vec3.atCenterOf(goal)) <= 9.0,
+            helper.assertTrue(crossed[0], "HYW warrior did not physically cross cannon-created opening: pos="
+                + soldier[0].position() + " goal=" + goal[0] + " AI=" + BannerAI.status());
+            helper.assertTrue(soldier[0].distanceToSqr(Vec3.atCenterOf(goal[0])) <= 9.0,
                 "HYW warrior crossed but did not reach post-breach objective: " + soldier[0].position());
             BannerClaim.LOGGER.info("Verified actual HYW cannon breach and real infantry passage after {} ticks",
                 helper.getTick() - breachTick[0]);
