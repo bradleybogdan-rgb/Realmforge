@@ -163,11 +163,25 @@ public final class SiegeFullBattlefieldGameTests {
         final List<String> keys;
         final SiegePhysicalTrace trace;
         int attackerWaves, defenderWaves;
+        boolean breachReleased;
         LiveSiege(BlockPos origin,List<Mob> attackers,List<Mob> defenders,
                   List<String> keys,SiegePhysicalTrace trace){
             this.origin=origin;this.attackers=attackers;this.defenders=defenders;
             this.keys=keys;this.trace=trace;
         }
+    }
+    // A passable gate must provide two clear blocks of headroom through the entire
+    // three-block-thick wall. A single damaged plank is not a usable breach.
+    private static boolean gatePassable(ServerLevel level,BlockPos origin){
+        for(int x=GATE_MIN;x<=GATE_MAX;x++){
+            boolean clear=true;
+            for(int z=HOLD_MIN;z<=HOLD_MIN+2;z++)
+                for(int y=1;y<=2;y++)
+                    if(!level.getBlockState(origin.offset(x,y,z)).getCollisionShape(level,origin.offset(x,y,z)).isEmpty())
+                        clear=false;
+            if(clear)return true;
+        }
+        return false;
     }
     static String reinforce(ServerLevel level,boolean attacker,String type,int count){
         LiveSiege siege=LIVE.get(level);
@@ -199,6 +213,7 @@ public final class SiegeFullBattlefieldGameTests {
             if(!members.isEmpty()){
                 int goalZ=attacker?(type.equals("archers")?151:181):
                     (type.equals("archers")?206:177);
+                if(attacker && type.equals("infantry") && !siege.breachReleased)goalZ=143;
                 commandRegiment(level,members,Vec3.atCenterOf(siege.origin.offset(x,1,goalZ)),
                     siege.keys,siege.trace,(attacker?"Attacker":"Defender")+" "+type+" wave "+wave+"-"+company);
                 spawned++;
@@ -271,7 +286,7 @@ public final class SiegeFullBattlefieldGameTests {
 
         commandRegiment(level, attackerReserve, Vec3.atCenterOf(origin.offset(200, 1, 143)),
             regimentKeys, trace, "Assault Reserve Infantry");
-        commandRegiment(level, attackerInfantry, Vec3.atCenterOf(origin.offset(200, 1, 180)),
+        commandRegiment(level, attackerInfantry, Vec3.atCenterOf(origin.offset(200, 1, 143)),
             regimentKeys, trace, "Assault Frontline Infantry");
         commandRegiment(level, attackerArchers, Vec3.atCenterOf(origin.offset(200, 1, 152)),
             regimentKeys, trace, "Assault Archer Regiment");
@@ -319,7 +334,20 @@ public final class SiegeFullBattlefieldGameTests {
         trace.note(0,"assault_started",
             "24 real HYW attackers, 24 real defenders, actual registered infantry/archer groups, four real mounted HYW cannons and four native engineers");
 
-        helper.onEachTick(() -> trace.captureWide(attackers, defenders, artillery));
+        helper.onEachTick(() -> {
+            LiveSiege siege=LIVE.get(level);
+            if(siege!=null && !siege.breachReleased && helper.getTick()%10==0
+                && gatePassable(level,origin)){
+                siege.breachReleased=true;
+                for(String key:siege.keys)
+                    if(key.contains("Assault Frontline Infantry") || key.contains("Assault Reserve Infantry")
+                        || key.contains("Attacker infantry wave"))
+                        BannerAI.labOrder(key,Vec3.atCenterOf(origin.offset(200,1,180)),true);
+                trace.note(helper.getTick(),"breach_passable",
+                    "Physical gate opened with 2-block headroom; assault infantry released from reserve");
+            }
+            trace.captureWide(attackers, defenders, artillery);
+        });
         helper.runAtTickTime(1550, () -> trace.finish("completed_observation"));
         helper.runAfterDelay(1500, () -> {
             long a = attackers.stream().filter(Entity::isAlive).count();
