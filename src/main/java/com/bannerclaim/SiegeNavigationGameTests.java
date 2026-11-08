@@ -63,6 +63,9 @@ public final class SiegeNavigationGameTests {
         double wallPlane=helper.absolutePos(new BlockPos(4,1,12)).getZ()+.5;
         double leftEnd=helper.absolutePos(new BlockPos(4,1,12)).getX();
         helper.onEachTick(()->{
+            if(helper.getTick()%100==0)
+                BannerClaim.LOGGER.info("PHYSICAL_WALL_CORNER_PROGRESS tick={} {}",
+                    helper.getTick(),BannerAI.navigationDebug(key));
             for(Vindicator troop:soldiers)if(troop.isAlive()
                 && troop.getZ()>wallPlane+.5 && troop.getX()<leftEnd)
                 aroundEnd.add(troop.getUUID());
