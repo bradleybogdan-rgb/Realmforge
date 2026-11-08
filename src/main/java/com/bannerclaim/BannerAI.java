@@ -94,7 +94,8 @@ final class BannerAI {
     }
     static boolean pursuing(String key){
         Company controller=COMPANIES.get(key);
-        return controller!=null&&controller.attackPursuitTarget!=null;
+        return controller!=null&&(controller.attackPursuitTarget!=null
+            ||controller.returningFromPursuit);
     }
     static void setBehavior(String key,RegimentBehavior requested){
         Company c=COMPANIES.get(key);
@@ -103,7 +104,7 @@ final class BannerAI {
         c.wake();
         if(requested==RegimentBehavior.HOLD){
             c.attackMove=false;
-            c.attackPursuitTarget=null;
+            c.attackPursuitTarget=null;c.returningFromPursuit=false;
             c.queuedOrders.clear();c.loopWaypoints.clear();c.loopIndex=-1;c.looping=false;
             int x=Mth.floor(c.center==null?c.targetX:c.center.x);
             int z=Mth.floor(c.center==null?c.targetZ:c.center.z);
@@ -435,6 +436,7 @@ final class BannerAI {
         Double finalHeading;
         boolean manualOverride,attackMove;
         UUID attackPursuitTarget;
+        boolean returningFromPursuit;
         int attackPursuitResumeX,attackPursuitResumeZ;
         boolean attackPursuitResumeMarching,attackPursuitResumeManual;
         long attackPursuitLastSeen;
@@ -717,6 +719,7 @@ final class BannerAI {
         if(action.equals("hold")||action.equals("reform")||action.equals("regroup")){
             c.queuedOrders.clear();c.loopWaypoints.clear();c.loopIndex=-1;
             c.looping=false;c.attackMove=false;c.attackPursuitTarget=null;
+            c.returningFromPursuit=false;
             c.finalHeading=null;c.broken=false;
             c.integrity=Math.max(c.integrity,60.0);
             setOrder(c,Mth.floor(c.center==null?c.targetX:c.center.x),
@@ -763,7 +766,7 @@ final class BannerAI {
                 }
             }else{
                 if(!action.startsWith("queue")){
-                    c.attackPursuitTarget=null;
+                    c.attackPursuitTarget=null;c.returningFromPursuit=false;
                     c.loopWaypoints.clear();
                     c.loopWaypoints.add(new OrderWaypoint(
                         c.center==null?new Vec3(c.targetX+.5,destination.getY(),c.targetZ+.5):c.center,null));
@@ -843,6 +846,7 @@ final class BannerAI {
     }
     private static void startPursuit(Company c,LivingEntity enemy,long now){
         if(c.attackPursuitTarget==null){
+            c.returningFromPursuit=false;
             c.attackPursuitResumeX=c.targetX;c.attackPursuitResumeZ=c.targetZ;
             c.attackPursuitResumeMarching=c.marching;
             c.attackPursuitResumeManual=c.manualOverride;
@@ -854,8 +858,16 @@ final class BannerAI {
     private static void resumeAttackMoveRoute(Company c){
         if(c.attackPursuitTarget==null)return;
         c.attackPursuitTarget=null;
+        // If pursuit began while the regiment was stationary, returning to
+        // its former target requires a NEW march. Simply restoring false
+        // marching left the soldiers stranded beside their former enemy.
+        boolean displaced=c.center!=null &&
+            Math.hypot(c.center.x-c.attackPursuitResumeX,
+                c.center.z-c.attackPursuitResumeZ)>2.0;
+        c.returningFromPursuit=displaced&&!c.attackPursuitResumeMarching;
         setOrder(c,c.attackPursuitResumeX,c.attackPursuitResumeZ,
-            c.attackPursuitResumeMarching,c.attackPursuitResumeManual);
+            displaced||c.attackPursuitResumeMarching,
+            c.returningFromPursuit||c.attackPursuitResumeManual);
     }
 
     private static void setOrder(Company c,int x,int z,boolean marching,boolean manual){
@@ -901,7 +913,7 @@ final class BannerAI {
         // A new strategic destination explicitly releases that override.
         if(c.strategicX!=x || c.strategicZ!=z){
             c.strategicX=x;c.strategicZ=z;c.manualOverride=false;c.queuedOrders.clear();
-            c.attackPursuitTarget=null; // New strategic orders override an old enemy detour.
+            c.attackPursuitTarget=null;c.returningFromPursuit=false; // New strategic orders override an old enemy detour.
         }
         c.strategicMarching=marching;
         if(c.manualOverride)return;
@@ -1138,6 +1150,10 @@ final class BannerAI {
         double goalZ=c.manualOverride?c.targetZ+.5:c.targetZ;
         double remaining=Math.hypot(goalX-cx,goalZ-cz);
         boolean atDestination=remaining<(c.manualOverride?.48:1.7);
+        if(atDestination && c.returningFromPursuit){
+            c.returningFromPursuit=false;
+            setOrder(c,c.targetX,c.targetZ,false,false);
+        }
         if(atDestination && !c.queuedOrders.isEmpty()){
             OrderWaypoint next=c.queuedOrders.removeFirst();
             c.loopIndex=Math.min(c.loopWaypoints.size()-1,c.loopIndex+1);
