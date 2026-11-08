@@ -117,33 +117,52 @@ public final class ClaimXaeroOverlay {
         return "ENGAGEMENT:" + ax + "," + az + "," + bx + "," + bz;
     }
 
-    /** Moving Battlefield boundary on Xaero's map. Soft outer and inner
-     * bevel strokes make the 8-chunk entry region legible without drawing a
-     * solid, opaque disk over claims or terrain. The 12-chunk exit threshold
-     * remains intentionally invisible (membership only). */
+    /** Two distinct battlefield membership boundaries:
+     * 8 chunks admits new regiments; 12 chunks is the withdrawal threshold.
+     * A regiment still inside the latter can keep a real engagement active.
+     * This is only map visualization; it never changes combat or membership. */
     private static void renderBattlefieldBoundary(GuiGraphics graphics,int x,int y,double scale){
-        double radius=BattlefieldMath.ENTRY_RADIUS*scale;
-        if(radius<6 || radius>1600)return;
-        // Four anti-aliased-looking bevel strokes; bounded number of draw
-        // operations regardless of map zoom or battlefield size.
-        int segments=96;
+        double entry=BattlefieldMath.ENTRY_RADIUS*scale;
+        double withdrawal=BattlefieldMath.DEPARTURE_RADIUS*scale;
+        if(entry<6 || entry>1600)return;
+        // The dashed amber withdrawal ring uses 50% alpha. Its perimeter,
+        // rather than an opaque filled circle, leaves terrain and claims legible.
+        // Drawing it first keeps the brighter 8-chunk boundary easy to distinguish.
+        if(withdrawal>=9 && withdrawal<=1800)
+            renderBattlefieldRing(graphics,x,y,withdrawal,0x80FFBC72,96,true);
+        // Preserve the existing soft bevel around the 8-chunk entry boundary.
         int[] colors={0x18FFE2B3,0x4CA97A42,0xA5FFD69B,0x56FFFFFF};
         int[] offsets={-3,-1,0,1};
-        for(int layer=0;layer<offsets.length;layer++){
-            double r=Math.max(1,radius+offsets[layer]);
-            for(int i=0;i<segments;i++){
-                double a=(Math.PI*2*i)/segments,b=(Math.PI*2*(i+1))/segments;
-                double x1=x+Math.cos(a)*r,y1=y+Math.sin(a)*r;
-                double x2=x+Math.cos(b)*r,y2=y+Math.sin(b)*r;
-                double dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy);
-                if(length<.5)continue;
-                graphics.pose().pushPose();
-                graphics.pose().translate(x1,y1,0);
-                graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(
-                    (float)Math.toDegrees(Math.atan2(dy,dx))));
-                graphics.fill(0,0,(int)Math.ceil(length)+1,1,colors[layer]);
-                graphics.pose().popPose();
-            }
+        for(int layer=0;layer<offsets.length;layer++)
+            renderBattlefieldRing(graphics,x,y,Math.max(1,entry+offsets[layer]),
+                colors[layer],96,false);
+        // Label the outer edge when there is enough screen space to read it.
+        if(withdrawal>=48 && withdrawal<=1800){
+            String label="RETREAT / 12 CHUNKS";
+            var font=Minecraft.getInstance().font;
+            int width=font.width(label);
+            // South-east quadrant avoids the battlefield marker's center label.
+            int lx=(int)Math.round(x+withdrawal*.7071)-width/2;
+            int ly=(int)Math.round(y+withdrawal*.7071)-6;
+            graphics.fill(lx-4,ly-2,lx+width+4,ly+font.lineHeight+2,0xA01A201C);
+            graphics.drawString(font,label,lx,ly,0xFFFFE2B2,false);
+        }
+    }
+    private static void renderBattlefieldRing(GuiGraphics graphics,int x,int y,
+                                              double radius,int color,int segments,boolean dashed){
+        for(int i=0;i<segments;i++){
+            if(dashed && i%4>=2)continue;
+            double a=(Math.PI*2*i)/segments,b=(Math.PI*2*(i+1))/segments;
+            double x1=x+Math.cos(a)*radius,y1=y+Math.sin(a)*radius;
+            double x2=x+Math.cos(b)*radius,y2=y+Math.sin(b)*radius;
+            double dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy);
+            if(length<.5)continue;
+            graphics.pose().pushPose();
+            graphics.pose().translate(x1,y1,0);
+            graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(
+                (float)Math.toDegrees(Math.atan2(dy,dx))));
+            graphics.fill(0,0,(int)Math.ceil(length)+1,1,color);
+            graphics.pose().popPose();
         }
     }
     private static void renderEngagement(GuiGraphics graphics, OverlayElement element,
