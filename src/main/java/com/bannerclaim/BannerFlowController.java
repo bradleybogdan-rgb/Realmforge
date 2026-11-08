@@ -64,23 +64,33 @@ final class BannerFlowController {
     private static void chooseRouteTarget(ServerLevel level,RegimentTravelCorridor path,
                                           State s,double x,double y,double z,
                                           double lane,long tick){
-        double forward=Math.max(0,s.routeBehind-3.4);
-        for(double offset:new double[]{0,-1.5,-3.0,1.8,4.0,7.0,11.0,18.0}){
-            double behind=Math.max(0,forward+offset);
-            if(behind>s.routeBehind+18.0)continue;
+        // Parallel lanes are valid only while they make forward progress.
+        // Choosing a same-distance lateral point caused troops to circle or
+        // pile up against a wall beside a narrow gate indefinitely.
+        for(double advance:new double[]{3.4,2.2,1.2,.65}){
+            double behind=Math.max(0,s.routeBehind-advance);
             RegimentTravelCorridor.Pose p=path.behind(behind);
-            // On broad, traversable sections of the shared route, soldiers
-            // occupy parallel lanes instead of targeting the exact same
-            // center point. Only squeeze to center if the lane is blocked.
-            for(double laneScale:new double[]{1.0,0.55,0.0}){
+            for(double laneScale:new double[]{1.0,.55,0.0}){
                 double tx=p.x()+p.forwardZ()*lane*laneScale;
                 double tz=p.z()-p.forwardX()*lane*laneScale;
                 double distance=Math.hypot(tx-x,tz-z);
-                if(distance<.50 && behind>=s.routeBehind-1.0)continue;
+                if(distance<.5)continue;
                 if(clear(level,x,z,y,tx,tz)){
                     setRouteTarget(s,tx,tz,behind,tick);
                     return;
                 }
+            }
+        }
+        // If the forward route is obstructed, rejoin at a reachable center
+        // point BEFORE the bottleneck; don't keep a blocked parallel lane.
+        for(double retreat:new double[]{1.8,3.4,5.5,8,11,16,22}){
+            double behind=Math.min(520,s.routeBehind+retreat);
+            RegimentTravelCorridor.Pose p=path.behind(behind);
+            double distance=Math.hypot(p.x()-x,p.z()-z);
+            if(distance<.55)continue;
+            if(clear(level,x,z,y,p.x(),p.z())){
+                setRouteTarget(s,p.x(),p.z(),behind,tick);
+                return;
             }
         }
         // Shared path is temporarily occluded: slide along the wall rather
