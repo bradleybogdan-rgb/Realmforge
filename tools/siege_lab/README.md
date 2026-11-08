@@ -78,3 +78,22 @@ Open `reports/siege_replay_viewer.html` in a desktop browser; it is self-contain
 Tracing is **opt-in** to avoid large data files for hundreds of fuzz runs; if `--runs` is greater than one, only the first run records movement frames. The included GitHub Actions workflow produces traced open/wall example replays and packages a viewer in its report artifact.
 
 **Current limitations:** troop entities are represented as abstract cohorts; the simulation is 2D, does not call BannerPath, and does not reproduce real Minecraft collisions or NPC animation. Use an instrumented NeoForge server for those validation gates.
+
+## v0.2: arbitrary HYW and modded troop compositions (strategic proxy)
+
+Each regiment may now contain mixed unit IDs rather than a single generic class. For such a group, replace the legacy group-level `count` with a `roster` of `{"unit":"namespace:entity_id","count":N}` entries, plus an optional `regiment_role`. Every distinct unit ID must have a matching `unit_profiles` entry with an explicitly chosen role and proxy attributes: `power`, `resilience`, `speed`, `capture`, `range_cells`, `siege_damage`, `anti_cavalry`, and `mobility`. There is no hardcoded list of allowed HYW troop IDs or regiment types; namespaced IDs are user-configurable. **These parameters are illustrative testing assumptions, not HYW combat stats or a validated list of HYW spawn IDs.**
+
+The simulation now models mixed-roster capture strength and per-unit casualties, troop range and simple 2D wall occlusion, marching speed (the slowest component of a mixed company), cavalry vulnerability to anti-cavalry troops, and artillery/engineer *availability* for siege construction. For roster scenarios, `require_siege_team` defaults to true: infantry without artillery cannot simply spend a generic artillery budget. `require_engineer_team` optionally demands a living engineer to modify already-breached terrain. Artillery support is currently abstracted at army level, **not** a physically accurate projectile, line-of-fire or siege-engine-crew simulation.
+
+Try the editable mixed-force example:
+
+```bash
+python tools/siege_lab/siege_lab.py --scenario tools/siege_lab/scenarios/hyw_mixed_assault.json --runs 50 --seed 42 --trace --out build/siege-lab/hyw-mixed
+python tools/siege_lab/render_replay.py build/siege-lab/hyw-mixed/replay.json --out build/siege-lab/mixed_replay.html
+```
+
+The example includes mixed foot soldiers, pikes, shields, archers, cavalry, a springald battery and engineers, enemy defending troops and hostile mobs, each with configurable numbers and placements. `summary.json` includes initial force compositions and average casualties by unit, and replays include remaining per-unit rosters. Scenario authors can substitute any namespaced HYW or other mob IDs with explicitly supplied proxy profiles. Actual physical test spawning must validate those IDs against the installed HYW mod.
+
+## Physical observation in NeoForge
+
+A separately gated, OP-only `/siegeprobe` tool now records real mob movement and before/after block changes in an actual NeoForge world. See `docs/testing/SIEGE_LAB_PHYSICAL_PROTOCOL_2026-11-07.md`. It is **not yet an automated physical siege runner** and does not prove actual HYW artillery caused demolition or that block restoration succeeds. A successful mod compile is only the first gate; actual HYW/NeoForge movement, artillery and KOTH scenarios still must run.
