@@ -1573,8 +1573,10 @@ final class BannerAI {
                     var recovery=RegimentCornerFollower.planned(
                         c.route,c.waypointIndex,m.getX(),m.getZ(),x,z,clear);
                     if(recovery==null)recovery=RegimentCornerFollower.next(c.corridor,
-                        m.getX(),m.getZ(),x,z,
-                        Math.min(520.0,Math.max(160.0,c.rows*4.0+48.0)),clear);
+                        // Long wall detours may leave a soldier hundreds of
+                        // blocks behind. The corridor itself is capped at 520
+                        // blocks; only stalled troops perform this projection.
+                        m.getX(),m.getZ(),x,z,520.0,clear);
                     sample.cornerNextSample=now+6;
                     if(recovery!=null){
                         sample.cornerX=recovery.x();sample.cornerZ=recovery.z();
