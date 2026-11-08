@@ -41,26 +41,27 @@ final class BannerFlowClean {
         double targetX,targetZ;
         long retryAt,nextOpenProbe;
         boolean obstructed,openClear;
-        int ordinal=-1,width=-1;
-        BannerFlowSlots.Slot slot;
-        void assign(int member,int columns){
-            if(slot==null || ordinal!=member || width!=columns){
-                ordinal=member;width=columns;
-                slot=BannerFlowSlots.slot(member,columns);
+        int ordinal=-1;
+        BannerFlowLayout.Offset slot;
+        void assign(int member,BannerFlowLayout layout){
+            if(slot==null || ordinal!=member){
+                ordinal=member;
             }
+            slot=layout.at(member);
         }
     }
     static final class State {
         boolean initialized,active;
         int destinationX,destinationZ,waypoint,failedSearches;
         boolean manual;
-        double headX,headY,headZ,headingX,headingZ;
+        double headX,headY,headZ,headingX,headingZ,arrivalBlend;
         List<Pos> route=List.of();
         RegimentSharedTerrainPlanner.Search search;
         RegimentTravelCorridor traveled=new RegimentTravelCorridor();
         long retryAt,arrivedAt;
         final Map<UUID,Walker> walkers=new HashMap<>();
-        long obstacleChecks,successfulSteps,blockedSteps;
+        BannerFlowLayout layout;
+        long obstacleChecks,successfulSteps,blockedSteps,earlyMoves;
         int lastInRanks;
     }
     /** Read-only access for the existing *global*, four-search scheduler. */
@@ -84,6 +85,7 @@ final class BannerFlowClean {
     }
     private static void newOrder(BannerAI.Company c,State s){
         s.destinationX=c.targetX;s.destinationZ=c.targetZ;s.manual=c.manualOverride;
+        s.arrivalBlend=0;
         // Preserve the ACTUAL traveled path on turns and queued orders.
         // Never manufacture a rigid rotation or teleport a soldier.
         s.route=List.of();s.search=null;s.waypoint=0;s.retryAt=0;
@@ -205,11 +207,21 @@ final class BannerFlowClean {
      */
     private static void target(BannerAI.Company c,State s,Mob mob,
                                int ordinal,int width,Walker walker,long now){
-        walker.assign(ordinal,width);
-        double behind=walker.slot.behind(),side=walker.slot.side();
+        walker.assign(ordinal,s.layout);
+        double behind=walker.slot.pathBehind(),side=walker.slot.side();
         RegimentTravelCorridor.Pose pose=s.traveled.behind(behind);
         BannerFlowSlots.Target open=BannerFlowSlots.target(pose,side,1.0);
+        // The final drag heading is applied *after* the center has arrived.
+        // Members walk into their chosen formation instead of teleporting or
+        // rotating a rigid marching rectangle across each other.
         double x=open.x(),z=open.z();
+        if(s.arrivalBlend>0){
+            double heading=Math.atan2(s.headingX,s.headingZ);
+            BannerFlowSlots.Target finished=BannerFlowLayout.atHeading(
+                s.headX,s.headZ,heading,side,walker.slot.depth());
+            x+=(finished.x()-x)*s.arrivalBlend;
+            z+=(finished.z()-z)*s.arrivalBlend;
+        }
         // In open fields the sample is valid for several ticks. The next
         // physical stride is still collision checked every tick; no soldier
         // can walk through a newly placed block because of this cache.
@@ -253,7 +265,20 @@ final class BannerFlowClean {
         if(!s.initialized)init(c,s);
         if(s.destinationX!=c.targetX||s.destinationZ!=c.targetZ||s.manual!=c.manualOverride)
             newOrder(c,s);
+        if(s.layout==null || s.layout.columns!=c.columns
+            || s.layout.size()!=c.originalCount
+            || !s.layout.formation.equals(c.formation)){
+            s.layout=BannerFlowLayout.build(c.formation,c.columns,c.originalCount);
+        }
         advanceHead(c,s,now,contact);
+        boolean arrived=Math.hypot(goalX(c)-s.headX,goalZ(c)-s.headZ)<.65;
+        s.arrivalBlend=Math.max(0,Math.min(1,s.arrivalBlend+
+            (arrived?.065:-.12)));
+        if(arrived && c.finalHeading!=null && Double.isFinite(c.finalHeading)){
+            double bearing=BannerFlowLayout.approachHeading(
+                Math.atan2(s.headingX,s.headingZ),c.finalHeading,.055);
+            s.headingX=Math.sin(bearing);s.headingZ=Math.cos(bearing);
+        }
         c.center=new Vec3(s.headX,s.headY,s.headZ);
         c.heading=Math.atan2(s.headingX,s.headingZ);
         c.angularStep=0;
@@ -293,8 +318,7 @@ final class BannerFlowClean {
         }
         s.walkers.keySet().retainAll(alive);
         s.lastInRanks=inRanks;c.inRanksThisTick=inRanks;
-        boolean at=Math.hypot(goalX(c)-s.headX,goalZ(c)-s.headZ)<.65;
-        return new Result(at,inRanks);
+        return new Result(arrived,inRanks);
     }
     static String debug(BannerAI.Company c){
         State s=STATES.get(c);
@@ -302,6 +326,9 @@ final class BannerFlowClean {
         return "flow=head("+s.headX+","+s.headZ+")"
             +",routeNodes="+s.route.size()+",waypoint="+s.waypoint
             +",pending="+(s.search!=null)+",members="+s.walkers.size()
+            +",formation="+(s.layout==null?"none":s.layout.formation)
+            +",frontage="+(s.layout==null?0:s.layout.columns)
+            +",settling="+s.arrivalBlend
             +",inRanks="+s.lastInRanks+",obstacleChecks="+s.obstacleChecks
             +",moves="+s.successfulSteps+",blocked="+s.blockedSteps;
     }
