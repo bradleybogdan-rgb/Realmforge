@@ -26,7 +26,22 @@ class PhysicalVerdictTests(unittest.TestCase):
         item = evaluate(report(), min_arrived=.7, min_passage=.6, max_stalled=.3, require_opening=True)
         self.assertEqual(item["status"], "pass")
         self.assertEqual(item["observed_opened_blocks"], 1)
-        self.assertIn("No weapon provenance verified", item["attribution"])
+        self.assertIn("not exclusive proof", item["attribution"])
+
+    def test_native_explosion_requires_corroborated_post_state_change(self):
+        base = report(native_hyw_source_explosions=1,
+                      native_hyw_explosion_correlated_block_changes=1)
+        result = evaluate(base, require_native_hyw_explosion=True)
+        self.assertEqual(result["status"], "pass")
+        absent = evaluate(report(), require_native_hyw_explosion=True)
+        self.assertEqual(absent["status"], "fail")
+        self.assertIn("no_native_hyw_sourced_explosion_observed", absent["failures"])
+        self.assertIn("no_post_explosion_native_hyw_block_change", absent["failures"])
+        uncorrelated = evaluate(report(native_hyw_source_explosions=1),
+                                require_native_hyw_explosion=True)
+        self.assertIn("no_post_explosion_native_hyw_block_change", uncorrelated["failures"])
+        with self.assertRaises(ValueError):
+            evaluate(report(native_hyw_explosion_correlated_block_changes=3))
 
     def test_must_not_claim_passage_if_only_units_at_goal(self):
         item = evaluate(report(unique_soldiers_crossed_midpoint_passage=0), min_passage=.5)
