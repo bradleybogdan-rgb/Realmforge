@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.GsonBuilder;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -46,26 +47,36 @@ final class SiegePhysicalProbe {
         final ServerLevel level;
         final UUID owner;
         final BlockPos center;
+        final BlockPos blockSnapshotCenter;
         final int radius;
         final long started, duration;
         final Map<Long, String> originalBlocks = new LinkedHashMap<>();
         final Map<UUID, Progress> progress = new HashMap<>();
         final JsonArray frames = new JsonArray();
         final Set<UUID> observed = new HashSet<>();
+        final Set<UUID> trialMembers = new HashSet<>();
+        final Set<UUID> arrived = new HashSet<>();
+        final Set<UUID> stalled = new HashSet<>();
+        UUID trialRegiment;
         BlockPos goal;
         int noProgressSamples, atGoalSamples, droppedSamples, storedSamples;
 
         Probe(ServerPlayer player, int radius, int seconds) {
+            this(player, radius, seconds, player.blockPosition());
+        }
+
+        Probe(ServerPlayer player, int radius, int seconds, BlockPos snapshotCenter) {
             level = player.serverLevel();
             owner = player.getUUID();
             center = player.blockPosition();
+            blockSnapshotCenter = snapshotCenter;
             this.radius = radius;
             started = level.getGameTime();
             duration = seconds * 20L;
             // Bounded, loaded-only block snapshot, no block entity/inventory NBT.
-            for (int y = center.getY() - 8; y <= center.getY() + 8; y++)
-                for (int z = center.getZ() - 8; z <= center.getZ() + 8; z++)
-                    for (int x = center.getX() - 8; x <= center.getX() + 8; x++) {
+            for (int y = blockSnapshotCenter.getY() - 8; y <= blockSnapshotCenter.getY() + 8; y++)
+                for (int z = blockSnapshotCenter.getZ() - 8; z <= blockSnapshotCenter.getZ() + 8; z++)
+                    for (int x = blockSnapshotCenter.getX() - 8; x <= blockSnapshotCenter.getX() + 8; x++) {
                         BlockPos pos = new BlockPos(x, y, z);
                         if (level.hasChunkAt(pos)) originalBlocks.put(pos.asLong(), level.getBlockState(pos).toString());
                     }
@@ -79,12 +90,19 @@ final class SiegePhysicalProbe {
             for (Mob mob : level.getEntitiesOfClass(Mob.class, new AABB(center).inflate(radius, 32, radius))) {
                 if (storedSamples >= MAX_ENTITY_SAMPLES) { droppedSamples++; break; }
                 UUID id = mob.getUUID();
+                if (trialRegiment != null && !trialMembers.contains(id)) continue;
                 observed.add(id);
                 double d = goal == null ? -1 : mob.blockPosition().distSqr(goal);
                 Progress old = progress.get(id);
                 long lastAdvance = old == null || (d >= 0 && d + 1 < old.bestDistance()) ? now : old.lastAdvance();
-                if (goal != null && d > 9 && now - lastAdvance >= 100) noProgressSamples++;
-                if (goal != null && d <= 9) atGoalSamples++;
+                if (goal != null && d > 9 && now - lastAdvance >= 100) {
+                    noProgressSamples++;
+                    stalled.add(id);
+                }
+                if (goal != null && d <= 9) {
+                    atGoalSamples++;
+                    arrived.add(id);
+                }
                 double best = old == null || d < 0 ? d : Math.min(d, old.bestDistance());
                 progress.put(id, new Progress(best, lastAdvance));
                 JsonObject e = new JsonObject();
@@ -116,6 +134,12 @@ final class SiegePhysicalProbe {
             report.addProperty("entity_radius_blocks", radius);
             report.addProperty("sample_interval_ticks", SAMPLE_EVERY_TICKS);
             report.addProperty("unique_mobs", observed.size());
+            report.addProperty("block_snapshot_center", blockSnapshotCenter.toShortString());
+            report.addProperty("trial_regiment", trialRegiment == null ? "" : trialRegiment.toString());
+            report.addProperty("trial_soldiers_spawned", trialMembers.size());
+            report.addProperty("unique_soldiers_reached_goal", arrived.size());
+            report.addProperty("unique_soldiers_stalled", stalled.size());
+            report.addProperty("trial_all_reached_goal", trialRegiment != null && !trialMembers.isEmpty() && arrived.size() == trialMembers.size());
             report.addProperty("no_progress_to_goal_samples", noProgressSamples);
             report.addProperty("at_goal_samples", atGoalSamples);
             report.addProperty("stored_entity_samples", storedSamples);
@@ -142,10 +166,17 @@ final class SiegePhysicalProbe {
                 Path target = folder.resolve("siege-" + started + "-" + owner.toString().substring(0, 8) + ".json");
                 Files.writeString(target, new GsonBuilder().setPrettyPrinting().create().toJson(report), StandardCharsets.UTF_8);
                 return "Siege probe: " + observed.size() + " mobs, " + changes.size() + " changed block states, "
-                    + noProgressSamples + " no-progress samples. Report: " + target;
+                    + noProgressSamples + " no-progress samples, " + arrived.size() + "/" + trialMembers.size()
+                    + " trial soldiers reached goal. Report: " + target;
             } catch (IOException e) {
                 BannerClaim.LOGGER.error("Siege probe report write failed", e);
                 return "Siege probe could not save report: " + e.getMessage();
+            } finally {
+                // Only the specifically spawned disposable company is removed.
+                // Never remove an ordinary player regiment.
+                if (trialRegiment != null) {
+                    PatrolManager.cleanupSiegeTrialPreset(level.getServer(), owner, trialRegiment);
+                }
             }
         }
     }
@@ -180,6 +211,71 @@ final class SiegePhysicalProbe {
                     "Tracking progress to " + probe.goal.toShortString()), false);
                 return 1;
             })));
+        root.then(Commands.literal("trial")
+            .then(Commands.argument("composition", StringArgumentType.word())
+                .then(Commands.argument("target", BlockPosArgument.blockPos())
+                    .then(Commands.argument("seconds", IntegerArgumentType.integer(10, 1800))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            UUID owner = player.getUUID();
+                            if (ACTIVE.containsKey(owner)) {
+                                ctx.getSource().sendFailure(Component.literal("Stop the existing probe first."));
+                                return 0;
+                            }
+                            String kind = StringArgumentType.getString(ctx, "composition").toUpperCase(java.util.Locale.ROOT);
+                            if (!Set.of("INFANTRY", "SHIELD", "PIKE", "ARCHERS", "CROSSBOW",
+                                "GUNNER", "MATCHLOCK", "RIFLE", "CAVALRY", "ARTILLERY", "SPECIAL").contains(kind)) {
+                                ctx.getSource().sendFailure(Component.literal("Unknown HYW preset. Use infantry/shield/pike/archers/crossbow/gunner/matchlock/rifle/cavalry/artillery/special."));
+                                return 0;
+                            }
+                            BlockPos dest = BlockPosArgument.getBlockPos(ctx, "target");
+                            BlockPos from = player.blockPosition();
+                            if (from.distSqr(dest) > 120.0 * 120.0 || from.distSqr(dest) < 35.0 * 35.0
+                                || !player.serverLevel().hasChunkAt(dest)) {
+                                ctx.getSource().sendFailure(Component.literal("Target must be in a loaded chunk, 35–120 blocks away."));
+                                return 0;
+                            }
+                            BlockPos snapshotCenter = BlockPos.containing(
+                                (from.getX() + dest.getX()) * 0.5,
+                                (from.getY() + dest.getY()) * 0.5,
+                                (from.getZ() + dest.getZ()) * 0.5);
+                            Probe probe = new Probe(player, Math.min(128, (int)Math.ceil(Math.sqrt(from.distSqr(dest))) + 16),
+                                IntegerArgumentType.getInteger(ctx, "seconds"), snapshotCenter);
+                            UUID regiment;
+                            try {
+                                regiment = PatrolManager.spawnSiegeTrialPreset(player, kind);
+                            } catch (RuntimeException ex) {
+                                ctx.getSource().sendFailure(Component.literal("Could not spawn a real HYW regiment: " + ex.getMessage()));
+                                return 0;
+                            }
+                            probe.trialRegiment = regiment;
+                            List<Mob> soldiers = PatrolManager.regimentMembers(player.server, regiment);
+                            for (Mob soldier : soldiers) probe.trialMembers.add(soldier.getUUID());
+                            if (probe.trialMembers.isEmpty()) {
+                                PatrolManager.cleanupSiegeTrialPreset(player.server, owner, regiment);
+                                ctx.getSource().sendFailure(Component.literal("No physical HYW members spawned. Check loaded chunks and HYW installation."));
+                                return 0;
+                            }
+                            probe.goal = dest;
+                            ACTIVE.put(owner, probe);
+                            BannerAI.order("player:" + regiment, dest, "move");
+                            ctx.getSource().sendSuccess(() -> Component.literal("Real HYW " + kind + " trial running: "
+                                + probe.trialMembers.size() + " physical soldiers ordered toward "
+                                + dest.toShortString() + ". Capturing the middle 17x17x17 block region. "
+                                + "Temporary test regiment will be removed on completion."), false);
+                            return 1;
+                        }))));
+        root.then(Commands.literal("cleanup").executes(ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            // Avoid cleaning an active trial before its report is saved.
+            if (ACTIVE.containsKey(player.getUUID())) {
+                ctx.getSource().sendFailure(Component.literal("Stop your active probe first."));
+                return 0;
+            }
+            int removed = PatrolManager.cleanupSiegeTrialPresets(player.server, player.getUUID());
+            ctx.getSource().sendSuccess(() -> Component.literal("Removed " + removed + " abandoned siege-trial regiments."), false);
+            return 1;
+        }));
         root.then(Commands.literal("stop").executes(ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
             Probe probe = ACTIVE.remove(player.getUUID());
