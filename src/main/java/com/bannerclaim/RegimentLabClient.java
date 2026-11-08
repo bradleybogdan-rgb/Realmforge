@@ -865,7 +865,9 @@ public final class RegimentLabClient {
             if(hit.getType()==HitResult.Type.BLOCK
                 &&hit.getLocation().distanceToSqr(eye)+.5<at.distanceToSqr(eye))
                 continue;
-            int left=screenX-width/2,top=screenY-height/2;
+            // The world banner anchor is its LOWER edge; do not center a
+            // HUD replacement around it or the shader fallback drifts down.
+            int left=screenX-width/2,top=screenY-height;
             if(chosen){
                 int gx=(int)Math.round(width*7.0/44);
                 int gy=(int)Math.round(height*8.0/64);
