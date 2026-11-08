@@ -12,21 +12,24 @@ final class RegimentSharedTerrainPlanner {
     // One-block cells are important near trunks: sampling only every second
     // block can accept a center lane whose adjacent one-block cell is solid.
     private static final int GRID=1, RADIUS=48, BUDGET=1900, PER_TICK=80;
+    // Escalate ONLY after a blocked or stalled center route. Ordinary marching
+    // keeps the old small search footprint and the same per-tick CPU budget.
+    private static final int DETOUR_RADIUS=96, DETOUR_BUDGET=12000;
     private static final int[][] DIRECTIONS={{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
     private record Node(int x,int z,int h,double cost,double estimate,Node parent) {}
     private static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
     static final class Search {
         final ServerLevel level;
-        final int startX,startZ,goalX,goalZ;
+        final int startX,startZ,goalX,goalZ,radius,budget;
         final PriorityQueue<Node> open=new PriorityQueue<>(Comparator.comparingDouble(n->n.cost+n.estimate));
         final Map<Long,Double> best=new HashMap<>();
         final Map<Long,Integer> heights=new HashMap<>();
         Node closest;
         int expanded;
-        boolean complete;
+        boolean complete,goalReached;
         List<Pos> route=List.of();
-        Search(ServerLevel level,int sx,int sz,int gx,int gz,int h){
-            this.level=level;
+        Search(ServerLevel level,int sx,int sz,int gx,int gz,int h,int radius,int budget){
+            this.level=level;this.radius=radius;this.budget=budget;
             startX=sx;startZ=sz;goalX=gx;goalZ=gz;
             Node first=new Node(sx,sz,h,0,Math.hypot(gx-sx,gz-sz),null);
             closest=first;open.add(first);best.put(key(sx,sz),0.0);
@@ -65,16 +68,16 @@ final class RegimentSharedTerrainPlanner {
         void tick(){
             if(complete)return;
             int work=0;
-            while(work++<PER_TICK && !open.isEmpty() && expanded<BUDGET){
+            while(work++<PER_TICK && !open.isEmpty() && expanded<budget){
                 Node node=open.poll();
                 if(node.cost>best.getOrDefault(key(node.x,node.z),Double.POSITIVE_INFINITY)+.001)continue;
                 expanded++;
                 if(node.estimate<closest.estimate)closest=node;
-                if(Math.abs(node.x-goalX)<=1&&Math.abs(node.z-goalZ)<=1){finish(node);return;}
+                if(Math.abs(node.x-goalX)<=1&&Math.abs(node.z-goalZ)<=1){goalReached=true;finish(node);return;}
                 int wx=node.x*GRID,wz=node.z*GRID;
                 for(int[] direction:DIRECTIONS){
                     int nx=node.x+direction[0],nz=node.z+direction[1];
-                    if(Math.abs(nx-startX)>RADIUS||Math.abs(nz-startZ)>RADIUS)continue;
+                    if(Math.abs(nx-startX)>radius||Math.abs(nz-startZ)>radius)continue;
                     int px=nx*GRID,pz=nz*GRID;
                     if(!traverse(wx,wz,px,pz,node.h))continue;
                     if(direction[0]!=0&&direction[1]!=0&&
@@ -88,7 +91,7 @@ final class RegimentSharedTerrainPlanner {
                     open.add(new Node(nx,nz,h,cost,Math.hypot(goalX-nx,goalZ-nz),node));
                 }
             }
-            if(open.isEmpty()||expanded>=BUDGET)finish(closest);
+            if(open.isEmpty()||expanded>=budget)finish(closest);
         }
     }
     /**
@@ -139,11 +142,17 @@ final class RegimentSharedTerrainPlanner {
         return false;
     }
     static Search begin(ServerLevel level,double sx,double sz,double sy,double gx,double gz){
+        return begin(level,sx,sz,sy,gx,gz,false);
+    }
+    static Search begin(ServerLevel level,double sx,double sz,double sy,double gx,double gz,
+                        boolean cornerDetour){
+        int radius=cornerDetour?DETOUR_RADIUS:RADIUS;
+        int budget=cornerDetour?DETOUR_BUDGET:BUDGET;
         int startX=Math.floorDiv((int)Math.floor(sx),GRID),startZ=Math.floorDiv((int)Math.floor(sz),GRID);
         int goalX=Math.floorDiv((int)Math.floor(gx),GRID),goalZ=Math.floorDiv((int)Math.floor(gz),GRID);
-        goalX=Math.max(startX-RADIUS,Math.min(startX+RADIUS,goalX));
-        goalZ=Math.max(startZ-RADIUS,Math.min(startZ+RADIUS,goalZ));
+        goalX=Math.max(startX-radius,Math.min(startX+radius,goalX));
+        goalZ=Math.max(startZ-radius,Math.min(startZ+radius,goalZ));
         int h=RegimentGroundHeight.near(level,startX*GRID,startZ*GRID,sy);
-        return h==Integer.MIN_VALUE?null:new Search(level,startX,startZ,goalX,goalZ,h);
+        return h==Integer.MIN_VALUE?null:new Search(level,startX,startZ,goalX,goalZ,h,radius,budget);
     }
 }
