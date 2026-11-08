@@ -314,16 +314,20 @@ final class BannerFlowClean {
         double behind=walker.slot.pathBehind(),side=walker.slot.side();
         RegimentTravelCorridor.Pose pose=s.traveled.behind(behind);
         BannerFlowSlots.Target open=BannerFlowSlots.target(pose,side,1.0);
-        // The final drag heading is applied *after* the center has arrived.
-        // Members walk into their chosen formation instead of teleporting or
-        // rotating a rigid marching rectangle across each other.
+        // Deployment is a STABLE world-space assignment, not a constantly
+        // rotating/blended waypoint. Once the head reaches its destination,
+        // every member walks physically into its unique slot at the requested
+        // drag heading. The previous interpolation repeatedly moved their
+        // targets for ~60 ticks while the virtual heading turned, causing
+        // soldiers to orbit, crowd and never line up with the client ghost.
         double x=open.x(),z=open.z();
         if(s.arrivalBlend>0){
-            double heading=Math.atan2(s.headingX,s.headingZ);
+            double heading=(c.finalHeading!=null
+                && Double.isFinite(c.finalHeading))
+                ?c.finalHeading:Math.atan2(s.headingX,s.headingZ);
             BannerFlowSlots.Target finished=BannerFlowLayout.atHeading(
-                s.headX,s.headZ,heading,side,walker.slot.depth());
-            x+=(finished.x()-x)*s.arrivalBlend;
-            z+=(finished.z()-z)*s.arrivalBlend;
+                goalX(c),goalZ(c),heading,side,walker.slot.depth());
+            x=finished.x();z=finished.z();
         }
         // In open fields the sample is valid for several ticks. The next
         // physical stride is still collision checked every tick; no soldier
@@ -445,12 +449,13 @@ final class BannerFlowClean {
         }
         advanceHead(c,s,now,contact);
         boolean arrived=Math.hypot(goalX(c)-s.headX,goalZ(c)-s.headZ)<.65;
-        s.arrivalBlend=Math.max(0,Math.min(1,s.arrivalBlend+
-            (arrived?.065:-.12)));
+        // Fixed deployment positions from the very first arrival tick.
+        // Soldiers continue to WALK there; only their desired positions
+        // are assigned immediately. No teleportation or rigid-body wheel.
+        s.arrivalBlend=arrived?1.0:0.0;
         if(arrived && c.finalHeading!=null && Double.isFinite(c.finalHeading)){
-            double bearing=BannerFlowLayout.approachHeading(
-                Math.atan2(s.headingX,s.headingZ),c.finalHeading,.055);
-            s.headingX=Math.sin(bearing);s.headingZ=Math.cos(bearing);
+            s.headingX=Math.sin(c.finalHeading);
+            s.headingZ=Math.cos(c.finalHeading);
         }
         c.center=new Vec3(s.headX,s.headY,s.headZ);
         c.heading=Math.atan2(s.headingX,s.headingZ);
@@ -523,7 +528,8 @@ final class BannerFlowClean {
             +",pending="+(s.search!=null)+",members="+s.walkers.size()
             +",formation="+(s.layout==null?"none":s.layout.formation)
             +",frontage="+(s.layout==null?0:s.layout.columns)
-            +",settling="+s.arrivalBlend
+            +",deploying="+(s.arrivalBlend>0)
+            +",finalHeading="+(c.finalHeading==null?"route":c.finalHeading)
             +",inRanks="+s.lastInRanks+",obstacleChecks="+s.obstacleChecks
             +",moves="+s.successfulSteps+",blocked="+s.blockedSteps
             +",recoveryStarts="+s.recoveryStarts
