@@ -29,6 +29,24 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class SiegeHywGameTests {
     private SiegeHywGameTests() {}
 
+    /**
+     * Give the physical siege fixture 64 solid blocks below the walking surface.
+     * HYW artillery may crater the surface; a one-block floating platform can
+     * falsely turn a breach test into a fall-through-the-world test.
+     */
+    private static void buildDeepBattlefieldFloor(GameTestHelper helper, int width, int depth) {
+        ServerLevel level = helper.getLevel();
+        BlockPos surface = helper.absolutePos(BlockPos.ZERO);
+        int bottomY = surface.getY() - 63;
+        helper.assertTrue(bottomY >= level.getMinBuildHeight(),
+            "GameTest fixture is too low for the required 64-block-deep siege battlefield");
+        for (int x = 0; x < width; x++) for (int z = 0; z < depth; z++) {
+            BlockPos top = helper.absolutePos(new BlockPos(x, 0, z));
+            for (int y = bottomY; y <= top.getY(); y++)
+                level.setBlock(new BlockPos(top.getX(), y, top.getZ()), Blocks.STONE.defaultBlockState(), 3);
+        }
+    }
+
     private static boolean requireHyw(GameTestHelper helper) {
         if (Boolean.getBoolean("realmforge.siege.requireHyw")) return true;
         BannerClaim.LOGGER.info("SKIPPED real-HYW test: enable -PsiegeHywRuntime=true");
@@ -76,8 +94,8 @@ public final class SiegeHywGameTests {
         helper.assertTrue(id != null, "No expected native HYW infantry entity type; inspect logged registry");
         ServerLevel level = helper.getLevel();
         // Isolated fixture: real floor, two-block-wide gap, no synthetic teleport.
+        buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
-            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             for (int y = 1; y <= 3; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
         }
         for (int x = 0; x < 15; x++) if (x != 7 && x != 8)
@@ -234,8 +252,8 @@ public final class SiegeHywGameTests {
     public static void native_hyw_cannon_projectile_must_damage_stone_wall(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
         ServerLevel level = helper.getLevel();
+        buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
-            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             for (int y = 1; y <= 7; y++)
                 helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
         }
@@ -314,8 +332,8 @@ public final class SiegeHywGameTests {
     public static void native_hyw_cannon_breach_allows_real_warrior_to_cross(GameTestHelper helper) {
         if (!requireHyw(helper)) return;
         ServerLevel level = helper.getLevel();
+        buildDeepBattlefieldFloor(helper, 15, 24);
         for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++) {
-            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             for (int y = 1; y <= 7; y++)
                 helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
         }
