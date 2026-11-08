@@ -43,6 +43,7 @@ public final class MapRegimentCommands {
     static void clearSession(){
         selection.clear();visible.clear();dragging=false;lastMap=null;commandMode=true;
     }
+    static void clearSelection(){selection.clear();dragging=false;}
     static List<PatrolSnapshot.Marker> selectedMarkers(){return List.copyOf(selection.values());}
     static int selectedCount(){return selection.size();}
     static boolean selected(PatrolSnapshot.Marker marker){
