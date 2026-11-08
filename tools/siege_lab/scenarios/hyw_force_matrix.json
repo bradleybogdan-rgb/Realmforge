@@ -1,0 +1,93 @@
+{
+  "base_scenario": "hyw_mixed_assault.json",
+  "runs_per_variant": 4,
+  "first_seed": 42,
+  "variants": [
+    {
+      "name": "baseline"
+    },
+    {
+      "name": "artillery_removed",
+      "remove_groups": [
+        "artillery-battery"
+      ]
+    },
+    {
+      "name": "cavalry_reinforced",
+      "roster_overrides": {
+        "cavalry-company": [
+          {
+            "unit": "hundred_years_war:mounted_lancer",
+            "count": 60
+          }
+        ]
+      }
+    },
+    {
+      "name": "defender_garrison_doubled",
+      "roster_overrides": {
+        "wall-guards": [
+          {
+            "unit": "hundred_years_war:archer",
+            "count": 72
+          },
+          {
+            "unit": "hundred_years_war:spear_man",
+            "count": 48
+          }
+        ]
+      }
+    },
+    {
+      "name": "forward_defense",
+      "move_groups": {
+        "wall-guards": [
+          11,
+          16
+        ],
+        "mounted-reaction": [
+          17,
+          16
+        ]
+      }
+    },
+    {
+      "name": "extra_traps",
+      "terrain_add": [
+        {
+          "type": "trap",
+          "from": [
+            13,
+            15
+          ],
+          "to": [
+            18,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "name": "low_engineering",
+      "budget_overrides": {
+        "engineering_budget": 0
+      }
+    },
+    {
+      "name": "longer_defended_line",
+      "terrain_add": [
+        {
+          "type": "wall",
+          "from": [
+            0,
+            12
+          ],
+          "to": [
+            21,
+            12
+          ]
+        }
+      ]
+    }
+  ]
+}
