@@ -1039,9 +1039,12 @@ public final class PatrolManager {
             }
         }
     }
-    /** Both kinds of companies inherit the SAME 8/12-chunk Battlefield membership. */
+    /** Map tooltip explains why an engagement may persist beyond its entry ring. */
     private static String battlefieldDescription(BattleZone z){
-        return "Moving Battlefield at "+z.x+", "+z.z+"\nEntry radius: 8 chunks\nDisengage: 12 chunks"
+        return "Moving Battlefield at "+z.x+", "+z.z
+            +"\nInner pale circle: 8-chunk entry boundary"
+            +"\nOuter amber dashed circle: 12-chunk withdrawal boundary"
+            +"\nHostile regiments still inside the outer boundary remain in the battle."
             +"\nPlayer regiments: "+z.members.size()+"; NPC regiments: "+z.npcMembers.size();
     }
     private static List<Patrol> groupOf(List<List<Patrol>> groups, Patrol p) {
