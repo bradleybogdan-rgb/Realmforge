@@ -3089,22 +3089,17 @@ public final class PatrolManager {
         if(dim==null)return false;
         ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
         if(level==null)return false;
-        for(Patrol p:zone.players){
-            if(!p.deployed||p.active.size()!=count(p))return false;
-            for(UUID id:p.active.values()){
-                Entity entity=level.getEntity(id);
-                if(entity==null||!entity.isAlive()||RegimentBiomeRules.isOceanBiome(level,
-                    entity.getBlockX(),entity.getBlockZ()))return false;
-            }
-        }
-        for(NpcKingdomManager.NpcPatrol p:zone.npcs){
-            if(!p.deployed||p.deployedUnits.size()!=p.strength)return false;
-            for(UUID id:p.deployedUnits.values()){
-                Entity entity=level.getEntity(id);
-                if(entity==null||!entity.isAlive()||RegimentBiomeRules.isOceanBiome(level,
-                    entity.getBlockX(),entity.getBlockZ()))return false;
-            }
-        }
+        // Membership is based on saved, slot-indexed physical rosters. A
+        // soldier UUID disappearing temporarily from Minecraft's loaded
+        // entity lookup does NOT justify despawning every linked regiment.
+        // Death handlers reconcile real casualties; chunk unloading is not
+        // a death or an instruction to rebuild the battle.
+        for(Patrol p:zone.players)
+            if(!p.deployed||p.active.size()!=count(p)
+                ||RegimentBiomeRules.isOceanBiome(level,p.x,p.z))return false;
+        for(NpcKingdomManager.NpcPatrol p:zone.npcs)
+            if(!p.deployed||p.deployedUnits.size()!=p.strength
+                ||RegimentBiomeRules.isOceanBiome(level,p.x,p.z))return false;
         return true;
     }
     /**
