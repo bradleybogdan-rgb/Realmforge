@@ -354,6 +354,7 @@ final class BannerAI {
             ",cornerRecoveries="+c.cornerSoldierRecoveries+
             ",stalledTroops="+c.motion.values().stream()
                 .filter(m->m.noGainWindows>0).count()+
+            ",centerNoProgressWindows="+c.centerNoProgressWindows+
             ",sharedRescueSearch="+(c.rejoinSearch==null?"none":
                 c.rejoinSearch.expanded+"/"+c.rejoinSearch.budget)+
             ",sharedRescueWaypoints="+c.rejoinRoute.size()+
@@ -435,7 +436,7 @@ final class BannerAI {
         RegimentFormationKernel.Bounds bounds;
         boolean initialized;
         int nextProbe,probeFailures,curvedTicks,smallSteers;
-        int stalled,replans,anchorSwitches,turnTicks;
+        int stalled,centerNoProgressWindows,replans,anchorSwitches,turnTicks;
         int physicallyDelayedTicks,physicalRouteFailures;
         long centerReanchors,blockedCenterSegments,cornerSoldierRecoveries;
         final Map<UUID,MotionSample> motion=new HashMap<>();
@@ -498,7 +499,7 @@ final class BannerAI {
                 cachedSlotSide[i]=coordinate[0];cachedSlotBack[i]=coordinate[1];
             }
         }
-        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;arrivedAt=0;rejoinSearch=null;rejoinRoute=List.of();rejoinRetryAt=0;}
+        void reset(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;nextProbe=0;probeFailures=0;anchorOffsetX=0;anchorOffsetZ=0;angularStep=0;arrivedAt=0;centerNoProgressWindows=0;rejoinSearch=null;rejoinRoute=List.of();rejoinRetryAt=0;}
         void abandonRoute(){wake();route=List.of();waypointIndex=0;pending=false;routeSerial++;terrainSearch=null;retryAt=0;angularStep=0;}
     }
     private static final class MotionSample {
@@ -1067,6 +1068,10 @@ final class BannerAI {
         tickRejoinSearch(c,soldiers,now,contact);
         if(advancing && !atDestination && now-c.lastProgressTick>=STALL_CHECK_TICKS){
             double travel=Math.hypot(cx-c.progressX,cz-c.progressZ);
+            // Separate actual lack of center travel from the number of A*
+            // replans. A clear route and a stuck formation are different.
+            c.centerNoProgressWindows=travel<STALL_DISTANCE
+                ?Math.min(12,c.centerNoProgressWindows+1):0;
             if(!c.pending&&!c.route.isEmpty()&&travel<STALL_DISTANCE){
                 c.stalled++;
                 // Rank congestion does not invalidate the A* centerline. Only
@@ -1334,7 +1339,8 @@ final class BannerAI {
                 compressionGoal=atDestination
                     ?RegimentDetourRecoveryPolicy.arrivalCompression(
                         Math.max(0,now-c.arrivedAt),true)
-                    :1.0;
+                    :RegimentDetourRecoveryPolicy.obstructedCompression(
+                        c.centerNoProgressWindows);
                 if(atDestination && compressionGoal<=0){
                     c.compressionPassageRemaining=0;c.compressionTarget=0;
                 }else if(!atDestination)
