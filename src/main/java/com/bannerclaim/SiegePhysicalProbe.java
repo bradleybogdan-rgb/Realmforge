@@ -57,6 +57,8 @@ final class SiegePhysicalProbe {
         final Set<UUID> trialMembers = new HashSet<>();
         final Set<UUID> arrived = new HashSet<>();
         final Set<UUID> stalled = new HashSet<>();
+        final Set<UUID> crossedPassage = new HashSet<>();
+        final Map<UUID, Double> previousLongitudinal = new HashMap<>();
         UUID trialRegiment;
         BlockPos goal;
         int noProgressSamples, atGoalSamples, droppedSamples, storedSamples;
@@ -103,6 +105,21 @@ final class SiegePhysicalProbe {
                     atGoalSamples++;
                     arrived.add(id);
                 }
+                if (trialRegiment != null && goal != null) {
+                    double dx = goal.getX() - center.getX(), dz = goal.getZ() - center.getZ();
+                    double length = Math.hypot(dx, dz);
+                    if (length > 0.001) {
+                        // A real crossing must move from one side of the midway
+                        // wall plane to the other, within the 8-block passage window.
+                        double longitudinal = ((mob.getX() - blockSnapshotCenter.getX()) * dx
+                            + (mob.getZ() - blockSnapshotCenter.getZ()) * dz) / length;
+                        double lateral = Math.abs((mob.getX() - blockSnapshotCenter.getX()) * dz
+                            - (mob.getZ() - blockSnapshotCenter.getZ()) * dx) / length;
+                        Double previous = previousLongitudinal.put(id, longitudinal);
+                        if (previous != null && previous < 0 && longitudinal >= 0 && lateral <= 4)
+                            crossedPassage.add(id);
+                    }
+                }
                 double best = old == null || d < 0 ? d : Math.min(d, old.bestDistance());
                 progress.put(id, new Progress(best, lastAdvance));
                 JsonObject e = new JsonObject();
@@ -139,6 +156,8 @@ final class SiegePhysicalProbe {
             report.addProperty("trial_soldiers_spawned", trialMembers.size());
             report.addProperty("unique_soldiers_reached_goal", arrived.size());
             report.addProperty("unique_soldiers_stalled", stalled.size());
+            report.addProperty("unique_soldiers_crossed_midpoint_passage", crossedPassage.size());
+            report.addProperty("passage_half_width_blocks", 4);
             report.addProperty("trial_all_reached_goal", trialRegiment != null && !trialMembers.isEmpty() && arrived.size() == trialMembers.size());
             report.addProperty("no_progress_to_goal_samples", noProgressSamples);
             report.addProperty("at_goal_samples", atGoalSamples);
@@ -230,9 +249,15 @@ final class SiegePhysicalProbe {
                             }
                             BlockPos dest = BlockPosArgument.getBlockPos(ctx, "target");
                             BlockPos from = player.blockPosition();
-                            if (from.distSqr(dest) > 120.0 * 120.0 || from.distSqr(dest) < 35.0 * 35.0
+                            double dx = dest.getX() - from.getX(), dz = dest.getZ() - from.getZ();
+                            double horizontal = Math.hypot(dx, dz);
+                            var look = player.getLookAngle();
+                            double lookLength = Math.hypot(look.x, look.z);
+                            double alignment = horizontal > 0 && lookLength > 0
+                                ? (dx * look.x + dz * look.z) / (horizontal * lookLength) : -1;
+                            if (horizontal < 70 || horizontal > 120 || alignment < .85
                                 || !player.serverLevel().hasChunkAt(dest)) {
-                                ctx.getSource().sendFailure(Component.literal("Target must be in a loaded chunk, 35–120 blocks away."));
+                                ctx.getSource().sendFailure(Component.literal("Face the loaded target and choose a goal 70–120 blocks ahead. Test soldiers spawn 27 blocks in front of you."));
                                 return 0;
                             }
                             BlockPos snapshotCenter = BlockPos.containing(
