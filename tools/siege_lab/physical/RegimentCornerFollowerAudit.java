@@ -67,6 +67,12 @@ public final class RegimentCornerFollowerAudit {
         // Three ~100-block legs make a long, real arc-length detour. With
         // the old 240-segment scan, a soldier left on leg one projected onto
         // leg three and could never find a useful catch-up point.
+        RegimentTravelCorridor initial=new RegimentTravelCorridor();
+        initial.reset(0,0,1,0);
+        check(initial.recordedPoints()==33,
+            "new formation must not invent 520 blocks of fake old travel history");
+        check(initial.nearestDistanceBehind(-300,0,520)<=64.01,
+            "initial straight-line seed must be bounded to real initial rank depth");
         RegimentTravelCorridor longPath=new RegimentTravelCorridor();
         longPath.reset(0,0,0,1);
         for(int i=1;i<=500;i++)longPath.record(0,i*.20);
