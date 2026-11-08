@@ -90,6 +90,9 @@ public final class RegimentLabClient {
     private static volatile List<RegimentSyncPayload.Entry> companies=List.of();
     private static BlockPos lastDestination;
     static boolean enabled(){return enabled;}
+    static boolean commandTapPending(){
+        return COMMAND_TAPS.shortPress(System.currentTimeMillis());
+    }
     static UUID selected(){return selected;}
     static RegimentSyncPayload.Entry selectedEntry(){
         for(var e:companies)if(e.id().equals(selected))return e;
