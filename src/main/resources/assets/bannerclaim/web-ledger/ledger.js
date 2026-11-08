@@ -373,6 +373,90 @@ function explainPool(title,items,selected=''){
 }
 function catalogReady(){if(catalog)return Promise.resolve(catalog);return request('/api/catalog').then(d=>{catalog=d;return d;});}
 async function doctrinesReady(){return request('/api/doctrines');}
+const heraldicColors={
+  white:'#f9fffe',orange:'#f9801d',magenta:'#c74ebd',light_blue:'#3ab3da',
+  yellow:'#fed83d',lime:'#80c71f',pink:'#f38baa',gray:'#474f52',
+  light_gray:'#9d9d97',cyan:'#169c9c',purple:'#8932b8',blue:'#3c44aa',
+  brown:'#835432',green:'#5e7c16',red:'#b02e26',black:'#1d1d21',
+  gold:'#e5b85f',none:'transparent'
+};
+const heraldicDevices=['lion','tower','falcon','stag','sun','moon','oak','sword',
+ 'dragon','crown','wolf','star'];
+const heraldicGlyphs={
+ lion:'♌',tower:'♜',falcon:'✠',stag:'♞',sun:'☼',moon:'☾',
+ oak:'♣',sword:'⚔',dragon:'❧',crown:'♛',wolf:'♘',star:'✦'
+};
+const heraldicLayouts=['plain','split','quartered','cross','diagonal','chevron'];
+function currentHeraldry(id){
+  const defaults={device:'lion',field:'red',charge:'white',trim:'gold',layout:'plain'};
+  if(String(id||'').startsWith('custom:')){
+    const data=String(id).split(':');
+    if(data.length===6&&heraldicDevices.includes(data[1])
+      &&heraldicColors[data[2]]&&heraldicColors[data[3]]
+      &&Object.hasOwn(heraldicColors,data[4])&&heraldicLayouts.includes(data[5]))
+      return {device:data[1],field:data[2],charge:data[3],trim:data[4],layout:data[5]};
+  }
+  const found=/^(crimson|azure|verdant|sable)_(\w+)$/.exec(String(id||''));
+  if(found&&heraldicDevices.includes(found[2]))
+    return {...defaults,device:found[2],
+      field:{crimson:'red',azure:'blue',verdant:'green',sable:'black'}[found[1]]};
+  const legacy=['saharim','greenwarden','eastfold','grukmar','khazrad',
+    'aeloria','mournhollow','ashenreach'];
+  const idx=legacy.indexOf(String(id||''));
+  if(idx>=0)return {...defaults,device:heraldicDevices[(idx*3+2)%12],
+    field:['red','green','blue','black','purple','cyan','white','gray'][idx]};
+  return defaults;
+}
+function heraldryDesigner(dip){
+  const frame=E('div','heraldry-editor');
+  const before=currentHeraldry(dip.heraldry);
+  const dyeChoices=Object.keys(heraldicColors).filter(x=>x!=='gold'&&x!=='none');
+  const device=selectField('Emblem / charge',heraldicDevices,before.device,pretty);
+  const field=selectField('Banner field color',dyeChoices,before.field,pretty);
+  const charge=selectField('Emblem color',dyeChoices,before.charge,pretty);
+  const trim=selectField('Border / trim',['none',...dyeChoices],before.trim==='gold'?'yellow':before.trim,pretty);
+  const layout=selectField('Field division',heraldicLayouts,before.layout,pretty);
+  const choices=E('div','heraldry-controls');
+  [device,field,charge,trim,layout].forEach(p=>choices.append(p.root));
+  const preview=E('div','heraldry-preview');
+  const cloth=E('div','heraldry-cloth');
+  const division=E('div','heraldry-division');
+  const chargeShape=E('span','heraldry-charge');
+  const border=E('div','heraldry-border');
+  const caption=E('div','heraldry-caption');
+  cloth.append(division,chargeShape,border);
+  preview.append(cloth,caption);
+  function value(){
+    return 'custom:'+[
+      device.select.value,field.select.value,charge.select.value,
+      trim.select.value,layout.select.value
+    ].join(':');
+  }
+  function redraw(){
+    const base=heraldicColors[field.select.value]||'#b02e26';
+    const ink=heraldicColors[charge.select.value]||'#ffffff';
+    const trimColor=heraldicColors[trim.select.value]||'transparent';
+    cloth.style.background=base;
+    division.className='heraldry-division heraldry-'+layout.select.value;
+    division.style.setProperty('--heraldry-accent',trim.select.value==='none'?ink:trimColor);
+    chargeShape.textContent=heraldicGlyphs[device.select.value]||'✦';
+    chargeShape.style.color=ink;
+    border.style.borderColor=trimColor;
+    border.style.display=trim.select.value==='none'?'none':'block';
+    caption.textContent=pretty(field.select.value)+' '+pretty(device.select.value)
+      +' • '+pretty(layout.select.value);
+  }
+  [device,field,charge,trim,layout].forEach(p=>p.select.addEventListener('change',redraw));
+  redraw();
+  const save=btn('Adopt Heraldry',()=>action('diplomacy',
+    {operation:'heraldry',value:value()}),'gold');
+  save.disabled=!dip.leader;
+  frame.append(preview,choices,save,
+    E('p','muted','Your saved design appears on troop markers and official Kingdom Banners. '
+      +'Craft a Kingdom Banner from a white banner and stick. Placing it stamps your current heraldry. '
+      +'The first set uses native banner pattern equivalents; bespoke animal artwork can be added later.'));
+  return frame;
+}
 function renderMyKingdom(){
   const dip=world.diplomacy||{};
   content.append(subtabs([['overview','Royal Overview'],['holdings','Establish Holds'],['identity','Kingdom Identity'],['doctrine','Regiment Doctrines'],['household','Members & Invitations']],mySub,v=>{mySub=v;render();}));
@@ -398,6 +482,7 @@ function renderMyKingdom(){
       const b=btn('Save Kingdom Name',()=>action('diplomacy',{operation:'rename',value:rename.input.value}),'gold');b.disabled=!dip.leader;left.append(b);
       const colors=['white','gray','dark_gray','black','red','dark_red','gold','yellow','green','dark_green','aqua','dark_aqua','blue','dark_blue','light_purple','dark_purple'];
       const pick=selectField('Heraldic team color',colors,dip.color||'white',pretty);left.append(rule(),pick.root);const save=btn('Apply Color',()=>action('diplomacy',{operation:'color',value:pick.select.value}),'gold');save.disabled=!dip.leader;left.append(save);
+      left.append(rule(),E('h3','subheading','Royal Heraldry'),heraldryDesigner(dip));
       left.append(E('p','muted','Holding cores are automatically placed when a Ledger construction project finishes and its structure loads. Decorative banners do not establish territory.'));
       if(!dip.leader)left.append(E('p','notice','Only the reigning kingdom leader can change name or heraldic color.'));
     }
