@@ -35,6 +35,8 @@ jobs:
         run: python tools/siege_lab/siege_lab.py --scenario tools/siege_lab/scenarios/hyw_mixed_assault.json --runs 12 --seed 42 --trace --out build/siege-lab/hyw-mixed
       - name: Generate playable siege visualization
         run: python tools/siege_lab/render_replay.py build/siege-lab/open/replay.json build/siege-lab/walls/replay.json build/siege-lab/hyw-mixed/replay.json --out build/siege-lab/Siege_Replay_Viewer.html
+      - name: Matched-seed HYW force and fortification matrix
+        run: python tools/siege_lab/matrix.py --matrix tools/siege_lab/scenarios/hyw_force_matrix.json --runs 4 --seed 42 --out build/siege-lab/force-matrix
       - name: Adversarial seeded simulations
         run: python tools/siege_lab/fuzz.py --seeds 12 --start-seed 200 --radius 4 --out build/siege-lab/fuzz
       - uses: actions/upload-artifact@v4
