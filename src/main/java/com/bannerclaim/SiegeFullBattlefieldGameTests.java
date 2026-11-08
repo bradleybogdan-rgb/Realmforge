@@ -1,0 +1,238 @@
+package com.bannerclaim;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Physical 24-by-24-chunk / 12-chunk-radius siege battlefield. The NBT is a
+ * sparse 416-by-416 anchor with a chunk-alignment margin. The world, walls,
+ * keep, HYW soldiers and artillery are REAL server-side Minecraft objects.
+ * This is an assault observation fixture, NOT a claim or NPC siege victory test:
+ * it does not fabricate capture progress or invoke NPC red-banner placement.
+ */
+@GameTestHolder(BannerClaim.MODID)
+@PrefixGameTestTemplate(false)
+public final class SiegeFullBattlefieldGameTests {
+    private SiegeFullBattlefieldGameTests() {}
+
+    private static final int FIELD = 384;
+    private static final int SURFACE_OFFSET = 64;
+    private static final int HOLD_MIN = 160;
+    private static final int HOLD_MAX = 239;
+    private static final int GATE_MIN = 196;
+    private static final int GATE_MAX = 203;
+
+    private static BlockPos worldOrigin(GameTestHelper helper) {
+        // The 416-block structure provides 16+ blocks on both sides for
+        // rounding up to the *actual* Minecraft chunk grid.
+        BlockPos a = helper.absolutePos(BlockPos.ZERO).above(SURFACE_OFFSET).offset(16, 0, 16);
+        return a.offset(Math.floorMod(-a.getX(), 16), 0, Math.floorMod(-a.getZ(), 16));
+    }
+
+    private static void place(ServerLevel level, BlockPos origin, int x, int y, int z, BlockState state) {
+        level.setBlock(origin.offset(x, y, z), state, 2);
+    }
+
+    private static void fill(ServerLevel level, BlockPos origin, int x0, int x1, int z0, int z1,
+                             int y0, int y1, BlockState state) {
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                for (int y = y0; y <= y1; y++)
+                    place(level, origin, x, y, z, state);
+    }
+
+    private static void buildTerrain(GameTestHelper helper, ServerLevel level, BlockPos origin) {
+        helper.assertTrue(origin.getY() - 63 >= level.getMinBuildHeight(),
+            "Full siege battlefield needs 64 blocks under the cannon's impact corridor");
+        helper.assertTrue((origin.getX() & 15) == 0 && (origin.getZ() & 15) == 0,
+            "Full battlefield origin must align to real chunk boundaries");
+        // Force the entire 24x24-chunk footprint into the GameTest server.
+        for (int cx = 0; cx < 24; cx++)
+            for (int cz = 0; cz < 24; cz++)
+                level.getChunkAt(origin.offset(cx * 16, 0, cz * 16));
+
+        // Two real, walkable Minecraft layers across the entire 384x384 field.
+        // The deeper 64-block pad is concentrated where cannon fire hits.
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        for (int x = 0; x < FIELD; x++)
+            for (int z = 0; z < FIELD; z++) {
+                place(level, origin, x, -1, z, stone);
+                place(level, origin, x, 0, z, grass);
+            }
+        // The artillery landing zone and gateway have the full 64-deep floor.
+        for (int x = 176; x < 224; x++)
+            for (int z = 112; z < 176; z++)
+                for (int y = -63; y <= 0; y++)
+                    place(level, origin, x, y, z, stone);
+    }
+
+    private static void buildHold(ServerLevel level, BlockPos origin) {
+        BlockState wall = Blocks.STONE_BRICKS.defaultBlockState();
+        fill(level, origin, HOLD_MIN, HOLD_MAX, HOLD_MIN, HOLD_MIN + 2, 1, 7, wall);
+        fill(level, origin, HOLD_MIN, HOLD_MAX, HOLD_MAX - 2, HOLD_MAX, 1, 7, wall);
+        fill(level, origin, HOLD_MIN, HOLD_MIN + 2, HOLD_MIN, HOLD_MAX, 1, 7, wall);
+        fill(level, origin, HOLD_MAX - 2, HOLD_MAX, HOLD_MIN, HOLD_MAX, 1, 7, wall);
+
+        // The south-facing 8-block gateway is initially closed above height 4;
+        // artillery may damage other parts of the REAL wall. This is not a
+        // pre-scripted cannon breach.
+        fill(level, origin, GATE_MIN, GATE_MAX, HOLD_MIN, HOLD_MIN + 2, 1, 4,
+            Blocks.AIR.defaultBlockState());
+
+        // Four solid towers, 7x7 at the wall corners, with real roof platforms.
+        for (int x : new int[]{158, 235})
+            for (int z : new int[]{158, 235})
+                fill(level, origin, x, x + 6, z, z + 6, 1, 11, wall);
+
+        // Fully occupy an actual, aligned 16x16 core chunk; deliberately NO
+        // ground-level free block exists for center-of-chunk red flag placement.
+        fill(level, origin, 192, 207, 192, 207, 1, 15, wall);
+        // Physical white banner is an OBSERVATION MARKER, not registered
+        // claim data and not a simulated KOTH or NPC siege capture.
+        place(level, origin, 200, 16, 200, Blocks.WHITE_BANNER.defaultBlockState());
+
+        // A few genuine low stone cover positions on the outer approach.
+        for (int x : new int[]{174, 190, 210, 226})
+            fill(level, origin, x, x + 2, 144, 145, 1, 2, Blocks.COBBLESTONE.defaultBlockState());
+    }
+
+    private static Mob soldier(GameTestHelper helper, ServerLevel level, BlockPos origin,
+                               String type, int x, int y, int z) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("hundred_years_war", type);
+        Entity e = BuiltInRegistries.ENTITY_TYPE.get(id).create(level);
+        helper.assertTrue(e instanceof Mob, "Missing real HYW soldier " + id);
+        Mob mob = (Mob)e;
+        BlockPos p = origin.offset(x, y, z);
+        mob.moveTo(p.getX() + .5, p.getY(), p.getZ() + .5, 0, 0);
+        mob.setPersistenceRequired();
+        helper.assertTrue(level.addFreshEntity(mob), "Failed spawning real HYW soldier " + id);
+        return mob;
+    }
+
+    private static void commandRegiment(ServerLevel level, List<Mob> members, Vec3 goal,
+                                        List<String> keys, String label) {
+        if (members.isEmpty()) return;
+        Mob first = members.get(0);
+        String key = "lab:fullsiege:" + label + ":" + first.getUUID();
+        List<UUID> ids = members.stream().map(Entity::getUUID).toList();
+        BannerAI.register(key, level, ids, first.getBlockX(), first.getBlockZ(), first.position(), 0.0);
+        BannerAI.labOrder(key, goal, true);
+        keys.add(key);
+    }
+
+    @GameTest(template = "siege_field_24_chunks", timeoutTicks = 1800)
+    public static void physical_full_12_chunk_radius_fortified_hold(GameTestHelper helper) {
+        if (!Boolean.getBoolean("realmforge.siege.requireHyw")) {
+            BannerClaim.LOGGER.info("SKIPPED full physical battlefield (requires real HYW runtime)");
+            helper.succeed();
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = worldOrigin(helper);
+        buildTerrain(helper, level, origin);
+        buildHold(level, origin);
+
+        SiegePhysicalTrace trace = new SiegePhysicalTrace(helper,
+            "physical_full_12_chunk_radius_fortified_hold", FIELD, FIELD, origin);
+        trace.setGoal(200, 182);
+        trace.note(0, "hold_generated",
+            "Real 384x384 battlefield; 80x80 walled hold; four towers; full-chunk solid keep; real roof banner (fixture marker, not NPC claim)");
+        trace.note(0, "claim_not_registered",
+            "NPC siege capture/flag logic and KOTH radius NOT activated by this physical assault fixture");
+
+        List<Mob> attackers = new ArrayList<>();
+        List<Mob> defenders = new ArrayList<>();
+        List<Mob> attackerInfantry = new ArrayList<>();
+        List<Mob> attackerArchers = new ArrayList<>();
+        List<Mob> defenderInfantry = new ArrayList<>();
+        List<String> regimentKeys = new ArrayList<>();
+        List<Entity> artillery = new ArrayList<>();
+
+        for (int i = 0; i < 16; i++) {
+            Mob a = soldier(helper, level, origin, "warrior", 184 + (i % 8) * 4, 1, 119 + (i / 8) * 4);
+            attackers.add(a);
+            attackerInfantry.add(a);
+            Mob d = soldier(helper, level, origin, "warrior", 174 + (i % 8) * 8, 1, 178 + (i / 8) * 4);
+            defenders.add(d);
+            defenderInfantry.add(d);
+        }
+        for (int i = 0; i < 8; i++) {
+            Mob a = soldier(helper, level, origin, "archer", 184 + (i % 8) * 4, 1, 108);
+            attackers.add(a);
+            attackerArchers.add(a);
+            int x = i % 2 == 0 ? 160 : 239;
+            int z = i < 4 ? 160 : 239;
+            defenders.add(soldier(helper, level, origin, "archer", x + (i % 2), 12, z + (i / 4)));
+        }
+
+        commandRegiment(level, attackerInfantry, Vec3.atCenterOf(origin.offset(200, 1, 180)),
+            regimentKeys, "assault-warriors");
+        commandRegiment(level, attackerArchers, Vec3.atCenterOf(origin.offset(200, 1, 152)),
+            regimentKeys, "assault-archers");
+        commandRegiment(level, defenderInfantry, Vec3.atCenterOf(origin.offset(200, 1, 177)),
+            regimentKeys, "garrison-warriors");
+
+        Entity cannon = BuiltInRegistries.ENTITY_TYPE.get(
+            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "cannon")).create(level);
+        Entity engineer = BuiltInRegistries.ENTITY_TYPE.get(
+            ResourceLocation.fromNamespaceAndPath("hundred_years_war", "siege_engineer")).create(level);
+        helper.assertTrue(cannon != null && engineer != null, "Real native HYW siege artillery unavailable");
+        BlockPos cannonPos = origin.offset(199, 1, 133);
+        cannon.moveTo(cannonPos.getX() + .5, cannonPos.getY(), cannonPos.getZ() + .5);
+        engineer.moveTo(cannonPos.getX() + 1.5, cannonPos.getY(), cannonPos.getZ() + 1.5);
+        helper.assertTrue(level.addFreshEntity(cannon) && level.addFreshEntity(engineer),
+            "Failed spawning native cannon and engineer");
+        artillery.add(cannon);
+        artillery.add(engineer);
+        RegimentArtilleryCrew.assign(level, Map.of(0, cannon.getUUID(), 1, engineer.getUUID()));
+        helper.assertTrue(engineer.getVehicle() == cannon,
+            "HYW engineer must be physically mounted to fire real artillery");
+        try {
+            cannon.getClass().getMethod("setSiegeModeEnabled", boolean.class).invoke(cannon, true);
+            cannon.getClass().getMethod("setPositionTarget", Vec3.class)
+                .invoke(cannon, Vec3.atCenterOf(origin.offset(199, 3, 160)));
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Native HYW artillery command API mismatch", ex);
+        }
+        trace.note(0, "assault_started",
+            "24 real HYW attackers and 24 real defenders, three BannerAI regiment orders, one mounted native HYW cannon");
+
+        helper.onEachTick(() -> trace.captureWide(attackers, defenders, artillery));
+        helper.runAtTickTime(1550, () -> trace.finish("completed_observation"));
+        helper.runAfterDelay(1500, () -> {
+            long a = attackers.stream().filter(Entity::isAlive).count();
+            long d = defenders.stream().filter(Entity::isAlive).count();
+            long inside = attackers.stream().filter(m -> m.isAlive()
+                && m.getZ() >= origin.getZ() + HOLD_MIN + 3).count();
+            trace.note(helper.getTick(), "battle_summary",
+                "Actual survivors: attackers " + a + "/24, defenders " + d
+                    + "/24; attacking troops past perimeter: " + inside);
+            trace.captureWide(attackers, defenders, artillery);
+            trace.finish("completed_observation");
+            BannerClaim.LOGGER.info(
+                "PHYSICAL_FULL_FIELD_RESULT attackersAlive={} defendersAlive={} insideHold={} origin={} AI={}",
+                a, d, inside, origin, BannerAI.status());
+            for (String key : regimentKeys) BannerAI.unregister(key);
+            attackers.forEach(Entity::discard);
+            defenders.forEach(Entity::discard);
+            artillery.forEach(Entity::discard);
+            helper.succeed();
+        });
+    }
+}
