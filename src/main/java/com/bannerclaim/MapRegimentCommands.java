@@ -88,6 +88,7 @@ public final class MapRegimentCommands {
         Icon nearest=null;
         double best=13*13;
         for(Icon icon:visible.values()){
+            if(!RegimentMapSelectionMath.iconHit(x,y,icon.x(),icon.y(),13))continue;
             double dx=icon.x()-x,dy=icon.y()-y,d=dx*dx+dy*dy;
             if(d<=best){best=d;nearest=icon;}
         }
@@ -133,8 +134,8 @@ public final class MapRegimentCommands {
         boolean box=(maxX-minX)>=8||(maxY-minY)>=8;
         if(box){
             for(Icon icon:visible.values())
-                if(icon.x()>=minX&&icon.x()<=maxX
-                    &&icon.y()>=minY&&icon.y()<=maxY)
+                if(RegimentMapSelectionMath.insideBox(pressX,pressY,
+                    mouseX,mouseY,icon.x(),icon.y()))
                     selection.put(key(icon.marker()),icon.marker());
         }else{
             Icon icon=at(mouseX,mouseY);
