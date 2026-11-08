@@ -382,10 +382,8 @@ const heraldicColors={
 };
 const heraldicDevices=['lion','tower','falcon','stag','sun','moon','oak','sword',
  'dragon','crown','wolf','star'];
-const heraldicGlyphs={
- lion:'♌',tower:'♜',falcon:'✠',stag:'♞',sun:'☼',moon:'☾',
- oak:'♣',sword:'⚔',dragon:'❧',crown:'♛',wolf:'♘',star:'✦'
-};
+// Exactly the same 9x9 emblem masks as placed standards and troop markers.
+const heraldicGlyphs={"lion":["..##.##..",".#######.","#########","##.###.##","###.#.###",".#######.","..#####..","..##.##..","..##.##.."],"tower":["##.###.##","#########",".#######.","..#####..","..##.##..","..##.##..","..##.##..",".##...##.","#########"],"falcon":["....#....","...###...","#########",".#######.","..#####..","...###...","...###...","..##.##..","..#...#.."],"stag":["#.#...#.#","##.#.#.##",".##.#.##.","..#####..","..#####..","..#.#.#..","..#####..","...###...","...#.#..."],"sun":["#...#...#",".#..#..#.","..#####..","..#####..","#########","..#####..","..#####..",".#..#..#.","#...#...#"],"moon":["..######.","..######.","..###....","..##.....","..##.....","..###....","...#####.","....####.",".....##.."],"oak":["...###...","..#####..",".#######.","#########",".#######.","..#####..","...###...","...###...","..#####.."],"sword":["....#....","...###...","...###...","...###...","....#....","#########","....#....","....#....","...###..."],"dragon":["...###...","...#####.","##.#####.","#######..","...#####.","..#####..",".#####...","..##.##..","..#...###"],"crown":["#...#...#","##..#..##","###.#.###","#########",".#######.",".#######.",".#######.","#########","#########"],"wolf":["#.......#","##.....##","###...###","#########","##.###.##","#########",".##.#.##.","..#####..","...###..."],"star":["....#....","....#....","...###...","#########",".#######.","..#####..","..##.##..",".##...##.","#.......#"]};
 const heraldicLayouts=['plain','split','quartered','cross','diagonal','chevron'];
 function currentHeraldry(id){
   const defaults={device:'lion',field:'red',charge:'white',trim:'gold',layout:'plain'};
@@ -421,7 +419,7 @@ function heraldryDesigner(dip){
   const preview=E('div','heraldry-preview');
   const cloth=E('div','heraldry-cloth');
   const division=E('div','heraldry-division');
-  const chargeShape=E('span','heraldry-charge');
+  const chargeShape=E('div','heraldry-charge');
   const border=E('div','heraldry-border');
   const caption=E('div','heraldry-caption');
   cloth.append(division,chargeShape,border);
@@ -439,8 +437,13 @@ function heraldryDesigner(dip){
     cloth.style.background=base;
     division.className='heraldry-division heraldry-'+layout.select.value;
     division.style.setProperty('--heraldry-accent',trim.select.value==='none'?ink:trimColor);
-    chargeShape.textContent=heraldicGlyphs[device.select.value]||'✦';
-    chargeShape.style.color=ink;
+    chargeShape.replaceChildren();
+    const silhouette=heraldicGlyphs[device.select.value]||heraldicGlyphs.star;
+    silhouette.forEach(row=>{for(const cell of row){
+      const pixel=E('i','heraldry-pixel'+(cell==='#'?' lit':''));
+      if(cell==='#')pixel.style.backgroundColor=ink;
+      chargeShape.append(pixel);
+    }});
     border.style.borderColor=trimColor;
     border.style.display=trim.select.value==='none'?'none':'block';
     caption.textContent=pretty(field.select.value)+' '+pretty(device.select.value)
@@ -454,7 +457,7 @@ function heraldryDesigner(dip){
   frame.append(preview,choices,save,
     E('p','muted','Your saved design appears on troop markers and official Kingdom Banners. '
       +'Craft a Kingdom Banner from a white banner and stick. Placing it stamps your current heraldry. '
-      +'The first set uses native banner pattern equivalents; bespoke animal artwork can be added later.'));
+      +'Emblems use matching pixel-art heraldic charges on troop markers and placed standards.'));
   return frame;
 }
 function renderMyKingdom(){
