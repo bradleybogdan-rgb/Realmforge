@@ -17,5 +17,6 @@
   "item.bannerclaim.heraldic_pattern": "Heraldic Pattern",
   "key.categories.bannerclaim": "Realmforge Command",
   "key.bannerclaim.commander_toggle": "Commander View (Double-Tap)",
-  "key.bannerclaim.commander_browse": "Browse Regiments (Hold)"
+  "key.bannerclaim.commander_browse": "Browse Regiments (Hold)",
+  "item.bannerclaim.kingdom_banner": "Kingdom Banner"
 }
