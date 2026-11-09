@@ -163,10 +163,10 @@ public final class LedgerWebBridge {
                 respond(exchange, 403, "application/json", "{\"error\":\"Invalid host\"}");
                 return;
             }
-            if ("GET".equals(method) && Map.of(
+            if ("GET".equals(method) && (Map.of(
                     "/", "index.html", "/index.html", "index.html",
                     "/ledger.js", "ledger.js", "/ledger.css", "ledger.css")
-                    .containsKey(path)) {
+                    .containsKey(path) || path.matches("/ascendancy/[a-zA-Z0-9_-]+\\.png"))) {
                 Session current;
                 synchronized (lock) { current = session; }
                 if (current != null) current.pageRequested().set(true);
@@ -176,7 +176,8 @@ public final class LedgerWebBridge {
                     if (stream == null) { respond(exchange, 404, "text/plain", "Not found"); return; }
                     byte[] bytes = stream.readAllBytes();
                     respondBytes(exchange, 200, name.endsWith(".js") ? "text/javascript" :
-                            name.endsWith(".css") ? "text/css" : "text/html", bytes);
+                            name.endsWith(".css") ? "text/css" :
+                            name.endsWith(".png") ? "image/png" : "text/html", bytes);
                 }
                 return;
             }

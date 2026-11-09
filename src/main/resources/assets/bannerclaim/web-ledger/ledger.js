@@ -20,6 +20,7 @@ const titles = {
   politics:['Politics & Diplomacy','THE FOREIGN OFFICE','Foreign kingdoms, diplomatic relations, espionage and discoveries.'],
   war:['War Council','THE MARSHAL’S OFFICE','Recruit, equip, station, and deploy your regiments from your holdings.'],
   admin:['Administration','THE ROYAL CHANCERY','Operator tools for NPC kingdoms, simulation, and the Faction Workshop.'],
+  ascendancy:['Ascendancy','THE SANGUINE PATH','Explore the Vampire skill tree.'],
   chronicle:['Kingdom Chronicle','THE ROYAL ARCHIVES','Your discoveries, titles, and deeds in the world.']
 };
 const E=(tag,cls='',text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;};
@@ -100,6 +101,7 @@ function render(){
   document.querySelectorAll('.tab').forEach(t=>{const selected=t.dataset.tab===activeTab;t.classList.toggle('selected',selected);t.setAttribute('aria-selected',String(selected));});
   const [title,sub,description]=titles[activeTab];
   pageTitle.textContent=title;eyebrow.textContent=sub;pageDescription.textContent=description;
+  document.body.classList.toggle('ascendancy-active',activeTab==='ascendancy');
   content.replaceChildren();
   if(!world){content.append(E('div','empty','Waiting for Minecraft world data…'));return;}
   if(world.pendingConquest?.dimension && activeTab!=='war'){
@@ -117,6 +119,7 @@ function render(){
     case 'war':return renderWar();
     case 'admin':return renderAdmin();
     case 'chronicle':return renderChronicle();
+    case 'ascendancy':return renderAscendancy();
   }
 }
 /** All managed holdings and three-cycle projects use the same authoritative saved server state. */
@@ -872,3 +875,108 @@ function applyPreferences(){
 try{const saved=JSON.parse(localStorage.getItem('bannerclaims-web-ledger-preferences')||'{}');if(saved.scale)scale.value=saved.scale;compact.checked=!!saved.compact;contrast.checked=!!saved.contrast;}catch(_){/* ignore */}
 scale.oninput=compact.onchange=contrast.onchange=applyPreferences;applyPreferences();
 refresh();
+
+
+/* Ascendancy ledger: display-only until an authenticated Ascendancy server bridge exists.
+ * This graph mirrors the 46 VampireGraph nodes in Ascendancy v0.17.1. */
+const ascVampireNodes = [["predators_leap","Predator's Leap","predation","ABILITY",""],["mesmerize","Mesmerize","domination","ABILITY",""],["blood_drain","Blood Drain","bloodcraft","ABILITY",""],["monstrous_strength","Monstrous Strength","monstrosity","ABILITY",""],["bloodrush","Bloodrush","monstrosity","ABILITY",""],["night_senses","Night Senses","shadow","PASSIVE",""],["wall_cling","Wall Cling","predation","MODIFIER","predators_leap"],["soft_landing","Soft Landing","predation","TERTIARY","predators_leap,bloodrush"],["target_pounce","Target Pounce","predation","MODIFIER","predators_leap"],["bat_form","Bat Form","predation","ABILITY","wall_cling,night_senses"],["heartbeat_tracking","Heartbeat Tracking","predation","PASSIVE","night_senses,blood_drain"],["patient_hunter","Patient Hunter","predation","TERTIARY","heartbeat_tracking,target_pounce"],["command_thrall","Command Thrall","domination","MODIFIER","mesmerize"],["borrowed_face","Borrowed Face","domination","ABILITY","command_thrall"],["shared_senses","Shared Senses","domination","PASSIVE","command_thrall,night_senses"],["body_possession","Body Possession","domination","ABILITY","borrowed_face,shared_senses"],["lingering_command","Lingering Command","domination","TERTIARY","command_thrall"],["blood_sigils","Blood Sigils","bloodcraft","ABILITY","blood_drain"],["elastic_vein","Elastic Vein","bloodcraft","TERTIARY","blood_drain"],["crimson_threads","Crimson Threads","bloodcraft","MODIFIER","blood_sigils,mesmerize"],["heart_rupture","Heart Rupture","bloodcraft","ABILITY","blood_drain"],["sanguine_puppet","Sanguine Puppet","bloodcraft","MODIFIER","command_thrall,blood_drain"],["measured_grip","Measured Grip","monstrosity","TERTIARY","monstrous_strength"],["impact_mastery","Impact Mastery","monstrosity","TERTIARY","monstrous_strength"],["corner_runner","Corner Runner","monstrosity","TERTIARY","bloodrush"],["controlled_hunger","Controlled Hunger","monstrosity","TERTIARY","bloodrush"],["gentle_hand","Gentle Hand","monstrosity","TERTIARY","monstrous_strength"],["living_shield","Living Shield","monstrosity","ABILITY","monstrous_strength"],["kinetic_pounce","Kinetic Pounce","monstrosity","MODIFIER","predators_leap,bloodrush"],["rending_throw","Rending Throw","monstrosity","MODIFIER","monstrous_strength,blood_drain"],["mist_form","Mist Form","shadow","ABILITY","bat_form,night_senses"],["shadow_anchor","Shadow Anchor","shadow","ABILITY","night_senses,soft_landing"],["uninvited","Uninvited","shadow","ABILITY","shadow_anchor,mist_form"],["silent_predator","Silent Predator","shadow","TERTIARY","shadow_anchor,wall_cling"],["apex_predator","Apex Predator","predation","KEYSTONE","target_pounce,heartbeat_tracking"],["sovereign_circulation","Sovereign Circulation","bloodcraft","KEYSTONE","crimson_threads,sanguine_puppet"],["apex_pursuit","Apex Pursuit","predation","ASCENDANCY","apex_predator,heartbeat_tracking"],["between_heartbeats","Between Heartbeats","predation","ASCENDANCY","apex_pursuit"],["crimson_dominion","Crimson Dominion","bloodcraft","ASCENDANCY","sovereign_circulation,crimson_threads"],["royal_tribute","Royal Tribute","bloodcraft","ASCENDANCY","crimson_dominion"],["dominion_of_will","Dominion of Will","domination","ASCENDANCY","body_possession,command_thrall"],["empty_throne","The Empty Throne","domination","ASCENDANCY","dominion_of_will"],["living_crucible","Living Crucible","bloodcraft","ASCENDANCY","blood_sigils,heart_rupture"],["hemal_construct","Hemal Construct","bloodcraft","ASCENDANCY","living_crucible"],["echoes_of_tomorrow","Echoes of Tomorrow","shadow","ASCENDANCY","heartbeat_tracking,shadow_anchor"],["fatebound","Fatebound","shadow","ASCENDANCY","echoes_of_tomorrow"]];
+const ascDisciplines = ['predation','domination','bloodcraft','monstrosity','shadow'];
+const ascArchetypes = [
+  ['Nightstalker','The Hunt Eternal','predation','apex_pursuit'],
+  ['Blood Sovereign','The Crimson Court','bloodcraft','crimson_dominion'],
+  ['Dreadlord','The Throne of Will','domination','dominion_of_will'],
+  ['Crimson Alchemist','The Living Crucible','bloodcraft','living_crucible'],
+  ['Sanguine Oracle','The Veiled Future','shadow','echoes_of_tomorrow']
+];
+let ascSelected = 'predators_leap', ascPath = 'nightstalker';
+let ascView = {x:0,y:0,zoom:1};
+function renderAscendancy(){
+  document.body.classList.add('ascendancy-active');
+  const root=E('div','asc-root');
+  const head=E('header','asc-head');
+  add(head,E('div','asc-overline','THE BLOOD REMEMBERS'),E('h2','','ASCENDANCY'),E('p','','VAMPIRE · THE SANGUINE PATH'));
+  root.append(head);
+  const layout=E('div','asc-layout');
+  const left=E('aside','asc-portrait');
+  add(left,E('div','asc-eyebrow','THE CURSED BLOODLINE'),E('div','asc-portrait-art'),E('h3','','VAMPIRE'),E('p','','A predator bound by blood and darkness.'));
+  const warning=E('p','asc-note','Character data is not connected. This page previews the authored Vampire tree; it does not show live unlocks or permit purchases.');
+  left.append(warning);
+  const center=E('section','asc-wheel-panel');
+  const top=E('div','asc-wheel-heading');
+  add(top,E('span','','THE SANGUINE CONSTELLATION'),E('span','',ascVampireNodes.length+' AUTHORED NODES'));
+  center.append(top);
+  const viewport=E('div','asc-viewport');
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 1000 900');svg.setAttribute('class','asc-svg');svg.setAttribute('role','group');svg.setAttribute('aria-label','Vampire skill tree, pan and zoom to explore');
+  const layer=document.createElementNS(ns,'g');
+  const mk=(tag,attrs,parent=layer)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,String(v)));parent.append(e);return e;};
+  const coords=new Map();
+  ascDisciplines.forEach((disc,sector)=>{
+    const arr=ascVampireNodes.filter(n=>n[2]===disc&&n[3]!=='ASCENDANCY');
+    arr.forEach((n,i)=>{
+      const ring=1+Math.floor(i/5), slot=i%5;
+      const angle=-Math.PI/2+sector*Math.PI*2/5+(slot-2)*.17;
+      const radius=100+ring*86;
+      coords.set(n[0],[500+Math.cos(angle)*radius,450+Math.sin(angle)*radius]);
+    });
+  });
+  ascVampireNodes.filter(n=>n[3]==='ASCENDANCY').forEach((n,i)=>{
+    const sector=ascDisciplines.indexOf(n[2]);
+    const angle=-Math.PI/2+sector*Math.PI*2/5+(i%2?0.12:-0.12);
+    const radius=350+(i%2)*35;
+    coords.set(n[0],[500+Math.cos(angle)*radius,450+Math.sin(angle)*radius]);
+  });
+  for(let r=100;r<=400;r+=75)mk('circle',{cx:500,cy:450,r,class:'asc-ring'});
+  for(let i=0;i<20;i++){const a=i*Math.PI/10;mk('line',{x1:500,y1:450,x2:500+410*Math.cos(a),y2:450+410*Math.sin(a),class:'asc-ray'});}
+  const edges=mk('g',{'class':'asc-edges'});
+  ascVampireNodes.forEach(n=>{
+    const to=coords.get(n[0]);if(!to)return;
+    n[4].split(',').filter(Boolean).forEach(p=>{const from=coords.get(p);if(from)mk('path',{d:'M'+from[0]+' '+from[1]+' Q500 450 '+to[0]+' '+to[1],class:'asc-edge'},edges);});
+  });
+  mk('circle',{cx:500,cy:450,r:36,class:'asc-core'});
+  mk('text',{x:500,y:460,'text-anchor':'middle',class:'asc-core-letter'},layer).textContent='V';
+  ascVampireNodes.forEach(n=>{
+    const p=coords.get(n[0]);if(!p)return;
+    const g=mk('g',{class:'asc-node asc-'+n[2]+(n[3]==='KEYSTONE'?' asc-keystone':'')+(n[3]==='ASCENDANCY'?' asc-major':'')});
+    g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',n[1]);
+    mk('circle',{cx:p[0],cy:p[1],r:n[3]==='ASCENDANCY'?22:n[3]==='KEYSTONE'?19:n[3]==='TERTIARY'?10:15},g);
+    mk('text',{x:p[0],y:p[1]+4,'text-anchor':'middle'},g).textContent=n[1].split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    g.addEventListener('click',()=>{ascSelected=n[0];updateInspector();});
+    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ascSelected=n[0];updateInspector();}});
+  });
+  svg.append(layer);viewport.append(svg);center.append(viewport);
+  const controls=E('div','asc-controls');
+  const updateView=()=>{layer.setAttribute('transform','translate('+ascView.x+' '+ascView.y+') translate(500 450) scale('+ascView.zoom+') translate(-500 -450)');};
+  controls.append(btn('−',()=>{ascView.zoom=Math.max(.6,ascView.zoom/1.18);updateView();},'secondary compact'),
+    btn('Recenter',()=>{ascView={x:0,y:0,zoom:1};updateView();},'secondary compact'),
+    btn('+',()=>{ascView.zoom=Math.min(3,ascView.zoom*1.18);updateView();},'secondary compact'));
+  center.append(controls);updateView();
+  viewport.addEventListener('wheel',e=>{e.preventDefault();ascView.zoom=Math.max(.6,Math.min(3,ascView.zoom*(e.deltaY>0?.9:1.1)));updateView();},{passive:false});
+  let drag=null;
+  viewport.addEventListener('pointerdown',e=>{if(e.target.closest('.asc-node'))return;drag={x:e.clientX,y:e.clientY};viewport.setPointerCapture(e.pointerId);});
+  viewport.addEventListener('pointermove',e=>{if(!drag)return;const rect=viewport.getBoundingClientRect();ascView.x+=(e.clientX-drag.x)*1000/rect.width;ascView.y+=(e.clientY-drag.y)*900/rect.height;drag={x:e.clientX,y:e.clientY};updateView();});
+  viewport.addEventListener('pointerup',()=>{drag=null;});viewport.addEventListener('pointercancel',()=>{drag=null;});
+  const right=E('aside','asc-inspector');
+  add(right,E('div','asc-eyebrow','THE FIVE ASCENDANCIES'));
+  const cards=E('div','asc-paths');
+  ascArchetypes.forEach(([id,title,disc])=>{
+    const card=E('button','asc-path asc-path-'+disc+(ascPath===id?' active':''));card.type='button';
+    add(card,E('span','asc-path-title',id.replaceAll('_',' ').toUpperCase()),E('small','',title));
+    card.addEventListener('click',()=>{ascPath=id;renderAscendancy();});
+    cards.append(card);
+  });
+  right.append(cards);
+  const inspect=E('div','asc-detail');
+  right.append(inspect);
+  function updateInspector(){
+    inspect.replaceChildren();
+    const n=ascVampireNodes.find(x=>x[0]===ascSelected)||ascVampireNodes[0];
+    add(inspect,E('div','asc-eyebrow','INSPECTED SKILL'),E('div','asc-detail-icon',n[1].split(' ').map(w=>w[0]).join('').slice(0,2)),E('h3','',n[1]),
+      E('p','',n[3].replaceAll('_',' ')+' · '+n[2].toUpperCase()),
+      E('p','asc-note',n[4]?'Connections: '+n[4].split(',').map(x=>ascVampireNodes.find(n=>n[0]===x)?.[1]||x).join(', '):'Starting skill · no prerequisite connections'),
+      E('p','asc-unavailable','Preview only — server progression integration pending.'));
+  }
+  updateInspector();
+  add(layout,left,center,right);root.append(layout);
+  content.append(root);
+}
