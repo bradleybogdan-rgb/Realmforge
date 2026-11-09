@@ -56,6 +56,10 @@ public final class MapRegimentCommands {
         pending=null;menu=null;
     }
     static void closeMenu(){menu=null;}
+    /** Refresh the active inline Xaero menu after a battalion snapshot arrives. */
+    static void refreshBattalionLabels(){
+        if(menu!=null)menu.refreshBattalionLabels();
+    }
     static void clearSelection(){
         selection.clear();dragging=false;pending=null;menu=null;
     }
