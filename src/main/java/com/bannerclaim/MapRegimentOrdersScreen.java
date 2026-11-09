@@ -1,47 +1,49 @@
 package com.bannerclaim;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Xaero map orders share the same saved battalion slots and server authority
- * as the F6 commander wheel. Movement and role changes remain independent.
+ * An inline Xaero World Map context menu. Unlike a Screen, this controller
+ * never replaces GuiMap: selection, zoom, map coordinates and Xaero rendering
+ * remain live while a user navigates its submenus.
  */
-public final class MapRegimentOrdersScreen extends Screen {
+final class MapRegimentOrdersScreen {
+    private record Action(String label,Runnable callback){}
     private final Screen map;
     private final List<PatrolSnapshot.Marker> selected;
+    private final List<Action> actions=new ArrayList<>();
     private String page="root";
-    private int firstInfo;
-    MapRegimentOrdersScreen(Screen map,List<PatrolSnapshot.Marker> selected){
-        super(Component.literal("Realmforge Map Orders"));
+    private int firstInfo,anchorX,anchorY,x,y,w=246,h;
+    private static final int HEADER=29,ROW=22;
+
+    MapRegimentOrdersScreen(Screen map,List<PatrolSnapshot.Marker> selected,int mouseX,int mouseY){
         this.map=map;
         this.selected=List.copyOf(selected);
+        this.anchorX=mouseX;this.anchorY=mouseY;
+        rebuild();
     }
-    @Override public boolean isPauseScreen(){return false;}
-    void refreshBattalionLabels(){
-        if(page.equals("battalions")||page.equals("slots"))rebuildWidgets();
-    }
+    private void add(String label,Runnable action){actions.add(new Action(label,action));}
     private void next(String target){
         page=target;
         if(page.equals("battalions"))BattalionClientData.request();
-        rebuildWidgets();
+        rebuild();
     }
-    private int left(){return Math.max(5,(width-272)/2);}
-    private void action(String label,int row,Runnable callback){
-        addRenderableWidget(Button.builder(Component.literal(label),button->callback.run())
-            .bounds(left()+12,58+row*27,248,23).build());
+    void refreshBattalionLabels(){
+        if(page.equals("battalions")||page.equals("slots"))rebuild();
     }
+    private void close(){MapRegimentCommands.closeMenu();}
     private void battalion(String command){
         int slot=command.endsWith("_all")?0:BattalionClientData.activeSlot();
         List<String> names=command.equals("set")?selected.stream()
             .map(m->PatrolMapClick.stripPatrolLabel(m.name())).distinct().toList():List.of();
         PacketDistributor.sendToServer(new BattalionOrderPayload(command,slot,names));
-        Minecraft.getInstance().setScreen(map);
+        close();
     }
     private void sendRole(String role){
         for(var regiment:selected)
@@ -49,149 +51,150 @@ public final class MapRegimentOrdersScreen extends Screen {
                 PatrolMapClick.stripPatrolLabel(regiment.name()),
                 regiment.dimension(),regiment.x(),0,regiment.z()));
         Minecraft mc=Minecraft.getInstance();
-        if(mc.player!=null)
-            mc.player.displayClientMessage(Component.literal(
-                "Requested "+role+" role for "+selected.size()+
-                " regiment(s). Holding, cost and eligibility checked by server."),false);
-        mc.setScreen(map);
+        if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
+            "Requested "+role+" for "+selected.size()+" regiment(s); server checks eligibility."),false);
+        close();
     }
     private void sendBehavior(String behavior){
         for(var regiment:selected)
             PacketDistributor.sendToServer(new PatrolPacket("behavior_"+behavior,
                 PatrolMapClick.stripPatrolLabel(regiment.name()),
                 regiment.dimension(),regiment.x(),0,regiment.z()));
-        Minecraft.getInstance().setScreen(map);
+        close();
     }
     private void sendFormation(String formation){
         for(var regiment:selected)
             PacketDistributor.sendToServer(new PatrolPacket("formation_"+formation,
                 PatrolMapClick.stripPatrolLabel(regiment.name()),
                 regiment.dimension(),regiment.x(),0,regiment.z()));
-        Minecraft.getInstance().setScreen(map);
+        close();
     }
     private void encampHere(){
         for(var regiment:selected)
             PacketDistributor.sendToServer(new PatrolPacket("encamp",
                 PatrolMapClick.stripPatrolLabel(regiment.name()),
                 regiment.dimension(),regiment.x(),0,regiment.z()));
-        Minecraft.getInstance().setScreen(map);
+        close();
     }
     private void chooseDestination(String order){
         PatrolMapClick.beginGroup(selected,order);
-        Minecraft.getInstance().setScreen(map);
+        close();
         Minecraft mc=Minecraft.getInstance();
-        if(mc.player!=null)
-            mc.player.displayClientMessage(Component.literal(
-                order.equals("patrol_close")
-                    ?"Left-click near your patrol's first waypoint to close the loop."
-                    :"Left-click destination for "+selected.size()+
-                    " regiment(s); relative positions preserved. Right-click cancels."),false);
+        if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
+            order.equals("patrol_close")
+                ?"Left-click near the first patrol point to close the loop."
+                :"Left-click a destination for "+selected.size()+
+                " regiment(s); right-click cancels."),false);
     }
-    @Override protected void init(){
-        addRenderableWidget(Button.builder(Component.literal("X"),b->onClose())
-            .bounds(left()+239,27,24,22).build());
+    private void rebuild(){
+        actions.clear();
         switch(page){
             case "movement" -> {
-                action("Move",0,()->chooseDestination("waypoint"));
-                action("Attack Move",1,()->chooseDestination("attack_move"));
-                action("Queue Patrol Waypoint",2,()->chooseDestination("patrol_waypoint"));
-                action("Close Patrol Loop",3,()->chooseDestination("patrol_close"));
-                action("Force March",4,()->chooseDestination("force_march"));
-                action("Recon",5,()->chooseDestination("recon"));
-                action("Encamp Here",6,this::encampHere);
-                action("Move and Encamp",7,()->chooseDestination("encamp"));
-                action("Regiment Roles",8,()->next("roles"));
-                action("Back",9,()->next("root"));
+                add("Move",()->chooseDestination("waypoint"));
+                add("Attack Move",()->chooseDestination("attack_move"));
+                add("Queue Patrol Waypoint",()->chooseDestination("patrol_waypoint"));
+                add("Close Patrol Loop",()->chooseDestination("patrol_close"));
+                add("Force March",()->chooseDestination("force_march"));
+                add("Recon",()->chooseDestination("recon"));
+                add("Encamp Here",this::encampHere);
+                add("Move and Encamp",()->chooseDestination("encamp"));
+                add("Regiment Roles",()->next("roles"));
+                add("Back",()->next("root"));
             }
             case "behavior" -> {
-                action("Hold Position",0,()->sendBehavior("hold"));
-                action("Defensive — Protect Allies",1,()->sendBehavior("defensive"));
-                action("Offensive — Seek Enemies (Default)",2,()->sendBehavior("offensive"));
-                action("Back",3,()->next("root"));
+                add("Hold Position",()->sendBehavior("hold"));
+                add("Defensive — Protect Allies",()->sendBehavior("defensive"));
+                add("Offensive — Seek Enemies (Default)",()->sendBehavior("offensive"));
+                add("Back",()->next("root"));
             }
             case "formations" -> {
-                String[] choices={"line","column","square","wedge","shield_wall",
-                    "loose_order","volley_line","box","split"};
-                for(int i=0;i<choices.length;i++){
-                    String formation=choices[i];
-                    action("Formation: "+formation.replace('_',' '),i,()->sendFormation(formation));
-                }
-                action("Back",9,()->next("root"));
+                for(String formation:new String[]{"line","column","square","wedge","shield_wall",
+                    "loose_order","volley_line","box","split"})
+                    add("Formation: "+formation.replace('_',' '),()->sendFormation(formation));
+                add("Back",()->next("root"));
             }
             case "roles" -> {
-                action("Stealth (role; holding only)",0,()->sendRole("stealth"));
-                action("Scout (role; holding only)",1,()->sendRole("scout"));
-                action("Line (standard role)",2,()->sendRole("line"));
-                action("Sentinel (role; holding only)",3,()->sendRole("sentinel"));
-                action("Raider (role; holding only)",4,()->sendRole("raider"));
-                action("Back",5,()->next("movement"));
+                add("Stealth (holding only)",()->sendRole("stealth"));
+                add("Scout (holding only)",()->sendRole("scout"));
+                add("Line (standard role)",()->sendRole("line"));
+                add("Sentinel (holding only)",()->sendRole("sentinel"));
+                add("Raider (holding only)",()->sendRole("raider"));
+                add("Back",()->next("movement"));
             }
             case "battalions" -> {
-                action(BattalionClientData.label(BattalionClientData.activeSlot()),0,
-                    ()->next("slots"));
-                action("Set Battalion from Selection",1,()->battalion("set"));
-                action("Regroup This Battalion",2,()->battalion("regroup"));
-                action("Form Up This Battalion",3,()->battalion("form_up"));
-                action("Choose Saved Battalion",4,()->next("slots"));
-                action("Back",5,()->next("root"));
+                add(BattalionClientData.label(BattalionClientData.activeSlot()),()->next("slots"));
+                add("Set Battalion from Selection",()->battalion("set"));
+                add("Regroup This Battalion",()->battalion("regroup"));
+                add("Form Up This Battalion",()->battalion("form_up"));
+                add("Choose Saved Battalion",()->next("slots"));
+                add("Back",()->next("root"));
             }
             case "slots" -> {
                 for(int i=1;i<=6;i++){
                     final int slot=i;
-                    action(BattalionClientData.label(i),i-1,()->{
-                        BattalionClientData.selectSlot(slot);
-                        next("battalions");
+                    add(BattalionClientData.label(i),()->{
+                        BattalionClientData.selectSlot(slot);next("battalions");
                     });
                 }
-                action("Back",6,()->next("battalions"));
+                add("Back",()->next("battalions"));
             }
             case "info" -> {
-                int count=Math.min(6,selected.size()-firstInfo);
+                int count=Math.max(0,Math.min(6,selected.size()-firstInfo));
                 for(int i=0;i<count;i++){
-                    final var regiment=selected.get(firstInfo+i);
-                    action(PatrolMapClick.stripPatrolLabel(regiment.name()),i,
-                        ()->ClaimXaeroOverlay.showCompanyInfo(this,regiment));
+                    var unit=selected.get(firstInfo+i);
+                    add(PatrolMapClick.stripPatrolLabel(unit.name()),
+                        ()->{close();ClaimXaeroOverlay.showCompanyInfo(map,unit);});
                 }
-                if(firstInfo>0)action("Previous",6,()->{
-                    firstInfo=Math.max(0,firstInfo-6);rebuildWidgets();
-                });
-                if(firstInfo+6<selected.size())action("Next",6,()->{
-                    firstInfo+=6;rebuildWidgets();
-                });
-                action("Back",7,()->next("root"));
+                if(firstInfo>0)add("Previous",()->{firstInfo=Math.max(0,firstInfo-6);rebuild();});
+                if(firstInfo+6<selected.size())add("Next",()->{firstInfo+=6;rebuild();});
+                add("Back",()->next("root"));
             }
             default -> {
-                action("Regiment Info"+(selected.size()==1?"":" (choose regiment)"),0,()->{
-                    if(selected.size()==1)
-                        ClaimXaeroOverlay.showCompanyInfo(this,selected.get(0));
-                    else next("info");
+                add("Regiment Info"+(selected.size()==1?"":" — Choose"),()->{
+                    if(selected.size()==1){
+                        close();ClaimXaeroOverlay.showCompanyInfo(map,selected.get(0));
+                    }else next("info");
                 });
-                action("Formations",1,()->next("formations"));
-                action("Movement Orders",2,()->next("movement"));
-                action("Form Up Battalions",3,()->battalion("form_up_all"));
-                action("Regroup Battalions",4,()->battalion("regroup_all"));
-                action("Battalions",5,()->next("battalions"));
-                action("Behavior",6,()->next("behavior"));
-                action("Clear Selection",7,()->{
-                    MapRegimentCommands.clearSelection();Minecraft.getInstance().setScreen(map);
-                });
-                action("Return to Map",8,()->Minecraft.getInstance().setScreen(map));
+                add("Formations",()->next("formations"));
+                add("Movement Orders",()->next("movement"));
+                add("Form Up Battalions",()->battalion("form_up_all"));
+                add("Regroup Battalions",()->battalion("regroup_all"));
+                add("Battalions",()->next("battalions"));
+                add("Behavior",()->next("behavior"));
+                add("Clear Selection",()->{MapRegimentCommands.clearSelection();close();});
+                add("Return to Map",this::close);
             }
         }
+        h=HEADER+actions.size()*ROW+5;
+        x=Math.max(4,Math.min(anchorX,Math.max(4,map.width-w-4)));
+        y=Math.max(4,Math.min(anchorY,Math.max(4,map.height-h-4)));
     }
-    @Override public void render(GuiGraphics graphics,int mouseX,int mouseY,float partialTick){
-        renderBackground(graphics,mouseX,mouseY,partialTick);
-        int tall=switch(page){
-            case "root" -> 317;
-            case "movement","formations" -> 345;
-            case "info" -> 296;
-            default -> 265;
-        };
-        graphics.fill(left(),18,left()+272,Math.min(height-12,18+tall),0xE51D2220);
-        graphics.renderOutline(left(),18,272,Math.min(height-12,18+tall)-18,0xFFC6A96B);
-        graphics.drawString(font,"REALMFORGE | "+selected.size()+" REGIMENT(S)",
-            left()+13,33,0xFFFFDEA3,false);
-        super.render(graphics,mouseX,mouseY,partialTick);
+    boolean contains(double mx,double my){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
+    /** All clicks inside the popup are consumed, including non-button areas. */
+    boolean click(double mx,double my,int button){
+        if(!contains(mx,my)){close();return false;}
+        if(button!=0)return true;
+        int row=(int)(my-y-HEADER)/ROW;
+        if(my>=y+HEADER&&row>=0&&row<actions.size())
+            actions.get(row).callback().run();
+        else if(mx>=x+w-25&&my<y+HEADER)close();
+        return true;
     }
-    @Override public void onClose(){Minecraft.getInstance().setScreen(map);}
+    void render(GuiGraphics g,int mouseX,int mouseY){
+        g.fill(x,y,x+w,y+h,0xEF18211E);
+        g.renderOutline(x,y,w,h,0xFFC6A96B);
+        g.drawString(Minecraft.getInstance().font,
+            "REALMFORGE | "+selected.size()+" REGIMENT(S)",x+8,y+9,0xFFFFDEA3,false);
+        g.drawString(Minecraft.getInstance().font,"X",x+w-15,y+9,0xFFFFDEA3,false);
+        for(int i=0;i<actions.size();i++){
+            int top=y+HEADER+i*ROW;
+            boolean hover=mouseX>=x+4&&mouseX<x+w-4
+                &&mouseY>=top&&mouseY<top+ROW-2;
+            g.fill(x+4,top,x+w-4,top+ROW-2,hover?0xFF63786C:0xCC414B45);
+            g.renderOutline(x+4,top,w-8,ROW-2,0xFF7B7F74);
+            String label=Minecraft.getInstance().font.plainSubstrByWidth(
+                actions.get(i).label(),w-23);
+            g.drawString(Minecraft.getInstance().font,label,x+11,top+6,0xFFF2ECE1,false);
+        }
+    }
 }
