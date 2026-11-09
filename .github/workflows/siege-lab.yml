@@ -64,4 +64,19 @@ jobs:
           javac -d build/bannerpath-siege-audit src/main/java/dev/bannerpath/core/Grid.java src/main/java/dev/bannerpath/core/RouteFinder.java tools/siege_lab/physical/BannerPathSiegeRouteAudit.java
           java -cp build/bannerpath-siege-audit dev.bannerpath.core.BannerPathSiegeRouteAudit
       - name: Compile actual NeoForge instrumentation (not a physical siege test)
-        run: chmod +x gradlew && ./gradlew --no-daemon compileJava
+        shell: bash
+        run: |
+          mkdir -p build/siege-lab/compile-diagnostics
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon compileJava --stacktrace 2>&1 | tee build/siege-lab/compile-diagnostics/compileJava.log
+      - name: Preserve NeoForge compilation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoforge-compile-diagnostics
+          path: |
+            build/siege-lab/compile-diagnostics/
+            build/reports/problems/
+          if-no-files-found: warn
+          retention-days: 14
