@@ -25,7 +25,8 @@ public final class PatrolMapClick {
     private static String order = "waypoint";
     private static List<PatrolSnapshot.Marker> selectedGroup=List.of();
     private static boolean lastLeft, lastRight, holdingPending;
-    private static final Map<String, Object> destinations = new HashMap<>();
+    private static final Map<String, int[]> destinations = new HashMap<>();
+    private static final Map<String, String> destinationDimensions = new HashMap<>();
     private static final Map<String, int[]> coords = new HashMap<>();
     // A movement chain is displayed only for destinations still ahead of
     // the regiment. Completed nodes are removed from the map as it arrives.
@@ -35,7 +36,7 @@ public final class PatrolMapClick {
     private PatrolMapClick() {}
     static void clearSession() {
         selected=null;dimension=null;order="waypoint";holdingPending=false;selectedGroup=List.of();
-        lastLeft=lastRight=false;destinations.clear();coords.clear();
+        lastLeft=lastRight=false;destinations.clear();destinationDimensions.clear();coords.clear();
         travelRoutes.clear();patrolCircuits.clear();
     }
 
@@ -90,6 +91,63 @@ public final class PatrolMapClick {
         return f.getInt(target);
     }
 
+    /** Uses Xaero's authoritative cursor-to-block mapping, not an estimated zoom transform. */
+    static int[] mapCoordinates(GuiMap map){
+        Minecraft mc=Minecraft.getInstance();
+        if(mc.level==null)return null;
+        try{
+            int x=readInt(map,"mouseBlockPosX"),z=readInt(map,"mouseBlockPosZ");
+            int y=readInt(map,"mouseBlockPosY");
+            if(Math.abs(x)>=29999984||Math.abs(z)>=29999984)return null;
+            return new int[]{x,Math.max(mc.level.getMinBuildHeight(),
+                Math.min(mc.level.getMaxBuildHeight()-1,y)),z};
+        }catch(ReflectiveOperationException|LinkageError ex){
+            if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
+                "Cannot read Xaero map cursor: "+ex.getMessage()),false);
+            return null;
+        }
+    }
+
+    /** Immediate map orders: keep group offsets, with NO Xaero minimap waypoint.
+     * Server still verifies ownership and validates each destination. */
+    static boolean issueGroupAt(List<PatrolSnapshot.Marker> group,String action,int x,int y,int z){
+        Minecraft mc=Minecraft.getInstance();
+        if(mc.level==null||group.isEmpty())return false;
+        String dim=mc.level.dimension().location().toString();
+        List<PatrolSnapshot.Marker> valid=group.stream()
+            .filter(m->MapRegimentCommands.commandable(m)&&m.dimension().equals(dim)).toList();
+        if(valid.isEmpty())return false;
+        double cx=0,cz=0;
+        for(var regiment:valid){cx+=regiment.x();cz+=regiment.z();}
+        cx/=valid.size();cz/=valid.size();
+        int sent=0;
+        for(var regiment:valid){
+            int tx=(int)Math.round(x+regiment.x()-cx);
+            int tz=(int)Math.round(z+regiment.z()-cz);
+            if(Math.abs(tx)>=29999984||Math.abs(tz)>=29999984)continue;
+            String name=stripPatrolLabel(regiment.name());
+            PacketDistributor.sendToServer(new PatrolPacket(action,name,dim,tx,y,tz));
+            destinationDimensions.put(name,dim);
+            updateRouteMarker(name,action,tx,y,tz);
+            sent++;
+        }
+        if(mc.player!=null&&sent>0)mc.player.displayClientMessage(
+            Component.literal(sent+" regiment(s): "+action.replace('_',' ')),true);
+        return sent>0;
+    }
+
+    /** Xaero World Map-only icons; nothing is ever registered as a minimap waypoint. */
+    record Destination(String name,int x,int z){}
+    static List<Destination> worldMapDestinations(String dimension){
+        List<Destination> out=new ArrayList<>();
+        for(var entry:destinations.entrySet()){
+            if(!dimension.equals(destinationDimensions.get(entry.getKey())))continue;
+            int[] at=entry.getValue();
+            out.add(new Destination(entry.getKey(),at[0],at[2]));
+        }
+        return out;
+    }
+
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getWindow() == null) return;
@@ -119,13 +177,17 @@ public final class PatrolMapClick {
                                 if(Math.abs(tx)>=29999984||Math.abs(tz)>=29999984)continue;
                                 String name=stripPatrolLabel(regiment.name());
                                 PacketDistributor.sendToServer(new PatrolPacket(order,name,dimension,tx,y,tz));
+                                destinationDimensions.put(name,dimension);
                                 updateRouteMarker(name,order,tx,y,tz);
                             }
                             if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
                                 order+": "+selectedGroup.size()+" regiment(s) ordered as a group"),true);
                         }else{
                             PacketDistributor.sendToServer(new PatrolPacket(order,selected,dimension,x,y,z));
-                            if(!holdingPending)updateRouteMarker(selected,order,x,y,z);
+                            if(!holdingPending){
+                                destinationDimensions.put(selected,dimension);
+                                updateRouteMarker(selected,order,x,y,z);
+                            }
                             if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
                                 holdingPending?"Requested construction of "+selected+" at "+x+", "+z+" — server validating cost and clearance"
                                     :order+": "+selected+" to "+x+", "+z),true);
@@ -168,44 +230,21 @@ public final class PatrolMapClick {
         addDestination(name,x,y,z);
     }
     private static void addDestination(String name,int x,int y,int z){
-        try{
-            Object set=waypointSet();
-            if(set==null)return;
-            removeDestination(name);
-            Class<?> waypointType=Class.forName("xaero.common.minimap.waypoints.Waypoint");
-            Object waypoint=waypointType.getConstructor(int.class,int.class,int.class,
-                    String.class,String.class,int.class)
-                .newInstance(x,y,z,"[Patrol] "+name,"P",2);
-            waypointType.getMethod("setTemporary",boolean.class).invoke(waypoint,true);
-            set.getClass().getMethod("add",waypointType).invoke(set,waypoint);
-            destinations.put(name,waypoint);
-            coords.put(name,new int[]{x,y,z});
-        }catch(ReflectiveOperationException|LinkageError ignored){}
+        // Only the native world-map element provider renders this small
+        // position marker. Creating a Xaero minimap Waypoint here would leave
+        // a saved waypoint and clutter the 3D world/minimap.
+        destinations.put(name,new int[]{x,y,z});
+        coords.put(name,new int[]{x,y,z});
     }
 
-    private static Object waypointSet() throws ReflectiveOperationException {
-        Class<?> sessionType = Class.forName("xaero.common.XaeroMinimapSession");
-        Object session = sessionType.getMethod("getCurrentSession").invoke(null);
-        if (session == null) return null;
-        Object manager = sessionType.getMethod("getWaypointsManager").invoke(session);
-        Object world = manager.getClass().getMethod("getCurrentWorld").invoke(manager);
-        return world == null ? null : world.getClass().getMethod("getCurrentSet").invoke(world);
-    }
-
-    private static void removeDestination(String name) {
-        Object waypoint = destinations.remove(name);
+    private static void removeDestination(String name){
+        destinations.remove(name);
         coords.remove(name);
-        if (waypoint == null) return;
-        try {
-            Object set = waypointSet();
-            if (set != null) {
-                Object list = set.getClass().getMethod("getWaypoints").invoke(set);
-                if (list instanceof java.util.Collection<?> collection) collection.remove(waypoint);
-            }
-        } catch (ReflectiveOperationException | LinkageError ignored) { }
+        destinationDimensions.remove(name);
     }
 
     public static void onSnapshot(java.util.List<PatrolSnapshot.Entry> patrols){
+        for(var entry:patrols)destinationDimensions.put(entry.name(),entry.dimension());
         for(String name:List.copyOf(travelRoutes.keySet())){
             PatrolSnapshot.Entry entry=patrols.stream()
                 .filter(p->p.name().equals(name)).findFirst().orElse(null);

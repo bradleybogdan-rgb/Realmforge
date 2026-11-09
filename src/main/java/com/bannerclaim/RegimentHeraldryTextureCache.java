@@ -25,8 +25,15 @@ final class RegimentHeraldryTextureCache {
         BannerClaim.MODID,"textures/gui/heraldry_glow.png");
 
     static ResourceLocation banner(Minecraft mc,String heraldry) {
+        return banner(mc,heraldry,"INFANTRY");
+    }
+
+    /** Role name is transmitted with the regiment roster and determines the
+     * small unit-identity stamp, independent of the player's kingdom crest. */
+    static ResourceLocation banner(Minecraft mc,String heraldry,String role) {
         Heraldry.Design design=Heraldry.design(heraldry);
-        String key=design.id();
+        String badge=badge(role);
+        String key=design.id()+"|"+badge;
         ResourceLocation known=CACHE.get(key);
         if(known!=null)return known;
         try {
@@ -56,6 +63,17 @@ final class RegimentHeraldryTextureCache {
                         int sy=Math.min(crest.getHeight()-1,(y-crestTop)*crest.getHeight()/crestH);
                         color=RegimentHeraldryPixels.overlay(color,crestColor,alpha(crest,sx,sy));
                     }
+                    // Single-texture, shader-safe regiment identification plaque.
+                    // Clip to the pointed cloth so the type never appears outside it.
+                    if(alpha(field,x,y)>0 && x>=15&&x<49&&y>=66&&y<85){
+                        color=RegimentHeraldryPixels.overlay(color,0xFF16221E,210);
+                        int gx=x-20,gy=y-70;
+                        if(gx>=0&&gx<24&&gy>=0&&gy<10){
+                            int cell=gx/8,px=(gx%8)/2,py=gy/2;
+                            if(px<3&&letterPixel(badge.charAt(cell),px,py))
+                                color=RegimentHeraldryPixels.overlay(color,0xFFFFE7B4,255);
+                        }
+                    }
                     if(!"none".equals(design.trim()))
                         color=RegimentHeraldryPixels.overlay(color,borderColor,alpha(trim,x,y));
                     result.setPixelRGBA(x,y,RegimentHeraldryPixels.nativeAbgr(color));
@@ -81,6 +99,44 @@ final class RegimentHeraldryTextureCache {
             return ResourceLocation.fromNamespaceAndPath(
                 BannerClaim.MODID,"textures/gui/heraldry_field.png");
         }
+    }
+    private static String badge(String role){
+        String value=role==null?"":role.toUpperCase(java.util.Locale.ROOT);
+        return switch(value){
+            case "SHIELD","HEAVY" -> "SHD";
+            case "PIKE" -> "PIK";
+            case "ARCHER","ARCHERS" -> "ARC";
+            case "GUNNER","MATCHLOCK" -> "GUN";
+            case "CAVALRY" -> "CAV";
+            case "ARTILLERY" -> "ART";
+            case "SPECIAL","ELITE" -> "ELI";
+            default -> "INF";
+        };
+    }
+    /** Tiny deterministic 3x5 font; drawn once when composing a 64x96 texture.
+     * The 2x pixels remain visible through mip/linear sampling at distance. */
+    private static boolean letterPixel(char c,int x,int y){
+        int bits=switch(c){
+            case 'A' -> 0b010_101_111_101_101;
+            case 'C' -> 0b011_100_100_100_011;
+            case 'D' -> 0b110_101_101_101_110;
+            case 'E' -> 0b111_100_110_100_111;
+            case 'F' -> 0b111_100_110_100_100;
+            case 'G' -> 0b011_100_101_101_011;
+            case 'H' -> 0b101_101_111_101_101;
+            case 'I' -> 0b111_010_010_010_111;
+            case 'K' -> 0b101_101_110_101_101;
+            case 'L' -> 0b100_100_100_100_111;
+            case 'N' -> 0b101_111_111_111_101;
+            case 'P' -> 0b110_101_110_100_100;
+            case 'R' -> 0b110_101_110_101_101;
+            case 'S' -> 0b011_100_010_001_110;
+            case 'T' -> 0b111_010_010_010_010;
+            case 'U' -> 0b101_101_101_101_111;
+            case 'V' -> 0b101_101_101_101_010;
+            default -> 0b111_111_111_111_111;
+        };
+        return (bits & (1<<(14-y*3-x)))!=0;
     }
     static void clear(){
         Minecraft mc=Minecraft.getInstance();

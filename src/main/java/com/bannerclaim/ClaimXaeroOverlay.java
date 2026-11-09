@@ -316,6 +316,12 @@ public final class ClaimXaeroOverlay {
                     // Display authoritative server positions without client prediction.
                     elements.add(new OverlayElement(marker.x(),marker.z(),marker.name(),"",false,false,0,"","",false,"",0,"",dimension,marker.x(),0,marker.z(),false,""));
                 }
+                // Only world-map geometry: destination crosses are NOT Xaero
+                // minimap waypoints and never appear in-world.
+                for(PatrolMapClick.Destination target:PatrolMapClick.worldMapDestinations(dimension))
+                    elements.add(new OverlayElement(target.x(),target.z(),
+                        "@DESTINATION:"+target.name(),"",false,false,0,"","",false,
+                        "",0,"",dimension,target.x(),0,target.z(),false,""));
                 for (ClaimMapSyncPayload.MapClaim claim : ClaimMapClientData.getClaims()) {
                     if (!claim.dimension().equals(dimension)) continue;
                     if(!showClaims&&!showHolds)continue;
@@ -353,7 +359,9 @@ public final class ClaimXaeroOverlay {
         // Make every claimed chunk interactive so the map's native context menu can inspect
         // ordinary player claims as well as admin resource POIs.
         @Override public boolean isInteractable(ElementRenderLocation location, OverlayElement e) {
-            return location == ElementRenderLocation.WORLD_MAP && (e.chunkTile() || !e.label().isBlank());
+            return location == ElementRenderLocation.WORLD_MAP
+                && !e.label().startsWith("@DESTINATION:")
+                && (e.chunkTile() || !e.label().isBlank());
         }
         @Override public double getRenderX(OverlayElement e, OverlayContext c, float partialTicks) { return e.x(); }
         @Override public double getRenderZ(OverlayElement e, OverlayContext c, float partialTicks) { return e.z(); }
@@ -452,6 +460,17 @@ public final class ClaimXaeroOverlay {
         @Override public void renderElementShadow(OverlayElement e, boolean hovered, float opacity, double scale, double x, ElementRenderInfo info, GuiGraphics graphics, MultiBufferSource.BufferSource buffers, MultiTextureRenderTypeRendererProvider renderers) { }
         @Override public boolean renderElement(OverlayElement e, boolean hovered, double scale, float opacity, double x, double y, ElementRenderInfo info, GuiGraphics graphics, MultiBufferSource.BufferSource buffers, MultiTextureRenderTypeRendererProvider renderers) {
             int sx = (int) Math.round(x), sy = (int) Math.round(y);
+            if(e.label().startsWith("@DESTINATION:")){
+                // Small, world-map-only destination diamond with a bright center.
+                graphics.fill(sx-1,sy-8,sx+2,sy+9,0xCC152C28);
+                graphics.fill(sx-8,sy-1,sx+9,sy+2,0xCC152C28);
+                for(int d=-5;d<=5;d++){
+                    int span=5-Math.abs(d);
+                    graphics.fill(sx-span,sy+d,sx+span+1,sy+d+1,0xFFE9CA83);
+                }
+                graphics.fill(sx-1,sy-1,sx+2,sy+2,0xFF26362E);
+                return true;
+            }
             if (e.chunkTile()) {
                 // info.scale converts the 16-block chunk width into map pixels. Keep a
                 // visible minimum when zoomed far out, and cap the size to avoid huge tiles.
@@ -476,10 +495,6 @@ public final class ClaimXaeroOverlay {
                 boolean battle = (e.label().startsWith("BATTLE:") || ((e.label().startsWith("BATTLE GROUP ")||e.label().startsWith("SIEGE CLUSTER "))||e.label().startsWith("BATTLEFIELD:")));
                 boolean patrol = !e.chunkTile() && !battle;
                 boolean construction = patrol && isConstructionMarker(e);
-                if(patrol&&!construction){
-                    PatrolSnapshot.Marker unit=marker(e);
-                    if(unit!=null)MapRegimentCommands.rendered(unit,sx,sy);
-                }
                 float textScale = patrol && !construction ? 1.0f : 1.25f;
                 String displayLabel = battle ? (expandedLabels ? battleNames(e.label()) : "") :
                     (construction ? compactLabel(e)+(expandedLabels?"  "+e.label().substring("CONSTRUCTION: ".length()):""):
@@ -519,6 +534,8 @@ public final class ClaimXaeroOverlay {
                     int right = left + totalWidth;
                     int bottom = top + panelHeight;
                     PatrolSnapshot.Marker heroMarker=patrol?marker(e):null;
+                    if(heroMarker!=null&&!construction)
+                        MapRegimentCommands.rendered(heroMarker,left,top,right,bottom);
                     boolean hasHero=heroMarker!=null&&heroMarker.details().contains("Hero: ")
                         &&!heroMarker.details().contains("Hero: None")
                         &&!heroMarker.details().contains("(fallen)");
