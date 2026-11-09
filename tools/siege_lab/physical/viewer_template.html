@@ -126,7 +126,11 @@ function weaponSummary(g){return [...g.types].map(([type,count])=>count+'× '+St
 function compactComposition(g){return [...g.types].map(([type,count])=>count+'×'+shortType(type)).join(' + ')}
 function roleGlyph(e){return e.role==='artillery'?'◆':e.role==='crew'?'⚒':e.role==='defender'?'■':e.role==='attacker'?'▲':'·'}
 function groupGlyph(entities){const roles=new Set(entities.map(e=>e.role));return roles.size>1?'◈':roleGlyph(entities[0]||{})}
-function groupColor(e){return colors[e.role]||'#ddd'}
+// Faction colors are used only when explicitly recorded by the physical GameTest.
+// A role color is a fallback, never evidence of an observed faction.
+function observedFaction(e){return typeof e?.faction_id==='string'&&e.faction_id.trim()?e.faction_id.trim():typeof e?.faction==='string'&&e.faction.trim()?e.faction.trim():null}
+function groupColor(e){const recorded=e?.faction_color;return typeof recorded==='string'&&/^#[0-9a-fA-F]{6}$/.test(recorded)?recorded:(colors[e?.role]||'#ddd')}
+function factionDescription(e){const faction=observedFaction(e);return faction?'observed faction: '+faction:'faction unrecorded (role color fallback)'}
 function selectGroup(key){selectedGroup=selectedGroup===key?null:key;draw()}
 function renderRoster(fr){
  const host=$('groupRoster');host.replaceChildren();const search=$('rosterSearch').value.trim().toLowerCase();
@@ -143,11 +147,11 @@ function renderRoster(fr){
   const initialTypes=new Map();for(const e of all)initialTypes.set(e.type,(initialTypes.get(e.type)||0)+1);
   const initialComposition=[...initialTypes].map(([type,count])=>count+'× '+shortType(type)).join(', ');
   const first=live[0]||all[0],label=groupName(key),firstCount=initialCounts[key]||0;
-  const match=(label+' '+key+' '+composition+' '+initialComposition+' '+all.map(e=>e.id+' '+e.display_name).join(' ')).toLowerCase();
+  const match=(label+' '+key+' '+composition+' '+initialComposition+' '+all.map(e=>e.id+' '+e.display_name+' '+(observedFaction(e)||'')).join(' ')).toLowerCase();
   if(search&&!match.includes(search))continue;
   const b=document.createElement('button');b.className='event'+(selectedGroup===key?' current':'');
-  b.textContent=groupGlyph(live.length?live:all)+' '+label+' · '+(notYetObserved?'—':live.length)+' visible / '+firstCount+' first-sample / '+all.length+' ever observed · '+observationStatus+' · '+recency+' · '+composition;
-  b.title='Recorded composition across all samples: '+initialComposition+'; first seen tick '+firstSeen+'. First-sample strength is not necessarily deployment strength. Absence from a sample does not prove casualty.';
+  b.textContent=groupGlyph(live.length?live:all)+' '+label+' · '+factionDescription(first)+' · '+(notYetObserved?'—':live.length)+' visible / '+firstCount+' first-sample / '+all.length+' ever observed · '+observationStatus+' · '+recency+' · '+composition;
+  b.title=factionDescription(first)+'. Recorded composition across all samples: '+initialComposition+'; first seen tick '+firstSeen+'. First-sample strength is not necessarily deployment strength. Absence from a sample does not prove casualty.';
   b.style.borderLeft='4px solid '+groupColor(first);b.onclick=()=>selectGroup(key);host.append(b);
  }
  if(selectedGroup){
@@ -156,7 +160,7 @@ function renderRoster(fr){
   const provenance=member?.group_provenance||'capture-list group, not verified regiment';
   const order=member?.order||'no verified order recorded';
   const liveTypes=new Map(),seenTypes=new Map();for(const e of live)liveTypes.set(e.type,(liveTypes.get(e.type)||0)+1);for(const e of history?.entities.values()||[])seenTypes.set(e.type,(seenTypes.get(e.type)||0)+1);
-  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+(fr.tick<history.firstTick?'NOT YET OBSERVED':live.length?'CURRENTLY OBSERVED':'NOT VISIBLE IN THIS SAMPLE')+' · CURRENT: '+weaponSummary({types:liveTypes})+' · EVER OBSERVED: '+weaponSummary({types:seenTypes})+' · '+provenance+' · order: '+order+'. Dashed lines show actual sampled movement, not an issued target path. Counts are observed UUIDs; first-sample strength is not asserted deployment strength.';
+  $('groupDetail').textContent=groupName(selectedGroup)+' · '+live.length+'/'+(history?.entities.size||0)+' unique observed · '+(fr.tick<history.firstTick?'NOT YET OBSERVED':live.length?'CURRENTLY OBSERVED':'NOT VISIBLE IN THIS SAMPLE')+' · CURRENT: '+weaponSummary({types:liveTypes})+' · EVER OBSERVED: '+weaponSummary({types:seenTypes})+' · '+factionDescription(member)+' · '+provenance+' · order: '+order+'. Dashed lines show actual sampled movement, not an issued target path. Counts are observed UUIDs; first-sample strength is not asserted deployment strength.';
  }else $('groupDetail').textContent='Roster persists across missing samples. A missing entity is not automatically dead; label denominators are first-sample observed UUIDs, not fabricated starting troop counts. Roster separately reports unique UUIDs ever observed. Exact recorded HYW types are shown for every group.';
 }
 function draw(){
@@ -226,7 +230,7 @@ if(d){
   // Recorded order is text-only; a target marker requires observed coordinates.
  }
  for(const e of entityList(fr)){if(selectedGroup&&e.role!=='projectile'&&groupKey(e)!==selectedGroup)continue;const r=Math.max(2,Math.min(S*.35,e.role==='artillery'?14:e.role==='projectile'?6:e.role==='crew'?8:11));const weaponType=shortType(e.type).toLowerCase();const code=e.role==='artillery'?(weaponType.includes('bombard')?'B':weaponType.includes('nest')?'N':weaponType.includes('cannon')?'C':weaponType.includes('ballista')?'L':weaponType.includes('trebuchet')?'T':'A'):e.role==='crew'?'E':e.role==='attacker'?'I':e.role==='defender'?'D':'•';
- mark(e.x,e.z,colors[e.role]||'#ddd',e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r);
+ mark(e.x,e.z,groupColor(e),e.role==='attacker'?'triangle':e.role==='projectile'?'diamond':'circle',code,r);
 
  }
  // Artillery glyphs derive from observed entity types: B bombard, N nest, C cannon, L ballista, T trebuchet, A other artillery.
