@@ -55,17 +55,21 @@ def main():
         raise SystemExit("No physical traces found; run the HYW GameTest server first.")
     template = args.template.read_text(encoding="utf-8")
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    for index, path in enumerate(candidates):
+    rendered = 0
+    for path in candidates:
         try:
             trace = json.loads(path.read_text(encoding="utf-8"))
             html = render(trace, template)
         except (ValueError, KeyError, json.JSONDecodeError) as exc:
             print(f"Skipping invalid physical trace {path}: {exc}")
             continue
-        target = args.out if index == 0 else args.out.with_name(args.out.stem + "_" + path.stem + ".html")
+        target = args.out if rendered == 0 else args.out.with_name(args.out.stem + "_" + path.stem + ".html")
         target.write_text(html, encoding="utf-8")
         target.with_suffix(".json").write_text(json.dumps(trace, indent=2) + "\n", encoding="utf-8")
         print(f"Physical HYW replay: {target} ({len(trace['frames'])} actual samples, outcome={trace.get('outcome')}, source={path})")
+        rendered += 1
+    if rendered == 0:
+        raise SystemExit("No valid physical HYW traces found; no replay was generated.")
 
 
 if __name__ == "__main__":
