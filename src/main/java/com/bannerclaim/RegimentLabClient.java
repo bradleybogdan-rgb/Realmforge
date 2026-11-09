@@ -90,8 +90,8 @@ public final class RegimentLabClient {
     }
     private static final Map<UUID,Vec3> groupOffsets=new HashMap<>();
     private static final Set<UUID> lastMoveSelection=new LinkedHashSet<>();
-    private static int middleCommandHold;
-    private static boolean middleCommandOpened;
+    private static int middleCommandHold,middleBrowseHold;
+    private static boolean middleCommandOpened,middleBrowseAll;
     private static UUID selected;
     private static final Set<UUID> selection=new LinkedHashSet<>();
     private static volatile List<RegimentSyncPayload.Entry> companies=List.of();
@@ -124,6 +124,16 @@ public final class RegimentLabClient {
         List<RegimentSyncPayload.Entry> sorted=new ArrayList<>(nearbyCommandable());
         if(mc.player!=null)sorted.sort(Comparator.comparingDouble(c->mc.player.distanceToSqr(c.x(),c.y(),c.z())));
         return sorted;
+    }
+    private static void selectAllRoster(Minecraft mc){
+        List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
+        if(roster.isEmpty())return;
+        selection.clear();
+        for(var unit:roster)selection.add(unit.id());
+        selected=roster.get(Math.floorMod(rosterIndex,roster.size())).id();
+        lastDestination=null;
+        if(mc.player!=null)mc.player.displayClientMessage(Component.literal(
+            selection.size()+" regiments selected"),true);
     }
     private static void toggleRoster(Minecraft mc){
         List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
@@ -171,7 +181,8 @@ public final class RegimentLabClient {
         patrolStartPoints.clear();lastRightOrderSelection.clear();
         lastRightOrderPoint=null;lastRightOrderMillis=0;pendingAttackMove=false;
         ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();completedPatrolLoops.clear();RegimentHeraldryTextureCache.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();COMMAND_TAPS.reset();
-        prevRight=prevMiddle=prevR=prevLeft=prevBrowse=false;}
+        prevRight=prevMiddle=prevR=prevLeft=prevBrowse=false;
+        middleBrowseHold=0;middleBrowseAll=false;}
     private static RegimentSyncPayload.Entry lookAtBanner(Minecraft mc){
         Vec3 eye=mc.player.getEyePosition(),look=mc.player.getLookAngle();
         RegimentSyncPayload.Entry closest=null;double best=-1.0;
@@ -238,12 +249,25 @@ public final class RegimentLabClient {
                 // Ctrl + middle-hold: angular world-selection while the player
                 // turns the camera. No fixed mouse-range or released cursor.
                 if(middle&&!prevMiddle && browseKey){
-                    toggleRoster(mc);
+                    // A quick click toggles the focused roster entry; holding
+                    // selects EVERY commandable regiment in the Tab roster.
+                    middleBrowseHold=1;middleBrowseAll=false;
                 }else if(middle&&!prevMiddle && ctrl && !draggingRight){
                     draggingMiddle=true;middleBoxMoved=false;
                     startYaw=Math.atan2(mc.player.getLookAngle().x,mc.player.getLookAngle().z);
                     startPitch=Math.asin(-mc.player.getLookAngle().y);
                     endYaw=startYaw;endPitch=startPitch;
+                }
+                if(middleBrowseHold>0){
+                    if(middle&&browseKey&&!middleBrowseAll && ++middleBrowseHold>=9){
+                        selectAllRoster(mc);
+                        middleBrowseAll=true;
+                    }else if(!middle){
+                        if(!middleBrowseAll&&browseKey)toggleRoster(mc);
+                        middleBrowseHold=0;middleBrowseAll=false;
+                    }else if(!browseKey){
+                        middleBrowseHold=0;middleBrowseAll=false;
+                    }
                 }
                 if(draggingMiddle && middle && !browseKey){
                     endYaw=Math.atan2(mc.player.getLookAngle().x,mc.player.getLookAngle().z);
@@ -537,7 +561,12 @@ public final class RegimentLabClient {
     @SubscribeEvent public static void hud(RenderGuiEvent.Post e){
         Minecraft mc=Minecraft.getInstance();if(!enabled || mc.player==null || mc.options.hideGui || mc.screen!=null)return;
         if(shaderSafeBanners())renderShaderSafeHeraldry(e.getGuiGraphics(),mc);
-        var g=e.getGuiGraphics();int x=12,y=12;
+        var g=e.getGuiGraphics();
+        // Scale only the fixed commander panels, not the in-world order
+        // preview, selection rectangle or shader-safe banner projections.
+        g.pose().pushPose();
+        g.pose().scale(.5f,.5f,1.0f);
+        int x=24,y=24;
         var c=selectedEntry();
         // Compact commander HUD: explicit widths keep every label inside its panel.
         final int panelWidth=253,panelHeight=81;
@@ -568,9 +597,9 @@ public final class RegimentLabClient {
             List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
             int count=browsing?Math.min(ROSTER_ROWS,roster.size()):Math.min(5,roster.size());
             int first=browsing?Math.max(0,Math.min(rosterIndex-ROSTER_ROWS/2,roster.size()-count)):0;
-            int xx=mc.getWindow().getGuiScaledWidth()-199,yy=12;
-            if(browsing)g.drawString(mc.font,"REGIMENTS  |  WHEEL + MIDDLE CLICK",xx+4,yy-1,0xFFEAC988,false);
-            int rowY=yy+(browsing?15:0);
+            int xx=mc.getWindow().getGuiScaledWidth()*2-211,yy=24;
+            // Stable roster position whether Tab is held or released.
+            int rowY=yy;
             for(int i=0;i<count;i++){
                 var unit=roster.get(first+i);
                 int cy=rowY+i*34;
@@ -588,14 +617,17 @@ public final class RegimentLabClient {
                 if(animatedRosterRow<0)animatedRosterRow=target;
                 animatedRosterRow+=(target-animatedRosterRow)*.32f;
                 g.renderOutline(xx-2,Math.round(animatedRosterRow)-2,191,34,0xFFF3D07B);
-                g.drawString(mc.font,(rosterIndex+1)+"/"+roster.size()+"  Middle-click: add/remove",xx+3,rowY+count*34+3,0xFFEAC988,false);
+                g.drawString(mc.font,(rosterIndex+1)+"/"+roster.size()+
+                    "  Wheel: browse | MMB: toggle | Hold: all",
+                    xx+3,rowY+count*34+3,0xFFEAC988,false);
             }else{
                 animatedRosterRow=-1;
                 if(!roster.isEmpty())g.drawString(mc.font,
-                    "Hold "+RegimentCommanderKeys.browseName()+" to browse all regiments",
+                    "Hold "+RegimentCommanderKeys.browseName()+" to browse | MMB: toggle/hold all",
                     xx+3,rowY+count*34+2,0xFFEAC988,false);
             }
         }
+        g.pose().popPose();
         if(draggingRight && dragAnchor!=null){
             g.drawString(mc.font,dragGhosts.isEmpty()?"Release: Move | Drag: Draw battle line":
                 "SPREAD "+dragGhosts.size()+" regiments | Drag farther: wider spacing | Shift: Reverse",
@@ -804,7 +836,7 @@ public final class RegimentLabClient {
             emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_GLOW)),
                 matrix,-w-7,-h-8,w+7,8,-.035f,0xB27DDFFF,light,overlay);
         ResourceLocation texture=RegimentHeraldryTextureCache.banner(
-            Minecraft.getInstance(),company.heraldry());
+            Minecraft.getInstance(),company.heraldry(),company.role());
         emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(texture)),
             matrix,-w,-h,w,0,0,0xFFFFFFFF,light,overlay);
     }
@@ -876,7 +908,7 @@ public final class RegimentLabClient {
                     width+2*gx,height+2*gy,0,0,96,128,96,128);
                 graphics.setColor(1,1,1,1);
             }
-            ResourceLocation banner=RegimentHeraldryTextureCache.banner(mc,company.heraldry());
+            ResourceLocation banner=RegimentHeraldryTextureCache.banner(mc,company.heraldry(),company.role());
             graphics.blit(banner,left,top,width,height,0,0,64,96,64,96);
         }
     }
