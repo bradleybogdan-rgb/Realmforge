@@ -819,6 +819,14 @@ public final class RegimentLabClient {
         out.addVertex(mat.pose(),ax,ay,az).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
         out.addVertex(mat.pose(),bx,by,bz).setColor(112,230,245,255).setNormal(mat,dx*inv,dy*inv,dz*inv);
     }
+    // 64x96 studio source is 2:3. Both renderers must use identical proportions.
+    // Shift the cloth upward to keep the decorative top clear of the rod.
+    private static final float STANDARD_HALF_WIDTH=18.5f;
+    private static final float STANDARD_HEIGHT=55.5f;
+    private static final float SELECTED_HALF_WIDTH=20f;
+    private static final float SELECTED_HEIGHT=60f;
+    private static final float BANNER_LIFT=4f;
+    private static final float BANNER_WORLD_SCALE=.045f;
     private static final ResourceLocation HERALDRY_GLOW=
         ResourceLocation.fromNamespaceAndPath(
             BannerClaim.MODID,"textures/gui/heraldry_glow.png");
@@ -831,14 +839,15 @@ public final class RegimentLabClient {
         var matrix=pose.last().pose();
         int light=15728880;
         int overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
-        float w=selected?22f:20f,h=selected?64f:58f;
+        float w=selected?SELECTED_HALF_WIDTH:STANDARD_HALF_WIDTH;
+        float h=selected?SELECTED_HEIGHT:STANDARD_HEIGHT;
         if(selected)
             emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(HERALDRY_GLOW)),
-                matrix,-w-7,-h-8,w+7,8,-.035f,0xB27DDFFF,light,overlay);
+                matrix,-w-7,-h-BANNER_LIFT-8,w+7,8-BANNER_LIFT,-.035f,0xB27DDFFF,light,overlay);
         ResourceLocation texture=RegimentHeraldryTextureCache.banner(
             Minecraft.getInstance(),company.heraldry(),company.role());
         emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(texture)),
-            matrix,-w,-h,w,0,0,0xFFFFFFFF,light,overlay);
+            matrix,-w,-h-BANNER_LIFT,w,-BANNER_LIFT,0,0xFFFFFFFF,light,overlay);
     }
     private static void emitHeraldryQuad(VertexConsumer out,org.joml.Matrix4f matrix,
                                          float x1,float y1,float x2,float y2,float z,
@@ -877,15 +886,16 @@ public final class RegimentLabClient {
         int gw=mc.getWindow().getGuiScaledWidth();
         int gh=mc.getWindow().getGuiScaledHeight();
         for(var company:companies){
-            Vec3 at=new Vec3(company.x(),company.y()+5,company.z());
+            Vec3 at=new Vec3(company.x(),
+                company.y()+5+BANNER_LIFT*BANNER_WORLD_SCALE,company.z());
             Vec3 delta=at.subtract(eye);
             double depth=delta.dot(forward);
             if(depth<.3||delta.lengthSqr()>128.0*128||depth>128)continue;
             int screenX=(int)Math.round(gw*.5+delta.dot(side)*projection/depth);
             int screenY=(int)Math.round(gh*.5-delta.dot(up)*projection/depth);
             boolean chosen=selection.contains(company.id());
-            double worldWidth=(chosen?44:40)*.045;
-            double worldHeight=(chosen?64:58)*.045;
+            double worldWidth=(chosen?SELECTED_HALF_WIDTH:STANDARD_HALF_WIDTH)*2*BANNER_WORLD_SCALE;
+            double worldHeight=(chosen?SELECTED_HEIGHT:STANDARD_HEIGHT)*BANNER_WORLD_SCALE;
             int width=Math.max(2,(int)Math.round(worldWidth*projection/depth));
             int height=Math.max(3,(int)Math.round(worldHeight*projection/depth));
             if(screenX+width/2<0 ||screenX-width/2>gw
@@ -901,8 +911,8 @@ public final class RegimentLabClient {
             // HUD replacement around it or the shader fallback drifts down.
             int left=screenX-width/2,top=screenY-height;
             if(chosen){
-                int gx=(int)Math.round(width*7.0/44);
-                int gy=(int)Math.round(height*8.0/64);
+                int gx=(int)Math.round(width*7.0/(2*SELECTED_HALF_WIDTH));
+                int gy=(int)Math.round(height*8.0/SELECTED_HEIGHT);
                 graphics.setColor(.49f,.87f,1f,.7f);
                 graphics.blit(HERALDRY_GLOW,left-gx,top-gy,
                     width+2*gx,height+2*gy,0,0,96,128,96,128);
