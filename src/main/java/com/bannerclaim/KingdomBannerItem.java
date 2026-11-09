@@ -43,7 +43,7 @@ public final class KingdomBannerItem extends BannerItem {
     @Override public InteractionResult useOn(UseOnContext context){
         if(context.getLevel() instanceof ServerLevel level
             &&context.getPlayer() instanceof ServerPlayer player){
-            String team=DiplomacyManager.team(level.getServer(),player.getUUID());
+            String team=DiplomacyManager.kingdomForOwner(level.getServer(),player.getUUID());
             if(team==null||team.isBlank()){
                 player.displayClientMessage(Component.literal(
                     "Join or establish a kingdom before placing its royal standard."),true);
