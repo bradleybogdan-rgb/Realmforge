@@ -67,7 +67,7 @@ function play(){if(!d||!frames().length)return;if(playing){stop();return}if(step
 function jump(type){if(!d)return;let e=(d.events||[]).find(x=>x.type===type);if(e){stop();go(nearest(e.tick))}}
 function entityList(frame){return frame?.entities||[]}
 function groupKey(e){return e.observed_group_id||('unassigned-entity-'+String(e.id||'unknown-id'))}
-function groupName(k){return k.replace(/^observed-/,'Observed ').replaceAll('-',' ')}
+function groupName(k){const g=observedRoster.get(k);const label=[...g?.entities.values()||[]].map(e=>e.regiment_label).find(v=>typeof v==='string'&&v.trim());return label?label+' ['+String(k).slice(0,12)+']':k.replace(/^observed-/,'Observed ').replaceAll('-',' ')}
 function groupRoster(frame){
  const groups=new Map();
  for(const e of entityList(frame)){if(e.role==='projectile')continue;const key=groupKey(e);
@@ -125,6 +125,7 @@ function shortType(type){return String(type||'unknown').split(':').at(-1).replac
 function weaponSummary(g){return [...g.types].map(([type,count])=>count+'× '+String(type||'unknown')).join(', ')}
 function compactComposition(g){return [...g.types].map(([type,count])=>count+'×'+shortType(type)).join(' + ')}
 function roleGlyph(e){return e.role==='artillery'?'◆':e.role==='crew'?'⚒':e.role==='defender'?'■':e.role==='attacker'?'▲':'·'}
+function groupGlyph(entities){const roles=new Set(entities.map(e=>e.role));return roles.size>1?'◈':roleGlyph(entities[0]||{})}
 function groupColor(e){return colors[e.role]||'#ddd'}
 function selectGroup(key){selectedGroup=selectedGroup===key?null:key;draw()}
 function renderRoster(fr){
@@ -145,7 +146,7 @@ function renderRoster(fr){
   const match=(label+' '+key+' '+composition+' '+initialComposition+' '+all.map(e=>e.id+' '+e.display_name).join(' ')).toLowerCase();
   if(search&&!match.includes(search))continue;
   const b=document.createElement('button');b.className='event'+(selectedGroup===key?' current':'');
-  b.textContent=roleGlyph(first)+' '+label+' · '+(notYetObserved?'—':live.length)+' visible / '+firstCount+' first-sample / '+all.length+' ever observed · '+observationStatus+' · '+recency+' · '+composition;
+  b.textContent=groupGlyph(live.length?live:all)+' '+label+' · '+(notYetObserved?'—':live.length)+' visible / '+firstCount+' first-sample / '+all.length+' ever observed · '+observationStatus+' · '+recency+' · '+composition;
   b.title='Recorded composition across all samples: '+initialComposition+'; first seen tick '+firstSeen+'. First-sample strength is not necessarily deployment strength. Absence from a sample does not prove casualty.';
   b.style.borderLeft='4px solid '+groupColor(first);b.onclick=()=>selectGroup(key);host.append(b);
  }
@@ -236,7 +237,7 @@ if(d){
   if(selectedGroup&&g.key!==selectedGroup)continue;
   const first=g.entities[0],count=g.entities.length,total=initialCounts[g.key]||0;
   const x=g.entities.reduce((sum,e)=>sum+e.x,0)/count,z=g.entities.reduce((sum,e)=>sum+e.z,0)/count;
-  const label=groupName(g.key),role=roleGlyph(first);
+  const label=groupName(g.key),role=groupGlyph(g.entities);
   // Compact modes still identify observed weapon types and counts; no generic battery labels.
   // The denominator is first-observed strength, never invented initial deployment strength.
   const equipment=compactComposition(g);
