@@ -27,10 +27,10 @@ public final class MapRegimentCommands {
         double centerX(){return (left+right)*.5;}
         double centerY(){return (top+bottom)*.5;}
         boolean hit(double x,double y){
-            return x>=left-3&&x<=right+3&&y>=top-3&&y<=bottom+3;
+            return RegimentMapSelectionMath.labelHit(x,y,left,top,right,bottom,3);
         }
         boolean overlaps(double a,double b,double c,double d){
-            return right>=a&&left<=c&&bottom>=b&&top<=d;
+            return RegimentMapSelectionMath.labelOverlaps(a,b,c,d,left,top,right,bottom);
         }
     }
     private record PendingMove(int x,int y,int z,double px,double py,long at,
