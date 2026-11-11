@@ -1,4 +1,4 @@
-import com.bannerclaim.ascendancy.ability.BatDivePhysics;
+import com.bannerclaim.ascendancy.ability.BatSlamPhysics;
 import com.bannerclaim.ascendancy.ability.VampireLeapBalance;
 import com.bannerclaim.ascendancy.ability.WallLatchPhysics;
 
@@ -30,21 +30,40 @@ public final class VampireMovementModifiersTest {
         check(VampireLeapBalance.pinTicks(1)==22,"control tier adds two ticks");
         check(VampireLeapBalance.pinTicks(4)==28,"max control tier adds 40 percent");
         check(VampireLeapBalance.pinTicks(50)==28,"pin tiers capped");
-        double[] first=BatDivePhysics.step(.8,0,-.4);
-        check(first[1]<=-1.45&&Math.abs(first[0])<.8,"night dive begins fast");
+        check(BatSlamPhysics.boostTicks(0)==60,"Slam base boost 3 seconds");
+        check(BatSlamPhysics.boostTicks(1)==80,"Duration rank +1 second");
+        check(BatSlamPhysics.boostTicks(4)==140,"Slam max duration 7 seconds");
+        check(BatSlamPhysics.swarmCount(0)==1,"base one tame flock");
+        check(BatSlamPhysics.swarmCount(4)==5,"Reach rank increases flocks");
+        check(BatSlamPhysics.veilTicks(0)==600,"Veil base duration 30 seconds");
+        check(BatSlamPhysics.veilTicks(1)==800,"Veil rank adds ten seconds");
+        check(BatSlamPhysics.veilTicks(4)==1400,"Veil max duration 70 seconds");
+        check(BatSlamPhysics.carryMultiplier(1)<.4,"one captive severely slows Slam");
+        check(BatSlamPhysics.carryMultiplier(3)<BatSlamPhysics.carryMultiplier(1),
+                "additional captives impede motion further");
+        double[] first=BatSlamPhysics.step(0,0,0,0,0,0,0,true);
+        check(BatSlamPhysics.speed(first[0],first[1],first[2])>=.8,"initial speed boost");
         double[] next=first;
-        for(int i=0;i<30;i++)next=BatDivePhysics.step(next[0],next[1],next[2]);
-        check(next[1]==-BatDivePhysics.MAX_FALL_SPEED,"terminal descent speed bounded");
-        check(next[0]<.00001,"horizontal drift falls away");
-        check(BatDivePhysics.decoyTicks(0)==20,"base decoy is 1 second");
-        check(BatDivePhysics.decoyTicks(4)==28,"max control tier extends decoy");
-        check(BatDivePhysics.decoyTicks(-2)==20,"negative rank safe");
-        check(BatDivePhysics.knockback(0,0)>1.8,"central shockwave is powerful");
-        check(BatDivePhysics.knockback(5.4,0)>.9,"near-edge shockwave remains powerful");
-        check(BatDivePhysics.knockback(6,0)==0,"outside radius no effect");
-        check(BatDivePhysics.knockback(1,4)>BatDivePhysics.knockback(1,0),
-                "force tertiary scales push");
-        check(BatDivePhysics.knockback(Double.NaN,0)==0,"rejects invalid distance");
+        for(int i=1;i<70;i++)next=BatSlamPhysics.step(next[0],next[1],next[2],0,0,i,0,true);
+        double speed=BatSlamPhysics.speed(next[0],next[1],next[2]);
+        check(speed>1.8,"gathers considerable speed");
+        check(speed<=BatSlamPhysics.TOP_SPEED+.0001,"terminal speed bounded");
+        double[] turn=BatSlamPhysics.step(next[0],next[1],next[2],90,0,71,0,true);
+        check(turn[2]>.70,"high inertia makes a hard turn slow");
+        double[] carried=BatSlamPhysics.step(next[0],next[1],next[2],0,0,70,2,true);
+        check(BatSlamPhysics.speed(carried[0],carried[1],carried[2])<speed*.5,
+                "captives immediately reduce movement speed");
+        check(BatSlamPhysics.shock(.83,0,0)>0,"slower impacts still have force");
+        check(BatSlamPhysics.shock(2.0,0,0)>BatSlamPhysics.shock(.83,0,0),
+                "stored speed translates to more force");
+        check(BatSlamPhysics.shock(2.0,6.1,0)==0,"no blast outside radius");
+        check(BatSlamPhysics.shock(2.0,0,4)>BatSlamPhysics.shock(2.0,0,0),
+                "force tertiary improves shockwave");
+        check(BatSlamPhysics.trailDensity(2.0)>BatSlamPhysics.trailDensity(.8),
+                "faster flight generates denser speed lines");
+        double[] up=BatSlamPhysics.forward(0,-90);
+        check(up[1]>.999,"aiming skyward launches skyward, not straight down");
+        check(BatSlamPhysics.shock(Double.NaN,1,0)==0,"nonfinite shock ignored");
         System.out.println("Vampire movement modifiers: "+assertions+" assertions passed");
     }
 }

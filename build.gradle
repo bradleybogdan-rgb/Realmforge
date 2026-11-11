@@ -650,6 +650,7 @@ tasks.register('compileVampireMovementModifiersAudit', JavaCompile) {
             'src/main/java/com/bannerclaim/ascendancy/ability/WallLatchPhysics.java',
             'src/main/java/com/bannerclaim/ascendancy/ability/VampireLeapBalance.java',
             'src/main/java/com/bannerclaim/ascendancy/ability/BatDivePhysics.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/BatSlamPhysics.java',
             'tools/VampireMovementModifiersTest.java',
             'tools/VampireModifierIntegrationAudit.java'
     )
