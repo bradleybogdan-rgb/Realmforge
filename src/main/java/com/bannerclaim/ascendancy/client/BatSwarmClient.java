@@ -1,7 +1,8 @@
 package com.bannerclaim.ascendancy.client;
 
 import com.bannerclaim.ascendancy.ability.BatFlightPhysics;
-import com.bannerclaim.ascendancy.ability.BatDivePhysics;
+import com.bannerclaim.ascendancy.ability.BatSlamPhysics;
+import com.bannerclaim.ascendancy.progression.VampireAugments;
 import com.bannerclaim.ascendancy.network.BatDiveBurstPayload;
 import com.bannerclaim.ascendancy.network.BatFlightInputPayload;
 import com.bannerclaim.ascendancy.network.BatFormStatePayload;
@@ -36,7 +37,8 @@ public final class BatSwarmClient {
     private static final ResourceLocation ATLAS=ResourceLocation.fromNamespaceAndPath(
             "bannerclaim","textures/entity/vampire_bat_swarm.png");
     private static boolean predicted;
-    private static boolean localDiving;
+    private static long localSlamStarted=-1;
+    private static boolean localSlamSpent;
     private BatSwarmClient() { }
 
     public static void receive(BatFormStatePayload packet){
@@ -45,7 +47,7 @@ public final class BatSwarmClient {
         long now=mc.level.getGameTime();
         if(!packet.active()) {
             ACTIVE.remove(packet.playerId());
-            if(mc.player!=null&&mc.player.getId()==packet.playerId())localDiving=false;
+            if(mc.player!=null&&mc.player.getId()==packet.playerId()){localSlamStarted=-1;localSlamSpent=false;}
         }
         else ACTIVE.compute(packet.playerId(),(key,prior)->new View(
                 prior==null?now:prior.started(),now+50));
@@ -68,7 +70,7 @@ public final class BatSwarmClient {
     /** Called by the existing Ascendancy client tick; input is repeated for packet loss. */
     public static void tick(Minecraft mc){
         if(mc.level==null||mc.player==null){
-            ACTIVE.clear();SCATTERS.clear();predicted=false;localDiving=false;return;
+            ACTIVE.clear();SCATTERS.clear();predicted=false;localSlamStarted=-1;localSlamSpent=false;return;
         }
         long now=mc.level.getGameTime();
         ACTIVE.entrySet().removeIf(entry->entry.getValue().until()<now);
@@ -77,7 +79,7 @@ public final class BatSwarmClient {
         if(!flying){
             // The server restores original no-gravity state through entity data.
             // Never overwrite it locally after the flight-end packet arrives.
-            predicted=false;localDiving=false;
+            predicted=false;localSlamStarted=-1;localSlamSpent=false;
             return;
         }
         predicted=true;
@@ -88,10 +90,22 @@ public final class BatSwarmClient {
         Vec3 old=mc.player.getDeltaMovement();
         View view=ACTIVE.get(mc.player.getId());
         if(ClientProgress.owns("mod_bat_form__night_dive")&&climb<0&&view!=null
-                &&now-view.started()>3&&!mc.player.onGround())localDiving=true;
-        double[] next=localDiving
-                ?BatDivePhysics.step(old.x,old.y,old.z)
-                :BatFlightPhysics.step(old.x,old.y,old.z,forward,strafe,climb,mc.player.getYRot());
+                &&now-view.started()>3&&!mc.player.onGround()
+                &&!localSlamSpent) {
+            localSlamStarted=now;
+            localSlamSpent=true;
+        }
+        int rank=VampireAugments.level(ClientProgress.unlockedSet(),"bat_form","duration");
+        int elapsed=localSlamStarted<0?0:(int)(now-localSlamStarted);
+        if(localSlamStarted>=0&&(elapsed>=BatSlamPhysics.boostTicks(rank)
+                ||mc.player.horizontalCollision||mc.player.verticalCollision||mc.player.onGround()))
+            localSlamStarted=-1;
+        double[] next=localSlamStarted>=0
+                ?BatSlamPhysics.step(old.x,old.y,old.z,
+                        mc.player.getYRot(),mc.player.getXRot(),elapsed,
+                        BatArtsClient.carryCount(mc.player.getId()),climb<0)
+                :BatFlightPhysics.step(old.x,old.y,old.z,
+                        forward,strafe,climb,mc.player.getYRot());
         mc.player.setDeltaMovement(next[0],next[1],next[2]);
         mc.player.fallDistance=0;
         if(mc.player.tickCount%2==0)

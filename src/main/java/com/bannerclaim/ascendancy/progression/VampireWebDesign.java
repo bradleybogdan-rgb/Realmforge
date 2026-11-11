@@ -128,16 +128,16 @@ public final class VampireWebDesign {
       new Tertiary("duration","Guard Window","Brace window +10% / rank",10),
       new Tertiary("force","Retaliation","Counterpush +5% / rank",5),
       new Tertiary("control","Recoil Control","Recoil slow +10% / rank",10))),
-    new Skill("bat_form","Bat Form","shadow","","Dissolve into an animated flock of bats. Steer with movement, rise with Jump, descend with Sneak, or recast to reform; your real hurtbox follows the flock.",List.of(
-      new Modifier("mod_bat_form__night_dive","Night Dive","Press Sneak while airborne in Bat Form to plunge rapidly into the earth. On impact, bats scatter and debris explodes outward as a powerful hostile knockback shockwave."),
-      new Modifier("mod_bat_form__echo_locator","Echo Locator","Flying near hidden hostile creatures briefly outlines them through terrain."),
-      new Modifier("mod_bat_form__decoy_flock","Decoy Flock","For one second after transforming, hostile mobs cannot acquire you as a target and existing pursuers lose their lock. Control tertiary ranks extend the window.")),List.of(
-      new Tertiary("tempo","Recovery","Cooldown −5% / rank",5),
-      new Tertiary("economy","Efficiency","Transformation blood cost −1 / rank",1),
-      new Tertiary("reach","Echolocation","Echo scan +8% / rank",8),
-      new Tertiary("duration","Wing Endurance","Bat Form lifetime +10% / rank",10),
-      new Tertiary("force","Dive Force","Night Dive knockback +5% / rank",5),
-      new Tertiary("control","Decoy Duration","Decoy Flock untargetable window +10% / rank",10))),
+    new Skill("bat_form","Bat Form","shadow","","Three mutually exclusive bat arts. Slam is a momentum attack in flying Bat Form; Swarm instead summons loyal bat flocks; Veil unleashes a large bat-and-wind storm. Recast to dismiss an active form, swarm or veil.",List.of(
+      new Modifier("mod_bat_form__night_dive","Slam","Hold Sneak in flight to launch forward, accelerate rapidly and turn with heavy inertia. Passing through humanoid-sized enemies captures up to three, dramatically slowing flight. Colliding with terrain or a larger enemy releases velocity-based knockback and scatters all captives. Boost lasts 3 seconds, +1 second per Duration rank."),
+      new Modifier("mod_bat_form__echo_locator","Swarm","Instead of transforming, summon one loyal bat flock, plus one more per Reach rank. Flocks follow as tames, envelop and gently bite enemies to heal you, and lift prey up and away. Hold Sneak to form a wall of flocks two blocks in front of your gaze."),
+      new Modifier("mod_bat_form__decoy_flock","Veil","Instead of transforming, unleash a 32x32-block tornado of frantic bats and wind gusts for 30 seconds, +10 seconds per Duration rank. Non-allied creatures are blinded, Slowness II, and randomly buffeted every tick.")),List.of(
+      new Tertiary("tempo","Recovery","Bat art cooldown −5% / rank",5),
+      new Tertiary("economy","Blood Thrift","Bat art blood cost −1 / rank",1),
+      new Tertiary("reach","Flock Multiplication","Swarm adds +1 tame flock per rank (1 to 5)",1),
+      new Tertiary("duration","Gathering Storm","Slam boost +1 second / rank; Veil +10 seconds / rank; base flight lifetime +10% / rank",10),
+      new Tertiary("force","Collision Energy","Slam impact knockback +5% / rank",5),
+      new Tertiary("control","Flock Vigor","Stronghold bat wall and lifting control +10% / rank",10))),
     new Skill("mist_form","Mist Form","shadow","","Dissolve into swift mist to break contact; strikes are crippled while the mist persists.",List.of(
       new Modifier("mod_mist_form__gloom_ambush","Gloom Ambush","The nearest pursuer loses sight of you as you enter the mist and is marked for retaliation."),
       new Modifier("mod_mist_form__haunting_wake","Haunting Wake","Mist leaves a short-lived trail that slows enemies crossing it."),
