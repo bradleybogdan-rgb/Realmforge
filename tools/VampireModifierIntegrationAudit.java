@@ -36,14 +36,18 @@ public final class VampireModifierIntegrationAudit {
         ok(runtime.contains("restore(c)"),"captives restored before launch");
         ok(runtime.contains("BatSlamPhysics.shock("),"speed transfers to shock");
         ok(runtime.contains("BatArtsVisualPayload("),"swarm positions server-authored");
-        ok(runtime.contains("group.point=group.point.lerp("),"flocks animate toward target");
+        ok(runtime.contains("group.point=moveFlock(p,group.point,goal,wall)")
+                &&runtime.contains("private static Vec3 moveFlock(")
+                &&runtime.contains("noCollision(owner"),
+                "flocks use collision-aware steering toward target");
         ok(runtime.contains("p.heal(.45f)"),"flock attacks heal master");
         ok(runtime.contains("quarry.push("),"swarm lift physics exists");
         ok(runtime.contains("p.isShiftKeyDown()"),"Sneak triggers flock wall");
         ok(runtime.contains("new AABB(c,c).inflate(16,10,16)"),"Veil fills 32x32 area");
         ok(runtime.contains("MobEffects.BLINDNESS")&&runtime.contains("MobEffects.MOVEMENT_SLOWDOWN"),
                 "Veil blindness and Slowness II");
-        ok(runtime.contains("entity.push("),"Veil applies per-tick gust force");
+        ok(runtime.contains("entity.push(")&&runtime.contains("VampireHudMath.veilPulse(tick)"),
+                "Veil applies stronger gusts at the optimized five-tick interval");
         ok(render.contains("i<72"),"72 animated Veil bat sprites");
         ok(render.contains("i<12"),"12 animated bats per tame flock");
         ok(render.contains("pose==1"),"defensive wall has own formation");
@@ -52,8 +56,9 @@ public final class VampireModifierIntegrationAudit {
         ok(net.contains("BatArtsVisualPayload.TYPE"),"network registration");
         ok(blood.contains("mod_bat_form__echo_locator")&&blood.contains("mod_bat_form__decoy_flock"),
                 "modifier hooks still recognized");
-        ok(desc.contains("Flock Multiplication")&&desc.contains("Gathering Storm"),
-                "tertiary descriptions match behavior");
+        ok(desc.contains("Flock Multitude")&&desc.contains("Storm Longevity")
+                &&desc.contains("Swarm Uplift")&&desc.contains("Slam Cataclysm"),
+                "renamed tertiary descriptions match current behavior");
         ok(physics.contains("BASE_BOOST_TICKS = 60"),"Slam starts at 3 seconds");
         System.out.println("Vampire three-art integration audit: "+checks+" checks passed");
     }
