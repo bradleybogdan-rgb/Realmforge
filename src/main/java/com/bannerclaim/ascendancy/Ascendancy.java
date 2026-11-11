@@ -54,6 +54,8 @@ public final class Ascendancy {
         boolean wasDead = old.isDeadOrDying();
         if (wasDead) old.revive();
         Progress.load(old).save(e.getEntity());
+        com.bannerclaim.ascendancy.ability.VampireBatArtsRuntime.copySavedSwarm(
+                old,e.getEntity());
         if (wasDead) old.kill();
     }
     private void onKill(LivingDeathEvent e) {

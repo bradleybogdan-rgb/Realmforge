@@ -96,6 +96,13 @@ public final class VampireBatArtsRuntime {
         if(court!=null)for(int i=0;i<court.groups().size();i++)
             visual(player,(byte)1,i,court.groups().get(i).point,0,0);
     }
+    /** Preserve loyal flocks through player clone/death, like tame companions. */
+    public static void copySavedSwarm(net.minecraft.world.entity.player.Player previous,
+                                      net.minecraft.world.entity.player.Player replacement) {
+        int count=previous.getPersistentData().getInt(SAVED_SWARM_COUNT);
+        if(count>0)replacement.getPersistentData().putInt(SAVED_SWARM_COUNT,
+                Math.max(1,Math.min(5,count)));
+    }
     private static void recoverSwarm(ServerPlayer owner,int count) {
         List<Swarm> groups=new ArrayList<>(count);
         for(int i=0;i<count;i++)groups.add(new Swarm(owner.getEyePosition()));
