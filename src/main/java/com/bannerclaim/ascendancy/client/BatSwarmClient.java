@@ -123,7 +123,7 @@ public final class BatSwarmClient {
                 pose.translate(x+dx-camera.x,y+dy-camera.y,z+dz-camera.z);
                 pose.mulPose(event.getCamera().rotation());
                 var mat=pose.last().pose();
-                int red=i%6==0?133:61,green=i%6==0?55:51,blue=i%6==0?75:80;
+                // Preserve the hand-painted crimson wing membranes, eyes, and charcoal body.\n                int red=255,green=255,blue=255;
                 int light=0x00F000F0;
                 out.addVertex(mat,-size,-size,0).setColor(red,green,blue,246)
                         .setUv(u0,1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
