@@ -68,9 +68,16 @@ public final class VampireAudio {
     }
     public static void transform(ServerPlayer p,boolean veil) {
         Vec3 at=p.position();
-        bat(p,at,veil?1.0f:.78f,veil?.83f:1.28f);
-        play(p,at,SoundEvents.ILLUSIONER_CAST_SPELL,SoundSource.PLAYERS,.47f,veil?.66f:1.17f);
-        wind(p,at,veil?.52f:.30f,veil?.72f:1.37f);
+        if(veil){
+            // Veil's initial vortex also plays its own dedicated three-part cue.
+            // Keep repeated free form toggles lighter than the initial cast.
+            bat(p,at,.70f,.93f);
+            play(p,at,SoundEvents.ILLUSIONER_CAST_SPELL,SoundSource.PLAYERS,.22f,1.28f);
+        }else{
+            bat(p,at,.78f,1.28f);
+            play(p,at,SoundEvents.ILLUSIONER_CAST_SPELL,SoundSource.PLAYERS,.47f,1.17f);
+            wind(p,at,.30f,1.37f);
+        }
     }
     public static void reform(ServerPlayer p,boolean veil) {
         Vec3 at=p.position();

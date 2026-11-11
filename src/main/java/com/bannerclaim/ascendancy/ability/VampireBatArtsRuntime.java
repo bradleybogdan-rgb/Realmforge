@@ -56,6 +56,8 @@ public final class VampireBatArtsRuntime {
     private static final Map<UUID,Court> COURTS=new HashMap<>();
     private static final Map<UUID,Veil> VEILS=new HashMap<>();
     private static final Map<UUID,Boolean> SLAM_SPENT=new HashMap<>();
+    /** One audio budget for the whole player's flock, not one per bat/group. */
+    private static final Map<UUID,Long> LAST_BITE_CUE=new HashMap<>();
 
     public static boolean slamming(ServerPlayer p){return SLAMS.containsKey(p.getUUID());}
     public static boolean hasSwarm(ServerPlayer p){return COURTS.containsKey(p.getUUID());}
@@ -137,6 +139,7 @@ public final class VampireBatArtsRuntime {
     }
     private static void stopSwarm(ServerPlayer player,boolean forget) {
         Court court=COURTS.remove(player.getUUID());
+        LAST_BITE_CUE.remove(player.getUUID());
         if(forget)player.getPersistentData().remove(SAVED_SWARM_COUNT);
         if(court!=null&&forget)VampireAudio.swarmDismiss(player);
         if(court!=null)for(int i=0;i<court.groups().size();i++)
@@ -443,7 +446,11 @@ public final class VampireBatArtsRuntime {
                     &&group.point.distanceToSqr(quarry.position().add(0,quarry.getBbHeight()*.5,0))<3.6){
                 group.nextBite=now+biteDelay;
                 if(quarry.hurt(p.damageSources().playerAttack(p),biteDamage)) {
-                    if(i==0)VampireAudio.swarmBite(p,quarry.position());
+                    long last=LAST_BITE_CUE.getOrDefault(p.getUUID(),-1000000L);
+                    if(now-last>=10){
+                        VampireAudio.swarmBite(p,quarry.position());
+                        LAST_BITE_CUE.put(p.getUUID(),now);
+                    }
                     p.heal(.45f); // real damage landed, no free regeneration when idle
                     p.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR,
                             quarry.getX(),quarry.getY()+quarry.getBbHeight()*.5,quarry.getZ(),
