@@ -31,6 +31,7 @@ public final class Ascendancy {
         NeoForge.EVENT_BUS.addListener(this::onClone);
         NeoForge.EVENT_BUS.addListener(this::onKill);
         NeoForge.EVENT_BUS.addListener(this::onBeforeDamage);
+        NeoForge.EVENT_BUS.addListener(this::onTargetChange);
         NeoForge.EVENT_BUS.addListener(this::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(this::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(this::onTick);
@@ -88,6 +89,10 @@ public final class Ascendancy {
         if(e.getLevel().isClientSide())return;
         var entity=e.getEntity();
         if(!VampireAdvanced.isKnownTemporary(entity)) e.setCanceled(true);
+    }
+    private void onTargetChange(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent e) {
+        if(e.getNewAboutToBeSetTarget() instanceof ServerPlayer player
+                && VampireAdvanced.decoyUntargetable(player))e.setCanceled(true);
     }
     private void onBeforeDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre e) {
         if(e.getEntity() instanceof ServerPlayer player)

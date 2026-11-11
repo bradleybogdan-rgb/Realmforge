@@ -258,7 +258,7 @@ public final class VampireBloodwebRuntime {
             // Shadow: vision, retreat lanes, and control over target locks.
             case "mod_bat_form__night_dive" -> { } // bat landing is signaled on the main flight tick
             case "mod_bat_form__echo_locator" -> {for(LivingEntity e:foes(player,12,7))fx(e,MobEffects.GLOWING,control,0);}
-            case "mod_bat_form__decoy_flock" -> {for(LivingEntity e:foes(player,8,6))if(e instanceof Mob mob&&mob.getTarget()==player)mob.setTarget(null);}
+            case "mod_bat_form__decoy_flock" -> { } // server-enforced timed target immunity in VampireAdvanced
             case "mod_mist_form__gloom_ambush" -> {Mob mob=nearestAttacker(player);if(mob!=null){mob.setTarget(null);fx(mob,MobEffects.GLOWING,control,0);}}
             case "mod_mist_form__haunting_wake" -> {ECHOES.put(player.getUUID(),new Echo(player.position(),player.getServer().getTickCount()+100,4,false));}
             case "mod_mist_form__shrouded_extraction" -> {for(LivingEntity e:foes(player,7,7))if(e instanceof Mob mob&&mob.getTarget()!=player)mob.setTarget(null);}
@@ -328,19 +328,35 @@ public final class VampireBloodwebRuntime {
         return !ak.isBlank()&&!bk.isBlank()&&(ak.equals(bk)||
                 "ALLY".equals(DiplomacyManager.kingdomStatus(a.getServer(),ak,bk)));
     }
-    /** Release a bat disguise only when it truly ends; the launch does not trigger a dive. */
-    public static void onBatReleased(ServerPlayer player,boolean descending){
+    /** Night Dive emits a physical knockback pulse, not block damage or PvP damage. */
+    public static void onBatReleased(ServerPlayer player,boolean groundedDive) {
+        if(!groundedDive)return;
         Progress p=Progress.load(player);
-        if(!descending||!"mod_bat_form__night_dive".equals(modifier(p,"bat_form")))return;
-        float damage=VampireAugments.force(p.unlocked,"bat_form",3.0f);
-        for(LivingEntity e:foes(player,4.5,7)){
-            e.hurt(player.damageSources().playerAttack(player),damage);
-            shove(e,player.position(),.65);
-            fx(e,MobEffects.MOVEMENT_SLOWDOWN,55,1);
+        if(!p.unlocked.contains("mod_bat_form__night_dive"))return;
+        Vec3 impact=player.position();
+        int rank=VampireAugments.level(p.unlocked,"bat_form","force");
+        double radius=BatDivePhysics.SHOCK_RADIUS;
+        for(LivingEntity target:foesNear(player,impact,radius,24)) {
+            Vec3 diff=target.position().subtract(impact);
+            double distance=Math.sqrt(diff.x*diff.x+diff.z*diff.z);
+            if(distance>radius||Math.abs(diff.y)>3||!player.hasLineOfSight(target))continue;
+            double push=BatDivePhysics.knockback(distance,rank);
+            double angle=distance>.01?Math.atan2(diff.z,diff.x)
+                    :player.getYRot()*Math.PI/180+.5;
+            target.push(Math.cos(angle)*push,.55,Math.sin(angle)*push);
+            target.hurtMarked=true;
         }
-        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                player.getX(),player.getY()+.25,player.getZ(),28,1.5,.35,1.5,.06);
-        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,player.getX(),player.getY()+.2,player.getZ(),18,.8,.25,.8,.04);
+        var l=player.serverLevel();
+        VampireArtFx.nightDive(l,impact,l.getGameTime());
+        BlockPos block=player.blockPosition().below();
+        BlockState debris=l.getBlockState(block);
+        if(debris.isAir())debris=l.getBlockState(block.below());
+        if(!debris.isAir())l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,debris),
+                impact.x,impact.y+.18,impact.z,105,1.7,.35,1.7,.36);
+        l.sendParticles(ParticleTypes.POOF,impact.x,impact.y+.28,impact.z,32,1.6,.26,1.6,.15);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                player,new com.bannerclaim.ascendancy.network.BatDiveBurstPayload(
+                        player.getId(),impact.x,impact.y+.6,impact.z));
     }
     /** Unstable Core detonates only as a construct ends, never when it is summoned. */
     /** The volatile mutation leaves a dangerous shell ONLY at the end of its lifetime. */

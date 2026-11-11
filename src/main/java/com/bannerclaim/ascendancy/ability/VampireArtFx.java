@@ -198,5 +198,11 @@ public final class VampireArtFx {
         ring(l,p.add(0,.1,0),1.65,19,RED,tick);
         ring(l,p.add(0,.2,0),.85,13,CINDER,-tick);
     }
+    public static void nightDive(ServerLevel l,Vec3 p,long tick) {
+        ring(l,p.add(0,.08,0),1.35,19,RED,tick);
+        ring(l,p.add(0,.12,0),3.25,30,BLOOD,-tick);
+        ring(l,p.add(0,.14,0),5.35,40,GLOW,tick);
+        l.sendParticles(ParticleTypes.CRIMSON_SPORE,p.x,p.y+.35,p.z,36,2,.55,2,.24);
+    }
     private VampireArtFx() {}
 }
