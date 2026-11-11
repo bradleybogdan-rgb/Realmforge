@@ -204,5 +204,23 @@ public final class VampireArtFx {
         ring(l,p.add(0,.14,0),5.35,40,GLOW,tick);
         l.sendParticles(ParticleTypes.CRIMSON_SPORE,p.x,p.y+.35,p.z,36,2,.55,2,.24);
     }
+    /** Speed streak density rises with actual slam velocity. */
+    public static void slamTrail(ServerLevel level,Vec3 position,Vec3 velocity,int density) {
+        if(velocity.lengthSqr()<.02)return;
+        Vec3 trail=velocity.normalize().scale(-1);
+        int count=Math.min(28,Math.max(0,density));
+        long tick=level.getGameTime();
+        for(int i=0;i<count;i++){
+            double a=i*2.399963229728653+tick*.17;
+            double distance=.18+(i%9)*.22;
+            double r=.15+(i%4)*.13;
+            Vec3 point=position.add(0,.9,0).add(trail.scale(distance))
+                    .add(Math.cos(a)*r,Math.sin(a*1.2)*r,Math.sin(a)*r);
+            dot(level,i%4==0?GLOW:RED,point);
+        }
+        if(tick%4==0)level.sendParticles(ParticleTypes.SMOKE,
+                position.x+trail.x*.65,position.y+.7+trail.y*.65,
+                position.z+trail.z*.65,Math.max(2,count/4),.25,.35,.25,.02);
+    }
     private VampireArtFx() {}
 }

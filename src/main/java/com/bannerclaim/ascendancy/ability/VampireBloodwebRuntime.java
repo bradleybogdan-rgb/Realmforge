@@ -259,9 +259,9 @@ public final class VampireBloodwebRuntime {
             }
             case "mod_graveguard__groundbreaker" -> { }
             // Shadow: vision, retreat lanes, and control over target locks.
-            case "mod_bat_form__night_dive" -> { } // bat landing is signaled on the main flight tick
-            case "mod_bat_form__echo_locator" -> {for(LivingEntity e:foes(player,12,7))fx(e,MobEffects.GLOWING,control,0);}
-            case "mod_bat_form__decoy_flock" -> { } // server-enforced timed target immunity in VampireAdvanced
+            case "mod_bat_form__night_dive" -> { } // momentum Slam controller handles impact
+            case "mod_bat_form__echo_locator" -> { } // tame swarm controller handles behavior
+            case "mod_bat_form__decoy_flock" -> { } // 32x32 Veil vortex controller handles debuffs
             case "mod_mist_form__gloom_ambush" -> {Mob mob=nearestAttacker(player);if(mob!=null){mob.setTarget(null);fx(mob,MobEffects.GLOWING,control,0);}}
             case "mod_mist_form__haunting_wake" -> {ECHOES.put(player.getUUID(),new Echo(player.position(),player.getServer().getTickCount()+100,4,false));}
             case "mod_mist_form__shrouded_extraction" -> {for(LivingEntity e:foes(player,7,7))if(e instanceof Mob mob&&mob.getTarget()!=player)mob.setTarget(null);}
