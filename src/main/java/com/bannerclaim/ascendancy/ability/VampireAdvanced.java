@@ -78,6 +78,8 @@ public final class VampireAdvanced {
         player.getAbilities().flying=form.hadFlying();
         player.onUpdateAbilities();
         player.fallDistance=0;
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                player.getX(),player.getY()+.9,player.getZ(),22,.65,.9,.65,.045);
         if(!form.hadInvisibility()&&!GLAMOURS.containsKey(player.getUUID()))
             player.removeEffect(MobEffects.INVISIBILITY);
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(

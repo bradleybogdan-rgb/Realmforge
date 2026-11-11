@@ -6,7 +6,6 @@ import com.bannerclaim.ascendancy.network.BatFormStatePayload;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -19,6 +18,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -32,7 +32,6 @@ public final class BatSwarmClient {
     private static final ResourceLocation ATLAS=ResourceLocation.fromNamespaceAndPath(
             "bannerclaim","textures/entity/vampire_bat_swarm.png");
     private static boolean predicted;
-    private static boolean previousNoGravity;
     private BatSwarmClient() { }
 
     public static void receive(BatFormStatePayload packet){
@@ -59,11 +58,12 @@ public final class BatSwarmClient {
         ACTIVE.entrySet().removeIf(entry->entry.getValue().until()<now);
         boolean flying=active(mc.player.getId())&&ClientProgress.owns("bat_form");
         if(!flying){
-            if(predicted)mc.player.setNoGravity(previousNoGravity);
+            // The server restores original no-gravity state through entity data.
+            // Never overwrite it locally after the flight-end packet arrives.
             predicted=false;
             return;
         }
-        if(!predicted){previousNoGravity=mc.player.isNoGravity();predicted=true;}
+        predicted=true;
         mc.player.setNoGravity(true);
         int forward=mc.screen==null?(mc.options.keyUp.isDown()?1:0)-(mc.options.keyDown.isDown()?1:0):0;
         int strafe=mc.screen==null?(mc.options.keyRight.isDown()?1:0)-(mc.options.keyLeft.isDown()?1:0):0;
@@ -79,6 +79,11 @@ public final class BatSwarmClient {
 
     @SubscribeEvent public static void hidePlayer(RenderPlayerEvent.Pre event){
         if(active(event.getEntity().getId()))event.setCanceled(true);
+    }
+
+    @SubscribeEvent public static void hideFirstPersonHands(RenderHandEvent event){
+        Minecraft mc=Minecraft.getInstance();
+        if(mc.player!=null&&active(mc.player.getId()))event.setCanceled(true);
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
