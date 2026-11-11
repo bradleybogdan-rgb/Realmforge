@@ -9,15 +9,15 @@ public final class VampireWebDesign {
   public record Skill(String id,String title,String branch,String archetype,String effect,List<Modifier> modifiers,List<Tertiary> tertiaries) {}
   public static final List<Skill> SKILLS=List.of(
     new Skill("predators_leap","Predator's Leap","predation","","Launch in the direction of your gaze, then deliver a hostile-only landing impact; positioning, terrain and timing matter.",List.of(
-      new Modifier("mod_predators_leap__wall_latch","Wall Latch","Hold Shift at a vertical wall after leaping to freeze in place for one second, then slide; release to spring away. A tertiary extends the grip."),
-      new Modifier("mod_predators_leap__target_pounce","Target Pounce","Aim at a visible hostile to arc directly toward it; a precise landing briefly pins that enemy."),
-      new Modifier("mod_predators_leap__ricochet","Rebound Predator","If your landing strikes a hostile, bounce skyward once; a second leap must be earned by a hit, not spammed.")),List.of(
+      new Modifier("mod_predators_leap__wall_latch","Wall Latch","Hold Sneak against a wall to cling indefinitely. Wait out Predator's Leap's cooldown and cast again from the wall; releasing Sneak does not grant a free jump."),
+      new Modifier("mod_predators_leap__target_pounce","Target Pounce","Physically strike a hostile during Predator's Leap to pin it in place for one second. Control tertiary ranks extend the hold; this does not home toward targets."),
+      new Modifier("mod_predators_leap__ricochet","Rebound Predator","An airborne leap hit instantly resets Predator's Leap cooldown, letting you cast again immediately at the normal blood cost; no automatic bounce.")),List.of(
       new Tertiary("tempo","Recovery","Cooldown −5% / rank",5),
       new Tertiary("economy","Blood Economy","Leap blood cost −1 / rank",1),
       new Tertiary("reach","Launch Distance","Leap impulse +8% / rank",8),
-      new Tertiary("duration","Latch Duration","Stationary Wall Latch +0.25 seconds / rank",10),
+      new Tertiary("duration","Engagement Window","Time to make an airborne or landing impact +10% / rank",10),
       new Tertiary("force","Impact Power","Landing shock damage +5% / rank",5),
-      new Tertiary("control","Landing Stagger","Landing slow +10% / rank",10))),
+      new Tertiary("control","Pounce Pin","Target Pounce pin duration +10% / rank",10))),
     new Skill("hunt_mark","Hunter’s Brand","predation","","Mark a visible enemy as quarry; trade the freedom to swap targets for decisive hunting pressure.",List.of(
       new Modifier("mod_hunt_mark__packbreaker","Packbreaker","Killing branded prey unsettles other nearby hostiles, momentarily breaking their attack targets."),
       new Modifier("mod_hunt_mark__bloodtrail","Blood Trail","Branded prey leaves a visible trail of glowing blood motes as it flees around corners."),
@@ -129,15 +129,15 @@ public final class VampireWebDesign {
       new Tertiary("force","Retaliation","Counterpush +5% / rank",5),
       new Tertiary("control","Recoil Control","Recoil slow +10% / rank",10))),
     new Skill("bat_form","Bat Form","shadow","","Dissolve into an animated flock of bats. Steer with movement, rise with Jump, descend with Sneak, or recast to reform; your real hurtbox follows the flock.",List.of(
-      new Modifier("mod_bat_form__night_dive","Night Dive","Dive with Sneak and touch the ground to reform in a damaging shock against nearby hostiles."),
+      new Modifier("mod_bat_form__night_dive","Night Dive","Press Sneak while airborne in Bat Form to plunge rapidly into the earth. On impact, bats scatter and debris explodes outward as a powerful hostile knockback shockwave."),
       new Modifier("mod_bat_form__echo_locator","Echo Locator","Flying near hidden hostile creatures briefly outlines them through terrain."),
-      new Modifier("mod_bat_form__decoy_flock","Decoy Flock","The initial transformation briefly disrupts enemy targeting as bats scatter.")),List.of(
+      new Modifier("mod_bat_form__decoy_flock","Decoy Flock","For one second after transforming, hostile mobs cannot acquire you as a target and existing pursuers lose their lock. Control tertiary ranks extend the window.")),List.of(
       new Tertiary("tempo","Recovery","Cooldown −5% / rank",5),
       new Tertiary("economy","Efficiency","Transformation blood cost −1 / rank",1),
       new Tertiary("reach","Echolocation","Echo scan +8% / rank",8),
       new Tertiary("duration","Wing Endurance","Bat Form lifetime +10% / rank",10),
-      new Tertiary("force","Dive Shock","Dive impact +5% / rank",5),
-      new Tertiary("control","Landing Grace","Landing recovery +10% / rank",10))),
+      new Tertiary("force","Dive Force","Night Dive knockback +5% / rank",5),
+      new Tertiary("control","Decoy Duration","Decoy Flock untargetable window +10% / rank",10))),
     new Skill("mist_form","Mist Form","shadow","","Dissolve into swift mist to break contact; strikes are crippled while the mist persists.",List.of(
       new Modifier("mod_mist_form__gloom_ambush","Gloom Ambush","The nearest pursuer loses sight of you as you enter the mist and is marked for retaliation."),
       new Modifier("mod_mist_form__haunting_wake","Haunting Wake","Mist leaves a short-lived trail that slows enemies crossing it."),

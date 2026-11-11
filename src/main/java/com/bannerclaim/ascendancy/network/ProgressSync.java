@@ -53,6 +53,9 @@ public record ProgressSync(String primary, String archetype, int points, int blo
         registrar.playToClient(VampireVfxPayload.TYPE,VampireVfxPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(() ->
                 com.bannerclaim.ascendancy.client.VampireEffectsClient.receive(payload)));
+        registrar.playToClient(BatDiveBurstPayload.TYPE,BatDiveBurstPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.BatSwarmClient.receive(payload)));
         registrar.playToClient(BatFormStatePayload.TYPE,BatFormStatePayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(() ->
                 com.bannerclaim.ascendancy.client.BatSwarmClient.receive(payload)));
