@@ -28,7 +28,9 @@ import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 @EventBusSubscriber(modid="bannerclaim",value=Dist.CLIENT)
 public final class VampireEffectsClient {
     private record View(int owner,int entity,int kind,Vec3 site,long began,long expires) {}
-    private static final Map<Long,View> ACTIVE=new HashMap<>();
+    // Key by target as well: blood drain and blood sigils may affect different mobs concurrently.
+    private record Key(int owner,int entity,int kind) {}
+    private static final Map<Key,View> ACTIVE=new HashMap<>();
     private static final ResourceLocation ATLAS=ResourceLocation.fromNamespaceAndPath(
             "bannerclaim","textures/entity/vampire_vfx_atlas.png");
     private static net.minecraft.world.level.Level previousLevel;
@@ -43,7 +45,7 @@ public final class VampireEffectsClient {
                 ||packet.ticks()<0||packet.ticks()>200
                 ||!Double.isFinite(packet.x())||!Double.isFinite(packet.y())
                 ||!Double.isFinite(packet.z()))return;
-        long key=((long)packet.ownerId()<<4)|packet.kind();
+        Key key=new Key(packet.ownerId(),packet.entityId(),packet.kind());
         if(packet.ticks()==0) {ACTIVE.remove(key);return;}
         long now=mc.level.getGameTime();
         View prior=ACTIVE.get(key);
@@ -60,8 +62,8 @@ public final class VampireEffectsClient {
     }
     private static boolean mist(int playerId) {
         Minecraft mc=Minecraft.getInstance();
-        if(mc.level==null)return false;
-        View v=ACTIVE.get(((long)playerId<<4)|5);
+        if(mc.level==null||mc.level!=previousLevel)return false;
+        View v=ACTIVE.get(new Key(playerId,playerId,5));
         return v!=null&&v.expires()>=mc.level.getGameTime();
     }
     @SubscribeEvent public static void hideMistBody(RenderPlayerEvent.Pre event) {
@@ -93,6 +95,8 @@ public final class VampireEffectsClient {
                     tracked.yOld+(tracked.getY()-tracked.yOld)*partial,
                     tracked.zOld+(tracked.getZ()-tracked.zOld)*partial);
             if(site.distanceToSqr(camera)>68*68)continue;
+            // The local 3-D mist should not fill the first-person camera view.
+            if(v.kind()==5&&tracked==mc.player&&mc.options.getCameraType().isFirstPerson())continue;
             if(v.kind()==5){ // layered vapor, not an invisible humanoid
                 for(int i=0;i<6;i++){
                     double a=t*.09+i*2.399963,rad=.17+i*.085;

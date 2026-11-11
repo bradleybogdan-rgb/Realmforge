@@ -126,7 +126,10 @@ public final class VampireAdvanced {
     public static void onDamaged(ServerPlayer player) {
         finishPossession(player);
         // A glamour breaks when struck; Mist Form remains a distinct escape skill.
-        if(GLAMOURS.remove(player.getUUID())!=null) player.removeEffect(MobEffects.INVISIBILITY);
+        if(GLAMOURS.remove(player.getUUID())!=null) {
+            player.removeEffect(MobEffects.INVISIBILITY);
+            VampireArtFx.sprite(player,6,player,0);
+        }
         Long until=OMENS.get(player.getUUID());
         long now=player.serverLevel().getGameTime();
         if(until!=null && now<until && now>=OMEN_RESPONSES.getOrDefault(player.getUUID(),-1000000L)+100) {
@@ -274,7 +277,10 @@ public final class VampireAdvanced {
         // instead of simply offering Mist Form's mobility and damage resistance.
         Long glamour=GLAMOURS.get(player.getUUID());
         if(glamour!=null) {
-            if(now>=glamour || !player.isAlive())GLAMOURS.remove(player.getUUID());
+            if(now>=glamour || !player.isAlive()) {
+                GLAMOURS.remove(player.getUUID());
+                VampireArtFx.sprite(player,6,player,0);
+            }
             else {
                 VampireArtFx.glamour(player.serverLevel(),player.position(),now);
                 VampireArtFx.sprite(player,6,player,45);

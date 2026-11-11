@@ -304,7 +304,10 @@ public final class VampireAbilities {
         VampireBloodwebRuntime.tick(player);
         Long mistUntil=MIST_FORMS.get(player.getUUID());
         if(mistUntil!=null){
-            if(player.serverLevel().getGameTime()>=mistUntil || !player.isAlive())MIST_FORMS.remove(player.getUUID());
+            if(player.serverLevel().getGameTime()>=mistUntil || !player.isAlive()){
+                MIST_FORMS.remove(player.getUUID());
+                VampireArtFx.sprite(player,5,player,0);
+            }
             else if(player.tickCount%7==0){
                 VampireArtFx.mist(player.serverLevel(),player.position(),player.tickCount);
                 if(player.tickCount%28==0)VampireArtFx.sprite(player,5,player,42);
