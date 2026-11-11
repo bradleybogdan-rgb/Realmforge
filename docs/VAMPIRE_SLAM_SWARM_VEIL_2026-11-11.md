@@ -64,3 +64,19 @@ These remain mutually exclusive modifiers on the existing `bat_form` skill.
 - A 35-tick stale-packet timeout, world change cleanup and non-Vampire checks prevent ghost HUD elements after disconnection.
 
 New pure-JDK Gradle checks: `auditVampireHudMathTest` (HUD timing/segments and Veil's quarter-second cadence) and `auditVampireHudIntegrationAudit` (source wiring). Full NeoForge build and multiplayer visual checks are still outstanding.
+
+## Revision: Bat Arts names and Veil form toggling
+
+The shared Vampire tree skill `bat_form` now displays as **Bat Arts**. The three mutually exclusive modifiers are displayed as **Slam**, **Swarm**, and **Veil**. All six tertiary diamonds use updated names that describe their actual effects: **Bat Art Recovery**, **Blood Offering**, **Flock Multitude**, **Storm Longevity**, **Slam Cataclysm**, and **Swarm Uplift**. The ability wheel also displays **Bat Arts**. Existing save IDs (`bat_form`, `mod_bat_form__night_dive`, `mod_bat_form__echo_locator`, `mod_bat_form__decoy_flock`, `ter_bat_form_*`) remain unchanged, so old purchases and wheel loadouts are not migrated or lost.
+
+**Veil now transforms the caster on the original cast.** The same 14 painted bat sprites, flight physics and multiplayer transformation packet from Bat Form are used. The transformation lasts as long as the *original* persistent Veil storm (30 seconds +10 per Storm Longevity rank), replacing the shorter ordinary Bat Form timer. The original vortex continues its optimized every-five-tick buffeting and all normal status effects.
+
+During that same Veil, reactivating Bat Arts **switches to human form**, leaving the storm running at its original timer; another activation **switches back to flying bat form**. There is no blood charge, no additional cooldown, and no timer restart for either toggle. The initial Veil cast still pays the usual blood and starts the normal Bat Arts cooldown. While Veil is active the HUD hides the otherwise misleading Bat Arts cooldown chip, because toggling is free; the original cooldown is not reset.
+
+The caster may remain transformed **only within the 32×32 horizontal area and 20-block-high storm envelope** around the original cast point. Crossing a boundary automatically reforms the caster into human form; the storm persists. Walking back into the area allows another free bat-form activation for the remaining duration. Storm expiry, death, dimension change, leaving the field, or spell cleanup restores the original flight/no-gravity abilities and sends clients the bat-disguise-off packet. The remaining Veil bar remains visible even during human form.
+
+**Swarm Uplift tertiary** is also implemented in the Swarm movement controller, multiplying lift and wall knockback by +10% per Control rank to match its renamed description.
+
+Regression tasks: `auditVampireVeilToggleTest` validates the pure 2×2-chunk area and repeated free toggles; `auditVampireVeilIntegrationAudit` verifies tree names, reusable flight render, form expiry, boundary cleanup, and early cast bypass of normal cooldown gating. Both run under `./gradlew check`.
+
+**In-game acceptance test:** Start Veil, inspect your own bat silhouette in third-person and a second player's view, recast twice inside the field, verify normal cooldown/blood unchanged and the Veil HUD timer never restarts. Fly across each of the four horizontal boundaries and above the storm; verify instant human form and the Veil vortex continues. Reenter and recast with 1 second remaining, then verify expiry returns you to human form. Test in a dedicated server, with and without Iris shaders.
