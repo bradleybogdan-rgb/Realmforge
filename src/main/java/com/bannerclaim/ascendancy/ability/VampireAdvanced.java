@@ -39,6 +39,7 @@ public final class VampireAdvanced {
                               Vec3 position, long expires) { }
     private record Ward(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
                         Vec3 position, long expires, List<Display.BlockDisplay> effigies) { }
+    private record Sigil(UUID victim,long expires) { }
     private record BatShape(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
                             long began,long expires,boolean hadNoGravity,boolean hadMayfly,
                             boolean hadFlying,boolean hadInvisibility) { }
@@ -52,6 +53,7 @@ public final class VampireAdvanced {
     private static final Map<UUID,Possession> POSSESSIONS=new HashMap<>();
     private static final Map<UUID,Long> POSSESSION_LAST_STEER=new HashMap<>();
     private static final Map<UUID,Long> GLAMOURS=new HashMap<>();
+    private static final Map<UUID,Sigil> SIGILS=new HashMap<>();
     private static final Map<UUID,Long> CRUCIBLES=new HashMap<>();
     private static final Map<UUID,Long> CRUCIBLE_STRIKES=new HashMap<>();
     private static final Map<UUID,Long> OMENS=new HashMap<>();
@@ -114,7 +116,7 @@ public final class VampireAdvanced {
     }
     public static void clear(ServerPlayer player) {
         ANCHORS.remove(player.getUUID()); finishWard(player);finishPossession(player);finishBat(player);
-        GLAMOURS.remove(player.getUUID());CRUCIBLES.remove(player.getUUID());
+        GLAMOURS.remove(player.getUUID());SIGILS.remove(player.getUUID());CRUCIBLES.remove(player.getUUID());
         CRUCIBLE_STRIKES.remove(player.getUUID());OMENS.remove(player.getUUID());
         OMEN_RESPONSES.remove(player.getUUID());AMBUSH_STRIKES.remove(player.getUUID());
         DREAD_AURAS.remove(player.getUUID());
@@ -238,16 +240,40 @@ public final class VampireAdvanced {
                 player.setDeltaMovement(Vec3.ZERO);
                 if(player.distanceToSqr(possession.body())>.75*.75)
                     player.teleportTo(possession.body().x,possession.body().y,possession.body().z);
+                if(player.tickCount%12==0)
+                    VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
+                            possession.puppet().getEyePosition(),true);
             }
         }
+        Sigil inscribed=SIGILS.get(player.getUUID());
+        if(inscribed!=null){
+            Entity entity=player.serverLevel().getEntity(inscribed.victim());
+            if(now>=inscribed.expires()||!(entity instanceof LivingEntity marked)
+                    ||!enemyOf(player,marked))SIGILS.remove(player.getUUID());
+            else if(player.tickCount%8==0) {
+                VampireArtFx.sigil(player.serverLevel(),marked,now);
+                if(player.tickCount%24==0){
+                    for(LivingEntity encroaching:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                            marked.getBoundingBox().inflate(2.6),e->e!=marked&&enemyOf(player,e)))
+                        effect(encroaching,MobEffects.MOVEMENT_SLOWDOWN,30,0);
+                }
+            }
+        }
+        ShadowMark planted=ANCHORS.get(player.getUUID());
+        if(planted!=null&&player.tickCount%12==0&&planted.dimension()==player.level().dimension()
+                &&now<planted.expires())
+            VampireArtFx.anchor(player.serverLevel(),planted.position(),now);
         if (player.tickCount % 20 != 0) return;
         // Borrowed Face is infiltration: hostile minds repeatedly forget the caster,
         // instead of simply offering Mist Form's mobility and damage resistance.
         Long glamour=GLAMOURS.get(player.getUUID());
         if(glamour!=null) {
             if(now>=glamour || !player.isAlive())GLAMOURS.remove(player.getUUID());
-            else for(LivingEntity enemy:nearby(player,7,10))
-                if(enemy instanceof Mob mob && mob.getTarget()==player)mob.setTarget(null);
+            else {
+                VampireArtFx.glamour(player.serverLevel(),player.position(),now);
+                for(LivingEntity enemy:nearby(player,7,10))
+                    if(enemy instanceof Mob mob && mob.getTarget()==player)mob.setTarget(null);
+            }
         }
         // Empty Throne retains a limited suppressive aura after the initial
         // shockwave. It suppresses only mobs currently attacking the caster.
@@ -509,6 +535,8 @@ public final class VampireAdvanced {
                 effect(player,MobEffects.ABSORPTION,VampireAugments.duration(p.unlocked,id,180),0);
             }
             case "blood_sigils" -> {
+                SIGILS.put(player.getUUID(),new Sigil(victim.getUUID(),
+                        player.serverLevel().getGameTime()+VampireAugments.duration(p.unlocked,id,140)));
                 effect(victim, MobEffects.GLOWING, VampireAugments.duration(p.unlocked,id,140), 0);
                 effect(victim, MobEffects.MOVEMENT_SLOWDOWN, VampireAugments.duration(p.unlocked,id,100), 1);
                 effect(victim, MobEffects.WITHER, VampireAugments.duration(p.unlocked,id,80), 0);

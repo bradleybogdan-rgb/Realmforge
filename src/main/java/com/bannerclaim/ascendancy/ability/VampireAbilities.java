@@ -34,6 +34,7 @@ public final class VampireAbilities {
     private static final Map<UUID, Channel> FEEDING = new HashMap<>();
     private static final Map<UUID, Bond> BONDS = new HashMap<>();
     private static final Map<UUID, Leap> LEAPS = new HashMap<>();
+    private static final Map<UUID, Long> MIST_FORMS = new HashMap<>();
     private static final long FEED_DURATION = 120;   // 6 seconds
     private static final long BOND_DURATION = 240;   // 12 seconds
     private static final int MAX_BLOOD = VampireBalance.MAX_BLOOD;
@@ -53,6 +54,7 @@ public final class VampireAbilities {
         FEEDING.remove(player.getUUID());
         BONDS.remove(player.getUUID());
         LEAPS.remove(player.getUUID());
+        MIST_FORMS.remove(player.getUUID());
         VampireForce.clear(player);
         VampireAdvanced.clear(player);
         VampireBloodwebRuntime.clear(player);
@@ -124,13 +126,17 @@ public final class VampireAbilities {
                     return "Mesmerize is still recovering.";
                 if (progress.blood < VampireAugments.bloodCost(progress.unlocked,"mesmerize",12)) return "Mesmerize requires more blood.";
                 LivingEntity victim=aimedAt(player, VampireAugments.reach(progress.unlocked,"mesmerize",6.0));
-                if (victim == null || !(victim instanceof net.minecraft.world.entity.Mob)
-                        || (victim instanceof net.minecraft.world.entity.TamableAnimal pet && pet.isTame()))
-                    return "Look at a non-player creature within 6 blocks.";
+                if (!(victim instanceof net.minecraft.world.entity.Mob)
+                        || !VampireBloodwebRuntime.hostile(player,victim))
+                    return "Aim at a hostile mob within 6 blocks.";
                 // No persistent AI edits or ownership changes: safely suspends the target's movement.
                 int duration=VampireAugments.duration(progress.unlocked,"mesmerize",80);
                 victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, 5, false, true));
                 victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, 1, false, true));
+                if(victim instanceof net.minecraft.world.entity.Mob captivated) {
+                    captivated.getNavigation().stop();
+                    captivated.setTarget(null);
+                }
                 if (progress.unlocked.contains("mod_mesmerize__hush") && victim instanceof net.minecraft.world.entity.Mob mob) {
                     // A short cease-attack order only: no faction transfer or permanent AI change.
                     mob.setTarget(null);
@@ -150,6 +156,7 @@ public final class VampireAbilities {
                 if (player.isPassenger()) return "Dismount before dispersing into mist.";
                 progress.blood-=VampireAugments.bloodCost(progress.unlocked,"mist_form",20);
                 progress.lastMistTick=now;
+                MIST_FORMS.put(owner,now+VampireAugments.duration(progress.unlocked,"mist_form",100));
                 progress.save(player);
                 // Ethereal escape: temporary concealment and substantial damage reduction.
                 // Weakness substantially discourages attacking; full cast-prevention remains future work.
@@ -166,7 +173,8 @@ public final class VampireAbilities {
                 if (BONDS.containsKey(owner)) return rupture(player, false);
                 if (progress.blood < VampireAugments.bloodCost(progress.unlocked,"blood_drain",8)) return "Blood Drain needs more blood to establish a bond.";
                 LivingEntity victim = aimedAt(player, VampireAugments.reach(progress.unlocked,"blood_drain",4.0));
-                if (victim == null) return "Look directly at a living creature within 4 blocks to start a blood bond.";
+                if (victim == null || !VampireBloodwebRuntime.hostile(player,victim))
+                    return "Look directly at a hostile creature within 4 blocks to start a blood bond.";
                 BONDS.put(owner, new Bond(victim.getUUID(), now + VampireAugments.duration(progress.unlocked,"blood_drain",(int)BOND_DURATION), now + 20, 0));
                 progress.blood -= VampireAugments.bloodCost(progress.unlocked,"blood_drain",8);
                 progress.save(player);
@@ -269,6 +277,7 @@ public final class VampireAbilities {
             }
         }
         VampireBloodwebRuntime.onLeapLanded(player,hits>0);
+        VampireArtFx.landing(player.serverLevel(),player.position(),now);
         if(hits>0) {
             Progress p=Progress.load(player);
             int replenish=0;
@@ -293,6 +302,11 @@ public final class VampireAbilities {
         VampireAdvanced.tick(player);
         tickLeap(player);
         VampireBloodwebRuntime.tick(player);
+        Long mistUntil=MIST_FORMS.get(player.getUUID());
+        if(mistUntil!=null){
+            if(player.serverLevel().getGameTime()>=mistUntil || !player.isAlive())MIST_FORMS.remove(player.getUUID());
+            else if(player.tickCount%7==0)VampireArtFx.mist(player.serverLevel(),player.position(),player.tickCount);
+        }
         UUID owner = player.getUUID();
         if (!FEEDING.containsKey(owner) && !BONDS.containsKey(owner)) return;
         long now = player.serverLevel().getGameTime();
@@ -334,6 +348,10 @@ public final class VampireAbilities {
                 BONDS.remove(owner);
                 ProgressSync.send(player);
                 player.displayClientMessage(Component.literal("Your blood bond has broken."), true);
+            } else if(now%8==0 && outside==0) {
+                VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
+                        victim.position().add(0,victim.getBbHeight()*.6,0),false);
+                BONDS.put(owner,new Bond(bond.target(),bond.end(),bond.nextPulse(),outside));
             } else if (now >= bond.nextPulse()) {
                 // Channel can exist out of line of sight, but cannot drain beyond its range.
                 if (outside == 0 && victim.hurt(player.damageSources().playerAttack(player), 1.0F)) {
@@ -348,6 +366,8 @@ public final class VampireAbilities {
                     player.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR,
                             victim.getX(), victim.getY() + victim.getBbHeight() * 0.5, victim.getZ(),
                             3, 0.15, 0.2, 0.15, 0.02);
+                    VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
+                            victim.position().add(0,victim.getBbHeight()*.6,0),true);
                     ProgressSync.send(player);
                 }
                 BONDS.put(owner, new Bond(bond.target(), bond.end(), now + 20, outside));
