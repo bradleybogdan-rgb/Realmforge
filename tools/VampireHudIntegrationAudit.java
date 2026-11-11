@@ -42,7 +42,9 @@ public final class VampireHudIntegrationAudit {
         check(network.contains("VampireAbilityHudPayload.TYPE"),"HUD S2C packet registered");
         check(network.contains("VampireAbilityHudServer.send(player)"),"immediate cast sync");
         check(events.contains("player.tickCount%10==0"),"server periodic HUD refresh");
-        check(events.contains("VampireAbilityHudServer.send(player)"),"server heartbeat sends HUD");
+        check(events.contains("VampireAbilityHudServer.tick(player)"),"server heartbeat samples HUD");
+        check(sender.contains("if(\"vampire\".equals(progress.primary))send(player,progress)"),
+                "heartbeat does not spam non-Vampire clients");
         check(progress.contains("VampireAbilityHudClient.clear()"),"HUD clears on disconnect");
         check(gui.contains("registerAboveAll("),"HUD registered as GUI overlay");
         check(gui.contains("g.guiHeight()-56"),"ability bar just above XP");
