@@ -35,8 +35,15 @@ public final class VampireAbilityHudServer {
         int remain=VampireHudMath.remaining(now,began,total);
         if(remain>0)list.add(new VampireAbilityHudPayload.Cooldown(id,remain,total));
     }
-    public static void send(ServerPlayer player) {
+    /** Heartbeat only for Vampires; avoid packets for other origins. */
+    public static void tick(ServerPlayer player) {
         Progress progress=Progress.load(player);
+        if("vampire".equals(progress.primary))send(player,progress);
+    }
+    public static void send(ServerPlayer player) {
+        send(player,Progress.load(player));
+    }
+    private static void send(ServerPlayer player,Progress progress) {
         if(!"vampire".equals(progress.primary)) {
             PacketDistributor.sendToPlayer(player,new VampireAbilityHudPayload(
                     (byte)0,0,0,0,0,List.of()));
