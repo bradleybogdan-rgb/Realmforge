@@ -50,6 +50,14 @@ public final class VampireBloodwebRuntime {
                 e->hostile(player,e)&&player.hasLineOfSight(e)).stream()
                 .sorted(Comparator.comparingDouble(player::distanceToSqr)).limit(maximum).toList();
     }
+    /** Scent intentionally penetrates walls, unlike ordinary combat targeting. */
+    private static List<LivingEntity> woundedFoes(ServerPlayer player,double radius,int cap){
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(radius),
+                e->hostile(player,e)&&VampireCorePolishRules.isWounded(e.getHealth(),e.getMaxHealth()))
+                .stream().sorted(Comparator.comparingDouble(player::distanceToSqr))
+                .limit(cap).toList();
+    }
     static LivingEntity aimed(ServerPlayer player,double distance){
         LivingEntity e=VampireAbilities.aimedAt(player,distance);
         return e!=null&&hostile(player,e)?e:null;
@@ -94,8 +102,11 @@ public final class VampireBloodwebRuntime {
             target=aimed(player,VampireAugments.reach(p.unlocked,id,12));
             if(target==null)return "Aim at a visible hostile target within range.";
         }
-        if(id.equals("blood_scent")&&foes(player,VampireAugments.reach(p.unlocked,id,16),15).isEmpty())
-            return "No nearby hostile intentions to sense.";
+        // A dry scent pulse must not consume blood or initiate a cooldown.
+        List<LivingEntity> sensed=id.equals("blood_scent")
+                ?woundedFoes(player,VampireAugments.reach(p.unlocked,id,16),15):List.of();
+        if(id.equals("blood_scent")&&sensed.isEmpty())
+            return "No wounded hostile creatures are close enough to sense.";
         if(id.equals("graveguard")&&!player.onGround())return "Graveguard must begin on solid ground.";
         if(id.equals("shadow_anchor")&&returning){
             Anchor a=ANCHORS.get(player.getUUID());
@@ -120,8 +131,10 @@ public final class VampireBloodwebRuntime {
                 fx(target,MobEffects.GLOWING,VampireAugments.duration(p.unlocked,id,140),0);
             }
             case "blood_scent" -> {
-                for(LivingEntity enemy:foes(player,VampireAugments.reach(p.unlocked,id,16),10))
-                    if(enemy.getHealth()<enemy.getMaxHealth()*.9f)fx(enemy,MobEffects.GLOWING,VampireAugments.duration(p.unlocked,id,110),0);
+                for(LivingEntity enemy:sensed)fx(enemy,MobEffects.GLOWING,
+                        VampireAugments.duration(p.unlocked,id,110),0);
+                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                        player.getX(),player.getY()+1.0,player.getZ(),36,2.0,.6,2.0,.035);
             }
             case "graveguard" -> {
                 GUARDS.put(player.getUUID(),new Guard(now+VampireAugments.duration(p.unlocked,id,100),player.position(),false));
@@ -155,7 +168,10 @@ public final class VampireBloodwebRuntime {
     public static void afterCast(ServerPlayer player,Progress p,String id,LivingEntity castTarget,Vec3 before){
         String m=modifier(p,id);if(m.isEmpty())return;
         LivingEntity target=castTarget!=null&&hostile(player,castTarget)?castTarget:aimed(player,14);
-        if(target==null){var enemies=foes(player,12,1);target=enemies.isEmpty()?null:enemies.get(0);}
+        if(target==null){
+            var enemies="blood_scent".equals(id)?woundedFoes(player,14,1):foes(player,12,1);
+            target=enemies.isEmpty()?null:enemies.get(0);
+        }
         int control=VampireAugments.control(p.unlocked,id,70);
         switch(m){
             // Predation: launch, a committed quarry, or a radial hunting read.
@@ -349,6 +365,19 @@ public final class VampireBloodwebRuntime {
             p.blood=Math.min(100,p.blood+1);p.save(player);
         }
     }
+    /** Applies defense at the pre-health-damage hook, not after the hit has landed.
+     * Leaving the original spot or the ground immediately cancels protection.
+     */
+    public static float mitigateGuardDamage(ServerPlayer player,Entity attacker,float damage){
+        Guard guard=GUARDS.get(player.getUUID());
+        if(guard==null||attacker==null||!(attacker instanceof LivingEntity living)
+                ||!hostile(player,living))return damage;
+        long now=player.getServer().getTickCount();
+        boolean braced=now<=guard.until()&&player.onGround()
+                &&player.distanceToSqr(guard.origin())<=2.2;
+        if(braced)GUARDS.put(player.getUUID(),new Guard(guard.until(),guard.origin(),true));
+        return VampireCorePolishRules.guardedDamage(damage,braced);
+    }
     public static void afterDamaged(ServerPlayer player,Entity source){
         if(!(source instanceof LivingEntity attacker)||!hostile(player,attacker))return;
         Progress p=Progress.load(player);long now=player.getServer().getTickCount();
@@ -406,6 +435,9 @@ public final class VampireBloodwebRuntime {
                 if(guard.triggered()&&"mod_graveguard__groundbreaker".equals(modifier(Progress.load(player),"graveguard")))
                     for(LivingEntity e:foes(player,5,7))shove(e,player.position(),.8);
                 GUARDS.remove(id);
+            }else if(player.tickCount%12==0){
+                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                        player.getX(),player.getY()+.15,player.getZ(),9,.65,.12,.65,.01);
             }
         }
         Mark mark=MARKS.get(id);
