@@ -25,9 +25,11 @@ public final class VampireHudIntegrationAudit {
         int gated=body.indexOf("if(VampireHudMath.veilPulse(tick))");
         check(gated>=0,"Veil effect uses fifth-tick cadence");
         check(body.indexOf("getEntitiesOfClass(",gated)>gated,"entity search occurs only in gated pulse");
-        check(body.contains("double strength=.48+.24"),"buffets stronger than old 0.095–0.15");
-        check(body.contains("MobEffects.BLINDNESS")&&body.contains("MobEffects.MOVEMENT_SLOWDOWN,45,1"),
-                "Blindness and Slowness II retained");
+        check(body.contains("double strength=(.48+.24")
+                &&body.contains("(1+.05*forceRank)"),"strong 5-tick gusts respect Force ranks");
+        check(body.contains("MobEffects.BLINDNESS")&&body.contains("MobEffects.MOVEMENT_SLOWDOWN,linger,1")
+                &&body.contains("int linger=45+5*controlRank"),
+                "Blindness and Slowness II retained with Control extension");
         check(runtime.contains("public static Meter meter("),"mode and time read from real server state");
         check(runtime.contains("new Meter((byte)1,remaining,total"),"live Slam meter");
         check(runtime.contains("new Meter((byte)2,0,0"),"live Swarm meter");
