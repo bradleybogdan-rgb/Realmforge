@@ -41,7 +41,10 @@ public final class VampireAbilities {
 
     private record Channel(UUID target, long end, long nextPulse) { }
     private record Bond(UUID target, long end, long nextPulse, int outOfRangeTicks) { }
-    private record Leap(long start, boolean targeted, boolean apex) { }
+    private record Leap(long start, UUID hit, boolean apex) { }
+    private record Pin(UUID target,Vec3 anchor,long until,
+                       net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) { }
+    private static final Map<UUID,Pin> PINS=new HashMap<>();
 
     public static boolean isFeeding(ServerPlayer player) { return FEEDING.containsKey(player.getUUID()); }
     public static boolean isBonded(ServerPlayer player) { return BONDS.containsKey(player.getUUID()); }
@@ -54,6 +57,7 @@ public final class VampireAbilities {
         FEEDING.remove(player.getUUID());
         BONDS.remove(player.getUUID());
         LEAPS.remove(player.getUUID());
+        PINS.remove(player.getUUID());
         MIST_FORMS.remove(player.getUUID());
         VampireForce.clear(player);
         VampireAdvanced.clear(player);
@@ -203,17 +207,13 @@ public final class VampireAbilities {
                 if (player.isPassenger()) return "You cannot leap while riding another entity.";
                 int leapBlood=VampireAugments.bloodCost(progress.unlocked,"predators_leap",4);
                 if(progress.blood<leapBlood)return "Predator's Leap requires "+leapBlood+" blood.";
-                Vec3 dir = player.getLookAngle();
-                if (progress.unlocked.contains("mod_predators_leap__target_pounce")) {
-                    LivingEntity target = aimedAt(player, VampireAugments.reach(progress.unlocked,"predators_leap",10.0));
-                    if (target != null) dir = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
-                }
-                Vec3 momentum = player.getDeltaMovement();
+                // No Target Pounce homing or rebound speed buff: both are on-contact effects.
+                Vec3 dir=player.getLookAngle();
+                Vec3 momentum=player.getDeltaMovement();
                 VampireForce.stopRush(player);
-                // Kinetic Pounce preserves some horizontal velocity from the previous movement.
-                double preserved = progress.unlocked.contains("mod_predators_leap__ricochet") ? 0.6 : 0.2;
-                double speed = (progress.unlocked.contains("mod_predators_leap__ricochet") ? 1.22 : 1.05)
-                        * VampireAugments.reach(progress.unlocked,"predators_leap",1.0);
+                WallLatchRuntime.onLeaped(player);
+                double preserved=.2;
+                double speed=1.05*VampireAugments.reach(progress.unlocked,"predators_leap",1.0);
                 player.setDeltaMovement(momentum.x * preserved + dir.x * speed,
                         Math.max(0.47, dir.y * 0.65 + 0.52), momentum.z * preserved + dir.z * speed);
                 player.hurtMarked = true;
@@ -222,8 +222,7 @@ public final class VampireAbilities {
                 progress.blood-=leapBlood;
                 progress.save(player);ProgressSync.send(player);
                 // Next landing resolves one small shock, never a repeat AoE.
-                LEAPS.put(owner, new Leap(now, progress.unlocked.contains("mod_predators_leap__target_pounce"),
-                        progress.unlocked.contains("apex_predator")));
+                LEAPS.put(owner,new Leap(now,null,progress.unlocked.contains("apex_predator")));
                 VampireBloodwebRuntime.afterCast(player,progress,"predators_leap",null,player.position());
                 return "Predator's Leap!";
             }
@@ -252,47 +251,88 @@ public final class VampireAbilities {
         return e instanceof LivingEntity living ? living : null;
     }
 
-    /** A single landing shock resolves the leap into an actual combat power.
-     * The shock touches no allied mobs, players, or owned tames, and can only
-     * strike up to three nearby hostile creatures that the player can see.
-     */
+    /** Contact during flight, not a distant gaze lock or an automatic leap redirect. */
     private static void tickLeap(ServerPlayer player) {
-        Leap leap=LEAPS.get(player.getUUID());
-        if(leap==null)return;
+        UUID owner=player.getUUID();
         long now=player.serverLevel().getGameTime();
-        if(!player.isAlive() || now<leap.start() || now-leap.start()>60){
-            LEAPS.remove(player.getUUID());return;
+        Pin pin=PINS.get(owner);
+        if(pin!=null) {
+            LivingEntity target=target(player,pin.target());
+            if(now>=pin.until()||pin.dimension()!=player.level().dimension()
+                    ||target==null||!VampireBloodwebRuntime.hostile(player,target))PINS.remove(owner);
+            else {
+                if(target instanceof net.minecraft.world.entity.Mob mob)mob.getNavigation().stop();
+                target.setPos(pin.anchor().x,pin.anchor().y,pin.anchor().z);
+                target.setDeltaMovement(Vec3.ZERO);
+                target.hurtMarked=true;
+            }
+        }
+        Leap leap=LEAPS.get(owner);
+        if(leap==null)return;
+        if(!player.isAlive()||now<leap.start()||now-leap.start()>60) {
+            LEAPS.remove(owner);return;
+        }
+        Progress progress=Progress.load(player);
+        if(leap.hit()==null&&VampireLeapBalance.contactWindow(now,leap.start())) {
+            // A small contact volume ensures an actual physical hit, never nearby
+            // enemies within the old 2.35-block landing shock radius.
+            for(LivingEntity enemy:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(.28,.18,.28),
+                    e->VampireBloodwebRuntime.hostile(player,e))) {
+                if(!player.getBoundingBox().inflate(.28,.18,.28).intersects(enemy.getBoundingBox()))continue;
+                if(!enemy.hurt(player.damageSources().playerAttack(player),
+                        VampireAugments.force(progress.unlocked,"predators_leap",
+                                VampireLeapBalance.impactDamage(leap.apex()))))continue;
+                LEAPS.put(owner,new Leap(leap.start(),enemy.getUUID(),leap.apex()));
+                if(progress.unlocked.contains("mod_predators_leap__target_pounce")) {
+                    int rank=VampireAugments.level(progress.unlocked,"predators_leap","control");
+                    int ticks=VampireLeapBalance.pinTicks(rank);
+                    PINS.put(owner,new Pin(enemy.getUUID(),enemy.position(),now+ticks,
+                            player.level().dimension()));
+                    enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                            ticks,10,false,true));
+                    if(enemy instanceof net.minecraft.world.entity.Mob mob)mob.getNavigation().stop();
+                }
+                if(progress.unlocked.contains("mod_predators_leap__ricochet")) {
+                    // Hit confirms a reset immediately; the next cast still pays blood.
+                    progress.lastLeapTick=-1000000L;
+                    progress.save(player);
+                    ProgressSync.send(player);
+                }
+                VampireArtFx.landing(player.serverLevel(),enemy.position(),now);
+                break;
+            }
+            leap=LEAPS.get(owner);
         }
         if(!VampireLeapBalance.readyToLand(now,leap.start(),player.onGround()))return;
-        LEAPS.remove(player.getUUID());
-        int hits=0;
-        for(LivingEntity e:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                player.getBoundingBox().inflate(2.35,0.8,2.35),
-                target -> VampireBloodwebRuntime.hostile(player,target) && player.hasLineOfSight(target))) {
-            if(e.hurt(player.damageSources().playerAttack(player),
-                    VampireAugments.force(Progress.load(player).unlocked,"predators_leap",VampireLeapBalance.impactDamage(leap.targeted(),leap.apex())))) {
-                if(leap.targeted())e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
-                        VampireAugments.control(Progress.load(player).unlocked,"predators_leap",50),0,false,true));
+        LEAPS.remove(owner);
+        int hits=leap.hit()!=null?1:0;
+        for(LivingEntity enemy:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(2.35,.8,2.35),
+                e->VampireBloodwebRuntime.hostile(player,e)&&player.hasLineOfSight(e))) {
+            if(enemy.getUUID().equals(leap.hit()))continue; // contact victim was already hit
+            if(enemy.hurt(player.damageSources().playerAttack(player),
+                    VampireAugments.force(progress.unlocked,"predators_leap",
+                            VampireLeapBalance.impactDamage(leap.apex())))) {
                 if(++hits>=3)break;
             }
         }
         VampireBloodwebRuntime.onLeapLanded(player,hits>0);
         VampireArtFx.landing(player.serverLevel(),player.position(),now);
         if(hits>0) {
-            Progress p=Progress.load(player);
             int replenish=0;
-            if(leap.targeted() && p.unlocked.contains("patient_hunter") &&
-                    VampireSurvival.consumePreparedHunt(player)) replenish+=3;
-            if(leap.targeted() && leap.apex() && p.unlocked.contains("apex_predator")) {
+            if(leap.hit()!=null&&progress.unlocked.contains("patient_hunter")
+                    &&VampireSurvival.consumePreparedHunt(player))replenish+=3;
+            if(leap.hit()!=null&&leap.apex()&&progress.unlocked.contains("apex_predator")) {
                 replenish+=2;
                 player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,50,1,true,true));
             }
             if(replenish>0) {
-                p.blood=Math.min(MAX_BLOOD,p.blood+replenish);
-                p.save(player); ProgressSync.send(player);
+                progress.blood=Math.min(MAX_BLOOD,progress.blood+replenish);
+                progress.save(player);ProgressSync.send(player);
             }
             player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                player.getX(),player.getY()+0.25,player.getZ(),15,.6,.25,.6,.025);
+                    player.getX(),player.getY()+.25,player.getZ(),15,.6,.25,.6,.025);
         }
     }
 

@@ -193,8 +193,8 @@ public final class VampireBloodwebRuntime {
         switch(m){
             // Predation: launch, a committed quarry, or a radial hunting read.
             case "mod_predators_leap__wall_latch" -> { } // live client/server physics hook
-            case "mod_predators_leap__target_pounce" -> { if(target!=null)fx(target,MobEffects.GLOWING,55,0); }
-            case "mod_predators_leap__ricochet" -> { } // on landing after a confirmed hit
+            case "mod_predators_leap__target_pounce" -> { } // contact pin lives in VampireAbilities.tickLeap
+            case "mod_predators_leap__ricochet" -> { } // instant contact cooldown refund lives in tickLeap
             case "mod_hunt_mark__packbreaker" -> { } // onKill checks the marked UUID
             case "mod_hunt_mark__bloodtrail" -> { if(target!=null)fx(target,MobEffects.GLOWING,control,0); }
             case "mod_hunt_mark__ambush" -> { } // rear strike consumes the mark
@@ -443,9 +443,6 @@ public final class VampireBloodwebRuntime {
     public static void onLeapLanded(ServerPlayer player,boolean damagedTarget){
         if(!damagedTarget)return;
         Progress p=Progress.load(player);
-        if("mod_predators_leap__ricochet".equals(modifier(p,"predators_leap"))){
-            Vec3 v=player.getDeltaMovement();player.setDeltaMovement(v.x,.62,v.z);player.hurtMarked=true;player.fallDistance=0;
-        }
         if(VEILED_LEAP.remove(player.getUUID())!=null)fx(player,MobEffects.INVISIBILITY,70,0);
     }
     public static void tick(ServerPlayer player){
