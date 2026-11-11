@@ -50,6 +50,9 @@ public record ProgressSync(String primary, String archetype, int points, int blo
         var registrar=event.registrar("3");
         registrar.playToClient(TYPE, STREAM_CODEC, (payload, context) ->
             context.enqueueWork(() -> com.bannerclaim.ascendancy.client.ClientProgress.receive(payload)));
+        registrar.playToClient(VampireVfxPayload.TYPE,VampireVfxPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.VampireEffectsClient.receive(payload)));
         registrar.playToClient(BatFormStatePayload.TYPE,BatFormStatePayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(() ->
                 com.bannerclaim.ascendancy.client.BatSwarmClient.receive(payload)));

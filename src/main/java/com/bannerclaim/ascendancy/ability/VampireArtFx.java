@@ -7,6 +7,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import com.bannerclaim.ascendancy.network.VampireVfxPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3f;
 
 /**
@@ -60,10 +62,36 @@ public final class VampireArtFx {
             dot(level,i%3==0&&bright?GLOW:BLOOD,point);
         }
     }
+    /** Small network cue for the matching hand-painted 64px icon, never an AI entity. */
+    public static void sprite(ServerPlayer caster,int kind,LivingEntity target,Vec3 staticPoint,int life) {
+        int targetId=target!=null?target.getId():-1;
+        Vec3 position=staticPoint!=null?staticPoint:target!=null?target.position():caster.position();
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(caster,new VampireVfxPayload(
+                caster.getId(),targetId,kind,position.x,position.y,position.z,
+                Math.max(0,Math.min(200,life))));
+    }
+    public static void sprite(ServerPlayer caster,int kind,LivingEntity target,int life) {
+        sprite(caster,kind,target,null,life);
+    }
     public static void cast(ServerPlayer caster,String skill,LivingEntity target) {
         ServerLevel l=caster.serverLevel();
         Vec3 p=caster.position();
         long tick=l.getGameTime();
+        int icon=switch(skill){
+            case "predators_leap","hunt_mark","blood_scent"->0;
+            case "mesmerize"->1;
+            case "blood_drain","blood_sigils"->2;
+            case "heart_rupture","monstrous_strength","bloodrush"->3;
+            case "shadow_anchor","graveguard"->4;
+            case "mist_form"->5;
+            case "borrowed_face"->6;
+            case "body_possession"->7;
+            default->-1;
+        };
+        if(icon>=0){
+            if("shadow_anchor".equals(skill))sprite(caster,icon,null,p,45);
+            else sprite(caster,icon,target!=null?target:caster,40);
+        }
         switch(skill) {
             case "predators_leap" -> {
                 spiral(l,p.add(0,.15,0),.46,1.4,13,RED,tick);
