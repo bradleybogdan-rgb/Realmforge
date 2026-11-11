@@ -797,7 +797,10 @@ public class ClaimEvents {
                 canSeeMoney ? c.balance : -1, Math.max(0, c.siegeCooldownUntilMillis - now),
                 c.adminPoi, mine, treasury, travelAllowed, c.garrison, c.fortifications, c.administration, c.bulwark, String.join(",", c.extraUpgrades),
                 c.adminPoi?"":c.infrastructure.serialize(),mine?c.infrastructureGrowth:-1,
-                c.adminPoi?0:c.infrastructure.slotsAvailable(c.sizeChunks)));
+                c.adminPoi?0:c.infrastructure.slotsAvailable(c.sizeChunks),
+                DiplomacyManager.kingdomForOwner(level.getServer(), c.owner),
+                mine && c.garrison && (!c.garrisonConfigured || c.garrisonScrolls.stream().anyMatch(s -> !s.isEmpty())) ? 5 : 0,
+                c.garrison && c.owner.equals(player.getUUID())));
         }
         saved.setDirty();
         return new LedgerPayload(entries,
@@ -1810,7 +1813,7 @@ public class ClaimEvents {
         if(PlayerHoldingConstruction.isManaged(player.server,target.owner,
                 target.dimension,target.x,target.z)){
             player.sendSystemMessage(Component.literal(
-                "This holding uses individual soldiers. Configure its garrison in Ledger > Lands & Territories."));
+                "This holding uses individual soldiers. Configure its garrison in Ledger > My Kingdom > Holdings."));
             return;
         }
         final Claim holding = target;

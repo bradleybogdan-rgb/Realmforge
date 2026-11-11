@@ -208,7 +208,7 @@ public final class DiplomacyManager {
         PlayerTeam t = id.isEmpty()?null:server.getScoreboard().getPlayerTeam(id);
         return t == null ? "" : t.getDisplayName().getString();
     }
-    private static String team(MinecraftServer server, UUID id) { return state(server).membership.getOrDefault(id, ""); }
+    static String team(MinecraftServer server, UUID id) { return state(server).membership.getOrDefault(id, ""); }
     static String displayName(MinecraftServer server,String key){
         if(key==null||key.isBlank())return "Independent";
         if(server==null)return key;
@@ -569,6 +569,23 @@ public final class DiplomacyManager {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withPermission(4),command);
     }
     private static void notify(ServerPlayer p,String msg) {p.sendSystemMessage(Component.literal(msg));}
+    /** Save one complete versioned studio recipe, never arbitrary paths or
+     * client-supplied kingdom IDs. Existing worlds keep legacy IDs unchanged. */
+    public static boolean saveHeraldryStudio(ServerPlayer player,String encoded){
+        HeraldryStudioRecipe.Recipe recipe=HeraldryStudioRecipe.decode(encoded);
+        if(recipe==null){notify(player,"The heraldry design is invalid or too large.");return false;}
+        if(!HeraldryStudioRecipe.approvedDesign(recipe)){notify(player,"Replace legacy heraldry layers with premium artwork before applying.");return false;}
+        MinecraftServer server=player.getServer();State s=state(server);
+        String mine=team(server,player.getUUID());
+        if(mine.isBlank()||!player.getUUID().equals(s.leaders.get(mine))){
+            notify(player,"Only the kingdom leader can apply a royal standard.");return false;
+        }
+        s.heraldry.put(mine,encoded);
+        s.setDirty();
+        PacketDistributor.sendToPlayer(player,snapshotForWeb(player));
+        notify(player,"Your kingdom's layered heraldry has been saved.");
+        return true;
+    }
     public static void act(ServerPlayer player, DiplomacyActionPayload payload) {
         MinecraftServer server=player.getServer(); State s=state(server);
         String action=payload.action(), value=payload.value().trim();

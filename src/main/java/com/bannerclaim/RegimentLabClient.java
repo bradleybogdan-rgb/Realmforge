@@ -180,7 +180,7 @@ public final class RegimentLabClient {
     public static void clear(){
         patrolStartPoints.clear();lastRightOrderSelection.clear();
         lastRightOrderPoint=null;lastRightOrderMillis=0;pendingAttackMove=false;
-        ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();completedPatrolLoops.clear();RegimentHeraldryTextureCache.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();COMMAND_TAPS.reset();
+        ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();completedPatrolLoops.clear();RegimentHeraldryTextureCache.clear();SHAPE_CACHE.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();COMMAND_TAPS.reset();
         prevRight=prevMiddle=prevR=prevLeft=prevBrowse=false;
         middleBrowseHold=0;middleBrowseAll=false;}
     private static RegimentSyncPayload.Entry lookAtBanner(Minecraft mc){
@@ -831,11 +831,40 @@ public final class RegimentLabClient {
         ResourceLocation.fromNamespaceAndPath(
             BannerClaim.MODID,"textures/gui/heraldry_glow.png");
 
+    private static final ResourceLocation SELECT_LEFT=ResourceLocation.fromNamespaceAndPath(
+        BannerClaim.MODID,"textures/gui/heraldry_select_left.png");
+    private static final ResourceLocation SELECT_RIGHT=ResourceLocation.fromNamespaceAndPath(
+        BannerClaim.MODID,"textures/gui/heraldry_select_right.png");
+    private static final double[] SELECTION_LEVELS={.30,.62,.84};
+    private static final Map<String,String> SHAPE_CACHE=new HashMap<>();
+    private static final Map<String,float[][]> EDGE_CACHE=new HashMap<>();
+    private static float[][] markerEdges(boolean studio,String shape){
+        return EDGE_CACHE.computeIfAbsent((studio?"studio/":"legacy/")+shape,key->{
+            float[][] edges=new float[SELECTION_LEVELS.length][];
+            for(int i=0;i<edges.length;i++)
+                edges[i]=RegimentBannerGeometry.edgeUv(studio,shape,SELECTION_LEVELS[i]);
+            return edges;
+        });
+    }
+    private static String bannerShape(String heraldry){
+        if(!HeraldryStudioRecipe.isStudioId(heraldry))return "pointed";
+        String cached=SHAPE_CACHE.get(heraldry);
+        if(cached!=null)return cached;
+        var recipe=HeraldryStudioRecipe.decode(heraldry);
+        String shape=recipe==null?"pointed":recipe.shape();
+        if(SHAPE_CACHE.size()>96)SHAPE_CACHE.clear();
+        SHAPE_CACHE.put(heraldry,shape);
+        return shape;
+    }
     /** One premultiplied/tinted heraldry texture, with a separate contour
      * glow for selection. No stacked transparent field/symbol/trim polygons;
      * each banner submits exactly one cloth quad to the world renderer. */
     private static void bannerSprite(PoseStack pose,MultiBufferSource.BufferSource buffers,
                                      RegimentSyncPayload.Entry company,boolean selected){
+        if(HeraldryStudioRecipe.isStudioId(company.heraldry())){
+            studioBannerSprite(pose,buffers,company,selected);
+            return;
+        }
         var matrix=pose.last().pose();
         int light=15728880;
         int overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
@@ -848,6 +877,35 @@ public final class RegimentLabClient {
             Minecraft.getInstance(),company.heraldry(),company.role());
         emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(texture)),
             matrix,-w,-h-BANNER_LIFT,w,-BANNER_LIFT,0,0xFFFFFFFF,light,overlay);
+    }
+    private static void studioBannerSprite(PoseStack pose,MultiBufferSource.BufferSource buffers,
+                                     RegimentSyncPayload.Entry company,boolean selected){
+        var matrix=pose.last().pose();
+        int light=15728880;
+        int overlay=net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        float w=RegimentBannerGeometry.halfWidth(true);
+        float h=RegimentBannerGeometry.HEIGHT;
+        Minecraft mc=Minecraft.getInstance();
+        double distanceSquared=mc.gameRenderer.getMainCamera().getPosition()
+            .distanceToSqr(company.x(),company.y(),company.z());
+        int lod=distanceSquared>90*90?64:distanceSquared>35*35?128:256;
+        ResourceLocation texture=RegimentHeraldryTextureCache.banner(mc,company.heraldry(),company.role(),lod);
+        emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(texture)),
+            matrix,-w,-h-RegimentBannerGeometry.LIFT,w,-RegimentBannerGeometry.LIFT,
+            0,0xFFFFFFFF,light,overlay);
+        if(!selected)return;
+        String shape=bannerShape(company.heraldry());
+        for(float[] edge:markerEdges(true,shape)){
+            if(edge==null)continue;
+            for(int side=0;side<2;side++){
+                float cx=-w+2*w*edge[side]+(side==0?-1.65f:1.65f);
+                float cy=-h-RegimentBannerGeometry.LIFT+h*edge[2];
+                ResourceLocation marker=side==0?SELECT_LEFT:SELECT_RIGHT;
+                emitHeraldryQuad(buffers.getBuffer(RenderType.entityTranslucent(marker)),
+                    matrix,cx-3.2f,cy-3.7f,cx+3.2f,cy+3.7f,-.03f,
+                    0xF7FFFFFF,light,overlay);
+            }
+        }
     }
     private static void emitHeraldryQuad(VertexConsumer out,org.joml.Matrix4f matrix,
                                          float x1,float y1,float x2,float y2,float z,
@@ -894,8 +952,11 @@ public final class RegimentLabClient {
             int screenX=(int)Math.round(gw*.5+delta.dot(side)*projection/depth);
             int screenY=(int)Math.round(gh*.5-delta.dot(up)*projection/depth);
             boolean chosen=selection.contains(company.id());
-            double worldWidth=(chosen?SELECTED_HALF_WIDTH:STANDARD_HALF_WIDTH)*2*BANNER_WORLD_SCALE;
-            double worldHeight=(chosen?SELECTED_HEIGHT:STANDARD_HEIGHT)*BANNER_WORLD_SCALE;
+            boolean studio=HeraldryStudioRecipe.isStudioId(company.heraldry());
+            float halfWidth=studio?RegimentBannerGeometry.halfWidth(true):chosen?SELECTED_HALF_WIDTH:STANDARD_HALF_WIDTH;
+            float bannerHeight=studio?RegimentBannerGeometry.HEIGHT:chosen?SELECTED_HEIGHT:STANDARD_HEIGHT;
+            double worldWidth=halfWidth*2*BANNER_WORLD_SCALE;
+            double worldHeight=bannerHeight*BANNER_WORLD_SCALE;
             int width=Math.max(2,(int)Math.round(worldWidth*projection/depth));
             int height=Math.max(3,(int)Math.round(worldHeight*projection/depth));
             if(screenX+width/2<0 ||screenX-width/2>gw
@@ -910,6 +971,28 @@ public final class RegimentLabClient {
             // The world banner anchor is its LOWER edge; do not center a
             // HUD replacement around it or the shader fallback drifts down.
             int left=screenX-width/2,top=screenY-height;
+            if(studio){
+                int lod=width<24?64:width<62?128:256;
+                ResourceLocation banner=RegimentHeraldryTextureCache.banner(mc,company.heraldry(),company.role(),lod);
+                int texW=lod*HeraldryStudioTextureCache.TEX_W/HeraldryStudioRecipe.CANVAS_WIDTH;
+                int texH=lod*HeraldryStudioTextureCache.TEX_H/HeraldryStudioRecipe.CANVAS_WIDTH;
+                graphics.blit(banner,left,top,width,height,0,0,texW,texH,texW,texH);
+                if(chosen){
+                    String shape=bannerShape(company.heraldry());
+                    for(float[] edge:markerEdges(true,shape)){
+                        if(edge==null)continue;
+                        int size=Math.max(4,Math.min(13,(int)Math.round(width*.12)));
+                        for(int edgeSide=0;edgeSide<2;edgeSide++){
+                            int mx=left+(int)Math.round(edge[edgeSide]*width)
+                                +(edgeSide==0?-size/3:size/3)-size/2;
+                            int my=top+(int)Math.round(edge[2]*height)-size/2;
+                            graphics.blit(edgeSide==0?SELECT_LEFT:SELECT_RIGHT,mx,my,
+                                size,size,0,0,64,64,64,64);
+                        }
+                    }
+                }
+                continue;
+            }
             if(chosen){
                 int gx=(int)Math.round(width*7.0/(2*SELECTED_HALF_WIDTH));
                 int gy=(int)Math.round(height*8.0/SELECTED_HEIGHT);

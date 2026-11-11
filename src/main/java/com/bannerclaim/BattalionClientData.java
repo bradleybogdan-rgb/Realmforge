@@ -25,7 +25,7 @@ final class BattalionClientData {
             slots.put(slot.number(),slot);
         var screen=net.minecraft.client.Minecraft.getInstance().screen;
         if(screen instanceof RegimentWheelScreen wheel)wheel.refreshBattalionLabels();
-        if(screen instanceof MapRegimentOrdersScreen orders)orders.refreshBattalionLabels();
+        MapRegimentCommands.refreshBattalionMenu();
     }
     static void clear(){activeSlot=1;slots.clear();}
 }

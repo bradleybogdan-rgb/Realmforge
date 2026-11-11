@@ -60,42 +60,693 @@ dialog{max-width:450px;width:calc(100% - 30px);border:1px solid #bca17b;border-r
 .bc-confirm-panel{width:min(480px,100%);background:#eee0c2;color:#30291e;border:3px double #997744;box-shadow:0 20px 80px #0009;border-radius:8px;padding:24px;font-family:Georgia,serif}
 .bc-confirm-panel h3{font-size:1.4rem;margin:0 0 15px}.bc-confirm-panel p{font-size:1rem;line-height:1.5;white-space:pre-wrap;margin:0 0 24px}.bc-confirm-panel .button-group{display:flex;justify-content:flex-end;gap:10px}
 
-/* Kingdom heraldry workshop: pure CSS, no external images or custom URLs. */
-.heraldry-editor{display:flex;flex-direction:column;gap:13px;margin:10px 0 12px}
-.heraldry-preview{display:flex;align-items:center;gap:19px;padding:16px;background:#e4d2b2;
- border:1px solid #c7ac7e;border-radius:7px;min-height:177px}
-.heraldry-cloth{position:relative;flex:0 0 99px;width:99px;height:143px;
- overflow:hidden;clip-path:polygon(0 0,100% 0,100% 90%,50% 100%,0 90%);
- box-shadow:inset 0 0 15px #0003;display:grid;place-items:center}
-.heraldry-cloth:before{content:'';position:absolute;z-index:4;inset:0;
- border-left:4px solid #ffffff26;border-top:3px solid #ffffff20;pointer-events:none}
-.heraldry-division{position:absolute;inset:0;z-index:1;opacity:.75}
-.heraldry-division.heraldry-split{background:linear-gradient(90deg,var(--heraldry-accent) 50%,transparent 50%)}
-.heraldry-division.heraldry-quartered{background:conic-gradient(from 0deg,
- var(--heraldry-accent) 0 25%,transparent 25% 50%,var(--heraldry-accent) 50% 75%,transparent 75%)}
-.heraldry-division.heraldry-cross{
- background:linear-gradient(90deg,transparent 41%,var(--heraldry-accent) 41% 59%,transparent 59%),
- linear-gradient(0deg,transparent 43%,var(--heraldry-accent) 43% 57%,transparent 57%)}
-.heraldry-division.heraldry-diagonal{
- background:linear-gradient(135deg,var(--heraldry-accent) 0 49%,transparent 50%)}
-.heraldry-division.heraldry-chevron{
- clip-path:polygon(0 0,100% 0,100% 38%,50% 70%,0 38%);
- background:var(--heraldry-accent)}
-.heraldry-charge{position:relative;z-index:2;display:grid;
- grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));
- width:78px;height:78px;filter:drop-shadow(0 2px 2px #0007)}
-.heraldry-pixel{display:block;width:100%;height:100%;background:transparent}
-.heraldry-pixel.lit{box-shadow:inset 0 0 0 .2px #0002}
-.heraldry-border{
- position:absolute;z-index:3;inset:0;pointer-events:none;
- border:0;background:transparent;
- /* A true hollow five-edge pennant rim; the diagonal bottom follows the
-    clipped cloth instead of keeping the previous rectangular CSS border. */
- clip-path:polygon(evenodd,
-   0% 0%,100% 0%,100% 90%,50% 100%,0% 90%,0% 0%,
-   5% 5%,5% 85%,50% 93.5%,95% 85%,95% 5%,5% 5%);
+/* ASCENDANCY CONSOLIDATION: isolated Gothic class tab and approved art. */
+body.ascendancy-active{background:#100b12}
+body.ascendancy-active .paper{background:radial-gradient(ellipse at 50% 30%,#301b29 0%,#130e17 65%,#0c0a10 100%);border-color:#7c4a4a;box-shadow:0 20px 70px #050306,inset 0 0 0 5px #24131e;color:#ead4c3;padding:18px}
+body.ascendancy-active .paper:before{border-color:#5d3541}
+body.ascendancy-active .paper-header,body.ascendancy-active .paper-rule{display:none}
+body.ascendancy-active .paper-foot{border-color:#633a43;color:#c59a82}
+body.ascendancy-active .page-content{min-height:710px}
+body.ascendancy-active .tab.selected{background:#762c44;border-color:#c39172}
+.asc-root{font-family:Georgia,serif;color:#ead7c9;position:relative}
+.asc-head{text-align:center;padding:17px 10px 26px;background:linear-gradient(90deg,transparent,#3e1b2a77,transparent);border-bottom:1px solid #865b56}
+.asc-overline,.asc-eyebrow{font-family:Georgia,serif;font-size:.7rem;letter-spacing:.24em;color:#d3a485}
+.asc-head h2{font-weight:normal;letter-spacing:.23em;font-size:clamp(2rem,4vw,3.3rem);margin:8px 0;color:#f5d5c3;text-shadow:0 0 22px #a12b54}
+.asc-head p{letter-spacing:.24em;font-size:.78rem;color:#ba8e8b;margin:0}
+.asc-layout{display:grid;grid-template-columns:minmax(180px,23%) minmax(300px,1fr) minmax(210px,25%);gap:14px;margin-top:16px}
+.asc-portrait,.asc-wheel-panel,.asc-inspector{border:1px solid #80564b;background:linear-gradient(145deg,#2a1721,#120e16 65%);box-shadow:inset 0 0 0 3px #110d14,inset 0 0 0 4px #5b3336,0 12px 24px #08050b;min-width:0;padding:15px}
+.asc-portrait{text-align:center}
+.asc-portrait-art{height:340px;max-height:44vh;margin:14px 0;border:1px solid #a17360;background:radial-gradient(ellipse at 50% 30%,#a04358 0%,#491b31 23%,#180e1c 67%);position:relative;overflow:hidden}
+.asc-portrait-art:before{content:'♛';position:absolute;inset:10% 0 auto;font-size:11rem;color:#c98a83;text-shadow:0 0 45px #e34570;opacity:.65}
+.asc-portrait-art:after{content:'';position:absolute;inset:0;border:12px ridge #8b5a48;box-shadow:inset 0 0 60px #050207}
+.asc-portrait h3{font-weight:normal;letter-spacing:.2em;color:#f1c5a6}
+.asc-note{font-family:Segoe UI,Arial,sans-serif;font-size:.78rem;line-height:1.5;color:#bca7a5}
+.asc-wheel-panel{padding:8px;display:flex;flex-direction:column}
+.asc-wheel-heading{display:flex;justify-content:space-between;gap:8px;padding:13px;font-size:.7rem;letter-spacing:.13em;color:#d3a485}
+.asc-viewport{position:relative;flex:1;min-height:550px;overflow:hidden;background:radial-gradient(circle at center,#422030 0%,#211320 39%,#100c14 80%);border:1px solid #5e3941;touch-action:none;cursor:grab}
+.asc-viewport:active{cursor:grabbing}
+.asc-svg{display:block;width:100%;height:100%;min-height:550px}
+.asc-ring{fill:none;stroke:#985b62;stroke-width:1.4;opacity:.43}
+.asc-ray{stroke:#8d4c59;stroke-width:.8;opacity:.35}
+.asc-edge{fill:none;stroke:#ba737d;stroke-width:1.7;opacity:.65}
+.asc-core{fill:#581d34;stroke:#f0b88b;stroke-width:5;filter:drop-shadow(0 0 12px #dc4769)}
+.asc-core-letter{font:42px Georgia,serif;fill:#f9c7ae}
+.asc-node{cursor:pointer;outline:none}
+.asc-node circle{fill:#321d2a;stroke:#c8997b;stroke-width:3;filter:drop-shadow(0 0 4px #bd5b78)}
+.asc-node:hover circle,.asc-node:focus-visible circle{fill:#7c3048;stroke:#ffe0b2;stroke-width:5}
+.asc-node text{font:11px Georgia,serif;fill:#ffe2c6;pointer-events:none}
+.asc-node.asc-predation circle{stroke:#c75a72}.asc-node.asc-domination circle{stroke:#c7a17c}
+.asc-node.asc-bloodcraft circle{stroke:#df5970}.asc-node.asc-monstrosity circle{stroke:#9a8bbf}
+.asc-node.asc-shadow circle{stroke:#9486bb}
+.asc-node.asc-keystone circle,.asc-node.asc-major circle{stroke-width:5;fill:#5b253a}
+.asc-controls{display:flex;justify-content:center;gap:10px;padding:12px}
+.asc-inspector{display:flex;flex-direction:column;gap:14px}
+.asc-paths{display:grid;gap:8px}
+.asc-path{border:1px solid #88534e;background:linear-gradient(105deg,#361c29,#1b111b);padding:12px;text-align:left;color:#f3d0b3;min-height:68px;box-shadow:inset 3px 0 #a05a62}
+.asc-path:hover,.asc-path.active{border-color:#e0b18b;background:linear-gradient(105deg,#64293e,#281622)}
+.asc-path-title{display:block;font-family:Georgia,serif;letter-spacing:.1em;font-size:.85rem}
+.asc-path small{display:block;color:#bca3a4;margin-top:6px;font-style:italic}
+.asc-detail{border-top:1px solid #8c5d54;margin-top:14px;padding-top:22px;text-align:center}
+.asc-detail-icon{display:grid;place-items:center;margin:16px auto;width:96px;height:96px;border:5px double #d2a27e;border-radius:50%;background:radial-gradient(circle,#7b2b46,#1a111e);font-size:2rem;color:#ffe1be}
+.asc-detail h3{font-size:1.5rem;font-weight:normal;color:#f5d0af}
+.asc-unavailable{border:1px solid #80534e;background:#321923;padding:10px;color:#d9a9a4;font-size:.8rem}
+@media(max-width:1050px){.asc-layout{grid-template-columns:minmax(170px,1fr) minmax(300px,2fr)}.asc-inspector{grid-column:1/-1}.asc-paths{grid-template-columns:repeat(5,minmax(0,1fr))}.asc-path{min-height:92px}}
+@media(max-width:700px){.asc-layout{grid-template-columns:1fr}.asc-inspector{grid-column:auto}.asc-paths{grid-template-columns:repeat(2,minmax(0,1fr))}.asc-portrait-art{height:200px}.asc-viewport,.asc-svg{min-height:420px}}
+
+
+/* ASCENDANCY_VAMPIRE_ARTWORK_RELEASE_05 — unified original ambiance + approved high-resolution replacements */
+
+/* ASCENDANCY_VAMPIRE_HD_ART_PATCH_01: authored PNG textures from approved atlas.
+   Scope strictly limited to Ascendancy; other Ledger pages unaffected. */
+body.ascendancy-active .asc-head {
+ background:linear-gradient(180deg,rgba(9,5,10,.20),rgba(14,6,13,.72)),url('./ascendancy/cathedral_backdrop.png') center 48%/cover no-repeat;
+ border:1px solid #9b6253;box-shadow:inset 0 0 32px #11070b,0 5px 24px #080408;
+ min-height:148px;position:relative;
 }
-.heraldry-caption{font-family:Georgia,serif;font-size:1rem;color:#513820;line-height:1.45}
-.heraldry-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
-.heraldry-controls .field{min-width:0}
-@media(max-width:700px){.heraldry-controls{grid-template-columns:1fr}}
+body.ascendancy-active .asc-head h2{text-shadow:0 2px 6px #11030a,0 0 22px #d52c49;}
+body.ascendancy-active .asc-portrait-art {
+ background:url('./ascendancy/vampire_portrait.png') center 30%/cover no-repeat;
+ border:2px solid #bd8c65;box-shadow:inset 0 0 25px #100309,0 0 15px #531a29;
+}
+body.ascendancy-active .asc-portrait-art:before {content:none;}
+body.ascendancy-active .asc-portrait-art:after {border:7px ridge #8b5343;box-shadow:inset 0 0 30px #100509;}
+body.ascendancy-active .asc-portrait,body.ascendancy-active .asc-inspector {
+ background:linear-gradient(180deg,rgba(25,12,19,.90),rgba(13,8,15,.97)),url('./ascendancy/ornate_panel.png') center/100% 100% no-repeat;
+ border-color:#b27d60;
+}
+body.ascendancy-active .asc-wheel-panel {
+ background:linear-gradient(180deg,#23131b,#0e0a10);border-color:#a7775d;
+}
+body.ascendancy-active .asc-viewport {
+ background:linear-gradient(180deg,rgba(13,6,13,.62),rgba(23,6,15,.70)),url('./ascendancy/cathedral_backdrop.png') center/cover no-repeat;
+}
+body.ascendancy-active .asc-wheel-heading,body.ascendancy-active .asc-eyebrow {text-shadow:0 1px 4px #000;}
+body.ascendancy-active .asc-path {position:relative;overflow:hidden;padding-left:54px;min-height:70px;background:linear-gradient(90deg,rgba(17,7,13,.95),rgba(57,17,31,.88)),url('./ascendancy/ornate_panel.png') center/cover;}
+body.ascendancy-active .asc-path:before {content:'';position:absolute;left:8px;top:50%;transform:translateY(-50%);width:37px;height:37px;background:url('./ascendancy/icon_bat.png') center/contain no-repeat;}
+body.ascendancy-active .asc-path:nth-child(1):before {background-image:url('./ascendancy/icon_moon.png');}
+body.ascendancy-active .asc-path:nth-child(2):before {background-image:url('./ascendancy/icon_crown.png');}
+body.ascendancy-active .asc-path:nth-child(3):before {background-image:url('./ascendancy/icon_castle.png');}
+body.ascendancy-active .asc-path:nth-child(4):before {background-image:url('./ascendancy/icon_blood.png');}
+body.ascendancy-active .asc-path:nth-child(5):before {background-image:url('./ascendancy/icon_eye.png');}
+body.ascendancy-active .asc-detail {border-top:0;padding-top:31px;background:url('./ascendancy/gothic_divider.png') center top/100% 25px no-repeat;}
+body.ascendancy-active .asc-detail-icon {background:radial-gradient(circle,#65253b,#170b15);border:0;box-shadow:0 0 18px #9b3954;position:relative;isolation:isolate;}
+body.ascendancy-active .asc-detail-icon:before {content:'';position:absolute;inset:-11px;background:url('./ascendancy/node_ornate_gold.png') center/contain no-repeat;z-index:-1;}
+body.ascendancy-active .asc-controls button {background:linear-gradient(180deg,#6b2b36,#25141b);color:#f3d5b6;border:1px solid #b68162;}
+body.ascendancy-active .asc-node circle {filter:drop-shadow(0 0 7px #bd5269);}
+@media(max-width:700px){body.ascendancy-active .asc-head{min-height:120px}body.ascendancy-active .asc-path{padding-left:48px}}
+
+/* ASCENDANCY_HQ_ASSET_FIX_04 — fully rebuilt portrait and Ascendancy path icons.
+   Replaces the earlier cropped portrait/icon patches with complete standalone assets. */
+body.ascendancy-active .asc-portrait-art {
+  display:block;
+  width:100%;
+  height:clamp(320px, 36vw, 470px);
+  max-height:none;
+  box-sizing:border-box;
+  margin:16px auto;
+  overflow:visible;
+  background-color:#120b13;
+  background-image:url('./ascendancy/vampire_portrait_hq.png');
+  background-position:center center;
+  background-repeat:no-repeat;
+  background-size:contain;
+  border:0;
+  box-shadow:none;
+}
+body.ascendancy-active .asc-portrait-art::before,
+body.ascendancy-active .asc-portrait-art::after {content:none !important; display:none !important;}
+
+body.ascendancy-active .asc-path {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  box-sizing:border-box;
+  min-height:82px;
+  padding:12px 14px 12px 92px;
+  overflow:visible;
+  background-image:linear-gradient(90deg, rgba(43,23,33,.96), rgba(27,17,27,.92));
+}
+body.ascendancy-active .asc-path::before {
+  content:'';
+  position:absolute;
+  left:16px;
+  top:50%;
+  transform:translateY(-50%);
+  width:58px;
+  height:58px;
+  background-position:center center;
+  background-repeat:no-repeat;
+  background-size:contain;
+  filter:drop-shadow(0 0 4px rgba(194,68,91,.55));
+}
+body.ascendancy-active .asc-path:nth-child(1)::before {background-image:url('./ascendancy/asc_icon_moon_hq.png');}
+body.ascendancy-active .asc-path:nth-child(2)::before {background-image:url('./ascendancy/asc_icon_crown_hq.png');}
+body.ascendancy-active .asc-path:nth-child(3)::before {background-image:url('./ascendancy/asc_icon_castle_hq.png');}
+body.ascendancy-active .asc-path:nth-child(4)::before {background-image:url('./ascendancy/asc_icon_blood_hq.png');}
+body.ascendancy-active .asc-path:nth-child(5)::before {background-image:url('./ascendancy/asc_icon_eye_hq.png');}
+body.ascendancy-active .asc-detail-icon::before {content:none !important; display:none !important;}
+
+@media(max-width:700px){
+  body.ascendancy-active .asc-portrait-art {height:360px;}
+  body.ascendancy-active .asc-path {padding-left:84px; min-height:76px;}
+  body.ascendancy-active .asc-path::before {left:12px; width:52px; height:52px;}
+}
+
+
+/* REALMFORGE VAMPIRE ASCENDANCY LIVE PROGRESSION — isolated from other Ledger tabs. */
+body.ascendancy-active .paper{padding:12px}
+body.ascendancy-active .page-content{min-height:740px}
+body.ascendancy-active .asc-head{min-height:122px;padding:12px 12px 19px;background-position:center 47%;}
+body.ascendancy-active .asc-head h2{font-size:clamp(1.65rem,3vw,2.9rem);letter-spacing:.16em;line-height:1.15;}
+body.ascendancy-active .asc-layout{grid-template-columns:minmax(220px,25%) minmax(360px,1fr) minmax(270px,27%);gap:10px}
+body.ascendancy-active .asc-portrait,body.ascendancy-active .asc-inspector{padding:14px}
+body.ascendancy-active .asc-portrait{display:flex;flex-direction:column;gap:7px}
+body.ascendancy-active .asc-portrait-art{height:clamp(220px,29vw,395px);max-height:none;margin:3px auto 0;width:100%;}
+body.ascendancy-active .asc-portrait h3{margin:8px 0 0;font-size:1.5rem}
+body.ascendancy-active .asc-lore{color:#dcc1be;line-height:1.45;font-style:italic;margin:2px 0 12px}
+body.ascendancy-active .asc-bloodbox,body.ascendancy-active .asc-progression,body.ascendancy-active .asc-disciplines{padding:12px;border-top:1px solid #825050;text-align:left;background:linear-gradient(100deg,#1b0d17bb,transparent)}
+body.ascendancy-active .asc-stat-top,body.ascendancy-active .asc-stat-grid{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 13px}
+body.ascendancy-active .asc-stat-top{font-size:.72rem;letter-spacing:.11em;color:#d9ac91}
+body.ascendancy-active .asc-stat-top strong{color:#f0c6aa;font-size:.9rem}
+body.ascendancy-active .asc-stat-grid{font-size:.82rem;margin-top:11px;color:#cbaea9}
+body.ascendancy-active .asc-stat-grid strong{color:#f4dac2}
+body.ascendancy-active .asc-progress-track{height:11px;border:1px solid #bc835c;background:#221218;margin:9px 0;box-shadow:inset 0 0 7px #0d0409}
+body.ascendancy-active .asc-progress-fill{height:100%;background:linear-gradient(90deg,#651323,#d73554,#e48d6a);box-shadow:0 0 11px #9e2d4f}
+body.ascendancy-active .asc-bloodbox small{font-family:Segoe UI,Arial,sans-serif;color:#bda5a4;font-size:.72rem}
+body.ascendancy-active .asc-discipline{display:flex;width:100%;justify-content:space-between;gap:10px;padding:8px 6px;border:0;border-bottom:1px solid #613843;background:transparent;color:#e5c2b4;cursor:pointer;text-align:left;font:inherit}
+body.ascendancy-active .asc-discipline.chosen,body.ascendancy-active .asc-discipline:hover{color:#ffd19d;background:#4f1e2c}
+body.ascendancy-active .asc-discipline small{color:#e2a8a4}
+body.ascendancy-active .asc-wheel-panel{min-width:0}
+body.ascendancy-active .asc-wheel-heading{font-size:.72rem;padding:11px 12px 8px}
+body.ascendancy-active .asc-toolbar{padding:0 9px 12px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#e8b98d;font-size:.78rem}
+body.ascendancy-active .asc-toolbar>span{border:1px solid #664047;padding:7px 9px;background:#2d1721;white-space:nowrap}
+body.ascendancy-active .asc-search{min-width:90px;flex:1 1 120px;border:1px solid #855560;background:#1c1019;color:#f3dbca;padding:8px;font-size:.78rem}
+body.ascendancy-active .asc-search:focus{outline:2px solid #c18d6b;outline-offset:1px}
+body.ascendancy-active .asc-viewport,body.ascendancy-active .asc-svg{min-height:590px}
+body.ascendancy-active .asc-node.owned circle{stroke:#f6d28d;fill:#532f3a;filter:drop-shadow(0 0 7px #e59866)}
+body.ascendancy-active .asc-node.available circle{stroke:#f29e82;filter:drop-shadow(0 0 7px #c65e79)}
+body.ascendancy-active .asc-node.selected circle{stroke:#fff0c7;stroke-width:6;filter:drop-shadow(0 0 13px #ffbb84)}
+body.ascendancy-active .asc-node.dimmed{opacity:.12;pointer-events:none}
+body.ascendancy-active .asc-node image{pointer-events:none}
+body.ascendancy-active .asc-owned-dot{fill:#fbe49f;stroke:#351720;stroke-width:1}
+body.ascendancy-active .asc-edge.fulfilled{stroke:#d5a274;opacity:.7}
+body.ascendancy-active .asc-controls{flex-wrap:wrap;gap:7px;padding:9px}
+body.ascendancy-active .asc-paths{gap:7px}
+body.ascendancy-active .asc-path{width:100%;min-height:65px;box-sizing:border-box;display:flex;align-items:center;gap:6px;position:relative;}
+body.ascendancy-active .asc-path-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+body.ascendancy-active .asc-path-title{font-size:.88rem;letter-spacing:.045em}
+body.ascendancy-active .asc-path small{margin:0;line-height:1.24}
+body.ascendancy-active .asc-path-summary{display:none!important}
+body.ascendancy-active .asc-path.chosen{border-color:#f9cc88;box-shadow:inset 0 0 12px #9f4b32,0 0 8px #8c3148}
+body.ascendancy-active .asc-path-seal{font-size:.65rem;border:1px solid #ceac83;padding:3px;color:#f5d9a8}
+body.ascendancy-active .asc-path-info{border-top:1px solid #795052;margin-top:5px;padding:8px 0}
+body.ascendancy-active .asc-detail{margin-top:0;padding-top:18px}
+body.ascendancy-active .asc-detail-icon{object-fit:contain;width:78px;height:78px;margin:8px auto 8px;border:1px solid #a87167;background:radial-gradient(circle,#3f1d2e,#140b13);box-shadow:0 0 11px #69253d}
+body.ascendancy-active .asc-detail h3{font-size:1.28rem;margin:8px 0 7px}
+body.ascendancy-active .asc-skill-type{color:#e3b4aa;font-size:.78rem;letter-spacing:.09em;margin:6px 0 12px}
+body.ascendancy-active .asc-skill-desc{font-family:Segoe UI,Arial,sans-serif;line-height:1.55;font-size:.88rem;text-align:left;color:#ead3c9}
+body.ascendancy-active .asc-skill-metrics{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:12px 0;font-size:.74rem}
+body.ascendancy-active .asc-skill-metrics span{background:#301923;border:1px solid #805558;padding:7px;color:#e6bda4}
+body.ascendancy-active .asc-parents{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:9px 0}
+body.ascendancy-active .asc-parent{font-family:Georgia,serif;font-size:.74rem;border:1px solid #86545a;color:#d6a5b1;background:#321921;padding:5px;cursor:pointer}
+body.ascendancy-active .asc-parent.fulfilled{color:#f5d3a3;border-color:#c6a16b}
+body.ascendancy-active .asc-warning,body.ascendancy-active .asc-lock-reason{color:#ebaaad;padding:9px;border:1px solid #83474f;background:#3b1825;font-size:.81rem;line-height:1.42}
+body.ascendancy-active .asc-owned-label{color:#f1c988;padding:10px;background:#39291c;border:1px solid #ae8c62;font-size:.79rem}
+body.ascendancy-active button:disabled{opacity:.48;cursor:not-allowed}
+body.ascendancy-active .asc-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border:1px solid #7d4549;margin-top:12px;padding:9px 15px;background:#1c0f18;font-size:.7rem;letter-spacing:.08em;color:#dfaa88}
+body.ascendancy-active .asc-footer em{color:#c9a3a3;letter-spacing:0}
+body.ascendancy-active .asc-iron-state{color:#deb99e}
+@media(max-width:1120px){body.ascendancy-active .asc-layout{grid-template-columns:minmax(210px,1fr) minmax(340px,2fr)}body.ascendancy-active .asc-inspector{grid-column:1/-1}body.ascendancy-active .asc-paths{grid-template-columns:repeat(5,minmax(0,1fr))}body.ascendancy-active .asc-path{padding-left:70px;min-height:85px}body.ascendancy-active .asc-path::before{left:8px;width:54px;height:54px}}
+@media(max-width:740px){body.ascendancy-active .asc-layout{grid-template-columns:1fr}body.ascendancy-active .asc-inspector{grid-column:auto}body.ascendancy-active .asc-paths{grid-template-columns:repeat(2,minmax(0,1fr))}body.ascendancy-active .asc-viewport,body.ascendancy-active .asc-svg{min-height:420px}}
+
+
+/* ======================================================================
+   REALMFORGE / VAMPIRE BLOODLINE WEB -- visual overhaul (Nov 2026)
+   Runs only inside the Ascendancy tab. Does not alter other Ledger pages.
+   ====================================================================== */
+body.ascendancy-active{background:radial-gradient(ellipse at 50% 0,#4d1228 0,#100711 46%,#08070d 100%);color:#e9d2ba}
+body.ascendancy-active .ledger-app{max-width:none;width:100%;padding:8px 12px 9px;gap:8px}
+body.ascendancy-active .topbar{padding:8px 16px;border:1px solid #754332;background:linear-gradient(100deg,#08090f 0%,#211015 48%,#08090e 100%);box-shadow:inset 0 1px #9e684d,0 4px 18px #000b}
+body.ascendancy-active .brand-mark{width:42px;height:42px;border-radius:0;background:#210916;border-color:#7d443e;color:#f1a466;box-shadow:inset 0 0 13px #a61e3260}
+body.ascendancy-active .brand h1{font-size:1.65rem;color:#f3cfad}
+body.ascendancy-active .brand .overline{color:#bf8e76;letter-spacing:.22em}
+body.ascendancy-active .world-pill{border-color:#62403c;border-radius:0;color:#cbaa96;background:#120b10}
+body.ascendancy-active .icon-button{border-radius:0;border-color:#845341;background:#27141b;color:#e9c1a0}
+body.ascendancy-active .tabs{flex-wrap:nowrap;gap:4px;overflow-x:auto;padding-bottom:2px}
+body.ascendancy-active .tabs .tab{border-radius:0;flex:1 1 94px;padding:9px 6px;font-family:Georgia,serif;letter-spacing:.02em;background:linear-gradient(180deg,#221820,#100c13);border:1px solid #67483c;color:#d6b59d;box-shadow:inset 0 1px #6b483f;font-weight:normal}
+body.ascendancy-active .tabs .tab.selected{background:linear-gradient(180deg,#8a273e,#370b1c);border-color:#df745e;color:#fff1d6;box-shadow:inset 0 1px #ed987c,0 0 17px #d32a4a70}
+body.ascendancy-active .paper{border-radius:0;padding:10px!important;background:linear-gradient(#10070fef,#0a0710f9),url('./ascendancy/bloodline_background.png') center center/cover no-repeat;border:1px solid #975f48;box-shadow:inset 0 0 0 3px #080609,inset 0 0 0 5px #5f2935,0 12px 30px #000a}
+body.ascendancy-active .paper::before{inset:6px;border-color:#5b2c37;border-radius:0}
+body.ascendancy-active .page-content{min-height:780px}
+body.ascendancy-active .paper-foot{margin-top:8px;border-color:#714133;padding:7px 4px 1px}
+body.ascendancy-active .bottom{min-height:16px}
+body.ascendancy-active .asc-root{font-family:Georgia,serif;color:#edcfb4}
+body.ascendancy-active .asc-atlas-titlebar{display:flex;align-items:center;justify-content:center;position:relative;text-align:center;gap:18px;min-height:100px;margin:0 0 9px;background:radial-gradient(ellipse at center,#532033a8 0%,#130912ba 61%,transparent 100%);border-bottom:1px solid #72443c}
+body.ascendancy-active .asc-atlas-sigil{font-size:3rem;line-height:1;color:#e79d66;text-shadow:0 0 20px #d82545}
+body.ascendancy-active .asc-atlas-head-copy h2{font-size:clamp(1.45rem,2.45vw,2.8rem);font-weight:normal;letter-spacing:.15em;color:#ffd0aa;margin:5px 0;text-shadow:0 0 15px #e34b595e}
+body.ascendancy-active .asc-atlas-head-copy p{color:#bd8190;letter-spacing:.24em;font-size:.7rem;margin:0}
+body.ascendancy-active .asc-atlas-head-copy .asc-overline{color:#dfaa84;font-size:.59rem;letter-spacing:.29em}
+body.ascendancy-active .asc-header-seal{position:absolute;right:12px;top:20px;max-width:135px;color:#c08e76;border:1px solid #5c3940;padding:8px;font-size:.61rem;letter-spacing:.12em;text-align:center}
+body.ascendancy-active .asc-layout{display:grid;grid-template-columns:minmax(185px,15.5%) minmax(520px,1fr) minmax(235px,21%);gap:9px;margin:0;align-items:stretch}
+body.ascendancy-active .asc-atlas-sidebar,body.ascendancy-active .asc-wheel-panel{background:linear-gradient(135deg,#180d16e8,#0a0910ec 72%);border:1px solid #966043;box-shadow:inset 0 0 0 2px #09070d,inset 0 0 0 3px #50333d,0 8px 17px #0009;border-radius:0;min-width:0}
+body.ascendancy-active .asc-portrait,body.ascendancy-active .asc-inspector{padding:11px;display:flex;flex-direction:column;gap:8px;text-align:left}
+body.ascendancy-active .asc-wheel-panel{padding:5px;position:relative}
+body.ascendancy-active .asc-atlas-identity{min-height:115px;padding:12px 10px;text-align:center;border:1px solid #834c4b;background:radial-gradient(ellipse at 50% 0,#56223299,#160b15 73%);position:relative}
+body.ascendancy-active .asc-class-sigil{font-family:Georgia,serif;color:#e16b7d;font-size:2.1rem;line-height:1.15;filter:drop-shadow(0 0 10px #d72245)}
+body.ascendancy-active .asc-class-head{font-size:1.46rem;color:#f5cda8;margin:3px 0}
+body.ascendancy-active .asc-atlas-identity small{font-size:.58rem;letter-spacing:.16em;color:#ba9b98}
+body.ascendancy-active .asc-side-panel{padding:13px 10px;border:1px solid #674034;background:linear-gradient(120deg,#22131b,#100d15);box-shadow:inset 0 0 0 2px #08080e;min-width:0}
+body.ascendancy-active .asc-eyebrow{font-size:.65rem;letter-spacing:.12em;color:#edb781;border-bottom:1px solid #704339;padding-bottom:7px;margin-bottom:8px;font-weight:normal}
+body.ascendancy-active .asc-side-stat{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.73rem;min-height:29px;border-bottom:1px solid #39272d;color:#d2ad98}
+body.ascendancy-active .asc-side-stat strong{font-weight:500;color:#fff0c4;text-align:right;max-width:58%;word-break:break-word}
+body.ascendancy-active .asc-progress-track{height:12px;border:1px solid #b8784c;padding:2px;background:#120b11;margin:8px 0;box-shadow:inset 0 0 6px #000;}
+body.ascendancy-active .asc-progress-fill{height:100%;background:linear-gradient(90deg,#a11137,#df3a55,#ffb35f);box-shadow:0 0 11px #e63857}
+body.ascendancy-active .asc-atlas-alert{margin-top:9px;padding:8px;color:#ffd6ad;border:1px solid #ad5e35;background:#622f1c;font-size:.7rem;text-align:center}
+body.ascendancy-active .asc-discipline{display:flex;align-items:center;gap:10px;width:100%;padding:9px 7px;border:0;border-bottom:1px solid #4f3135;text-align:left;background:transparent;color:#d7b8a4;letter-spacing:.01em;font-family:Georgia,serif;font-size:.76rem;cursor:pointer;min-height:34px}
+body.ascendancy-active .asc-discipline span:nth-child(2){flex:1}
+body.ascendancy-active .asc-disc-symbol{display:inline-grid;width:22px;height:22px;place-items:center;color:#f0a08f;font-size:1rem;text-shadow:0 0 10px #d33750}
+body.ascendancy-active .asc-discipline small{font-family:Segoe UI,Arial,sans-serif;font-size:.67rem;color:#ac8d8a}
+body.ascendancy-active .asc-discipline.chosen,body.ascendancy-active .asc-discipline:hover{background:linear-gradient(90deg,#6d1839,#210f1b);color:#ffe1bc;box-shadow:inset 3px 0 #d45e70}
+body.ascendancy-active .asc-legend-row{display:flex;align-items:center;gap:11px;padding:6px 4px;color:#d9b9a6;font-size:.69rem}
+body.ascendancy-active .asc-legend-icon{display:inline-grid;place-items:center;min-width:22px;color:#e1a666;font-size:1.07rem;text-shadow:0 0 9px #d65d66}
+body.ascendancy-active .asc-atlas-aside-note{font:italic .72rem/1.5 Georgia,serif;color:#b38e8a;padding:5px 6px;margin:2px 0}
+body.ascendancy-active .asc-wheel-heading{display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:.68rem;letter-spacing:.12em;color:#edc18c;background:linear-gradient(90deg,#230f1b,#401822,#210d18);border-bottom:1px solid #86543f;padding:10px 13px}
+body.ascendancy-active .asc-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px;border-bottom:1px solid #63313a;background:#130d16;margin:0}
+body.ascendancy-active .asc-toolbar>span{padding:8px 10px;color:#f6ce94;background:#2a1320;border:1px solid #804e44;white-space:nowrap;font-size:.7rem}
+body.ascendancy-active .asc-toolbar .asc-search{flex:1 1 140px;min-width:120px;color:#f4d5c1;background:#100b12;border:1px solid #805047;padding:9px;font-size:.73rem;height:34px}
+body.ascendancy-active .asc-toolbar .button,body.ascendancy-active .asc-controls .button,body.ascendancy-active .asc-circ-actions .button{background:linear-gradient(180deg,#2b1825,#100d16);color:#e9c3a0;border:1px solid #916443;border-radius:0;min-height:30px;font-family:Georgia,serif;font-weight:normal;padding:7px 10px;white-space:nowrap}
+body.ascendancy-active .asc-controls .button:hover,body.ascendancy-active .asc-circ-actions .button:hover,body.ascendancy-active .asc-controls .button.active{background:linear-gradient(180deg,#84243d,#3b1023);border-color:#f1b87f;color:#fff1c9}
+body.ascendancy-active .asc-viewport{min-height:640px;aspect-ratio:2200/1500;background-color:#0b080f;background-image:radial-gradient(ellipse at 50% 47%,#350c1a77,transparent 72%),linear-gradient(#090610aa,#090610d0),url('./ascendancy/bloodline_background.png');background-size:cover;background-position:center;border:1px solid #5f3037;overflow:hidden;cursor:grab;touch-action:none;position:relative}
+body.ascendancy-active .asc-viewport:active{cursor:grabbing}
+body.ascendancy-active .asc-svg{display:block;width:100%;height:100%;min-height:0;pointer-events:all}
+body.ascendancy-active .asc-faint-vein{fill:none;stroke:#80293a;stroke-width:1;opacity:.25}
+body.ascendancy-active .asc-micro-branch{fill:none;stroke:#a14258;stroke-width:1.55;opacity:.52}
+body.ascendancy-active .asc-micro-junction{fill:#ba5070;stroke:#d79c70;stroke-width:.85;opacity:.72;filter:drop-shadow(0 0 3px #dd3758)}
+body.ascendancy-active .asc-artery-base{fill:none;stroke:#390e1d;stroke-width:15;opacity:.85;stroke-linecap:round}
+body.ascendancy-active .asc-artery-flow{fill:none;stroke:#942b47;stroke-width:4;opacity:.88;stroke-linecap:round;filter:drop-shadow(0 0 7px #ef294b)}
+body.ascendancy-active .asc-artery-flow.awakened{stroke:#e47960;stroke-width:5;filter:drop-shadow(0 0 9px #e83450)}
+body.ascendancy-active .asc-discipline-hub{fill:#210d1c;stroke:var(--atlas-color);stroke-width:3.5;filter:drop-shadow(0 0 14px var(--atlas-color))}
+body.ascendancy-active .asc-hub-glyph{font:31px Georgia,serif;fill:#ffe4bd;pointer-events:none}
+body.ascendancy-active .asc-hub-label{font:21px Georgia,serif;fill:#f1c7a8;letter-spacing:1.5px;paint-order:stroke fill;stroke:#130811;stroke-width:5px;pointer-events:none}
+body.ascendancy-active .asc-edge{fill:none;stroke:#6d3c43;stroke-width:2.8;stroke-linecap:round;opacity:.75;transition:stroke .18s,opacity .18s,stroke-width .18s}
+body.ascendancy-active .asc-edge.fulfilled{stroke:#f7b77a;stroke-width:4.5;opacity:1;filter:drop-shadow(0 0 5px #f34b60)}
+body.ascendancy-active .asc-edge.highlighted{stroke:#ffdd99;stroke-width:6;opacity:1;filter:drop-shadow(0 0 11px #f5485b)}
+body.ascendancy-active .asc-chamber{cursor:pointer;outline:none}
+body.ascendancy-active .asc-chamber-plate{fill:#1d0d1baa;stroke:var(--atlas-color);stroke-width:2;filter:drop-shadow(0 0 9px var(--atlas-color))}
+body.ascendancy-active .asc-chamber-flourish{fill:none;stroke:#bd8b6a;stroke-width:1.4}
+body.ascendancy-active .asc-chamber-name{font:21px Georgia,serif;fill:#ffe2bf;letter-spacing:1px;pointer-events:none;paint-order:stroke fill;stroke:#140b11;stroke-width:2}
+body.ascendancy-active .asc-chamber-subtitle{font:10px Georgia,serif;fill:#d1a88e;letter-spacing:.8px;pointer-events:none}
+body.ascendancy-active .asc-chamber-glyph{font:31px Georgia,serif;fill:var(--atlas-color);filter:drop-shadow(0 0 10px var(--atlas-color));pointer-events:none}
+body.ascendancy-active .asc-chamber:hover .asc-chamber-plate,body.ascendancy-active .asc-chamber.bound .asc-chamber-plate{stroke:#ffdb9b;stroke-width:4}
+body.ascendancy-active .asc-node{cursor:pointer;outline:none;transition:opacity .16s}
+body.ascendancy-active .asc-node-aura{fill:var(--atlas-color);opacity:.09;stroke:var(--atlas-color);stroke-width:1.4}
+body.ascendancy-active .asc-node-rim{fill:#1a101a;stroke:var(--atlas-color);stroke-width:3;filter:drop-shadow(0 0 9px var(--atlas-color))}
+body.ascendancy-active .asc-node-disc{fill:#2a1222;stroke:#b77763;stroke-width:1.4}
+body.ascendancy-active .asc-node image{pointer-events:none;opacity:.82}
+body.ascendancy-active .asc-node.owned .asc-node-rim{fill:#4d1a28;stroke:#ffe49e;stroke-width:4;filter:drop-shadow(0 0 13px #ee9e68)}
+body.ascendancy-active .asc-node.owned .asc-node-disc{fill:#682235}
+body.ascendancy-active .asc-node.available .asc-node-rim{stroke:#e8ac90;filter:drop-shadow(0 0 10px #df4661)}
+body.ascendancy-active .asc-node.selected .asc-node-rim,body.ascendancy-active .asc-node.on-route .asc-node-rim{stroke:#ffe2a7;stroke-width:5;filter:drop-shadow(0 0 16px #f65d70)}
+body.ascendancy-active .asc-node:hover .asc-node-rim,body.ascendancy-active .asc-node:focus-visible .asc-node-rim{stroke:#fff7d0;stroke-width:6;fill:#6d2539}
+body.ascendancy-active .asc-node-check{fill:none;stroke:#fff1a7;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+body.ascendancy-active .asc-node-diamond{fill:#e7986e;stroke:#f9dfa5;stroke-width:1}
+body.ascendancy-active .asc-node.dimmed{opacity:.13;pointer-events:auto}
+body.ascendancy-active .asc-heart-halo{fill:#64172e33;stroke:#a33b4d;stroke-width:2;filter:drop-shadow(0 0 26px #c12c53)}
+body.ascendancy-active .asc-heart-outer{fill:#160912;stroke:#d99e69;stroke-width:6;filter:drop-shadow(0 0 16px #ca2948)}
+body.ascendancy-active .asc-heart-inner{stroke:#e7b777;stroke-width:2}
+body.ascendancy-active .asc-heart-icon{font:65px Georgia,serif;fill:#fa6c71;filter:drop-shadow(0 0 11px #f22b44)}
+body.ascendancy-active .asc-heart-label{font:24px Georgia,serif;fill:#f9d5b0;letter-spacing:2px}
+body.ascendancy-active .asc-heart-sub{font:20px Georgia,serif;fill:#dfa68a;letter-spacing:2px}
+body.ascendancy-active .asc-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:5px;padding:10px 4px 5px;background:#110b14;border-top:1px solid #643942}
+body.ascendancy-active .asc-zoom-reading{min-width:42px;padding:5px 6px;color:#e6cbae;border:1px solid #60453f;text-align:center;font-size:.77rem}
+body.ascendancy-active .asc-inspector-hero{height:180px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#822942,#210c1a 70%);border:1px solid #9f674d;box-shadow:inset 0 0 0 3px #180b12}
+body.ascendancy-active .asc-hero-img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 26%;opacity:.86}
+body.ascendancy-active .asc-hero-shade{position:absolute;inset:0;background:linear-gradient(0deg,#120811 5%,transparent 75%)}
+body.ascendancy-active .asc-hero-caption{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#eabb93;font-size:.62rem;letter-spacing:.18em;text-shadow:0 1px 4px #000}
+body.ascendancy-active .asc-detail{border:1px solid #6d4739;padding:13px 11px 12px;text-align:left;margin:0;background:linear-gradient(165deg,#23121b,#0c0a11);min-width:0;flex:1}
+body.ascendancy-active .asc-inspect-heading{display:flex;gap:12px;align-items:center;min-height:75px}
+body.ascendancy-active .asc-detail-icon{width:66px;height:66px;min-width:66px;object-fit:contain;margin:0;border:2px solid #d69b65;background:radial-gradient(circle,#552238,#150b14);box-shadow:0 0 14px #ba345363;border-radius:0}
+body.ascendancy-active .asc-detail h3{font-size:1.4rem;color:#f7d8b6;font-weight:normal;line-height:1.15;margin:0 0 5px;overflow-wrap:anywhere}
+body.ascendancy-active .asc-skill-type{font-size:.7rem;color:#d69b8f;letter-spacing:.06em;margin:0}
+body.ascendancy-active .asc-skill-desc{color:#e1c4b3;font-family:Georgia,serif;font-style:italic;font-size:.81rem;line-height:1.5;margin:10px 0 12px}
+body.ascendancy-active .asc-skill-metrics{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:6px;margin:7px 0}
+body.ascendancy-active .asc-skill-metrics span,body.ascendancy-active .asc-inspect-mana span{font: .71rem Georgia,serif;color:#e9bf9a;border:1px solid #744d41;padding:7px 9px;background:#27131e}
+body.ascendancy-active .asc-inspect-mana{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 13px}
+body.ascendancy-active .asc-req-panel,body.ascendancy-active .asc-node-next{border-top:1px solid #56363c;margin:11px 0;padding-top:10px}
+body.ascendancy-active .asc-parents{justify-content:flex-start;margin:6px 0;gap:5px}
+body.ascendancy-active .asc-parent,body.ascendancy-active .asc-next-node{border:1px solid #825047;background:#29131e;color:#d9ad9a;padding:7px;font-size:.7rem;font-family:Georgia,serif;cursor:pointer;text-align:left}
+body.ascendancy-active .asc-parent.fulfilled,body.ascendancy-active .asc-next-node.owned{border-color:#bd9865;color:#f7d9a1}
+body.ascendancy-active .asc-next-node{display:block;width:100%;margin:5px 0}
+body.ascendancy-active .asc-parent:hover,body.ascendancy-active .asc-next-node:hover{border-color:#f5c994;color:#fff0d3}
+body.ascendancy-active .asc-inspect-exclusive{color:#eab16e;font-size:.74rem;line-height:1.45}
+body.ascendancy-active .asc-note{color:#bc9c9c;font-family:Segoe UI,Arial,sans-serif;font-size:.7rem;line-height:1.4}
+body.ascendancy-active .asc-lock-reason{padding:10px;color:#eca49c;background:#3b1527;border:1px solid #98505b;font-size:.73rem}
+body.ascendancy-active .asc-owned-label{padding:11px;background:#483017;border:1px solid #b98a4f;color:#ffdfa2;font-size:.72rem;text-align:center}
+body.ascendancy-active .asc-allocate,body.ascendancy-active .asc-path-choose .button.gold,body.ascendancy-active .asc-side-panel .button.gold{border:1px solid #efb17d;background:linear-gradient(180deg,#8d2737,#4b0e24);color:#ffe0ab;font:normal .79rem Georgia,serif;border-radius:0;min-height:38px;box-shadow:inset 0 0 0 2px #4d1a26,0 0 11px #a3274a50}
+body.ascendancy-active .asc-path-choose{margin-top:0}
+body.ascendancy-active .asc-paths{display:flex;flex-direction:column;gap:4px}
+body.ascendancy-active .asc-path{display:flex;align-items:center;min-height:43px;padding:5px 8px;position:relative;border:1px solid #6d423e;background:linear-gradient(95deg,#311623,#140d14);gap:9px;color:#eccba9;box-shadow:none;overflow:hidden}
+body.ascendancy-active .asc-path::before{display:none!important}
+body.ascendancy-active .asc-path-glyph{display:grid;place-items:center;width:28px;height:30px;min-width:28px;color:#e9a96e;border-right:1px solid #754b46;font-size:1.2rem}
+body.ascendancy-active .asc-path-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+body.ascendancy-active .asc-path-title{font-size:.79rem;letter-spacing:.04em;overflow-wrap:anywhere}
+body.ascendancy-active .asc-path-copy small{font-size:.63rem;color:#b58f85;font-style:italic;margin:0}
+body.ascendancy-active .asc-path.active,body.ascendancy-active .asc-path:hover,body.ascendancy-active .asc-path.chosen{background:linear-gradient(90deg,#5f1833,#23101b);border-color:#f4ba84;box-shadow:inset 3px 0 #e65a66}
+body.ascendancy-active .asc-path-seal{font-size:.56rem;color:#f8d5a1}
+body.ascendancy-active .asc-circulation{display:grid;grid-template-columns:minmax(220px,.95fr) minmax(210px,1.1fr) auto;gap:15px;align-items:center;padding:14px 18px;margin-top:9px;background:linear-gradient(90deg,#220e19,#0d0a12 45%,#220f19);border:1px solid #925639;box-shadow:inset 0 0 0 2px #100810,inset 0 0 0 3px #42212c}
+body.ascendancy-active .asc-circ-intro{display:flex;align-items:center;gap:14px}
+body.ascendancy-active .asc-circ-icon{display:grid;place-items:center;width:58px;min-width:58px;height:58px;border:1px solid #d28a62;color:#e95972;font-size:2rem;background:radial-gradient(circle,#76253d,#1b0c17);text-shadow:0 0 14px #ef3159}
+body.ascendancy-active .asc-circ-copy h3{font-weight:normal;font-size:1.1rem;color:#f5c69b;margin:0 0 4px}
+body.ascendancy-active .asc-circ-copy p{font:.72rem/1.45 Georgia,serif;color:#c9a69d;margin:0}
+body.ascendancy-active .asc-circ-name{font-size:.7rem;letter-spacing:.09em;color:#e3b68f}
+body.ascendancy-active .asc-circ-track{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:8px 0}
+body.ascendancy-active .asc-circ-segment{height:16px;border:1px solid #674039;background:#261723;box-shadow:inset 0 0 4px #000}
+body.ascendancy-active .asc-circ-segment.filled{background:linear-gradient(#ff9676,#b62d48);border-color:#f7bc7d;box-shadow:0 0 8px #d9264c}
+body.ascendancy-active .asc-circ-matrix small{font-size:.68rem;color:#bca097}
+body.ascendancy-active .asc-circ-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+body.ascendancy-active .asc-footer{border:0;border-top:1px solid #6d4140;background:transparent;margin-top:8px;padding:9px 8px 2px;font-size:.65rem;letter-spacing:.06em;min-height:0}
+body.ascendancy-active .asc-footer em{color:#d5a392}
+@media(max-width:1320px){body.ascendancy-active .asc-layout{grid-template-columns:minmax(175px,18%) minmax(370px,1fr) minmax(220px,22%)}body.ascendancy-active .asc-header-seal{display:none}body.ascendancy-active .asc-viewport{min-height:560px}body.ascendancy-active .asc-inspector-hero{height:130px}body.ascendancy-active .asc-circulation{grid-template-columns:1fr 1fr}body.ascendancy-active .asc-circ-actions{grid-column:1/-1;justify-content:center}}
+@media(max-width:920px){body.ascendancy-active .asc-layout{grid-template-columns:minmax(155px,28%) minmax(370px,1fr)}body.ascendancy-active .asc-inspector{grid-column:1/-1;display:grid;grid-template-columns:minmax(170px,.55fr) 1fr;align-items:start}body.ascendancy-active .asc-inspector-hero{min-height:220px;height:100%}body.ascendancy-active .asc-detail{grid-row:span 2}body.ascendancy-active .asc-viewport{min-height:480px}}
+@media(max-width:660px){body.ascendancy-active .asc-layout{grid-template-columns:1fr}body.ascendancy-active .asc-portrait{display:grid;grid-template-columns:1fr 1fr}body.ascendancy-active .asc-atlas-identity,body.ascendancy-active .asc-legend{display:none}body.ascendancy-active .asc-viewport{min-height:390px}body.ascendancy-active .asc-inspector{grid-template-columns:1fr}body.ascendancy-active .asc-inspector-hero{height:150px}body.ascendancy-active .asc-detail{grid-row:auto}body.ascendancy-active .asc-circulation{grid-template-columns:1fr}body.ascendancy-active .asc-circ-actions{grid-column:auto}body.ascendancy-active .asc-atlas-titlebar{min-height:84px}body.ascendancy-active .asc-atlas-head-copy h2{font-size:1.5rem}body.ascendancy-active .asc-atlas-sigil{display:none}}
+@media(prefers-reduced-motion:reduce){body.ascendancy-active .asc-node,body.ascendancy-active .asc-edge{transition:none}}
+
+/* BLOODLINE ATLAS -- screenshot review 02: fixed-aspect atlas, compact cards, legible labels. */
+body.ascendancy-active .asc-layout{align-items:start}
+body.ascendancy-active .asc-wheel-panel{align-self:start}
+body.ascendancy-active .asc-viewport{height:auto!important;min-height:0!important;aspect-ratio:2200/1500;flex:none;}
+body.ascendancy-active .asc-svg{height:auto!important;min-height:0!important;aspect-ratio:2200/1500;}
+body.ascendancy-active .asc-path{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;min-height:48px!important;padding:5px 8px!important;gap:10px!important;}
+body.ascendancy-active .asc-path-art{display:block;width:39px;height:39px;min-width:39px;object-fit:contain;filter:drop-shadow(0 0 5px #b42f50);}
+body.ascendancy-active .asc-path-copy{align-items:flex-start!important;text-align:left!important;gap:1px}
+body.ascendancy-active .asc-path-title{font-size:.76rem!important;letter-spacing:.02em!important;text-align:left!important;}
+body.ascendancy-active .asc-path-copy small{font-size:.61rem!important;}
+body.ascendancy-active .asc-node-label-bg{fill:#110912e3;stroke:#9d5a57;stroke-width:1;pointer-events:none}
+body.ascendancy-active .asc-node-label{font:14px Georgia,serif;fill:#ebd2b1;pointer-events:none;paint-order:stroke fill;stroke:#0c0911;stroke-width:1.2}
+body.ascendancy-active .asc-node.selected .asc-node-label-bg,body.ascendancy-active .asc-node.on-route .asc-node-label-bg{stroke:#e7b57b;stroke-width:2}
+body.ascendancy-active .asc-atlas-titlebar{background-image:radial-gradient(ellipse at center,#532033a8 0%,#130912ba 61%,transparent 100%),url('./ascendancy/rose_divider.png');background-position:center,center bottom;background-repeat:no-repeat;background-size:100% 100%,300px 35px}
+@media(max-width:1320px){body.ascendancy-active .asc-viewport{min-height:0!important}}
+@media(max-width:920px){body.ascendancy-active .asc-viewport{min-height:0!important}}
+@media(max-width:660px){body.ascendancy-active .asc-viewport{min-height:0!important}}
+
+/* BLOODLINE ATLAS screenshot review 03: avoid tall dead-space when inspector grows. */
+body.ascendancy-active .asc-portrait,body.ascendancy-active .asc-inspector{max-height:815px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8e4655 #130c14;}
+body.ascendancy-active .asc-path-choose{padding:11px}
+body.ascendancy-active .asc-path-choose summary{cursor:pointer;list-style:none;padding:8px 16px 8px 5px;line-height:1.4;position:relative;margin:0;border-bottom:0;font-size:.65rem}
+body.ascendancy-active .asc-path-choose summary::-webkit-details-marker{display:none}
+body.ascendancy-active .asc-path-choose summary::after{content:'▾';position:absolute;right:0;top:6px;color:#d49d70}
+body.ascendancy-active .asc-path-choose[open] summary{border-bottom:1px solid #75483d;margin-bottom:10px}
+body.ascendancy-active .asc-path-choose[open] summary::after{content:'▴'}
+body.ascendancy-active .asc-path-art{border:0!important;background:none!important}
+@media(max-width:920px){body.ascendancy-active .asc-portrait,body.ascendancy-active .asc-inspector{max-height:none;overflow:visible}}
+/* BLOODLINE ATLAS screenshot review 04: never squeeze 46-node atlas into a half-width column. */
+@media(max-width:1100px){
+ body.ascendancy-active .asc-layout{grid-template-columns:minmax(0,1fr)}
+ body.ascendancy-active .asc-portrait{grid-column:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:none;overflow:visible}
+ body.ascendancy-active .asc-portrait .asc-atlas-identity{display:none}
+ body.ascendancy-active .asc-portrait .asc-side-panel{min-width:0}
+ body.ascendancy-active .asc-portrait .asc-legend{display:none}
+ body.ascendancy-active .asc-atlas-aside-note{grid-column:1/-1;margin:0;font-size:.68rem}
+ body.ascendancy-active .asc-wheel-panel{grid-column:1;width:100%}
+ body.ascendancy-active .asc-inspector{grid-column:1;display:grid;grid-template-columns:minmax(180px,.43fr) minmax(0,1fr);gap:9px;max-height:none;overflow:visible}
+ body.ascendancy-active .asc-inspector-hero{height:100%;min-height:190px;max-height:310px}
+ body.ascendancy-active .asc-detail{grid-row:span 2}
+ body.ascendancy-active .asc-path-choose{grid-column:1}
+ body.ascendancy-active .asc-atlas-titlebar{min-height:85px}
+}
+@media(max-width:660px){
+ body.ascendancy-active .asc-portrait{grid-template-columns:1fr}
+ body.ascendancy-active .asc-inspector{display:flex;flex-direction:column}
+ body.ascendancy-active .asc-inspector-hero{height:160px;min-height:160px;width:100%}
+ body.ascendancy-active .asc-detail,body.ascendancy-active .asc-path-choose{width:100%}
+}
+
+body.ascendancy-active .asc-external-gate{font:19px Georgia,serif;fill:#d7a064;text-shadow:0 0 8px #e04060;pointer-events:none}
+/* Atlas labels remain legible at typical 1080p WebGUI scale. */
+body.ascendancy-active .asc-node-label{font:16px Georgia,serif}
+
+/* Bloodline Web: approved artwork and readable, non-cluttered paths */
+body.ascendancy-active .asc-viewport{background-image:linear-gradient(90deg,#05080ed6,#05080eaa 48%,#05080ed6),url('./ascendancy/vampire_ascendancy_background.png')!important;background-size:cover!important;background-position:center!important}
+body.ascendancy-active .asc-faint-vein,body.ascendancy-active .asc-micro-branch,body.ascendancy-active .asc-micro-junction{display:none!important}
+body.ascendancy-active .asc-node-label-bg{fill:#090b12f5!important;stroke:#bb8e71!important;stroke-width:1.5!important}
+body.ascendancy-active .asc-node-label{fill:#fff2dd!important;paint-order:stroke fill;stroke:#090910!important;stroke-width:3!important;font-weight:bold!important}
+body.ascendancy-active .asc-heart-art{filter:drop-shadow(0 0 12px #e02e4e);pointer-events:none}
+body.ascendancy-active .asc-specialization-plate{fill:#0b0c15ed;stroke:#c18e65;stroke-width:2}
+body.ascendancy-active .asc-specialization-title{font:bold 20px Georgia,serif;fill:#f4d3a4;letter-spacing:1.4px}
+body.ascendancy-active .asc-specialization-subtitle{font:13px Georgia,serif;fill:#e6c8ae}
+body.ascendancy-active .asc-edge{stroke-width:3.2}
+
+/* --- Bloodline Web V3: approved centered Heart + detached Ascendancy islands --- */
+body.ascendancy-active .asc-viewport{background-image:linear-gradient(90deg,#070a12d6,#070a12b9 40%,#070a12a9 65%,#070a12d6),url('./ascendancy/vampire_ascendancy_background.png')!important;background-size:cover!important;background-position:center!important;overflow:hidden;}
+body.ascendancy-active .asc-svg{aspect-ratio:2200/1500!important;}
+body.ascendancy-active .asc-heart-halo{fill:#d51a4024;stroke:#b83a4c88;stroke-width:3;filter:drop-shadow(0 0 26px #d32040)}
+body.ascendancy-active .asc-heart-art{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 16px #b80f3d);pointer-events:none;}
+body.ascendancy-active .asc-atlas-heart.asc-pumping .asc-heart-art{animation:asc-double-heartbeat 1.65s cubic-bezier(.35,0,.65,1) both;}
+@keyframes asc-double-heartbeat{0%,5%,43%,55%,96%,100%{transform:scale(1)}17%,70%{transform:scale(1.065)}26%,82%{transform:scale(.985)}}
+body.ascendancy-active .asc-artery-base{stroke:#7e213d88;stroke-width:9;fill:none;}
+body.ascendancy-active .asc-artery-flow{stroke:#9c345d88;stroke-width:3.5;fill:none;}
+body.ascendancy-active .asc-artery-flow.awakened{stroke:#f14762;filter:drop-shadow(0 0 7px #d72c4c);}
+body.ascendancy-active .asc-hub-label-plate{fill:#070910f6;stroke:#976c59;stroke-width:1.5;}
+body.ascendancy-active .asc-hub-label{font:bold 22px Georgia,serif;fill:#ffe1ba;letter-spacing:1px;paint-order:stroke fill;stroke:#08060c;stroke-width:2.6;}
+body.ascendancy-active .asc-hub-glyph{font:37px Georgia,serif;fill:#fff0df;pointer-events:none;}
+body.ascendancy-active .asc-edge{stroke-width:4;stroke:#754458;}
+body.ascendancy-active .asc-edge.fulfilled{stroke:#df596f;filter:drop-shadow(0 0 4px #e6475a)}
+body.ascendancy-active .asc-edge.highlighted{stroke:#ffbb87;filter:drop-shadow(0 0 8px #ee445e)}
+body.ascendancy-active .asc-beat-path{fill:none;stroke:#ffecb4;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 11px #ff3850) drop-shadow(0 0 4px #fff9dd);pointer-events:none;}
+body.ascendancy-active .asc-island-ring{stroke:var(--island-color);stroke-width:3.2;fill:#0b0b16bb;filter:drop-shadow(0 0 5px var(--island-color))}
+body.ascendancy-active .asc-island-inner{stroke:var(--island-color);stroke-width:1;fill:none;stroke-dasharray:2 10;opacity:.7;}
+body.ascendancy-active .asc-island-aura{fill:#220a15aa;stroke:#b08c6d55;stroke-width:12;}
+body.ascendancy-active .asc-island-title{font:bold 25px Georgia,serif;fill:#fce0bd;paint-order:stroke fill;stroke:#090610;stroke-width:4;letter-spacing:1.2px;}
+body.ascendancy-active .asc-island-subtitle{font:bold 15px Georgia,serif;fill:#ddbda5;paint-order:stroke fill;stroke:#090610;stroke-width:3;letter-spacing:.8px;}
+body.ascendancy-active .asc-island-link{stroke:#955468;stroke-width:6;fill:none;}
+body.ascendancy-active .asc-island-link.awakened{stroke:#ffc48f;filter:drop-shadow(0 0 6px #e24c61);}
+body.ascendancy-active .asc-island-hit{fill:transparent;cursor:pointer;pointer-events:stroke;}
+body.ascendancy-active .asc-island.sealed{opacity:.6}
+body.ascendancy-active .asc-island.chosen .asc-island-ring{stroke-width:6;}
+body.ascendancy-active .asc-node.island-unbound{opacity:.73}
+body.ascendancy-active .asc-node-label-bg{fill:#090911fa!important;stroke:#b9826e!important;stroke-width:2!important;}
+body.ascendancy-active .asc-node-label{fill:#fff2db!important;stroke:#090910!important;stroke-width:4!important;font:bold 23px Georgia,serif!important;}
+body.ascendancy-active .asc-node.selected .asc-node-label-bg{stroke:#ffdfaa!important;stroke-width:3!important;}
+body.ascendancy-active .asc-faint-vein,body.ascendancy-active .asc-micro-branch,body.ascendancy-active .asc-micro-junction{display:none!important;}
+@media(prefers-reduced-motion:reduce){body.ascendancy-active .asc-atlas-heart.asc-pumping .asc-heart-art{animation:none}}
+
+/* Follow Path of Exile-style readability: tooltip labels on deliberate focus.
+ * Hub names and specialization names remain persistently visible. */
+body.ascendancy-active .asc-node-label-bg,body.ascendancy-active .asc-node-label{opacity:0;transition:opacity .12s ease;pointer-events:none;}
+body.ascendancy-active .asc-node:is(.selected,:hover,:focus-visible) .asc-node-label-bg,
+body.ascendancy-active .asc-node:is(.selected,:hover,:focus-visible) .asc-node-label{opacity:1;}
+body.ascendancy-active .asc-node.selected .asc-node-label{font-weight:bold!important;}
+body.ascendancy-active .asc-island-hit{pointer-events:all;}
+body.ascendancy-active .asc-atlas-titlebar{background-image:linear-gradient(90deg,#180c19,#2b0e1bc9 45%,#180c19)!important;}
+body.ascendancy-active .asc-atlas-head-copy p{position:relative;z-index:2;color:#f1c8a9;font-size:.76rem;letter-spacing:.12em;}
+
+
+/* BLOODLINE WEB V4 — icon-only, clean heart, distant colored islands, sequential blood flow. */
+body.ascendancy-active .asc-heart-halo{display:none!important}
+body.ascendancy-active .asc-heart-art{filter:drop-shadow(0 0 12px #ed3951);}
+body.ascendancy-active .asc-viewport{background-image:linear-gradient(90deg,#060910db,#060910ba 49%,#060910ce),url('./ascendancy/vampire_ascendancy_background.png')!important}
+body.ascendancy-active .asc-atlas-backdrop{display:none}
+body.ascendancy-active .asc-hub-label-plate,body.ascendancy-active .asc-hub-label,
+body.ascendancy-active .asc-island-title,body.ascendancy-active .asc-island-subtitle,
+body.ascendancy-active .asc-node-label,body.ascendancy-active .asc-node-label-bg{display:none!important}
+body.ascendancy-active .asc-discipline-hub{cursor:help;stroke:var(--atlas-color);stroke-width:4;fill:#160b18ed;filter:drop-shadow(0 0 10px var(--atlas-color))}
+body.ascendancy-active .asc-island-glyph{font:bold 67px Georgia,serif;fill:var(--island-color);stroke:#080710;stroke-width:3;paint-order:stroke fill;filter:drop-shadow(0 0 12px var(--island-color));pointer-events:none}
+body.ascendancy-active .asc-island-hit{fill:transparent;cursor:pointer;pointer-events:all;}
+body.ascendancy-active .asc-island-aura{fill:#0c0c18b3;stroke:var(--island-color);stroke-opacity:.28;stroke-width:8}
+body.ascendancy-active .asc-island-ring{stroke-width:5;stroke:var(--island-color);filter:drop-shadow(0 0 9px var(--island-color))}
+body.ascendancy-active .asc-island.chosen .asc-island-ring{stroke-width:8}
+body.ascendancy-active .asc-future-network{pointer-events:visiblePainted}
+body.ascendancy-active .asc-future-vein{stroke:var(--future-color);stroke-width:1.65;stroke-opacity:.34;fill:none;stroke-linecap:round;pointer-events:none}
+body.ascendancy-active .asc-future-junction{fill:#140c18;stroke:var(--future-color);stroke-width:2;opacity:.68;cursor:help;filter:drop-shadow(0 0 2px var(--future-color))}
+body.ascendancy-active .asc-future-junction.minor{stroke-width:2.5;opacity:.83}
+body.ascendancy-active .asc-future-junction:hover{opacity:1;stroke-width:3.7;filter:drop-shadow(0 0 7px var(--future-color))}
+body.ascendancy-active .asc-external-gate-diamond{fill:#e8ad77;stroke:#e45b72;stroke-width:2;pointer-events:none}
+body.ascendancy-active .asc-blood-front{fill:#fff1c0;stroke:#f24156;stroke-width:2;filter:drop-shadow(0 0 13px #ff3a52) drop-shadow(0 0 5px #fff7b8);pointer-events:none}
+body.ascendancy-active .asc-beat-path{stroke-width:7;stroke:#ffe3aa;filter:drop-shadow(0 0 12px #f62a51) drop-shadow(0 0 3px #fff3c3);pointer-events:none}
+body.ascendancy-active .asc-node.blood-reached .asc-node-rim{stroke:#fff0a1;stroke-width:6;filter:drop-shadow(0 0 18px #ff4b69)}
+body.ascendancy-active .asc-atlas-tooltip{position:absolute;z-index:18;width:225px;max-width:calc(100% - 16px);border:1px solid #c58b67;background:#0b0b14f2;box-shadow:0 8px 24px #000c,0 0 13px #be3b5b4d;color:#f4dfc4;padding:10px 12px;pointer-events:none;border-radius:4px;backdrop-filter:blur(5px);font:13px/1.35 Georgia,serif}
+body.ascendancy-active .asc-atlas-tooltip strong{display:block;color:#fff1cc;font-size:16px;margin-bottom:5px;text-shadow:0 0 7px #dd4b62}
+body.ascendancy-active .asc-atlas-tooltip span{color:#dbb8ae;font-size:12px}
+body.ascendancy-active .asc-atlas-tooltip[hidden]{display:none!important}
+/* One contraction per SOUND, not a repeating two-beat animation. */
+body.ascendancy-active .asc-atlas-heart.asc-pumping .asc-heart-art{animation:asc-one-heartbeat .38s cubic-bezier(.18,.1,.36,1) both!important}
+@keyframes asc-one-heartbeat{0%,100%{transform:scale(1)}23%{transform:scale(1.065)}52%{transform:scale(.98)}76%{transform:scale(1.015)}}
+@media(prefers-reduced-motion:reduce){body.ascendancy-active .asc-atlas-heart.asc-pumping .asc-heart-art{animation:none!important}}
+
+/* REAL CAPILLARY CANOPY PASS05: SVG branches never cross or overlap. */
+body.ascendancy-active .asc-hub-glyph,body.ascendancy-active .asc-island-glyph{display:none!important}
+body.ascendancy-active .asc-real-capillaries{pointer-events:none}
+body.ascendancy-active .asc-capillary-stem{fill:none;stroke:var(--capillary-color);stroke-width:1.15;opacity:.25;stroke-linecap:round;pointer-events:none}
+body.ascendancy-active .asc-capillary-stem.awakened{stroke-width:2.1;opacity:.83;filter:drop-shadow(0 0 4px var(--capillary-color))}
+body.ascendancy-active .asc-capillary-bud{fill:#190d1a;stroke:var(--capillary-color);stroke-width:1.4;opacity:.58;pointer-events:all;cursor:pointer}
+body.ascendancy-active .asc-capillary-bud:hover{opacity:1;stroke-width:3;filter:drop-shadow(0 0 5px var(--capillary-color))}
+body.ascendancy-active .asc-capillary-bud.awakened{fill:var(--capillary-color);opacity:1;filter:drop-shadow(0 0 7px var(--capillary-color))}
+body.ascendancy-active .asc-canopy-panel{margin:12px 0 17px;padding:12px 10px 16px;border:1px solid #7d4459;box-shadow:inset 0 0 24px #0c0710;background:linear-gradient(120deg,#160c18f2,#090a13ee);border-radius:8px}
+body.ascendancy-active .asc-canopy-heading{font:18px Georgia,serif;color:#f6d2be;margin:3px 0 7px}
+body.ascendancy-active .asc-canopy-intro{font:12px/1.4 Georgia,serif;color:#d6b2a5;margin:0 0 5px}
+body.ascendancy-active .asc-canopy-svg{width:100%;height:auto;display:block;max-width:500px;margin:6px auto 1px;overflow:visible}
+body.ascendancy-active .asc-canopy-root{fill:#bc3146;stroke:#fff0be;stroke-width:2.5;filter:drop-shadow(0 0 6px #ef4d64)}
+body.ascendancy-active .asc-canopy-vein{fill:none;stroke-width:1.3;stroke-linecap:round;opacity:.48}
+body.ascendancy-active .asc-canopy-vein.owned{stroke-width:2.6;opacity:1;filter:drop-shadow(0 0 4px #ff6b80)}
+body.ascendancy-active .asc-canopy-tier{fill:#170e19;stroke-width:2;cursor:pointer;outline:none}
+body.ascendancy-active .asc-canopy-tier.owned{fill:#963849;stroke-width:3;filter:drop-shadow(0 0 7px #e65a73)}
+body.ascendancy-active .asc-canopy-tier.selected{stroke:#fff0ad;stroke-width:4;filter:drop-shadow(0 0 9px #f9b38a)}
+body.ascendancy-active .asc-canopy-tier.locked{opacity:.46}
+body.ascendancy-active .asc-canopy-tier:hover,body.ascendancy-active .asc-canopy-tier:focus-visible{opacity:1;stroke-width:4;filter:drop-shadow(0 0 6px #efb888)}
+body.ascendancy-active .asc-canopy-rank{fill:#e9c5aa;font:10px Georgia,serif;pointer-events:none}
+body.ascendancy-active .asc-canopy-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 4px}
+body.ascendancy-active .asc-canopy-option{font:11px/1.2 Georgia,serif;min-height:28px;text-align:left;color:#dcc3ae;border:1px solid #6c4a58;border-left:3px solid var(--canopy-hue);background:#130d18;padding:5px 7px;cursor:pointer;white-space:normal}
+body.ascendancy-active .asc-canopy-option.owned{background:#431b2d;color:#f8dfc9}
+body.ascendancy-active .asc-canopy-option.locked{opacity:.58}
+body.ascendancy-active .asc-canopy-option:hover{color:#fff3da;border-color:#dbb593;opacity:1}
+@media(max-width:1250px){body.ascendancy-active .asc-canopy-panel{padding:8px 7px}}
+
+/* Discipline navigation uses text and route color rather than stock white glyphs. */
+body.ascendancy-active .asc-disc-symbol{display:none!important}
+
+
+/* Vampire Bloodline Atlas Pass 06 — crisp POE-style hierarchy and user-supplied heart */
+body.ascendancy-active .asc-svg{aspect-ratio:3410/2325!important}
+body.ascendancy-active .asc-viewport{aspect-ratio:3410/2325!important}
+body.ascendancy-active .asc-discipline-hub{fill:#2c0a16!important;stroke-width:3!important;filter:drop-shadow(0 0 6px var(--atlas-color))!important}
+body.ascendancy-active .asc-discipline-titles{pointer-events:none}
+body.ascendancy-active .asc-discipline-title{font:bold 32px Georgia,serif;letter-spacing:2.6px;fill:#fff0dc;paint-order:stroke fill;stroke:#090913;stroke-width:5;pointer-events:auto;filter:drop-shadow(0 0 5px var(--atlas-color))}
+body.ascendancy-active .asc-node .asc-node-aura{opacity:.09}
+body.ascendancy-active .asc-node-rim{stroke:var(--atlas-color);stroke-width:3.1;fill:#180f1b}
+body.ascendancy-active .asc-node-disc{stroke:#c69672;stroke-width:1.45;fill:#230f1a}
+body.ascendancy-active .asc-node.asc-type-ability .asc-node-rim,
+body.ascendancy-active .asc-node.asc-type-keystone .asc-node-rim,
+body.ascendancy-active .asc-node.asc-type-ascendancy .asc-node-rim{stroke-width:4.4;filter:drop-shadow(0 0 8px var(--atlas-color))}
+body.ascendancy-active .asc-node.asc-type-tertiary .asc-node-rim{stroke-width:2.6;filter:drop-shadow(0 0 4px var(--atlas-color))}
+body.ascendancy-active .asc-node.asc-type-tertiary .asc-node-disc{fill:#402134}
+body.ascendancy-active .asc-node.asc-type-modifier .asc-node-disc,
+body.ascendancy-active .asc-node.asc-type-passive .asc-node-disc{fill:#341523}
+body.ascendancy-active .asc-heart-art{filter:drop-shadow(0 0 18px #d91e4690)!important;image-rendering:auto}
+body.ascendancy-active .asc-artery-base{stroke:#4c1326!important;stroke-width:15!important;opacity:.63!important}
+body.ascendancy-active .asc-artery-flow{stroke:#d73451!important;stroke-width:6!important;opacity:.83!important;filter:drop-shadow(0 0 5px #ea2950)!important}
+body.ascendancy-active .asc-artery-flow.awakened{stroke:#ffa06b!important;stroke-width:7!important}
+body.ascendancy-active .asc-edge{stroke-width:3.5!important;opacity:.8}
+body.ascendancy-active .asc-real-capillaries{pointer-events:none}
+body.ascendancy-active .asc-capillary-stem{stroke-width:2.4!important;opacity:.66!important;filter:drop-shadow(0 0 3px var(--capillary-color))}
+body.ascendancy-active .asc-capillary-stem.awakened{stroke-width:3.6!important;opacity:1!important}
+body.ascendancy-active .asc-capillary-bud{fill:#4e2135!important;stroke:var(--capillary-color)!important;stroke-width:3!important;opacity:1!important;filter:drop-shadow(0 0 3px var(--capillary-color));pointer-events:all!important}
+body.ascendancy-active .asc-capillary-bud.awakened{fill:var(--capillary-color)!important;stroke:#ffe5c0!important;filter:drop-shadow(0 0 9px var(--capillary-color))}
+body.ascendancy-active .asc-capillary-bud:hover,body.ascendancy-active .asc-capillary-bud:focus-visible{stroke:#fff1d3!important;stroke-width:4!important;filter:drop-shadow(0 0 11px var(--capillary-color))}
+
+
+/* Vampire Bloodline Web Pass 08: exactly one diamond per four-rank family.
+   Faint organic capillaries anchor each diamond to its modifying skill. */
+body.ascendancy-active .asc-real-capillaries{pointer-events:none}
+body.ascendancy-active .asc-capillary-stem{
+  fill:none;stroke:var(--capillary-color)!important;stroke-width:1.9!important;
+  opacity:.48!important;stroke-linecap:round;filter:none!important;
+  pointer-events:none;transition:opacity .18s ease,stroke-width .18s ease;
+}
+body.ascendancy-active .asc-svg[data-capillary-detail="overview"] .asc-capillary-stem{
+  stroke-width:1.45!important;opacity:.33!important;
+}
+body.ascendancy-active .asc-svg[data-capillary-detail="close"] .asc-capillary-stem{
+  stroke-width:2.2!important;opacity:.63!important;
+}
+body.ascendancy-active .asc-capillary-wisp{
+  fill:none;stroke:var(--capillary-color);stroke-width:.8;opacity:.20;
+  stroke-linecap:round;pointer-events:none;
+}
+body.ascendancy-active .asc-capillary-bud{
+  fill:#422137!important;stroke:var(--capillary-color)!important;
+  stroke-width:2.5!important;opacity:.96!important;
+  filter:drop-shadow(0 0 2px var(--capillary-color))!important;
+  pointer-events:all!important;cursor:pointer;
+}
+body.ascendancy-active .asc-capillary-bud.awakened{
+  fill:var(--capillary-color)!important;stroke:#ffddaa!important;
+  filter:drop-shadow(0 0 7px var(--capillary-color))!important;
+}
+body.ascendancy-active .asc-capillary-seed.focused .asc-capillary-stem,
+body.ascendancy-active .asc-capillary-seed.hovered .asc-capillary-stem{
+  stroke-width:3.1!important;opacity:.96!important;
+  filter:drop-shadow(0 0 5px var(--capillary-color))!important;
+}
+body.ascendancy-active .asc-capillary-seed.focused .asc-capillary-wisp,
+body.ascendancy-active .asc-capillary-seed.hovered .asc-capillary-wisp{opacity:.65}
+body.ascendancy-active .asc-capillary-seed.focused .asc-capillary-bud,
+body.ascendancy-active .asc-capillary-seed.hovered .asc-capillary-bud{
+  stroke-width:3.5!important;filter:drop-shadow(0 0 9px var(--capillary-color))!important;
+}
+body.ascendancy-active .asc-capillary-bud:hover,
+body.ascendancy-active .asc-capillary-bud:focus-visible{
+  stroke:#fff0d5!important;stroke-width:4!important;
+  filter:drop-shadow(0 0 10px var(--capillary-color))!important;
+}
+body.ascendancy-active .asc-node.capillary-related .asc-node-rim{
+  stroke:#ffe1aa!important;stroke-width:5!important;
+  filter:drop-shadow(0 0 10px var(--atlas-color))!important;
+}
+@media(prefers-reduced-motion:reduce){body.ascendancy-active .asc-capillary-stem{transition:none!important}}
+
+/* PASS 10 — Three true, exclusive, live specialization mastery lanes. */
+body.ascendancy-active .asc-mastery-panel{margin-top:8px;padding:10px 8px 12px;min-width:0}
+body.ascendancy-active .asc-mastery-note,body.ascendancy-active .asc-mastery-meter-note{
+ font:11px/1.45 Georgia,serif;color:#bdaba6;margin:6px 0 10px}
+body.ascendancy-active .asc-mastery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-items:start;min-width:0}
+body.ascendancy-active .asc-mastery-lane{display:flex;flex-direction:column;align-items:center;min-width:0;gap:0}
+body.ascendancy-active .asc-mastery-lane-title{color:var(--mastery-color);font:600 9px/1.25 Georgia,serif;
+ text-align:center;letter-spacing:.06em;min-height:27px;display:grid;place-items:center;overflow-wrap:anywhere}
+body.ascendancy-active .asc-mastery-node{font:10px/1.25 Georgia,serif;text-align:center;color:#dbc8bf;
+ border:1px solid color-mix(in srgb,var(--mastery-color),#2b1520 62%);
+ background:#1a111bdd;min-height:67px;width:100%;padding:6px 3px;display:flex;flex-direction:column;
+ align-items:center;gap:4px;justify-content:center;border-radius:6px;overflow-wrap:anywhere;
+ cursor:pointer;position:relative;transition:border-color .15s,box-shadow .15s}
+body.ascendancy-active .asc-mastery-node .asc-mastery-gem{height:20px;width:20px;min-width:20px;
+ display:grid;place-items:center;color:var(--mastery-color);border:1px solid var(--mastery-color);
+ border-radius:50%;font:bold 10px Georgia,serif;box-shadow:0 0 6px #000b}
+body.ascendancy-active .asc-mastery-gem.capstone{border-radius:3px;transform:rotate(45deg);font-size:11px}
+body.ascendancy-active .asc-mastery-node.owned{border-color:var(--mastery-color);background:#43232bea;box-shadow:inset 0 0 10px #a62b4544}
+body.ascendancy-active .asc-mastery-node.selected,body.ascendancy-active .asc-mastery-node:hover,
+body.ascendancy-active .asc-mastery-node:focus-visible{border-color:#f6dfb7;outline:1px solid #dba972;
+ box-shadow:0 0 10px color-mix(in srgb,var(--mastery-color),transparent 55%)}
+body.ascendancy-active .asc-mastery-node.locked{opacity:.65}
+body.ascendancy-active .asc-mastery-stem{height:18px;width:1.5px;background:linear-gradient(#56434c,#6e4558);flex-shrink:0}
+body.ascendancy-active .asc-mastery-stem.owned{background:var(--mastery-color);box-shadow:0 0 5px var(--mastery-color)}
+body.ascendancy-active .asc-mastery-name{display:block;overflow-wrap:anywhere}
+@media(max-width:1120px){body.ascendancy-active .asc-mastery-grid{gap:3px}
+ body.ascendancy-active .asc-mastery-node{font-size:9px;min-height:58px}}
+
+/* Pacts */
+.pacts { --pact-accent:#6e384d; --pact-tint:#e4cbd2; }
+.pact-faith { --pact-accent:#715024; --pact-tint:#ead6aa; }
+.pact-nav { display:flex; gap:8px; flex-wrap:wrap; }
+.pact-nav .pact-category {
+  flex:1 1 115px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  color:var(--pact-accent);
+  border:1px solid #bea584;
+  background:#ebdcbf;
+}
+.pact-nav .pact-category:hover { background:var(--pact-tint); }
+.pact-nav .pact-category[aria-pressed="true"] {
+  color:#fff5e7;
+  border-color:var(--pact-accent);
+  background:var(--pact-accent);
+}
+.pact-category-mark { font-size:1rem; line-height:1; }
+.pact-description { margin:16px 0; color:#59452f; }
+.pact-card {
+  min-width:0;
+  border:1px solid #bba17e;
+  border-radius:6px;
+  background:linear-gradient(150deg,#f4e8d1,#e4cda9);
+  box-shadow:inset 0 1px #fff3dc;
+}
+.button.pact-back { color:#f6e3cc; border-color:#996070; background:#512b3c; }
+.button.pact-back:hover { background:#70394e; }
+.button.pact-back { margin:0 0 6px; }
+.pact-category:focus-visible,
+.button.pact-back:focus-visible {
+  outline:2px solid #926336;
+  outline-offset:3px;
+}

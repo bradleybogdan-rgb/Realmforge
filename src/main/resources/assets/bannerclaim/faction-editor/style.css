@@ -104,3 +104,14 @@ body.player-doctrine .roster-card{min-width:0}
 /* Keep a fifty-soldier doctrine editable without pushing equipment controls off-screen. */
 body.player-doctrine .roster-grid{max-height:460px;overflow-y:auto;scrollbar-gutter:stable;padding:4px}
 body.player-doctrine .roster-card{min-height:70px}
+
+/* Ledger Workshop */
+.app > header { border-bottom:1px solid #927758; padding-bottom:14px; }
+.app > header .eyebrow { color:#dbc29b; letter-spacing:.11em; }
+.app > header h1 { color:#f3e6cc; font-family:Georgia,serif; }
+.app > .toolbar { border:1px solid #5e6459; border-radius:6px; padding:10px; }
+.app > .tabs .tab { border:1px solid #686050; border-radius:5px; }
+.app > .tabs .tab.active { color:#fff3df; background:#695340; border-color:#ad8f63; }
+#view > .panel { border-color:#686050; box-shadow:inset 0 1px #d9b88926; animation:workshop-arrive 180ms ease-out both; }
+@keyframes workshop-arrive { from { opacity:.7; transform:translateY(3px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) { #view > .panel { animation:none; } }

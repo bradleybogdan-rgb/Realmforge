@@ -20,7 +20,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ClaimMapNetwork {
     private ClaimMapNetwork() { }
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("10");
+        PayloadRegistrar registrar = event.registrar("11");
         registrar.playToClient(HoldSelectionPayload.TYPE,HoldSelectionPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(()->PatrolMapClick.beginHolding(payload.name(),payload.dimension())));
         registrar.playToServer(RegimentLODInterestPayload.TYPE,RegimentLODInterestPayload.STREAM_CODEC,
@@ -140,6 +140,11 @@ public final class ClaimMapNetwork {
                 }));
         registrar.playToClient(DiplomacySnapshotPayload.TYPE, DiplomacySnapshotPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> DiplomacyScreen.update(payload)));
+        registrar.playToServer(HeraldryStudioSavePayload.TYPE, HeraldryStudioSavePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player)
+                        DiplomacyManager.saveHeraldryStudio(player, payload.recipe());
+                }));
         registrar.playToServer(DiplomacyActionPayload.TYPE, DiplomacyActionPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) DiplomacyManager.act(player, payload);

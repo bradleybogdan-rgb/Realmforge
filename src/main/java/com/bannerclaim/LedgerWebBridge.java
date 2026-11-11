@@ -1,6 +1,7 @@
 package com.bannerclaim;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
@@ -22,7 +23,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
-import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -36,7 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * EXPERIMENTAL local-only bridge for a Chromium-based Ledger.
  *
  * This is deliberately a soft integration: WebGUI is an optional client mod.
- * When absent, or on a dedicated/multiplayer server, the native Ledger is unchanged.
+ * The embedded Ledger is available in singleplayer with WebGUI installed.
  * The local HTTP endpoint is NOT exposed to LAN or remote servers. It requires a
  * fresh per-open bearer token (in the URL fragment, never in an HTTP request URL).
  * Every action is performed on the game server thread and is passed to the
@@ -76,7 +77,6 @@ public final class LedgerWebBridge {
         try {
             String url = bridge.start(player, initial);
             // Browser runtime selection is handled by the installed WebGUI version.
-            // Keep this optional and reflection-based; preserve native fallback.
             Class<?> api = Class.forName("land.webgui.api.WebviewApi");
             int protocol = (int) api.getMethod("protocolVersion").invoke(null);
             if (protocol != 1) throw new IllegalStateException("Unsupported WebGUI protocol " + protocol);
@@ -87,8 +87,7 @@ public final class LedgerWebBridge {
         } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError error) {
             Throwable cause = error instanceof InvocationTargetException wrapped && wrapped.getCause() != null
                     ? wrapped.getCause() : error;
-            BannerClaim.LOGGER.warn("Embedded Ledger unavailable; using native Ledger", cause);
-            player.sendSystemMessage(Component.literal("Embedded Ledger unavailable; opening the native Ledger instead."));
+            BannerClaim.LOGGER.warn("Unable to open the Web Ledger", cause);
             return false;
         }
     }
@@ -120,12 +119,6 @@ public final class LedgerWebBridge {
             return origin + "/index.html#" + token;
         }
     }
-
-    // Do not automatically open the native Ledger on a timer. The WebGUI page may
-    // be usable even when its readiness acknowledgement is blocked by origin
-    // policy, and a delayed native screen would interrupt the player's work.
-    // Sneak + right-click still opens the native Ledger explicitly, and an
-    // immediate WebGUI integration failure still returns false to the caller.
 
     @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent event) {
@@ -163,10 +156,11 @@ public final class LedgerWebBridge {
                 respond(exchange, 403, "application/json", "{\"error\":\"Invalid host\"}");
                 return;
             }
-            if ("GET".equals(method) && Map.of(
-                    "/", "index.html", "/index.html", "index.html",
-                    "/ledger.js", "ledger.js", "/ledger.css", "ledger.css")
-                    .containsKey(path)) {
+            if ("GET".equals(method) && Set.of(
+                    "/", "/index.html", "/ledger.js", "/ledger.css", "/heraldry-studio.js",
+                    "/heraldry-studio.css", "/bloodweb-v2.js", "/bloodweb-v2.css", "/atlas-flow-data.js",
+                    "/atlas-effects.js", "/faith.js", "/faith.css", "/callings.js", "/callings.css",
+                    "/ledger-experience.js", "/ledger-experience.css").contains(path)) {
                 Session current;
                 synchronized (lock) { current = session; }
                 if (current != null) current.pageRequested().set(true);
@@ -177,6 +171,29 @@ public final class LedgerWebBridge {
                     byte[] bytes = stream.readAllBytes();
                     respondBytes(exchange, 200, name.endsWith(".js") ? "text/javascript" :
                             name.endsWith(".css") ? "text/css" : "text/html", bytes);
+                }
+                return;
+            }
+            // Ledger artwork is served only from packaged resources.
+            if ("GET".equals(method) && (path.matches("^/ascendancy/[a-zA-Z0-9_-]+\\.png$")
+                    || path.matches("^/faith-art/[a-z]+-(patron|intervention)\\.jpg$")
+                    || path.matches("^/(calling-art|ledger-art)/[a-z]+\\.jpg$"))) {
+                String resource = "/assets/bannerclaim/web-ledger" + path;
+                try (InputStream stream = getClass().getResourceAsStream(resource)) {
+                    if (stream == null) { respond(exchange, 404, "text/plain", "Not found"); return; }
+                    respondBytes(exchange, 200, path.endsWith(".jpg") ? "image/jpeg" : "image/png", stream.readAllBytes());
+                }
+                return;
+            }
+            // Only allow known built-in art categories and simple file names.
+            // These are packaged PNGs, not filesystem paths or user-supplied URLs.
+            if ("GET".equals(method) && path.matches(
+                    "^/heraldry-assets/(fabric|trim|trim_strips|damage|effects|stamps|hardware/(poles|hangers|finials|braces))/[a-z_]+\\.png$")) {
+                String name=path.substring("/heraldry-assets/".length());
+                try(InputStream stream=getClass().getResourceAsStream(
+                        "/assets/bannerclaim/textures/heraldry_studio/"+name)) {
+                    if(stream==null){respond(exchange,404,"text/plain","Not found");return;}
+                    respondBytes(exchange,200,"image/png",stream.readAllBytes());
                 }
                 return;
             }
@@ -401,7 +418,11 @@ public final class LedgerWebBridge {
         ServerPlayer player = requirePlayer(expected);
         JsonObject state = new JsonObject();
         state.add("ledger", GSON.toJsonTree(ClaimEvents.ledgerSnapshotForWeb(player.serverLevel(), player)));
-        state.add("diplomacy", GSON.toJsonTree(DiplomacyManager.snapshotForWeb(player)));
+        DiplomacySnapshotPayload diplomacy=DiplomacyManager.snapshotForWeb(player);
+        state.add("diplomacy", GSON.toJsonTree(diplomacy));
+        state.add("foreignRelations", foreignRelations(player.server, diplomacy));
+        state.add("heraldryStudio",GSON.toJsonTree(HeraldryStudioRecipe.fromHeraldry(diplomacy.heraldry())));
+        state.add("ascendancy",ascendancyState(player));
         state.add("companies", PatrolManager.webCompanies(player));
         state.add("construction", PlayerHoldingConstruction.forWeb(player));
         state.add("pendingConquest",GSON.toJsonTree(ClaimEvents.pendingConquestForWeb(player)));
@@ -420,8 +441,119 @@ public final class LedgerWebBridge {
         state.add("greatWork",greatState);
         state.addProperty("player", player.getName().getString());
         state.addProperty("canEditFactions", player.hasPermissions(2));
+        state.addProperty("creative", player.isCreative());
         state.addProperty("paused", false);
         return GSON.toJson(state);
+    }
+
+    private static JsonArray foreignRelations(MinecraftServer server, DiplomacySnapshotPayload diplomacy) {
+        var realms = diplomacy.kingdoms();
+        JsonArray relations = new JsonArray();
+        for (int i = 0; i < realms.size(); i++) {
+            String first = realms.get(i).id();
+            for (int j = i + 1; j < realms.size(); j++) {
+                String second = realms.get(j).id();
+                String status = DiplomacyManager.kingdomStatus(server, first, second);
+                int score = DiplomacyManager.score(server, first, second);
+                if ("NEUTRAL".equals(status) && score == 0) continue;
+                JsonObject relation = new JsonObject();
+                relation.addProperty("first", first);
+                relation.addProperty("second", second);
+                relation.addProperty("status", status);
+                relation.addProperty("score", score);
+                relations.add(relation);
+            }
+        }
+        return relations;
+    }
+
+    /** Every browser field is computed from this authenticated player's saved state. */
+    private static JsonObject ascendancyState(ServerPlayer player) {
+        var p = com.bannerclaim.ascendancy.progression.Progress.load(player);
+        JsonObject reply = new JsonObject();
+        reply.addProperty("vampireWebVersion",p.vampireWebVersion);
+        reply.addProperty("coreSkillsOwned",com.bannerclaim.ascendancy.progression.VampireGraph.sharedPowerCount(p.unlocked));
+        reply.addProperty("legacyPurchasesRefunded",p.legacyVampireUnlocks.size());
+        reply.addProperty("primary", p.primary);
+        reply.addProperty("archetype", p.archetype);
+        reply.addProperty("points", p.points);
+        reply.addProperty("blood", p.blood);
+        reply.addProperty("focus",p.focus);
+        reply.addProperty("resolve",p.resolve);
+        reply.addProperty("instability",p.instability);
+        reply.addProperty("fateDebt",p.fateDebt);
+        reply.addProperty("bloodState", com.bannerclaim.ascendancy.ability.VampireBalance.state(p.blood));
+        reply.addProperty("sunlight", com.bannerclaim.ascendancy.ability.VampireSurvival.sunlight(player));
+        reply.addProperty("bloodlineRank",p.bloodlineRank);
+        reply.addProperty("bloodlineExperience",p.bloodlineExperience);
+        reply.addProperty("bloodlineNext",p.nextBloodlineThreshold());
+        reply.add("unlocked", GSON.toJsonTree(p.unlocked));
+        reply.addProperty("feeding", com.bannerclaim.ascendancy.ability.VampireAbilities.isFeeding(player));
+        reply.addProperty("bonded", com.bannerclaim.ascendancy.ability.VampireAbilities.isBonded(player));
+        reply.addProperty("rushing", com.bannerclaim.ascendancy.ability.VampireForce.rushing(player));
+        com.google.gson.JsonArray nodes = new com.google.gson.JsonArray();
+        for (var node : com.bannerclaim.ascendancy.progression.VampireGraph.nodes()) {
+            JsonObject value = (JsonObject) GSON.toJsonTree(node);
+            value.addProperty("reason", com.bannerclaim.ascendancy.progression.VampireGraph.check(p, node.id()));
+            value.addProperty("owned", p.unlocked.contains(node.id()));
+            value.addProperty("implemented", com.bannerclaim.ascendancy.ability.VampireGameplayCoverage.implemented(node.id()));
+            value.addProperty("wheelPower", com.bannerclaim.ascendancy.ability.VampireGameplayCoverage.active(node.id()));
+            var capillary = com.bannerclaim.ascendancy.progression.VampireAugments.parse(node.id());
+            if (capillary != null) {
+                value.addProperty("augmentOwner", capillary.owner());
+                value.addProperty("augmentFamily", capillary.family());
+                value.addProperty("augmentTier", capillary.tier());
+            }
+            var advanced = com.bannerclaim.ascendancy.ability.VampireAdvancedBalance.get(node.id());
+            if (advanced != null) {
+                value.addProperty("bloodCost", advanced.bloodCost());
+                value.addProperty("cooldownSeconds", advanced.cooldownTicks() / 20.0);
+            }
+            nodes.add(value);
+        }
+        reply.add("nodes", nodes);
+        reply.addProperty("ironPresent", ModList.get().isLoaded("irons_spellbooks"));
+        return reply;
+    }
+
+    /** Browser actions are narrow, server-authoritative and never dispatch arbitrary commands. */
+    private String ascendancyAction(ServerPlayer player, JsonObject data, String operation) {
+        var p = com.bannerclaim.ascendancy.progression.Progress.load(player);
+        String message;
+        switch (operation) {
+            case "asc_choose" -> {
+                if (!p.primary.isEmpty()) throw new IllegalArgumentException("You have already chosen a primary class");
+                p.primary = "vampire";
+                p.blood = com.bannerclaim.ascendancy.ability.VampireBalance.INITIAL_BLOOD;
+                p.points = Math.max(1,p.points);
+                message = "Your Vampire bloodline has awakened. One starting skill point awarded.";
+            }
+            case "asc_unlock" -> {
+                String id = string(data,"node",64);
+                var n = com.bannerclaim.ascendancy.progression.VampireGraph.get(id);
+                if (!"vampire".equals(p.primary) || n == null)
+                    throw new IllegalArgumentException("Only authored Vampire skills can be purchased here");
+                String reason = com.bannerclaim.ascendancy.progression.VampireGraph.check(p,id);
+                if (!reason.isEmpty()) throw new IllegalArgumentException(reason);
+                if (!p.unlock(id)) throw new IllegalArgumentException("Unable to unlock this skill");
+                message = "Unlocked " + n.title() + ". Remaining skill points: " + p.points;
+            }
+            case "asc_path" -> {
+                String id = string(data,"path",64);
+                if (!java.util.Set.of("nightstalker", "blood_sovereign", "dreadlord", "crimson_alchemist", "sanguine_oracle").contains(id))
+                    throw new IllegalArgumentException("Unknown Ascendancy path");
+                if (!"vampire".equals(p.primary) || !p.selectArchetype(id))
+                    throw new IllegalArgumentException("This exclusive Ascendancy needs one selected skill in all five shared branches and no existing specialization");
+                message = "You have chosen the " + id.replace('_',' ') + " bloodline.";
+            }
+            default -> throw new IllegalArgumentException("Unsupported Ascendancy operation");
+        }
+        p.save(player);
+        com.bannerclaim.ascendancy.network.ProgressSync.send(player);
+        JsonObject result = new JsonObject();
+        result.addProperty("message",message);
+        result.add("ascendancy",ascendancyState(player));
+        return GSON.toJson(result);
     }
 
     private static com.google.gson.JsonArray catalogKinds(KingdomIdentity.Kind[] kinds) {
@@ -489,6 +621,8 @@ public final class LedgerWebBridge {
     private String action(Session expected, JsonObject data) {
         ServerPlayer player = requirePlayer(expected);
         String operation = string(data, "type", 32);
+        if (operation.equals("asc_choose") || operation.equals("asc_unlock") || operation.equals("asc_path"))
+            return ascendancyAction(player, data, operation);
         String dimension = optional(data, "dimension", 128);
         int x = number(data, "x"), y = number(data, "y"), z = number(data, "z");
         // Construction and garrison commands are validated on the server; the
@@ -561,6 +695,13 @@ public final class LedgerWebBridge {
                     new GarrisonMenuPayload(dimension, x, y, z));
             case "intrigue" -> ClaimEvents.performIntrigue(player,
                     new IntrigueActionPayload(string(data, "operation", 16), dimension, x, y, z));
+            case "heraldry_studio" -> {
+                if(!data.has("recipe")||!data.get("recipe").isJsonObject())
+                    throw new IllegalArgumentException("Missing heraldry design");
+                HeraldryStudioRecipe.Recipe recipe=HeraldryStudioWebJson.fromWebJson(data.getAsJsonObject("recipe"));
+                if(!DiplomacyManager.saveHeraldryStudio(player,HeraldryStudioRecipe.encode(recipe)))
+                    throw new IllegalArgumentException("Only the kingdom leader can save a valid heraldry design");
+            }
             case "diplomacy" -> DiplomacyManager.act(player,
                     new DiplomacyActionPayload(string(data, "operation", 32), optional(data, "value", 128)));
             case "patrol" -> PatrolManager.action(player,

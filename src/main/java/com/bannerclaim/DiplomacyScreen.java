@@ -28,6 +28,9 @@ public final class DiplomacyScreen extends Screen {
     public static void open(boolean relations){
         if(latest!=null){returnScreen=Minecraft.getInstance().screen;DiplomacyScreen next=new DiplomacyScreen(latest);next.relationsView=relations;Minecraft.getInstance().setScreen(next);}
     }
+    static void resumeFromHeraldry(){
+        if(latest!=null)Minecraft.getInstance().setScreen(new DiplomacyScreen(latest));
+    }
     private void act(String name,String value){PacketDistributor.sendToServer(new DiplomacyActionPayload(name,value));}
     @Override protected void init(){
         int left=width/2-360;
@@ -40,6 +43,11 @@ public final class DiplomacyScreen extends Screen {
         input.setHint(Component.literal(data.myTeam().isEmpty()?"Kingdom name":"Player to invite / kick"));addRenderableWidget(input);
         addRenderableWidget(LedgerUi.button(Component.literal(data.myTeam().isEmpty()?"Create Kingdom":"Invite"),b->act(data.myTeam().isEmpty()?"create":"invite",input.getValue())).bounds(left+383,110,305,22).build());
         if(!data.myTeam().isEmpty()){
+            addRenderableWidget(LedgerUi.button(Component.literal("Heraldry Studio: Web Ledger"),b->
+                Minecraft.getInstance().player.displayClientMessage(
+                    Component.literal("Open My Kingdom → Heraldry Studio in the Web Ledger."),false))
+                .bounds(left+383,78,305,23).build());
+
             addRenderableWidget(LedgerUi.button(Component.literal(data.leader()?"Disband Kingdom":"Leave Kingdom"),b->act(data.leader()?"disband":"leave","")).bounds(left+383,142,305,22).build());
             addRenderableWidget(LedgerUi.button(Component.literal("Kingdom color: "+data.color()+" ▾"),b->{
                 if(!data.leader())return;

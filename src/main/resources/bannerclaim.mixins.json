@@ -27,7 +27,9 @@
     "HywMobF4SelectionMixin",
     "HywMobF4CommandsMixin",
     "HywMobF4KeyboardMixin",
-    "HywMobF4ActionListMixin"
+    "HywMobF4ActionListMixin",
+    "IronSpellWheelMixin",
+    "IronSpellCastMixin"
   ],
   "injectors": {
     "defaultRequire": 1

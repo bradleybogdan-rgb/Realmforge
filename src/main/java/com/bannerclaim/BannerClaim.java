@@ -16,6 +16,7 @@ public class BannerClaim {
     public BannerClaim(IEventBus modEventBus, ModContainer modContainer) {
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modEventBus.addListener(ClaimMapNetwork::register);
+        new com.bannerclaim.ascendancy.Ascendancy(modEventBus);
         modEventBus.addListener(RegimentChunkloadTest::registerTickets);
         LedgerItems.ITEMS.register(modEventBus);
         NoticeBoardBlocks.BLOCKS.register(modEventBus);

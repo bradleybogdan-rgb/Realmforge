@@ -8,18 +8,17 @@ const pageTitle = byId('page-title');
 const pageDescription = byId('page-description');
 const eyebrow = byId('eyebrow');
 let browserReadyAcknowledged = false;
-let world = null, activeTab = 'lands', selectedHolding = '', searchText = '';
-let politicsSub = 'offices', selectedTarget = '', workshopUrl = null, chronicleData = null;
-let mySub = 'overview', adminSub = 'overview', adminKingdom = '', adminIntel = 'economy', adminData = null, catalog = null;
-let warSub = 'muster', selectedWarHolding = '', selectedCompanyName = '', warPlanName = '';
-let warMapCenter=null, warMapSpan=null;
+let world = null, activeTab = 'mykingdom', selectedHolding = '', searchText = '';
+let holdingScope = 'all', holdingSort = 'name';
+let politicsSub = 'relations', workshopUrl = null, chronicleData = null;
+let mySub = 'kingdom', adminSub = 'overview', adminKingdom = '', adminIntel = 'economy', adminData = null, catalog = null;
+let selectedWarHolding = '';
+let pactCategory = 'callings', vampireAtlasOpen = false;
 const titles = {
-  lands:['Lands & Territories',"THE KINGDOM'S DOMAIN",'Browse your holdings, inspect defenses, and travel to your banners.'],
-  resources:['Resources & Treasury','THE ROYAL STORES','Inspect production, balances, and collect income from your holdings.'],
-  mykingdom:['My Kingdom','THE CROWN AND ITS HOUSEHOLD','Found and personalize your kingdom, inspect its fortunes, and plan regiment doctrine.'],
-  politics:['Politics & Diplomacy','THE FOREIGN OFFICE','Foreign kingdoms, diplomatic relations, espionage and discoveries.'],
-  war:['War Council','THE MARSHAL’S OFFICE','Recruit, equip, station, and deploy your regiments from your holdings.'],
+  mykingdom:['My Kingdom','THE KINGDOM DOMAIN','Holdings, treasuries, and kingdom affairs.'],
+  politics:['Politics & War','THE ROYAL COUNCIL','Foreign relations, covert operations, and field regiments.'],
   admin:['Administration','THE ROYAL CHANCERY','Operator tools for NPC kingdoms, simulation, and the Faction Workshop.'],
+  ascendancy:['Pacts','OATHS AND TRADITIONS','Explore faiths and supernatural callings.'],
   chronicle:['Kingdom Chronicle','THE ROYAL ARCHIVES','Your discoveries, titles, and deeds in the world.']
 };
 const E=(tag,cls='',text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;};
@@ -31,14 +30,14 @@ function rule(){return E('div','rule');}
 function section(title,extra){const root=E('section','section');const head=E('div','section-header');add(head,E('h3','',title));if(extra)add(head,E('span','count',extra));add(root,head);return root;}
 function fact(name,value){const root=E('div','fact');add(root,E('small','',name),E('strong','',value));return root;}
 function field(name,placeholder='',value=''){const root=E('div','field');const id='field-'+Math.random().toString(36).slice(2);const l=E('label','',name);l.htmlFor=id;const input=E('input');input.id=id;input.placeholder=placeholder;input.value=value;add(root,l,input);return {root,input};}
-function selectField(name,items,value,formatter=v=>v){const root=E('div','field');const l=E('label','',name);const select=E('select');items.forEach(item=>{const o=E('option','',formatter(item));o.value=item;select.append(o)});select.value=value;add(root,l,select);return {root,select};}
+function selectField(name,items,value,formatter=v=>v){const root=E('div','field');const l=E('label','',name);const select=E('select');select.id='field-'+Math.random().toString(36).slice(2);l.htmlFor=select.id;items.forEach(item=>{const o=E('option','',formatter(item));o.value=item;select.append(o)});select.value=value;add(root,l,select);return {root,select};}
 function status(message,error=false){const el=byId('status');el.textContent=message;el.classList.toggle('error',error);}
 function safeNumber(n){return Number.isFinite(Number(n))?Number(n).toLocaleString():'—';}
 function holdings(){return world?.ledger?.entries||[];}
 function key(e){return [e.dimension,e.x,e.y,e.z].join('|');}
-function current(){return holdings().find(e=>key(e)===selectedHolding)||holdings()[0]||null;}
+function current(){return holdings().find(e=>key(e)===selectedHolding)||holdings().find(e=>e.mine)||holdings()[0]||null;}
 function coords(e){return {dimension:e.dimension,x:e.x,y:e.y,z:e.z};}
-function isMine(e){return !!e.mine||!!e.treasury;}
+function canOpenAdmin(){return world?.creative===true&&world.canEditFactions===true;}
 function pretty(s){return String(s||'').replaceAll('_',' ').replace(/\b\w/g,m=>m.toUpperCase());}
 async function request(path,body){
   if(!sessionToken)throw Error('Missing Ledger session token; reopen the Ledger in Minecraft.');
@@ -49,15 +48,16 @@ async function request(path,body){
   if(!response.ok)throw Error(result.error||'The game server rejected this request.');
   return result;
 }
-async function refresh(silent=false){
+async function refresh(silent=false,purchaseId=null){
   try{
     if(!silent)status('Updating the royal records…');
     world=await request('/api/state');
     byId('world-pill').textContent=world.diplomacy?.displayName||('Adventurer · '+(world.player||'Singleplayer'));
-    byId('admin-tab').hidden=!world.canEditFactions;
-    if(activeTab==='admin'&&!world.canEditFactions)activeTab='mykingdom';
-    if(!selectedHolding||!holdings().some(e=>key(e)===selectedHolding))selectedHolding=holdings()[0]?key(holdings()[0]):'';
-    render();
+    byId('admin-tab').hidden=!canOpenAdmin();
+    if(activeTab==='admin'&&!canOpenAdmin())activeTab='mykingdom';
+    const holding=current();
+    selectedHolding=holding?key(holding):'';
+    if (!(purchaseId && vampireAtlasOpen && activeTab==='ascendancy' && window.bw2RefreshPurchase?.(world.ascendancy,purchaseId))) render();
     status(world.paused?'World paused · showing the last available snapshot':'Connected to your world');
     // This handshake is intentionally sent only after the page loaded JS and rendered.
     // If WebGUI/Chromium is invisible or fails to load, the Java bridge can recover.
@@ -93,47 +93,112 @@ async function action(type,data={},confirmMessage=''){
     status('Sending request to Minecraft…');
     const result=await request('/api/action',{type,...data});
     status(result.message||'Request sent to the game server.');
-    if(!['native','chronicle','garrison','travel'].includes(type))await refresh(true);
+    if(!['chronicle','garrison','travel'].includes(type))await refresh(true,type==='asc_unlock'?data.node:null);
   }catch(e){status(e.message,true);}
 }
 function render(){
   document.querySelectorAll('.tab').forEach(t=>{const selected=t.dataset.tab===activeTab;t.classList.toggle('selected',selected);t.setAttribute('aria-selected',String(selected));});
   const [title,sub,description]=titles[activeTab];
   pageTitle.textContent=title;eyebrow.textContent=sub;pageDescription.textContent=description;
+  renderLedgerChapter(activeTab);
+  if(activeTab!=='ascendancy')vampireAtlasOpen=false;
+  const showingAtlas=activeTab==='ascendancy'&&vampireAtlasOpen;
+  document.body.classList.toggle('ascendancy-active',showingAtlas);
+  // The Bloodline Web uses a Realmforge identity without renaming unrelated tabs.
+  const brandName=document.querySelector('.brand h1');
+  const brandSubtitle=document.querySelector('.brand .overline');
+  const brandMark=document.querySelector('.brand-mark');
+  if(brandName)brandName.textContent=showingAtlas?'Realmforge':'Kingdom Ledger';
+  if(brandSubtitle)brandSubtitle.textContent=showingAtlas?'THE BLOODLINE LEDGER':'BANNER CLAIMS · THE ROYAL ARCHIVES';
+  if(brandMark)brandMark.textContent=showingAtlas?'✥':ledgerChapters[activeTab].mark;
+  if(!showingAtlas&&typeof window.bw2Cleanup==='function'){window.bw2Cleanup();window.bw2Cleanup=null;}
   content.replaceChildren();
   if(!world){content.append(E('div','empty','Waiting for Minecraft world data…'));return;}
-  if(world.pendingConquest?.dimension && activeTab!=='war'){
+  if(world.pendingConquest?.dimension && !(activeTab==='politics'&&politicsSub==='war')){
     const p=world.pendingConquest;
     const notice=section('Conquest decision pending',p.hold||'Victorious siege');
     notice.append(info('Your soldiers secured an NPC holding. Ownership has not changed yet; choose its fate in the War Council.'));
-    notice.append(btn('Review Annex / Sack / Raze',()=>{activeTab='war';render();},'gold'));
+    notice.append(btn('Review Annex / Sack / Raze',()=>{openWar();},'gold'));
     content.append(notice);
   }
   switch(activeTab){
-    case 'lands':return renderHoldings(false);
-    case 'resources':return renderHoldings(true);
     case 'mykingdom':return renderMyKingdom();
     case 'politics':return renderPolitics();
-    case 'war':return renderWar();
     case 'admin':return renderAdmin();
     case 'chronicle':return renderChronicle();
+    case 'ascendancy':return renderPacts();
   }
 }
-/** All managed holdings and three-cycle projects use the same authoritative saved server state. */
+const openSections = new Set();
+
+function disclosure(id,title,tone,body,summaryText=''){
+  const root=E('details','ledger-disclosure');
+  root.dataset.sectionTone=tone;
+  root.open=openSections.has(id);
+  const summary=add(E('summary'),E('strong','',title),summaryText?E('span','disclosure-value',summaryText):null);
+  const panel=E('div','disclosure-body');
+  function loadBody(){
+    if(!panel.children.length)panel.append(typeof body==='function'?body():body);
+  }
+  add(root,summary,panel);
+  if(root.open)loadBody();
+  root.addEventListener('toggle',()=>{
+    if(root.open){openSections.add(id);loadBody();}
+    else openSections.delete(id);
+  });
+  return root;
+}
+
+function inlinePanel(id,caption,closeCaption,body){
+  const panel=E('div','stack ledger-inline-panel');
+  panel.id=id;
+  const button=btn(caption,()=>show(panel.hidden),'secondary');
+  button.setAttribute('aria-controls',id);
+  function show(open){
+    panel.hidden=!open;
+    button.textContent=open?closeCaption:caption;
+    button.setAttribute('aria-expanded',String(open));
+    if(open){
+      openSections.add(id);
+      if(!panel.children.length)panel.append(body());
+    }else openSections.delete(id);
+  }
+  show(openSections.has(id));
+  return {button,panel};
+}
+
+function openWar(muster=false){
+  if(muster)openSections.add('regiment-muster');
+  politicsSub='war';
+  selectTab('politics');
+}
+
 function renderConstructionManager(){
- const mine=world.diplomacy||{}, projects=world.construction||[];
- const panel=section('Kingdom Holding Manager',projects.length+' managed sites');
- if(!mine.myTeam){panel.append(info('Found a kingdom in My Kingdom before establishing its first hold. White banners no longer establish holdings.'));content.append(panel);return;}
- const establish=field('New holding name','e.g. Westwatch');
- if(mine.leader){
-   panel.append(btn('Design a ten-soldier garrison doctrine in Regiment Manager',()=>openRegimentWorkshop(),'secondary'));
-   panel.append(info('Establishing a 3×3 hold costs 300 emeralds before kingdom modifiers, including its first ten-soldier garrison. Build time: three economic cycles. Your map click confirms its location.'));
-   const controls=E('div','button-group');controls.append(establish.root,btn('Select construction site on Xaero Map',()=>action('establish_hold',{name:establish.input.value}),'gold'));
-   panel.append(controls);
- } else panel.append(info('Only your kingdom leader may found new holdings.'));
+  const dip=world.diplomacy||{};
+  const projects=(world.construction||[]).filter(p=>!p.completed);
+  const panel=section('Establish a Holding');
+  if(!dip.myTeam){panel.append(info('Register a kingdom to establish holdings.'));return panel;}
+  if(dip.leader){
+    const name=field('New holding name','e.g. Westwatch');
+    const controls=E('div','button-group');
+    controls.append(btn('Choose site on Xaero Map',()=>action('establish_hold',{name:name.input.value}),'gold'),
+      btn('Design garrison doctrine',()=>openRegimentWorkshop(),'secondary'));
+    panel.append(name.root,controls,info('A 3 × 3 holding costs 300 emeralds before modifiers, includes ten garrison soldiers, and takes three economic cycles to build.'));
+  }else panel.append(info('Your kingdom leader can establish holdings.'));
+  const queue=section('Construction',projects.length+' active');
+  for(const p of projects){
+    const card=E('div','dossier');
+    card.append(metricBar(p.name,Number(p.progress)||0,100),
+      info(p.dimension+' · '+p.x+', '+p.z+' · '+p.workers+' craftsmen'));
+    queue.append(card);
+  }
+  if(!projects.length)queue.append(info('No holdings under construction.'));
+  return add(E('div','grid'),panel,queue);
+}
+
+function renderFieldTransfers(panel,companies){
  // Field-regiment transfers are available without a holding, but only within
  // 32 blocks. Show actual eligible pairs rather than arbitrary distant names.
- const companies=world.companies||[];
  const fieldPairs=[];
  for(const from of companies)for(const to of companies){
    if(from.name===to.name||from.marching||to.marching||from.inCombat||to.inCombat
@@ -142,7 +207,7 @@ function renderConstructionManager(){
    if(dx*dx+dz*dz<=32*32)fieldPairs.push({from,to});
  }
  if(fieldPairs.length){
-   const transferPanel=section('Field Regiment Workshop',fieldPairs.length+' nearby pairs');
+   const transferPanel=E('div','stack');
    const options=fieldPairs.map((p,i)=>String(i));
    const pair=selectField('Nearby regiment pair',options,options[0],
       n=>fieldPairs[Number(n)].from.name+' → '+fieldPairs[Number(n)].to.name);
@@ -156,25 +221,57 @@ function renderConstructionManager(){
    },'secondary compact');
    transferPanel.append(info('Both regiments must be yours, stationary, out of battle, within 32 blocks, and free of enemies within 12 chunks. Soldier identity, scrolls, equipment and experience survive.'));
    transferPanel.append(pair.root,amount.root,slot.root,submit);
-   panel.append(transferPanel);
- }else if(companies.length>=2)panel.append(info('Move two friendly regiments within 32 blocks to enable field transfers.'));
- if(!projects.length){panel.append(E('div','empty','No newly managed holdings or construction projects yet. Existing older banner claims are preserved.'));content.append(panel);return;}
- projects.forEach(p=>{
-   const block=section(p.name,p.completed?'Completed Holding':'Under Construction');
-   const progress=Number(p.progress)||0;
-   block.append(E('p','muted',p.dimension+' · '+p.x+', '+p.z));
-   if(!p.completed){block.append(metricBar('Construction completion',progress,100));block.append(E('p','muted',''+progress+'% · '+p.cycleCount+' economic cycles total · '+p.workers+' temporary craftsmen. No protected claim until completion.'));}
-   block.append(richStats([['Garrison strength',p.garrisonStrength+'/'+p.garrisonCapacity,'Ten soldiers per detachment'],['Garrison tier',String((p.detachments||[]).length),'Maximum five detachments']]));
+   panel.append(disclosure('field-transfers','Troop transfers','military',transferPanel,fieldPairs.length+' nearby pairs'));
+ }
+}
+
+function renderManagedGarrison(p,id){
+   const block=E('div','stack');
+   const leader=world.diplomacy?.leader;
    const loc={dimension:p.dimension,x:p.x,z:p.z};
+   const detachments=p.detachments||[];
+   block.append(metricBar('Garrison strength',p.garrisonStrength,p.garrisonCapacity));
    if(p.blockaded)block.append(info('Blockaded: enemy regiments within 12 chunks. Mustering, replenishment, garrison upgrades, and soldier transfers are suspended.'));
-   if(p.completed&&mine.leader){
-     // The War Council and holding manager share the same saved regiments.
-     // Stationing is administration, not a field-battle or defensive order.
+   if(leader&&detachments.length<5){
+     const upgrade=btn('Unlock next garrison tier ('+(detachments.length*100)+' emeralds base)',
+       ()=>action('garrison_upgrade',loc,'Purchase an additional ten-soldier garrison detachment?'),'gold');
+     upgrade.disabled=!!p.blockaded;
+     block.append(upgrade);
+   }
+   for(const g of detachments){
+     const unit=section(g.name,g.strength+'/10');
+     if(leader&&g.strength<10){
+       const count=10-g.strength;
+       const recruit=btn('Recruit '+count+' soldiers · '+count*5+' emeralds',
+         ()=>action('garrison_recruit',{...loc,tier:g.tier,count}),'secondary compact');
+       recruit.disabled=!!p.blockaded;
+       unit.append(recruit);
+     }
+     const roster=E('div','company-slot-grid');
+     const customize=E('div','stack');
+     const counts=new Map();
+     (g.roster||[]).forEach((s,i)=>{
+       const troop=s.alive?pretty((s.item||'Soldier').replace(/^hundred_years_war:scroll_/,'')):'Vacant';
+       if(s.alive)counts.set(troop,(counts.get(troop)||0)+1);
+       roster.append(E('div','company-slot',(i+1)+'. '+troop));
+     });
+     unit.append(info([...counts].map(([troop,count])=>count+' '+troop).join(' · ')||'No soldiers in this detachment.'));
+     if(leader){
+       const doctrine=field('Apply ten-slot regiment doctrine','Saved doctrine name');
+       const configure=btn('Apply doctrine',()=>action('garrison_configure',{...loc,tier:g.tier,doctrine:doctrine.input.value}),'secondary compact');
+       configure.disabled=!!p.blockaded;
+       customize.append(doctrine.root,configure);
+     }
+     customize.append(roster);
+     unit.append(disclosure(id+'-configure-'+g.tier,leader?'Customize detachment':'Detachment roster','military',customize));
+     block.append(unit);
+   }
+   if(leader){
      const stationedKey=[p.dimension,p.x,p.z].join('|');
      const near=(world.companies||[]).filter(c=>c.dimension===p.dimension&&
        ((Math.abs(Number(c.x)-p.x)<=24&&Math.abs(Number(c.z)-p.z)<=24)
         ||c.stationedAt===stationedKey));
-     const station=section('Regiment station & troop transfers',near.length+' regiments in range');
+     const station=E('div','stack');
      if(!near.length){station.append(info('Order a regiment to move into this holding first. Stationing permits recruitment, refits, and roster-preserving transfers.'));}
      else {
        const company=selectField('Regiment',near.map(c=>c.name),near[0].name);
@@ -205,27 +302,9 @@ function renderConstructionManager(){
        station.append(info('For an individual transfer, choose a living source slot (1-based). For a batch, use slot 0. Soldiers retain their identities, experience, equipment and scrolls.'));
        station.append(operations);
      }
-     block.append(station);
+     block.append(disclosure(id+'-transfers','Stationing & troop transfers','military',station,near.length+' nearby'));
    }
-   (p.detachments||[]).forEach(g=>{
-     const unit=section(g.name+' — Garrison '+g.tier,g.strength+'/10');
-     const roster=E('div','roster-list');
-     (g.roster||[]).forEach((s,i)=>{const line=E('div','diplomacy-row');add(line,E('strong','',String(i+1).padStart(2,'0')),E('span','',s.alive?(s.item||'Soldier').replace(/^hundred_years_war:scroll_/,'').replaceAll('_',' '):'Vacant'));roster.append(line);});
-     unit.append(roster);
-     if(mine.leader){
-       const controls=E('div','button-group');
-       if(g.strength<10){const recruit=btn('Recruit '+(10-g.strength)+' soldiers (5 emeralds each)',()=>action('garrison_recruit',{...loc,tier:g.tier,count:10-g.strength}),'secondary compact');recruit.disabled=!!p.blockaded;controls.append(recruit);}
-       const doctrine=field('Apply ten-slot regiment doctrine','Saved doctrine name');
-       unit.append(doctrine.root);
-       const configure=btn('Apply to Garrison '+g.tier,()=>action('garrison_configure',{...loc,tier:g.tier,doctrine:doctrine.input.value}),'secondary compact');configure.disabled=!!p.blockaded;controls.append(configure);
-       unit.append(controls);
-     }
-     block.append(unit);
-   });
-   if(mine.leader&&(p.detachments||[]).length<5){const upgrade=btn('Unlock next garrison tier ('+(p.detachments.length*100)+' emeralds base)',()=>action('garrison_upgrade',loc,'Purchase an additional independent ten-soldier garrison detachment?'),'gold');upgrade.disabled=!!p.blockaded;block.append(upgrade);}
-   panel.append(block);
- });
- content.append(panel);
+   return block;
 }
 
 /** Holding infrastructure data comes from the same Java rules as NPC AI and
@@ -245,7 +324,7 @@ function infraEffectLines(effects){
  return Object.entries(effects||{}).map(([k,v])=>`${INFRA_EFFECT_LABELS[k]||pretty(k)}: ${v>=0?'+':''}${v}`);
 }
 function renderInfrastructure(e){
- const cat=world.infrastructureCatalog||[];const panel=section('Holding Infrastructure','Virtual development · shared rules');
+ const cat=world.infrastructureCatalog||[];const panel=E('div','stack');
  const owned=new Map(String(e.infrastructure||'').split(';').filter(Boolean).map(s=>{
     const [category,tier,charter]=s.split(':');return [category,{tier:Number(tier),charter:charter||''}];
  }));
@@ -256,7 +335,7 @@ function renderInfrastructure(e){
  function invoke(category,operation,charter='',warning=''){
    action('infrastructure',{...coords(e),category,operation,charter},warning);
  }
- cat.forEach(entry=>{
+ const facilities=cat.map(entry=>{
    const item=E('div','dossier');const building=owned.get(entry.id);
    const branch=entry.branches.find(b=>b.id===building?.charter);
    const name=building?(building.tier===1?entry.base:branch?.label||entry.base):entry.base;
@@ -284,7 +363,9 @@ function renderInfrastructure(e){
      b.disabled=!e.mine;buttons.append(b);
    }
    item.append(buttons);panel.append(item);
+   return [item,[entry.label,entry.base,...entry.branches.map(branch=>branch.label)].join(' ')];
  });
+ if(facilities.length)header.after(recordSearch('Find an infrastructure category or charter',facilities));
  const great=world.greatWork||{};
  const unique=E('div','dossier');
  unique.append(E('strong','','World-unique Great Work — Pestilent Crucible'),
@@ -302,61 +383,106 @@ function renderInfrastructure(e){
  return panel;
 }
 
-function renderHoldings(resources){
-  if(!resources)renderConstructionManager();
-  const grid=E('div','grid');const left=section(resources?'Production Holdings':'Your Territories',safeNumber(holdings().length)+' listed');
+function renderHoldings(){
+  const grid=E('div','grid holdings-grid');const left=section('Holdings');
   const filter=E('input','search');filter.placeholder='Search holdings, owners, or dimensions…';filter.setAttribute('aria-label','Search holdings');filter.value=searchText;
   const list=E('div','holding-list');
+  const scope=selectField('Show holdings',['all','owned','foreign','treasury'],holdingScope,
+    value=>({all:'All holdings',owned:'Your kingdom',foreign:'Foreign holdings',treasury:'Accessible treasuries'})[value]);
+  const sort=selectField('Sort holdings',['name','owner','treasury','size'],
+    holdingSort,value=>({name:'Name',owner:'Owner',treasury:'Treasury balance',size:'Territory size'})[value]);
+  if(!sort.select.value)sort.select.value='name';
+  const tally=E('span','ledger-search-feedback');
+  tally.setAttribute('role','status');
   function populate(){
-    list.replaceChildren();const visible=holdings().filter(e=>[e.name,e.owner,e.dimension].join(' ').toLowerCase().includes(searchText.toLowerCase()));
+    const query=searchText.trim().toLowerCase();
+    const visible=holdings().filter(e=>(holdingScope==='all'||holdingScope==='owned'&&e.mine||
+      holdingScope==='foreign'&&!e.mine||holdingScope==='treasury'&&e.treasury)&&
+      [e.name,e.owner,e.dimension].join(' ').toLowerCase().includes(query));
+    const order=sort.select.value;
+    visible.sort((a,b)=>(order==='treasury'?(b.emeralds-a.emeralds):order==='size'?(b.size-a.size):
+      order==='owner'?String(a.owner).localeCompare(String(b.owner)):0)||String(a.name).localeCompare(String(b.name)));
+    list.replaceChildren();
+    tally.textContent=visible.length+' of '+holdings().length+' holdings';
     if(!visible.length){list.append(E('div','empty','No territories match your search.'));return;}
     visible.forEach(e=>{
       const b=E('button','holding'+(key(e)===selectedHolding?' selected':''));b.type='button';
       const text=E('span');add(text,E('strong','',e.name),E('small','',e.owner+' · '+(e.poi?'Crown Estate':'Holding')));
-      add(b,text,E('span','arrow','›'));b.onclick=()=>{selectedHolding=key(e);render();};list.append(b);
+      b.dataset.holding=key(e);
+      b.setAttribute('aria-pressed',String(key(e)===selectedHolding));
+      if(e.treasury&&e.emeralds>=0) text.append(E('small','ledger-list-balance',safeNumber(e.emeralds)+' emeralds'));
+      add(b,text,E('span','arrow','›'));
+      b.onclick=()=>{selectedHolding=key(e);render();content.querySelector('.holding.selected')?.focus();};
+      list.append(b);
     });
   }
   filter.oninput=()=>{searchText=filter.value;populate();};
-  const top=E('div','toolbar');top.append(filter);if(resources)top.append(btn('Collect all',()=>action('collect',{},'Collect eligible stored resources from all your holdings?'),'gold compact'));
-  add(left,top,list);populate();
-  const e=current();const right=section(resources?'Holding Production':'Territory Details');
-  if(!e){right.append(E('div','empty','No claims have been recorded in this world yet.'));add(grid,left,right);content.append(grid);return;}
-  add(right,E('h3','detail-title',e.name),E('p','detail-sub',e.dimension+' · '+e.x+', '+e.y+', '+e.z));
-  const badges=E('div','toolbar');
-  add(badges,E('span','badge '+(e.mine?'good':'warn'),e.mine?'Your Kingdom':'Foreign Holding'),E('span','badge '+(e.siege==='Peaceful'?'good':'bad'),e.siege));
-  right.append(badges);
-  const facts=E('div','facts');
-  if(resources){add(facts,fact('Production',e.outputs||'None'),fact('Stored resources',e.stored||'None'),fact('Treasury emeralds',e.emeralds<0?'Private':safeNumber(e.emeralds)),fact('Collection cycle',Math.max(0,Math.round((world.ledger.nextCycleMillis||0)/60000))+' minutes'));}
-  else{add(facts,fact('Claim owner',e.owner),fact('Liege',e.liege),fact('Territory size',e.size+' × '+e.size+' chunks'),fact('Siege immunity',Math.ceil((e.cooldown||0)/60000)+' minutes'));}
-  add(right,facts,rule());
+  scope.select.onchange=()=>{holdingScope=scope.select.value;populate();};
+  sort.select.onchange=()=>{holdingSort=sort.select.value;populate();};
+  const top=E('div','toolbar');top.append(filter);
+  const filters=E('div','ledger-filter-grid');
+  add(filters,scope.root,sort.root);
+  add(left,top,filters,tally,list);populate();
+  const e=current();
+  const right=E('section','section holding-detail');
+  if(!e){right.append(E('div','empty','No holdings recorded yet.'));add(grid,left,right);content.append(grid);return;}
+  const id=key(e);
+  const managed=(world.construction||[]).find(p=>p.completed&&p.dimension===e.dimension&&p.x===e.x&&p.z===e.z&&e.mine);
+  const garrison=managed?managed.garrisonStrength+' / '+managed.garrisonCapacity:
+    e.mine&&e.legacyGarrisonStrength!=null?String(e.legacyGarrisonStrength):e.garrison?'Established':'None';
+  const heading=E('div','holding-heading');
+  const title=add(E('div'),E('h3','detail-title',e.name),E('p','detail-sub',e.owner+' · '+pretty(e.dimension.split(':').pop())+' · '+e.x+', '+e.z));
+  add(heading,title,E('span','badge '+(e.siege==='Peaceful'?'good':'bad'),e.siege));
   const actions=E('div','button-group');
   if(e.travelAllowed)actions.append(btn('Travel to banner',()=>action('travel',coords(e),'Travel to '+e.name+'?'),'gold'));
-  if(e.treasury)actions.append(btn('Collect resources',()=>action('collect',coords(e))));
-  if(e.mine&&!resources)actions.append(btn('Garrison Manager',()=>{activeTab='lands';render();},'secondary'));
+  if(e.treasury)actions.append(btn('Collect resources',()=>action('collect',coords(e)),'secondary'));
+  if(e.mine&&!e.poi)actions.append(btn('Muster here',()=>{selectedWarHolding=id;openWar(true);},'secondary'));
+  right.append(heading);
   if(actions.children.length)right.append(actions);
-  if(!resources){
-    right.append(rule(),E('h3','subheading','Holding Upgrades'));
-    const upgrades=[['garrison','Garrison',500],['fortifications','Fortifications',750],['administration','Administration',600],['bulwark','Bulwark',1000],['provisions','Siege Provisions',650],['counterworks','Sapping Counterworks',700],['border_watch','Border Watch',500],['last_stand','Last Stand',900]];
-    const owned=new Set((e.extraUpgrades||'').split(','));
-    const upgradesEl=E('div','upgrade-grid');
-    const managed=(world.construction||[]).some(p=>p.completed&&p.dimension===e.dimension&&p.x===e.x&&p.z===e.z);
-    upgrades.filter(([id])=>!(managed&&id==='garrison')).forEach(([id,name,cost])=>{
-      const purchased=!!e[id]||owned.has(id);const box=E('div','upgrade');const text=E('div');add(text,E('strong','',name),E('small','',purchased?'Purchased':cost+' emeralds'));
-      const b=btn(purchased?'Owned':'Buy',()=>action('upgrade',{...coords(e),upgrade:id},'Purchase '+name+' for '+cost+' emeralds?'),'compact'+(purchased?' secondary':''));b.disabled=purchased||!e.mine;
-      add(box,text,b);upgradesEl.append(box);
-    });right.append(upgradesEl);
-    if(!e.poi)right.append(rule(),renderInfrastructure(e));
-  }else{right.append(E('p','muted','Resource collection and treasury permissions are validated by the Minecraft server.'))}
+  right.append(add(E('div','facts'),
+    fact('Garrison',garrison),
+    fact('Treasury',e.emeralds<0?'Private':safeNumber(e.emeralds)+' emeralds'),
+    fact('Territory',e.size+' × '+e.size+' chunks')));
+  if(!e.poi&&(managed||e.mine||e.garrison)){
+    const garrisonBody=()=>managed?renderManagedGarrison(managed,id):add(E('div','stack'),
+      info(e.garrison?'Banner garrison · Defenders muster during a siege.':'Purchase a garrison under Holding Upgrades.'),
+      e.canConfigureLegacyGarrison?btn('Edit garrison scrolls',()=>action('garrison',coords(e)),'secondary'):null);
+    right.append(disclosure(id+'-garrison','Garrison','military',garrisonBody,managed?'':e.garrison?'Banner garrison':'Unbuilt'));
+  }
+  right.append(disclosure(id+'-resources','Resources & treasury','resources',add(E('div','facts'),
+    fact('Production',e.outputs||'None'),fact('Stored resources',e.stored||'None'),
+    fact('Next cycle',Math.max(0,Math.round((world.ledger.nextCycleMillis||0)/60000))+' min'))));
+  const upgrades=[['garrison','Garrison',500],['fortifications','Fortifications',750],['administration','Administration',600],['bulwark','Bulwark',1000],['provisions','Siege Provisions',650],['counterworks','Sapping Counterworks',700],['border_watch','Border Watch',500],['last_stand','Last Stand',900]];
+  const owned=new Set((e.extraUpgrades||'').split(','));
+  const upgradesEl=E('div','upgrade-grid');
+  for(const [upgrade,name,cost] of upgrades){
+    if(managed&&upgrade==='garrison')continue;
+    const purchased=!!e[upgrade]||owned.has(upgrade);
+    const text=add(E('div'),E('strong','',name),E('small','',purchased?'Purchased':cost+' emeralds'));
+    const button=btn(purchased?'Owned':'Buy',()=>action('upgrade',{...coords(e),upgrade},'Purchase '+name+' for '+cost+' emeralds?'),'compact'+(purchased?' secondary':''));
+    button.disabled=purchased||!e.mine;
+    upgradesEl.append(add(E('div','upgrade'),text,button));
+  }
+  right.append(disclosure(id+'-upgrades','Holding Upgrades','upgrades',upgradesEl));
+  if(!e.poi)right.append(disclosure(id+'-infrastructure','Infrastructure','infrastructure',()=>renderInfrastructure(e)));
+  right.append(disclosure(id+'-details','Claim details','territory',add(E('div','facts'),
+    fact('Liege',e.liege),fact('Coordinates',e.x+', '+e.y+', '+e.z),
+    fact('Siege immunity',Math.ceil((e.cooldown||0)/60000)+' min'))));
   add(grid,left,right);content.append(grid);
 }
-function office(title,description,symbol,click,buttonText){
-  const card=E('div','office-card');const text=E('div','office-text');
-  add(text,E('h3','',title),E('p','',description),btn(buttonText,click,'compact'));
-  const art=E('div','office-art',symbol);art.setAttribute('aria-hidden','true');add(card,text,art);return card;
-}
-/* The three realms of the Ledger: personal sovereignty, external affairs, and command. */
 function subtabs(options,selected,choose){
-  const tabs=E('div','subtabs');for(const [id,name] of options){const b=btn(name,()=>choose(id),'subtab'+(selected===id?' on':''));tabs.append(b);}return tabs;
+  const tabs=E('nav','subtabs');
+  tabs.setAttribute('aria-label','Chapter sections');
+  for(const [id,name] of options){
+    const b=btn(name,()=>{
+      choose(id);
+      [...content.querySelectorAll('.subtab.on')].find(button=>button.dataset.section===id)?.focus();
+    },'subtab'+(selected===id?' on':''));
+    b.dataset.section=id;
+    b.setAttribute('aria-pressed',String(selected===id));
+    tabs.append(b);
+  }
+  return tabs;
 }
 function metricBar(name,num,max,color){
   const block=E('div','metric-bar');const heading=E('div','metric-label');add(heading,E('span','',name),E('strong','',safeNumber(num)));const track=E('div','meter-track');const fill=E('div','meter-fill');
@@ -372,162 +498,128 @@ function explainPool(title,items,selected=''){
   pick.select.onchange=update;panel.append(pick.root,body);update();return panel;
 }
 function catalogReady(){if(catalog)return Promise.resolve(catalog);return request('/api/catalog').then(d=>{catalog=d;return d;});}
-async function doctrinesReady(){return request('/api/doctrines');}
-const heraldicColors={
-  white:'#f9fffe',orange:'#f9801d',magenta:'#c74ebd',light_blue:'#3ab3da',
-  yellow:'#fed83d',lime:'#80c71f',pink:'#f38baa',gray:'#474f52',
-  light_gray:'#9d9d97',cyan:'#169c9c',purple:'#8932b8',blue:'#3c44aa',
-  brown:'#835432',green:'#5e7c16',red:'#b02e26',black:'#1d1d21',
-  gold:'#e5b85f',none:'transparent'
-};
-const heraldicDevices=['lion','tower','falcon','stag','sun','moon','oak','sword',
- 'dragon','crown','wolf','star'];
-// Exactly the same 9x9 emblem masks as placed standards and troop markers.
-const heraldicGlyphs={"lion":["..##.##..",".#######.","#########","##.###.##","###.#.###",".#######.","..#####..","..##.##..","..##.##.."],"tower":["##.###.##","#########",".#######.","..#####..","..##.##..","..##.##..","..##.##..",".##...##.","#########"],"falcon":["....#....","...###...","#########",".#######.","..#####..","...###...","...###...","..##.##..","..#...#.."],"stag":["#.#...#.#","##.#.#.##",".##.#.##.","..#####..","..#####..","..#.#.#..","..#####..","...###...","...#.#..."],"sun":["#...#...#",".#..#..#.","..#####..","..#####..","#########","..#####..","..#####..",".#..#..#.","#...#...#"],"moon":["..######.","..######.","..###....","..##.....","..##.....","..###....","...#####.","....####.",".....##.."],"oak":["...###...","..#####..",".#######.","#########",".#######.","..#####..","...###...","...###...","..#####.."],"sword":["....#....","...###...","...###...","...###...","....#....","#########","....#....","....#....","...###..."],"dragon":["...###...","...#####.","##.#####.","#######..","...#####.","..#####..",".#####...","..##.##..","..#...###"],"crown":["#...#...#","##..#..##","###.#.###","#########",".#######.",".#######.",".#######.","#########","#########"],"wolf":["#.......#","##.....##","###...###","#########","##.###.##","#########",".##.#.##.","..#####..","...###..."],"star":["....#....","....#....","...###...","#########",".#######.","..#####..","..##.##..",".##...##.","#.......#"]};
-const heraldicLayouts=['plain','split','quartered','cross','diagonal','chevron'];
-function currentHeraldry(id){
-  const defaults={device:'lion',field:'red',charge:'white',trim:'gold',layout:'plain'};
-  if(String(id||'').startsWith('custom:')){
-    const data=String(id).split(':');
-    if(data.length===6&&heraldicDevices.includes(data[1])
-      &&heraldicColors[data[2]]&&heraldicColors[data[3]]
-      &&Object.hasOwn(heraldicColors,data[4])&&heraldicLayouts.includes(data[5]))
-      return {device:data[1],field:data[2],charge:data[3],trim:data[4],layout:data[5]};
-  }
-  const found=/^(crimson|azure|verdant|sable)_(\w+)$/.exec(String(id||''));
-  if(found&&heraldicDevices.includes(found[2]))
-    return {...defaults,device:found[2],
-      field:{crimson:'red',azure:'blue',verdant:'green',sable:'black'}[found[1]]};
-  const legacy=['saharim','greenwarden','eastfold','grukmar','khazrad',
-    'aeloria','mournhollow','ashenreach'];
-  const idx=legacy.indexOf(String(id||''));
-  if(idx>=0)return {...defaults,device:heraldicDevices[(idx*3+2)%12],
-    field:['red','green','blue','black','purple','cyan','white','gray'][idx]};
-  return defaults;
-}
-function heraldryDesigner(dip){
-  const frame=E('div','heraldry-editor');
-  const before=currentHeraldry(dip.heraldry);
-  const dyeChoices=Object.keys(heraldicColors).filter(x=>x!=='gold'&&x!=='none');
-  const device=selectField('Emblem / charge',heraldicDevices,before.device,pretty);
-  const field=selectField('Banner field color',dyeChoices,before.field,pretty);
-  const charge=selectField('Emblem color',dyeChoices,before.charge,pretty);
-  const trim=selectField('Border / trim',['none',...dyeChoices],before.trim==='gold'?'yellow':before.trim,pretty);
-  const layout=selectField('Field division',heraldicLayouts,before.layout,pretty);
-  const choices=E('div','heraldry-controls');
-  [device,field,charge,trim,layout].forEach(p=>choices.append(p.root));
-  const preview=E('div','heraldry-preview');
-  const cloth=E('div','heraldry-cloth');
-  const division=E('div','heraldry-division');
-  const chargeShape=E('div','heraldry-charge');
-  const border=E('div','heraldry-border');
-  const caption=E('div','heraldry-caption');
-  cloth.append(division,chargeShape,border);
-  preview.append(cloth,caption);
-  function value(){
-    return 'custom:'+[
-      device.select.value,field.select.value,charge.select.value,
-      trim.select.value,layout.select.value
-    ].join(':');
-  }
-  function redraw(){
-    const base=heraldicColors[field.select.value]||'#b02e26';
-    const ink=heraldicColors[charge.select.value]||'#ffffff';
-    const trimColor=heraldicColors[trim.select.value]||'transparent';
-    cloth.style.background=base;
-    division.className='heraldry-division heraldry-'+layout.select.value;
-    division.style.setProperty('--heraldry-accent',trim.select.value==='none'?ink:trimColor);
-    chargeShape.replaceChildren();
-    const silhouette=heraldicGlyphs[device.select.value]||heraldicGlyphs.star;
-    silhouette.forEach(row=>{for(const cell of row){
-      const pixel=E('i','heraldry-pixel'+(cell==='#'?' lit':''));
-      if(cell==='#')pixel.style.backgroundColor=ink;
-      chargeShape.append(pixel);
-    }});
-    border.style.backgroundColor=trimColor;
-    border.style.display=trim.select.value==='none'?'none':'block';
-    caption.textContent=pretty(field.select.value)+' '+pretty(device.select.value)
-      +' • '+pretty(layout.select.value);
-  }
-  [device,field,charge,trim,layout].forEach(p=>p.select.addEventListener('change',redraw));
-  redraw();
-  const save=btn('Adopt Heraldry',()=>action('diplomacy',
-    {operation:'heraldry',value:value()}),'gold');
-  save.disabled=!dip.leader;
-  frame.append(preview,choices,save,
-    E('p','muted','Your saved design appears on troop markers and official Kingdom Banners. '
-      +'Craft a Kingdom Banner from a white banner and stick. Placing it stamps your current heraldry. '
-      +'Emblems use matching pixel-art heraldic charges on troop markers and placed standards.'));
-  return frame;
+// The previous 9×9 CSS banner designer has been replaced by the layered Web Ledger Studio.
+function heraldryStudio(dip){
+  if(typeof window.RealmforgeHeraldryStudio==='undefined')
+    return E('div','notice','Heraldry Studio resources did not load. Reopen the web ledger.');
+  return window.RealmforgeHeraldryStudio.mount({
+    recipe:world.heraldryStudio,leader:!!dip.leader,kingdom:dip.displayName||'Your Kingdom',
+    save:async design=>{
+      const result=await request('/api/action',{type:'heraldry_studio',recipe:design});
+      world=await request('/api/state');
+      status(result.message||'Royal heraldry updated.');
+      return world.heraldryStudio;
+    }
+  });
 }
 function renderMyKingdom(){
   const dip=world.diplomacy||{};
-  content.append(subtabs([['overview','Royal Overview'],['holdings','Establish Holds'],['identity','Kingdom Identity'],['doctrine','Regiment Doctrines'],['household','Members & Invitations']],mySub,v=>{mySub=v;render();}));
-  if(mySub==='holdings'){renderConstructionManager();return;}
-  if(mySub==='overview'){
-    const mine=holdings().filter(e=>e.mine);const companies=world.companies||[];
-    content.append(richStats([['My Kingdom',dip.displayName||'Unregistered',dip.myTeam?'Registered banner':'Found a kingdom to begin'],['Holdings',mine.length,'Owned territory records'],['Field Regiments',companies.length,companies.reduce((n,c)=>n+(Number(c.strength)||0),0)+' soldiers'],['Treasuries',mine.filter(e=>e.treasury).length,'Managed resource stores']]));
-    const grid=E('div','grid');const left=section(dip.myTeam?'The Crown at a Glance':'Found Your Kingdom');
-    left.append(btn('Establish or Manage Holdings',()=>{mySub='holdings';render();},'gold full'));
-    left.append(info(dip.myTeam?'Your kingdom exists in the world scoreboard. Its color, public name, and membership are editable without touching NPC kingdom simulation.':'A registered player kingdom is distinct from the admin-created NPC empires. Begin here; then establish holdings from the Kingdom Holding Manager in Territories.'));
-    if(!dip.myTeam){const n=field('Kingdom name','3–24 letters, numbers, or underscores');left.append(n.root,btn('Register My Kingdom',()=>action('diplomacy',{operation:'create',value:n.input.value}),'gold'));}
-    else{left.append(E('div','notice','Registered identity: '+dip.displayName+' · heraldic color: '+pretty(dip.color)));left.append(btn('Customize Kingdom',()=>{mySub='identity';render();},'gold'),btn('Organize Members',()=>{mySub='household';render();},'secondary'));}
-    const right=section('Territorial Footprint');if(!mine.length)right.append(E('div','empty','No completed holdings. Use Establish Holds above to select a construction site on Xaero World Map.'));
-    else mine.slice(0,8).forEach(e=>{const r=E('div','diplomacy-row');add(r,E('div','',e.name),btn('Inspect',()=>{selectedHolding=key(e);activeTab='lands';render();},'secondary compact'));right.append(r);});
-    add(grid,left,right);content.append(grid);return;
+  content.append(subtabs([['kingdom','Kingdom'],['holdings','Holdings']],mySub,v=>{mySub=v;render();}));
+  if(mySub==='holdings'){
+    const treasuries=holdings().filter(e=>e.treasury);
+    const actions=E('div','button-group');
+    if(treasuries.length)actions.append(btn('Collect all',()=>action('collect',{},'Collect eligible stored resources from all your holdings?'),'gold'));
+    const balance=treasuries.reduce((sum,e)=>sum+Math.max(0,Number(e.emeralds)||0),0);
+    const pending=(world.construction||[]).filter(p=>!p.completed).length;
+    const metrics=add(E('div','facts'),fact('Your holdings',holdings().filter(e=>e.mine).length),
+      fact('Treasury emeralds',safeNumber(balance)),fact('Under construction',pending));
+    const construction=dip.leader||pending?inlinePanel('holding-construction','Establish a holding','Close construction',renderConstructionManager):null;
+    if(construction)actions.append(construction.button);
+    content.append(add(E('div','kingdom-dashboard'),metrics,actions),...(construction?[construction.panel]:[]));
+    renderHoldings();
+    return;
   }
-  if(mySub==='identity'){
-    const grid=E('div','grid');const left=section('Royal Identity');
-    if(!dip.myTeam){left.append(E('div','notice','Register your kingdom in the Royal Overview before changing its identity.'));}
-    else{
-      const rename=field('Public kingdom name','A name shown to other realms',dip.displayName||'');rename.input.maxLength=32;
-      left.append(rename.root,info('Renaming changes the scoreboard display name, not the stable internal kingdom ID.'));
-      const b=btn('Save Kingdom Name',()=>action('diplomacy',{operation:'rename',value:rename.input.value}),'gold');b.disabled=!dip.leader;left.append(b);
-      const colors=['white','gray','dark_gray','black','red','dark_red','gold','yellow','green','dark_green','aqua','dark_aqua','blue','dark_blue','light_purple','dark_purple'];
-      const pick=selectField('Heraldic team color',colors,dip.color||'white',pretty);left.append(rule(),pick.root);const save=btn('Apply Color',()=>action('diplomacy',{operation:'color',value:pick.select.value}),'gold');save.disabled=!dip.leader;left.append(save);
-      left.append(rule(),E('h3','subheading','Royal Heraldry'),heraldryDesigner(dip));
-      left.append(E('p','muted','Holding cores are automatically placed when a Ledger construction project finishes and its structure loads. Decorative banners do not establish territory.'));
-      if(!dip.leader)left.append(E('p','notice','Only the reigning kingdom leader can change name or heraldic color.'));
-    }
-    const right=section('Kingdom Identity');
-    if(!catalog){right.append(E('div','empty','Loading available kingdom traditions…'));catalogReady().then(()=>{if(activeTab==='mykingdom'&&mySub==='identity')render();}).catch(e=>status(e.message,true));add(grid,left,right);content.append(grid);return;}
-    const source=catalog.playerTraits||{};
-    for(const [group,label] of [['primary','Primary Kingdom Type'],['secondary','Secondary Kingdom Type'],['personality','Personality']]){
-      const kinds=source[group]||[];
+
+  const invitations=dip.invites||[];
+  const memberSummary=dip.myTeam?(dip.members||[]).length+' members':'';
+  content.append(disclosure('kingdom-members','Members & invitations','territory',()=>renderKingdomMembers(dip),
+    [memberSummary,invitations.length?invitations.length+' pending':''].filter(Boolean).join(' · ')));
+  if(!dip.myTeam){
+    const found=section('Found your kingdom');
+    const name=field('Kingdom name','3–24 letters, numbers, or underscores');
+    found.append(name.root,btn('Register kingdom',()=>action('diplomacy',{operation:'create',value:name.input.value}),'gold'));
+    content.append(found);
+  }else{
+    const grid=E('div','grid');
+    const identity=section('Royal Identity');
+    identity.classList.add('royal-identity');
+    const rename=field('Public kingdom name','A name shown to other realms',dip.displayName||'');
+    rename.input.maxLength=32;
+    const saveName=btn('Save kingdom name',()=>action('diplomacy',{operation:'rename',value:rename.input.value}),'gold');
+    const colors=['white','gray','dark_gray','black','red','dark_red','gold','yellow','green','dark_green','aqua','dark_aqua','blue','dark_blue','light_purple','dark_purple'];
+    const pick=selectField('Heraldic team color',colors,dip.color||'white',pretty);
+    const saveColor=btn('Apply color',()=>action('diplomacy',{operation:'color',value:pick.select.value}),'secondary');
+    saveName.disabled=saveColor.disabled=rename.input.disabled=pick.select.disabled=!dip.leader;
+    const heraldry=inlinePanel('kingdom-heraldry','Open Heraldry Studio','Close Heraldry Studio',()=>heraldryStudio(dip));
+    identity.append(bindPreviewBanner(rename.input,pick.select,dip.displayName||'Your kingdom'),
+      rename.root,saveName,pick.root,add(E('div','button-group'),saveColor,heraldry.button));
+    if(!dip.leader)identity.append(info('Your kingdom leader can change the kingdom’s name and colors.'));
+    const traditions=section('Kingdom Traditions');
+    renderKingdomTraits(traditions,dip);
+    content.append(add(grid,identity,traditions),heraldry.panel);
+  }
+}
+
+function renderKingdomTraits(panel,dip){
+  const fields=E('div','stack');
+  panel.append(fields);
+  const draw=data=>{
+    fields.replaceChildren();
+    for(const [group,label] of [['primary','Primary kingdom type'],['secondary','Secondary kingdom type'],['personality','Personality']]){
+      const kinds=data.playerTraits?.[group]||[];
       if(!kinds.length)continue;
-      const current=dip[group]||kinds[0].id;
-      const picker=selectField(label,kinds.map(k=>k.id),current,id=>(kinds.find(k=>k.id===id)||{}).name||pretty(id));
+      const choice=selectField(label,kinds.map(k=>k.id),dip[group]||kinds[0].id,id=>kinds.find(k=>k.id===id)?.name||pretty(id));
       const notes=E('div','notice');
-      const detail=()=>{const choice=kinds.find(k=>k.id===picker.select.value);notes.replaceChildren();if(choice)add(notes,E('strong','',choice.name),E('p','',choice.lore),E('p','', 'Benefit: '+choice.boon),E('p','', 'Drawback: '+choice.bane));};
-      picker.select.addEventListener('change',detail);detail();
-      const save=btn('Adopt '+label,()=>action('diplomacy',{operation:group,value:picker.select.value}),'secondary compact');save.disabled=!dip.leader;
-      right.append(picker.root,notes,save);
+      const update=()=>{
+        const selected=kinds.find(k=>k.id===choice.select.value);
+        notes.replaceChildren();
+        if(selected)add(notes,E('p','',selected.lore),E('p','','Benefit: '+selected.boon),E('p','','Drawback: '+selected.bane));
+      };
+      const save=btn('Adopt '+label.toLowerCase(),()=>action('diplomacy',{operation:group,value:choice.select.value}),'secondary compact');
+      choice.select.disabled=save.disabled=!dip.leader;
+      choice.select.addEventListener('change',update);
+      update();
+      fields.append(choice.root,notes,save);
     }
-    add(grid,left,right);content.append(grid);return;
+  };
+  if(catalog)draw(catalog);
+  else{
+    fields.append(info('Loading kingdom traditions…'));
+    catalogReady().then(draw).catch(error=>fields.replaceChildren(info(error.message)));
   }
-  if(mySub==='household'){
-    const grid=E('div','grid');const left=section('Kingdom Council & Membership');
-    if(!dip.myTeam)left.append(info('Your kingdom must be founded before it can invite or govern members.'));
-    else{
-      const people=E('div','stack tight');(dip.members||[]).forEach(m=>{const row=E('div','diplomacy-row');add(row,E('strong','',m));if(dip.leader&&m!==world.player)row.append(btn('Remove',()=>action('diplomacy',{operation:'kick',value:m},'Remove '+m+'?'),'secondary compact'));people.append(row);});left.append(people);
-      if(dip.leader){const f=field('Invite a player','Online Minecraft username');left.append(rule(),f.root,btn('Send Invitation',()=>action('diplomacy',{operation:'invite',value:f.input.value}),'gold'));}
-    }
-    const right=section('Membership & Governance');if((dip.invites||[]).length){right.append(E('h3','subheading','Invitations'));(dip.invites||[]).forEach(invite=>right.append(E('p','',invite),btn('Accept Invitation',()=>action('diplomacy',{operation:'accept'}),'gold'),btn('Decline',()=>action('diplomacy',{operation:'decline'}),'secondary')));}
-    if(dip.myTeam){right.append(E('div','notice','Leaving or disbanding is limited by existing holding-ownership rules.'));right.append(btn(dip.leader?'Disband Kingdom':'Leave Kingdom',()=>action('diplomacy',{operation:dip.leader?'disband':'leave'},'Are you sure? This changes kingdom membership.'),'danger'));}
-    add(grid,left,right);content.append(grid);return;
+}
+
+function renderKingdomMembers(dip){
+  const body=E('div','stack');
+  const invitations=dip.invites||[];
+  if(invitations.length){
+    const card=section('Invitations');
+    card.append(...invitations.map(invite=>info(invite)),add(E('div','button-group'),
+      btn('Accept invitation',()=>action('diplomacy',{operation:'accept'}),'gold'),
+      btn('Decline',()=>action('diplomacy',{operation:'decline'}),'secondary')));
+    body.append(card);
   }
-  if(mySub==='doctrine')return renderDoctrine();
+  if(!dip.myTeam){
+    if(!invitations.length)body.append(info('No pending invitations.'));
+    return body;
+  }
+  if(dip.leader){
+    const invite=field('Invite a player','Online Minecraft username');
+    body.append(add(E('div','button-group'),invite.root,btn('Send invitation',
+      ()=>action('diplomacy',{operation:'invite',value:invite.input.value}),'gold')));
+  }
+  const members=(dip.members||[]).map(name=>{
+    const row=add(E('div','diplomacy-row'),E('strong','',name));
+    if(dip.leader&&name!==world.player)row.append(btn('Remove',()=>action('diplomacy',{operation:'kick',value:name},'Remove '+name+'?'),'secondary compact'));
+    return [row,name];
+  });
+  if(members.length)body.append(recordSearch('Find a member',members),...members.map(([row])=>row));
+  body.append(btn(dip.leader?'Disband kingdom':'Leave kingdom',()=>action('diplomacy',
+    {operation:dip.leader?'disband':'leave'},'Are you sure? This changes kingdom membership.'),'danger compact'));
+  return body;
 }
-let doctrinePlans=null, doctrineChoice='', doctrineName='', doctrineSlots=[];
-async function renderDoctrine(){
- const dip=world.diplomacy||{};
- if(!dip.myTeam){content.append(E('div','empty','Found a kingdom before creating military doctrines.'));return;}
- const panel=section('Regiment Doctrines');
- panel.append(info('Regiment Manager manages a complete saved troop roster and its equipment. The same doctrine supports mustering at an eligible hold and refitting surviving soldiers when they return.'));
- panel.append(btn('New Regiment Doctrine',()=>openRegimentWorkshop(), 'gold full'));
- panel.append(btn('Manage Regiment Doctrines',()=>openRegimentWorkshop(), 'secondary full'));
- content.append(panel);
-}
+
+let doctrinePlans=null;
 async function openRegimentWorkshop(refit=''){
  try{
   status('Opening Regiment Manager…');
@@ -542,74 +634,144 @@ async function openRegimentWorkshop(refit=''){
 }
 
 function renderPolitics(){
-  const dip=world.diplomacy||{};
-  content.append(subtabs([['offices','Foreign Office'],['standings','World Standings'],['relations','Foreign Relations'],['dossiers','Intelligence Dossiers'],['intrigue','Espionage']],politicsSub,v=>{politicsSub=v;render();}));
-  if(politicsSub==='offices'){
-    content.append(richStats([['Known Kingdoms',(dip.kingdoms||[]).length,'Recorded foreign governments'],['Own Standing',dip.myTeam?'Registered':'Independent','Diplomatic actor'],['Foreign Holdings',holdings().filter(e=>!e.mine).length,'Known territories']]));
-    const cards=E('div','cards');add(cards,office('World Standings','See the strongest armies, wealthiest realms, widest domains, and earned kingdom reputations.','♛',()=>{politicsSub='standings';render();},'View Kingdom Distinctions'),office('Foreign Courts','Compare relations, declare war, offer tribute and negotiate peace.','⚜',()=>{politicsSub='relations';render();},'Open Diplomatic Register'),office('Intelligence Dossiers','Read discoveries and reports you have actually recorded about neighboring realms.','✦',()=>{politicsSub='dossiers';render();},'Browse Dossiers'),office('Intelligence Bureau','Choose known foreign holdings for covert actions.','✥',()=>{politicsSub='intrigue';render();},'Open Espionage'));
-    content.append(cards,E('p','muted','The Chronicle is now its own main tab; your kingdom identity and membership live in My Kingdom.'));return;
+  content.append(subtabs([['relations','Foreign Relations'],['war','War Council']],politicsSub,v=>{politicsSub=v;render();}));
+  if(politicsSub==='war')return renderWar();
+  renderForeignRelations(world.diplomacy||{});
+}
+
+function renderKingdomStatistics(stats){
+  const rankings=[['holdings','Holdings controlled'],['field','Field soldiers'],['regiments','Regiments'],
+    ['garrison','Garrison soldiers'],['treasury','Treasury emeralds'],['grossIncome','Gross income per cycle'],
+    ['upkeep','Upkeep per cycle'],['netIncome','Net income per cycle'],['development','Territorial development'],
+    ['infrastructure','Infrastructure facilities'],['trading','Active trade partners'],['wars','Active wars']];
+  const body=E('div','stack');
+  const category=selectField('Compare kingdoms by',rankings.map(([id])=>id),'holdings',id=>rankings.find(([key])=>key===id)[1]);
+  const list=E('div','stack');
+  const draw=()=>{
+    const key=category.select.value;
+    const max=Math.max(1,...stats.map(row=>Number(row[key])||0));
+    const sorted=[...stats].sort((a,b)=>(Number(b[key])||0)-(Number(a[key])||0)||a.name.localeCompare(b.name));
+    list.replaceChildren(...sorted.map(row=>metricBar(row.name,row[key]||0,max)));
+  };
+  category.select.addEventListener('change',draw);
+  draw();
+  return add(body,category.root,list);
+}
+
+function distinctionList(titles){
+  const list=E('ul','kingdom-distinctions');
+  list.append(...titles.map(title=>E('li','',title)));
+  return list;
+}
+
+function relationBadge(status,score){
+  const code=String(status||'NEUTRAL').split(' ')[0].toUpperCase();
+  const name={ALLY:'Allied',HOSTILE:'At war',WAR:'At war',PACT:'Pact or truce',NEUTRAL:'Neutral'}[code]||pretty(code);
+  const tone={ALLY:'good',HOSTILE:'bad',WAR:'bad',PACT:'warn'}[code]||'';
+  const value=score==null?'':(' · '+(score>0?'+':'')+score);
+  return E('span','badge '+tone,name+value);
+}
+
+function renderForeignRelations(dip){
+  const realms=dip.kingdoms||[];
+  const foreignHoldings=holdings().filter(e=>!e.mine);
+  const realmNames=new Map(realms.map(k=>[k.id,k.name.replace(/ \(\d+ troops\)$/,'')]));
+  if(dip.myTeam)realmNames.set(dip.myTeam,dip.displayName||'Your kingdom');
+
+  const relations=new Map([...realmNames.keys()].map(id=>[id,new Map()]));
+  for(const pair of world.foreignRelations||[]){
+    relations.get(pair.first)?.set(pair.second,pair);
+    relations.get(pair.second)?.set(pair.first,pair);
   }
-  if(politicsSub==='standings'){
-    const box=section('Kingdom Distinctions','Live standings · earned reputations');
-    box.append(E('p','muted','Standings use recorded holdings, standing soldiers and treasury reserves. Player inventory emeralds are excluded. Leaderboard crowns require a sustained lead; historical titles reflect recorded military events. Titles describe existing strategic conditions without extra stat buffs.'));
-    const realms=[];
-    if(dip.myTeam)realms.push({name:(dip.displayName||'My Kingdom')+' (Your Kingdom)',standings:dip.myStandings||[]});
-    (dip.kingdoms||[]).forEach(k=>realms.push({name:k.name,standings:k.standings||[]}));
-    realms.forEach(k=>{
-      const panel=E('div','dossier');panel.append(E('h3','subheading',k.name));
-      for(const distinction of k.standings)panel.append(E('p','',distinction));
-      box.append(panel);
-    });
-    const stats=world.worldStandings164||[];
-    if(stats.length){
-      const rankings=[['holdings','Holdings controlled'],['field','Field soldiers'],['regiments','Regiments'],
-        ['garrison','Garrison soldiers'],['treasury','Treasury emeralds'],['grossIncome','Gross income/cycle'],
-        ['upkeep','Upkeep/cycle'],['netIncome','Net income/cycle'],['development','Territorial development'],
-        ['infrastructure','Infrastructure facilities'],['trading','Active trade partners'],['wars','Active wars']];
-      const holder=section('Kingdom Statistics','Actual saved values · NPC kingdoms');
-      const pick=E('select','input');rankings.forEach(([key,label])=>{
-          const option=E('option','',label);option.value=key;pick.append(option);
-      });
-      pick.setAttribute('aria-label','Leaderboard category');holder.append(pick);
-      const list=E('div','stack');holder.append(list);
-      const draw=()=>{list.replaceChildren();const key=pick.value;
-        [...stats].sort((a,b)=>(Number(b[key])||0)-(Number(a[key])||0)||String(a.name).localeCompare(String(b.name)))
-          .forEach((row,i)=>{const div=E('div','foreign-card');
-            add(div,E('strong','',`${i+1}. ${row.name}`),E('strong','',safeNumber(row[key]||0)));list.append(div);
-          });
-      };pick.addEventListener('change',draw);draw();box.append(holder);
+  for(const realm of realms){
+    if(!dip.myTeam)break;
+    const [status,score]=String(realm.relation||'NEUTRAL').split(' (');
+    const pair={status,score:score==null?null:Number.parseInt(score,10)};
+    relations.get(realm.id).set(dip.myTeam,pair);
+  }
+
+  const box=section('Known Kingdoms',realms.length+' realms');
+  const stats=world.worldStandings164||[];
+  if(stats.length)box.append(disclosure('kingdom-statistics','Kingdom statistics','diplomacy',
+    ()=>renderKingdomStatistics(stats),stats.length+' NPC kingdoms'));
+  if(dip.myStandings?.length)box.append(add(E('div','your-distinctions'),E('strong','',dip.displayName||'Your kingdom'),distinctionList(dip.myStandings)));
+  const rows=E('div','foreign-grid');
+  const cards=realms.map(realm=>{
+    const name=realmNames.get(realm.id);
+    const ties=relations.get(realm.id);
+    const allies=[...ties].filter(([,tie])=>tie.status.toUpperCase()==='ALLY')
+      .map(([id])=>realmNames.get(id)).filter(Boolean);
+    const targets=foreignHoldings.filter(e=>e.ownerKingdom===realm.id);
+    const id='realm-'+realm.id;
+    const card=E('article','foreign-card');
+    const heading=E('div','foreign-heading');
+    const identity=add(E('div'),E('h4','',name),E('small','',allies.length?'Allied with '+allies.join(', '):'No recorded allies'));
+    const yours=ties.get(dip.myTeam);
+    add(heading,identity,yours?relationBadge(yours.status,yours.score):null);
+    card.append(heading);
+    if(realm.standings?.length)card.append(distinctionList(realm.standings));
+
+    if(dip.leader){
+      const actions=E('div','button-group');
+      for(const [caption,op,tone] of [['Declare war','war','danger'],['Seek peace','peace','secondary'],['Offer tribute','tribute','gold']]){
+        const value=realm.id+(op==='tribute'?':1':'');
+        actions.append(btn(caption,()=>action('diplomacy',{operation:op,value},
+          op==='war'?'Declare war on '+name+'?':''),tone+' compact'));
+      }
+      card.append(actions);
     }
-    if(!realms.length)box.append(E('div','empty','No registered kingdoms yet.'));
-    content.append(box);return;
+
+    const relationshipList=()=>{
+      const list=E('div','stack');
+      for(const [otherId,otherName] of realmNames){
+        if(otherId===realm.id)continue;
+        const relation=ties.get(otherId);
+        list.append(add(E('div','diplomacy-row'),E('strong','',otherName),
+          relationBadge(relation?.status,relation?.score??0)));
+      }
+      if(!list.children.length)list.append(info('No other kingdoms recorded.'));
+      return list;
+    };
+    card.append(disclosure(id+'-relations','Relationships','diplomacy',relationshipList),
+      disclosure(id+'-dossier','Intelligence dossier','intelligence',()=>renderRealmDossier(name)),
+      disclosure(id+'-espionage','Espionage','intelligence',()=>renderCovertOperations(targets),targets.length+' known holdings'));
+    rows.append(card);
+    return [card,[name,realm.relation,...allies].join(' ')];
+  });
+  if(cards.length)box.append(recordSearch('Find a kingdom, ally, or relation',cards),rows);
+  else box.append(info('No foreign kingdoms recorded yet.'));
+  const independent=foreignHoldings.filter(e=>!realmNames.has(e.ownerKingdom));
+  if(independent.length)box.append(disclosure('independent-espionage','Espionage at independent holdings','intelligence',
+    ()=>renderCovertOperations(independent),independent.length+' known holdings'));
+  content.append(box);
+}
+
+let dossierRequest=null;
+function renderRealmDossier(name){
+  const box=E('div','stack');
+  function draw(entries){
+    box.replaceChildren();
+    const matches=entries.filter(e=>[e.title,e.detail,e.source,e.heardIn].join(' ').toLowerCase().includes(name.toLowerCase()));
+    if(!matches.length)box.append(info('No personal reports recorded about this kingdom.'));
+    for(const m of matches.slice(-6).reverse()){
+      box.append(add(E('div','chronicle-entry'),E('small','',m.category+' · Day '+m.day),
+        E('strong','',m.title),E('p','',m.detail),E('small','',m.source+' · '+m.heardIn)));
+    }
   }
-  if(politicsSub==='relations'){
-    const box=section('Known Foreign Powers',(dip.kingdoms||[]).length+' recognized');
-    const rows=E('div','stack');(dip.kingdoms||[]).forEach(k=>{
-      const row=E('div','foreign-card');const text=E('div','foreign-heading');add(text,E('strong','',k.name),E('small','',k.relation),E('small','',k.id.startsWith('npc:')?'NPC realm · intelligence will expand as your kingdom encounters it':'Player kingdom · scoreboard diplomacy'));
-      const actions=E('div','button-group');for(const [caption,op,tone] of [['Declare War','war','danger'],['Seek Peace','peace','secondary'],['Offer Tribute','tribute','gold']]){
-        const b=btn(caption,()=>action('diplomacy',{operation:op,value:k.id+(op==='tribute'?':1':'')},op==='war'?'Declare war on '+k.name+'?':''),tone+' compact');b.disabled=!dip.leader;actions.append(b);
-      }add(row,text,actions);rows.append(row);
-    });box.append(rows.children.length?rows:E('div','empty','You have no known foreign kingdoms yet.'));content.append(box,E('div','notice','Foreign intelligence is limited to information currently exposed by the world. Unobserved troop counts, secret ambitions and hidden plans are not fabricated.'));return;
+  if(chronicleData)draw(chronicleData.entries||[]);
+  else{
+    box.append(info('Loading intelligence…'));
+    dossierRequest??=request('/api/chronicle').then(data=>{chronicleData=data;return data;}).finally(()=>{dossierRequest=null;});
+    dossierRequest.then(data=>draw(data.entries||[])).catch(error=>box.replaceChildren(info(error.message)));
   }
-  if(politicsSub==='dossiers'){
-    if(!chronicleData){content.append(E('div','empty','Retrieving your discovered intelligence…'));request('/api/chronicle').then(d=>{chronicleData=d;if(activeTab==='politics'&&politicsSub==='dossiers')render();}).catch(e=>content.replaceChildren(E('div','empty',e.message)));return;}
-    const entries=chronicleData.entries||[];
-    const sectionD=section('Diplomatic Intelligence Records',entries.length+' journal entries');
-    sectionD.append(E('p','muted','These dossiers use your actual recorded Chronicle entries. Reports appear as you learn them. No undiscovered troop positions, treasury, or AI plans are revealed.'));
-    (dip.kingdoms||[]).forEach(k=>{
-      const name=k.name.replace(/\s*\([^)]*\)\s*$/,'');
-      const mentions=entries.filter(e=>[e.title,e.detail,e.source,e.heardIn].join(' ').toLowerCase().includes(name.toLowerCase()));
-      const box=E('div','dossier');add(box,E('strong','',name),E('span','badge',mentions.length+' recorded discoveries'));
-      if(!mentions.length)box.append(E('p','muted','No personal reports recorded about this realm. Build local familiarity, gather intelligence, and discover news in the world.'));
-      else mentions.slice(-6).reverse().forEach(m=>{const row=E('div','chronicle-entry');add(row,E('small','',m.category+' · Day '+m.day),E('strong','',m.title),E('p','',m.detail),E('small','',m.source+' · '+m.heardIn));box.append(row);});
-      sectionD.append(box);
-    });content.append(sectionD);return;
-  }
-  if(politicsSub==='intrigue'){
-    const box=section('Covert Operations');box.append(info('Select a known foreign holding; game rules check hostility, available resources, and action eligibility.'));
-    const targets=holdings().filter(e=>!e.mine);if(!targets.length){box.append(E('div','empty','No foreign holdings have been recorded.'));content.append(box);return;}
-    if(!selectedTarget||!targets.some(e=>key(e)===selectedTarget))selectedTarget=key(targets[0]);
-    const pick=selectField('Target holding',targets.map(key),selectedTarget,v=>{const e=targets.find(e=>key(e)===v);return e?e.name+' · '+e.owner:v;});pick.select.onchange=()=>{selectedTarget=pick.select.value;};box.append(pick.root);
+  return box;
+}
+
+function renderCovertOperations(targets){
+  const box=E('div','stack');
+  if(!targets.length){box.append(info('No known holdings for espionage.'));return box;}
+  const pick=selectField('Target holding',targets.map(key),key(targets[0]),id=>targets.find(e=>key(e)===id)?.name||id);
+  box.append(pick.root);
     const intelExplanations={
       intelligence:'Purchases intelligence on the target holding. Reveals information already observable to your agents; it does not create troops or change their strength.',
       sabotage:'Covertly disrupts target activity when eligible. The server checks the actual intrigue effect and expiry.',
@@ -618,37 +780,22 @@ function renderPolitics(){
       unrest:'Encourages instability at the selected holding; effectiveness depends on the server intrigue rules.',
       contamination:'Interferes with estate resource output for a limited period.'
     };
-    Object.entries(intelExplanations).forEach(([k,v])=>box.append(E('p','trait-detail',pretty(k)+': '+v)));
-    const ops=E('div','button-group screen-link');['intelligence','sabotage','embargo','bribe','unrest','contamination'].forEach(op=>ops.append(btn(pretty(op),()=>{const target=targets.find(e=>key(e)===pick.select.value);if(target)action('intrigue',{operation:op,...coords(target)},'Attempt '+pretty(op)+' at '+target.name+'?');},'compact')));
-    box.append(ops);content.append(box);
-  }
+    const operation=selectField('Plan an operation',Object.keys(intelExplanations),'intelligence',pretty);
+    const briefing=E('div','ledger-operation-brief');
+    briefing.setAttribute('aria-live','polite');
+    const target=()=>targets.find(e=>key(e)===pick.select.value);
+    const draw=()=>briefing.replaceChildren(E('strong','',pretty(operation.select.value)+' · '+target()?.name),E('p','',intelExplanations[operation.select.value]));
+    pick.select.addEventListener('change',draw);
+    operation.select.addEventListener('change',draw);
+    const submit=btn('Issue covert order',()=>{
+      const holding=target(), op=operation.select.value;
+      if(holding)action('intrigue',{operation:op,...coords(holding)},'Attempt '+pretty(op)+' at '+holding.name+'?');
+    },'gold');
+    add(box,operation.root,briefing,submit);
+    draw();
+  return box;
 }
-function tacticalMap(places,selected,onChoose,companies=[]){
-  const map=E('div','tactical-map');map.setAttribute('aria-label','Interactive holding planner: drag to pan, mouse wheel to zoom');
-  const all=[...places,...companies];if(!all.length){map.append(E('div','empty','No coordinates plotted yet.'));return map;}
-  const xs=all.map(e=>Number(e.x)||0),zs=all.map(e=>Number(e.z)||0);
-  if(!warMapCenter)warMapCenter={x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2};
-  if(!warMapSpan)warMapSpan=Math.max(160,Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))*1.3;
-  const layer=E('div','map-layer');map.append(layer);
-  const controls=E('div','map-controls');const zoom=(factor)=>{warMapSpan=Math.max(32,Math.min(131072,warMapSpan*factor));draw();};
-  controls.append(btn('+',()=>zoom(.65),'compact'),btn('−',()=>zoom(1.55),'compact'),btn('Fit',()=>{warMapCenter={x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2};warMapSpan=Math.max(160,Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))*1.3;draw();},'compact'));
-  map.append(controls);
-  const legend=E('span','map-legend');map.append(legend);
-  function draw(){layer.replaceChildren();
-    const aspect=map.clientWidth>0?map.clientWidth/map.clientHeight:1.5;
-    const px=e=>({left:(50+(Number(e.x)-warMapCenter.x)/warMapSpan*80/aspect)+'%',top:(50+(Number(e.z)-warMapCenter.z)/warMapSpan*80)+'%'});
-    for(const e of places){const pos=px(e);const pin=E('button','map-hold'+(selected===key(e)?' active':''));pin.type='button';
-      pin.style.left=pos.left;pin.style.top=pos.top;pin.title=e.name+' · '+e.x+', '+e.z;
-      pin.append(E('span','map-diamond','◆'),E('span','map-hold-name',e.name));pin.onclick=()=>onChoose(e);layer.append(pin);}
-    for(const c of companies){const pos=px(c);const pin=E('div','map-company','● '+c.name);pin.style.left=pos.left;pin.style.top=pos.top;pin.title=c.name+' · '+c.x+', '+c.z;layer.append(pin);}
-    legend.textContent='◆ Named holds  ● Regiments   ·   Center '+Math.round(warMapCenter.x)+', '+Math.round(warMapCenter.z)+'   ·   Scale '+Math.round(warMapSpan)+' blocks';
-  }
-  map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?.8:1.25);},{passive:false});
-  let drag=null;map.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,z:e.clientY,cx:warMapCenter.x,cz:warMapCenter.z};map.setPointerCapture(e.pointerId);});
-  map.addEventListener('pointermove',e=>{if(!drag)return;const rect=map.getBoundingClientRect();const aspect=rect.width/rect.height;warMapCenter={x:drag.cx-(e.clientX-drag.x)/rect.width*warMapSpan*aspect/0.8,z:drag.cz-(e.clientY-drag.z)/rect.height*warMapSpan/0.8};draw();});
-  map.addEventListener('pointerup',()=>{drag=null;});map.addEventListener('pointercancel',()=>{drag=null;});
-  draw();return map;
-}
+
 function renderConquestDecision(){
   const p=world.pendingConquest||{};
   if(!p.dimension)return;
@@ -675,68 +822,124 @@ function renderConquestDecision(){
   panel.append(E('small','explain-note','Sacking can only transfer funds already held by the NPC, into an existing player-kingdom holding balance. Estimated loot: '+safeNumber(loot)+' emeralds; invested facilities: '+buildings+'. Annexation grants no free occupation garrison. Razing grants no loot.'));
   content.append(panel);
 }
+function renderMuster(own,plans){
+  const body=E('div','stack');
+  const names=Object.keys(plans);
+  if(!names.length)return add(body,info('Save a regiment doctrine in Regiment Manager to begin mustering.'));
+  const plan=selectField('Regiment doctrine',names,names[0]);
+  const site=selectField('Recruit at holding',own.map(key),
+    own.some(e=>key(e)===selectedWarHolding)?selectedWarHolding:own[0]?key(own[0]):'',
+    id=>own.find(e=>key(e)===id)?.name||id);
+  const name=field('Regiment name (optional)','Defaults to doctrine name');
+  name.input.maxLength=32;
+  const preview=E('div','ledger-operation-brief');
+  const roster=E('div','company-slot-grid');
+  let cost=0;
+  const muster=btn('Muster regiment',()=>{
+    const holding=own.find(e=>key(e)===site.select.value);
+    if(!holding)return;
+    const regiment=name.input.value.trim()||plan.select.value;
+    action('muster',{doctrine:plan.select.value,name:name.input.value.trim(),...coords(holding)},
+      'Spend '+cost+' emeralds to muster '+regiment+' at '+holding.name+'?');
+  },'gold');
+  const unitItem=unit=>typeof unit==='string'?unit:unit?.item;
+  function draw(){
+    const units=plans[plan.select.value]||[];
+    const filled=units.filter(unit=>unitItem(unit)).length;
+    cost=filled*50+((units[0]?.fieldRole||'line').toLowerCase()==='line'?0:100);
+    const holding=own.find(e=>key(e)===site.select.value);
+    const regiment=name.input.value.trim()||plan.select.value;
+    preview.replaceChildren(E('strong','',regiment+' · '+(holding?.name||'Choose an eligible holding')),
+      E('p','',filled+' soldiers · '+safeNumber(cost)+' emeralds'));
+    muster.disabled=!holding||!filled;
+    roster.replaceChildren(...units.map((unit,index)=>E('div','company-slot',
+      (index+1)+'. '+(unitItem(unit)?pretty(unitItem(unit).split(':').pop().replace(/^scroll_/,'')):'Empty slot'))));
+  }
+  site.select.addEventListener('change',()=>{selectedWarHolding=site.select.value;draw();});
+  plan.select.addEventListener('change',draw);
+  name.input.addEventListener('input',draw);
+  draw();
+  body.append(plan.root,site.root,name.root,preview,muster,
+    disclosure('muster-roster','Doctrine roster','military',roster));
+  if(!own.length)body.append(info('Establish a holding from My Kingdom → Holdings to unlock mustering.'));
+  return body;
+}
+
 function renderWar(){
   renderConquestDecision();
-  content.append(subtabs([['muster','Muster & Reinforce'],['companies','Regiment Rosters'],['map','Strategic Map'],['garrisons','Hold Garrisons']],warSub,v=>{warSub=v;render();}));
-  const own=holdings().filter(e=>e.mine&&!e.poi),companies=world.companies||[];
-  content.append(richStats([['Eligible Holds',own.length,'Valid places to muster'],['Active Regiments',companies.length,'Up to 16 per player'],['Field Strength',companies.reduce((n,c)=>n+(Number(c.strength)||0),0),'Troops in recorded regiments']]));
-  if(warSub==='garrisons'){renderConstructionManager();return;}
-  if(warSub==='muster'){
-    if(world.diplomacy?.myTeam&&!doctrinePlans){doctrinesReady().then(d=>{doctrinePlans=d;if(activeTab==='war'&&warSub==='muster')render();}).catch(e=>status('Could not load saved doctrines: '+e.message,true));}
-    const grid=E('div','grid war-grid');const left=section('Muster a Doctrine Regiment');
-    left.append(E('div','notice','Choose a saved doctrine, name the regiment, and muster at an eligible holding. Cost: 50 emeralds per filled soldier slot plus 100 for specialized field roles. The complete saved roster and loadout is used.'));
-    const names=Object.keys(doctrinePlans||{});
-    if(!names.length){left.append(E('div','empty','No saved doctrines yet. Design one in My Kingdom → Regiment Doctrines before mustering.'));left.append(btn('Design Doctrine',()=>{activeTab='mykingdom';mySub='doctrine';render();},'gold'));}
-    else {
-      if(!names.includes(warPlanName))warPlanName=names[0];
-      const plan=selectField('Regiment doctrine',names,warPlanName);plan.select.onchange=()=>{warPlanName=plan.select.value;render();};
-      const pick=selectField('Recruit at holding',own.map(key),selectedWarHolding||own[0]&&key(own[0])||'',v=>own.find(e=>key(e)===v)?.name||v);pick.select.onchange=()=>{selectedWarHolding=pick.select.value;};
-      const name=field('Regiment name (optional)','Defaults to doctrine name');name.input.maxLength=32;
-      left.append(plan.root,pick.root,name.root);
-      const roster=E('div','company-slot-grid');(doctrinePlans[warPlanName]||[]).forEach((unit,i)=>roster.append(E('div','company-slot',(i+1)+'. '+(typeof unit==='string'?unit:unit.item).split(':').pop().replace(/^scroll_/,'').replaceAll('_',' '))));left.append(E('h3','subheading','Planned Regiment Roster'),roster);
-      const filled=(doctrinePlans[warPlanName]||[]).filter(u=>Boolean(typeof u==='string'?u:u?.item)).length;
-      const musterCost=filled*50+((doctrinePlans[warPlanName]?.[0]?.fieldRole||'line').toLowerCase()==='line'?0:100);
-      const muster=btn('Muster Doctrine Regiment · '+musterCost+' emeralds',()=>{const h=own.find(e=>key(e)===pick.select.value);if(h)action('muster',{doctrine:plan.select.value,name:name.input.value.trim(),...coords(h)},'Spend '+musterCost+' emeralds to muster '+(name.input.value.trim()||plan.select.value)+' at '+h.name+'? This creates the entire authorized regiment with its saved loadouts.');},'gold full');muster.disabled=!own.length;left.append(muster);
-    }
-    if(!own.length)left.append(E('p','muted','Establish a holding in My Kingdom > Establish Holds, then wait for construction to complete.'));
-    const right=section('Recruitment & Equipment');[['1','Save a doctrine','My Kingdom → Regiment Doctrines'],['2','Choose a holding','Must be an eligible owned claim'],['3','Muster the regiment','Pay 50 emeralds per filled slot (+100 for specialized roles); custom name optional'],['4','Ready for service','Each regiment uses the complete saved doctrine roster'],['5','Deploy and give orders','Use the existing regiment command system']].forEach(([n,title,desc])=>{const r=E('div','step-row');add(r,E('b','step-num',n),E('div','',title+' — '+desc));right.append(r);});
-    add(grid,left,right);content.append(grid);return;
-  }
-  if(warSub==='companies'){
-    if(doctrinePlans===null&&world.diplomacy?.myTeam){doctrinesReady().then(d=>{doctrinePlans=d;if(activeTab==='war'&&warSub==='companies')render();}).catch(e=>status('Doctrine comparison unavailable: '+e.message,true));}
-    const main=section('Regiment Registry',companies.length+' regiments');main.append(info('Regiments recruited from doctrines receive their full saved roster and loadouts. Return to a friendly holding and select Refit to change a regiment.'));
-    if(!companies.length)main.append(E('div','empty','No regiments mustered. Recruit one at an eligible holding.'));
+  const own=holdings().filter(e=>e.mine&&!e.poi);
+  const companies=world.companies||[];
+  const main=section('Regiment Rosters',companies.length+' / 16 regiments');
+  const tools=E('div','stack');
+  main.append(tools);
+  content.append(main);
+  const draw=plans=>{
+    tools.replaceChildren();
+    const controls=E('div','button-group');
+    if(world.diplomacy?.myTeam)controls.append(btn('Manage doctrines',()=>openRegimentWorkshop(),'gold'));
+    tools.append(add(E('div','regiment-overview'),
+      add(E('div','facts'),fact('Field soldiers',companies.reduce((n,c)=>n+(Number(c.strength)||0),0)),
+        fact('Muster sites',own.length)),controls));
+    if(world.diplomacy?.myTeam)tools.append(disclosure('regiment-muster','Muster a regiment','military',
+      ()=>renderMuster(own,plans),Object.keys(plans).length+' saved doctrines'));
+    else tools.append(info('Found a kingdom to create doctrines and muster regiments.'));
+    renderFieldTransfers(tools,companies);
+    renderRegimentCards(tools,companies,plans);
+  };
+  if(doctrinePlans)draw(doctrinePlans);
+  else if(world.diplomacy?.myTeam){
+    tools.append(info('Loading saved doctrines…'));
+    request('/api/doctrines').then(plans=>{
+      doctrinePlans=plans;
+      if(tools.isConnected)draw(plans);
+    }).catch(error=>{
+      if(!tools.isConnected)return;
+      draw({});
+      tools.prepend(info('Saved doctrines unavailable: '+error.message));
+    });
+  }else draw({});
+}
+
+function renderRegimentCards(parent,companies,plans){
+  if(!companies.length){parent.append(info('No regiments mustered.'));return;}
+  const registry=[];
     for(const c of companies){const card=E('div','company-detail');const header=E('div','company-heading');add(header,E('div','',c.name+' · '+pretty(c.role)),E('strong','',c.strength+' / '+(c.slots?.length||10)+' soldiers'));card.append(header,E('p','muted',pretty(c.order)+' · '+pretty(c.composition)+' · '+c.dimension+' at '+c.x+', '+c.z));
-      card.append(richStats([['Doctrine',c.doctrine||'Unassigned','Original muster plan'],['Rank',c.veteranRank||'Recruit','Level '+c.veteranLevel+' · XP '+c.veteranExperience],['Role',pretty(c.role),'Role roll '+(c.roleRollBonus>=0?'+':'')+c.roleRollBonus],['Orders',pretty(c.order),c.marching?'Marching':'Stationary'],['Combat',c.inCombat?'Engaged':'Out of combat','Encamp roll +'+c.encampRollBonus],['Sight',Number(c.effectiveSightChunks||0).toFixed(1)+' chunks','Base '+c.baseSightChunks+' chunks'],['Veteran Bonus','+'+c.veteranRollBonus+' roll','+'+c.soldierHealthBonus+' HP, +'+c.soldierDamageBonus+' damage'],['Artillery',c.artillery||0,'Operational siege units'],['Hero',c.hero||'None',c.heroTrait||'No trait'],['Hero Ability',c.heroAbility||'None','If a living hero is assigned'],['Origin',c.originX+', '+c.originZ,c.dimension],['Target',c.targetX+', '+c.targetZ,c.dimension]]));
-      const detail=E('details','company-combat-breakdown');detail.append(E('summary','','Combat, sight & bonus breakdown'),E('pre','',String(c.combatBreakdown||'').replaceAll('|','\n')));card.append(detail);
-      const slots=E('div','company-slot-grid');const actual=c.slots||[];
-      const plans=doctrinePlans||{};const planNames=Object.keys(plans);
-      if(planNames.length){const planPick=selectField('Compare regiment against a saved doctrine',['',...planNames],warPlanName,v=>v||'No comparison');
-        planPick.select.onchange=()=>{warPlanName=planPick.select.value;render();};card.append(planPick.root);}
-      const plan=plans[c.doctrine]||plans[warPlanName]||null;
-      for(let i=0;i<actual.length;i++){
-        const held=actual[i]||'';const expected=plan?.[i]?(typeof plan[i]==='string'?plan[i]:plan[i].item):'';const slot=E('div','company-slot'+(plan&&held!==expected?' slot-mismatch':''));
-        add(slot,E('small','',String(i+1).padStart(2,'0')),E('span','',held?held.split(':').pop().replace(/^scroll_/,'').replaceAll('_',' '):'Empty slot'));
-        if(plan&&held!==expected)slot.title='Planned: '+(expected||'empty')+' · Actual: '+(held||'empty');
-        slots.append(slot);
-      }card.append(slots);
-      const actions=E('div','button-group');if(c.ledgerEquipped){const supply=btn('Resupply · 50 emeralds per replacement',()=>action('patrol',{operation:'resupply',name:c.name},'Reinforce '+c.name+' at 50 emeralds per missing authorized soldier?'),'secondary compact');supply.disabled=!c.canRefit;actions.append(supply);const refit=btn('Refit Regiment',()=>openRegimentWorkshop(c.name),'gold compact');refit.disabled=!c.canRefit;actions.append(refit);if(!c.canRefit)actions.append(E('small','', 'Refit requires a stationary regiment at a friendly holding, out of combat.'));}else actions.append(E('small','','Legacy regiment: retained for world compatibility, but scroll management is retired.'));
+      const stats=E('div','stack');
+      stats.append(richStats([['Doctrine',c.doctrine||'Unassigned','Original muster plan'],['Rank',c.veteranRank||'Recruit','Level '+c.veteranLevel+' · XP '+c.veteranExperience],['Role',pretty(c.role),'Role roll '+(c.roleRollBonus>=0?'+':'')+c.roleRollBonus],['Orders',pretty(c.order),c.marching?'Marching':'Stationary'],['Combat',c.inCombat?'Engaged':'Out of combat','Encamp roll +'+c.encampRollBonus],['Sight',Number(c.effectiveSightChunks||0).toFixed(1)+' chunks','Base '+c.baseSightChunks+' chunks'],['Veteran Bonus','+'+c.veteranRollBonus+' roll','+'+c.soldierHealthBonus+' HP, +'+c.soldierDamageBonus+' damage'],['Artillery',c.artillery||0,'Operational siege units'],['Hero',c.hero||'None',c.heroTrait||'No trait'],['Hero Ability',c.heroAbility||'None','If a living hero is assigned'],['Origin',c.originX+', '+c.originZ,c.dimension],['Target',c.targetX+', '+c.targetZ,c.dimension]]));
+      const detail=E('details','company-combat-breakdown');detail.append(E('summary','','Combat, sight & bonus breakdown'),E('pre','',String(c.combatBreakdown||'').replaceAll('|','\n')));stats.append(detail);
+      const roster=E('div','stack');
+      const slots=E('div','company-slot-grid');
+      const actual=c.slots||[];
+      const planNames=Object.keys(plans);
+      const drawSlots=doctrine=>{
+        const plan=plans[doctrine];
+        slots.replaceChildren();
+        for(let i=0;i<actual.length;i++){
+          const held=actual[i]||'';
+          const expected=typeof plan?.[i]==='string'?plan[i]:plan?.[i]?.item||'';
+          const mismatch=plan&&held!==expected;
+          const slot=E('div','company-slot'+(mismatch?' slot-mismatch':''));
+          add(slot,E('small','',String(i+1).padStart(2,'0')),
+            E('span','',held?pretty(held.split(':').pop().replace(/^scroll_/,'')):'Empty slot'));
+          if(mismatch)slot.title='Planned: '+(expected||'empty')+' · Actual: '+(held||'empty');
+          slots.append(slot);
+        }
+      };
+      const original=planNames.includes(c.doctrine)?c.doctrine:'';
+      if(planNames.length){
+        const planPick=selectField('Compare against a doctrine',['',...planNames],original,v=>v||'No comparison');
+        planPick.select.addEventListener('change',()=>drawSlots(planPick.select.value));
+        roster.append(planPick.root);
+      }
+      drawSlots(original);
+      roster.append(slots);
+      const actions=E('div','button-group');if(c.ledgerEquipped){const supply=btn('Reinforce · 50 emeralds per soldier',()=>action('patrol',{operation:'resupply',name:c.name},'Reinforce '+c.name+' at 50 emeralds per missing authorized soldier?'),'secondary compact');supply.disabled=!c.canRefit;actions.append(supply);const refit=btn('Refit Regiment',()=>openRegimentWorkshop(c.name),'gold compact');refit.disabled=!c.canRefit;actions.append(refit);if(!c.canRefit)actions.append(E('small','', 'Refit requires a stationary regiment at a friendly holding, out of combat.'));}else actions.append(E('small','','Legacy regiment: retained for world compatibility, but scroll management is retired.'));
       actions.append(btn('Disband',()=>action('patrol',{operation:'disband',name:c.name},'Disband '+c.name+'? Regiment will be disbanded.'),'danger compact'));
-      card.append(actions);main.append(card);
-    }content.append(main);return;
-  }
-  if(warSub==='map'){
-    const grid=E('div','grid');const left=section('Strategic Plotting Board');left.append(E('p','muted','Named holding markers use actual X/Z positions. Drag to pan, use the mouse wheel or +/− buttons to zoom, and click a holding to choose it. This is a coordinate planner, not rendered Xaero map tiles.'));
-    if(!selectedWarHolding||!own.some(e=>key(e)===selectedWarHolding))selectedWarHolding=own[0]?key(own[0]):'';
-    left.append(tacticalMap(own,selectedWarHolding,e=>{selectedWarHolding=key(e);render();},companies));
-    const right=section('Selected Holding');const h=own.find(e=>key(e)===selectedWarHolding);if(h){right.append(E('h3','subheading',h.name),richStats([['Coordinates',h.x+', '+h.z,'Dimension: '+h.dimension],['Garrison',h.garrison?'Built':'None','Holding inventory remains authoritative']]));right.append(btn('Muster Here',()=>{warSub='muster';render();},'gold full'),btn('Inspect Holding',()=>{selectedHolding=key(h);activeTab='lands';render();},'secondary full'));}else right.append(E('div','empty','No owned holdings found.'));
-    right.append(rule(),E('div','notice','New holdings are established from My Kingdom > Establish Holds. Select the site on Xaero World Map, pay the construction cost and wait three economic cycles; the server validates location and ownership.'));
-    add(grid,left,right);content.append(grid);return;
-  }
-  if(warSub==='garrisons'){
-    const box=section('Garrison Management',own.length+' holdings');if(!own.length)box.append(E('div','empty','You do not own any eligible garrison holdings.'));
-    own.forEach(h=>{const row=E('div','diplomacy-row');const d=E('div');add(d,E('strong','',h.name),E('small','',h.dimension+' · '+h.x+', '+h.z),E('small','',h.garrison?'Garrison established':'Garrison not purchased'));const buttons=E('div','button-group');buttons.append(btn('Open Garrison',()=>action('garrison',coords(h)),'secondary compact'),btn('View Upgrades',()=>{selectedHolding=key(h);activeTab='lands';render();},'compact'));add(row,d,buttons);box.append(row);});content.append(box);
-  }
+      card.append(actions,disclosure('regiment-'+c.name+'-roster','Soldier roster','military',roster),
+        disclosure('regiment-'+c.name+'-stats','Regiment details','territory',stats));
+      registry.push([card,[c.name,c.doctrine,c.role,c.order,c.dimension,c.hero].join(' ')]);
+    }
+  parent.append(recordSearch('Find a regiment, doctrine, or order',registry),...registry.map(([card])=>card));
 }
 let adminBusy=false;
 async function sendAdmin(operation,kingdom='',index=0,argument='',ask=''){
@@ -767,7 +970,7 @@ async function sendAdmin(operation,kingdom='',index=0,argument='',ask=''){
   }finally{adminBusy=false;}
 }
 async function renderAdmin(){
-  if(!world.canEditFactions){content.append(E('div','empty','Administration requires operator level 2.'));return;}
+  if(!canOpenAdmin()){content.append(E('div','empty','Administration requires Creative mode and operator level 2.'));return;}
   content.append(subtabs([['overview','Overview'],['kingdoms','NPC Kingdoms'],['operations','World Operations'],['simulation','Simulation Control'],['studio','Faction Workshop']],adminSub,v=>{adminSub=v;render();}));
   if(adminSub==='studio')return renderWorkshop();
   if(!adminData){content.append(E('div','empty','Reading administrator simulation snapshot…'));try{adminData=await request('/api/admin/state');if(activeTab==='admin')render();}catch(e){content.replaceChildren(E('div','empty','Cannot load administrator dashboard: '+e.message));}return;}
@@ -803,31 +1006,53 @@ async function renderAdmin(){
   if(adminSub==='operations'){
     const grid=E('div','grid');const left=section('NPC Campaigns');const right=section('Territory & Player Tools');
     const kingdomPick=selectField('Kingdom',realms.map(k=>k.name),adminKingdom||'');kingdomPick.select.onchange=()=>{adminKingdom=kingdomPick.select.value;};left.append(kingdomPick.root);
+    const operationGroups=[];
     for(const group of [['Intelligence',['Kingdom info','Kingdom debug','List patrols']],['Economy',['Add 100 emeralds','Remove 100 emeralds','Set growth 30']],['Field Armies',['Deploy patrol','Recall patrol','Destroy patrol','Expand outpost']],['Realm AI',['AI on','AI off','Skirmishes on','Skirmishes off']]]){
       const pane=E('div','operation-group');pane.append(E('h4','',group[0]));const buttons=E('div','button-group');group[1].forEach(cmd=>buttons.append(btn(cmd,()=>sendAdmin('cmd:'+cmd,kingdomPick.select.value,0,'',cmd.includes('Destroy')?'Execute '+cmd+'?':''),'secondary compact')));pane.append(buttons);left.append(pane);
+      operationGroups.push([pane,[group[0],...group[1]].join(' ')]);
     }
     const target=field('Target claim or player name','Used only by commands requiring a target');right.append(target.root);
     for(const group of [['Claims',['Teleport to claim','End siege','Reset claim cooldown','Reset player cooldown']],['Test & Diagnostics',['Test mode fast','Test mode normal','Test mode off','POI outputs']]]){
       const pane=E('div','operation-group');pane.append(E('h4','',group[0]));const buttons=E('div','button-group');group[1].forEach(cmd=>buttons.append(btn(cmd,()=>sendAdmin('cmd:'+cmd,kingdomPick.select.value,0,target.input.value,cmd==='End siege'?'End the selected siege?':''),'secondary compact')));pane.append(buttons);right.append(pane);
-    }add(grid,left,right);content.append(grid);return;
+      operationGroups.push([pane,[group[0],...group[1]].join(' ')]);
+    }
+    add(grid,left,right);content.append(recordSearch('Find an operator command',operationGroups),grid);return;
   }
   if(adminSub==='simulation'){
     const grid=E('div','grid');const left=section('Simulation Engine');left.append(E('div','notice','Status: '+(adminData.simulationEnabled?'Enabled':'Paused')));
     left.append(btn(adminData.simulationEnabled?'Pause NPC Simulation':'Resume NPC Simulation',()=>sendAdmin('simulation'),'gold full'));
     left.append(btn('Refresh Snapshot',async()=>{adminData=await request('/api/admin/state');render();},'secondary full'));
     left.append(rule(),E('h3','subheading','Experiment Setup'),E('p','muted','Quickstart creates eight NPC kingdoms through the existing generation command; it is not reversible from this interface.'),btn('Quickstart Eight Kingdoms',()=>sendAdmin('quickstart','',0,'','Generate eight NPC kingdoms in this world?'),'danger full'));
-    const right=section('Debugging & Simulation Runs');const cycles=field('Fast-forward economic cycles (1–1,000,000)','30','30');right.append(cycles.root);
-    right.append(btn('Run Fast-forward',()=>sendAdmin('debug_sim_start','',0,cycles.input.value,'Start a simulation run?'),'gold full'));
+    const right=section('Debugging & Simulation Runs');const cycles=field('Fast-forward economic cycles (1–1,000,000)','30','30');
+    Object.assign(cycles.input,{type:'number',min:'1',max:'1000000',step:'1',required:true});
+    const runPreview=E('div','ledger-operation-brief');
+    const run=btn('Run Fast-forward',()=>sendAdmin('debug_sim_start','',0,cycles.input.value,'Start a simulation run?'),'gold full');
+    const drawRun=()=>{
+      run.disabled=!cycles.input.checkValidity();
+      runPreview.textContent=run.disabled?'Enter a whole number from 1 to 1,000,000.':safeNumber(cycles.input.value)+' economic cycles queued for this run preview.';
+    };
+    cycles.input.addEventListener('input',drawRun);
+    drawRun();
+    add(right,cycles.root,runPreview,run);
     right.append(btn('Cancel Fast-forward',()=>sendAdmin('debug_sim_cancel'),'secondary'),btn('Status',()=>sendAdmin('debug_sim_status'),'secondary'));
     right.append(rule(),E('h3','subheading','Simulation Recorder'),btn('Start Recording',()=>sendAdmin('debug_record_start'),'secondary'),btn('Stop Recording',()=>sendAdmin('debug_record_stop'),'secondary'),btn('Dump Debug Log',()=>sendAdmin('debug_dump'),'secondary'));
     add(grid,left,right);content.append(grid);return;
   }
 }
 function changeNum(v){const n=Number(v)||0;return n>0?'+'+n:String(n);}
-function linesView(items,placeholder,reversed=false){const box=E('div','admin-lines');const display=reversed?[...items].reverse():items;if(!display.length)return E('div','empty',placeholder);display.slice(0,80).forEach(x=>box.append(E('p','',x)));return box;}
+function linesView(items,placeholder,reversed=false){
+  const root=E('div');
+  const box=E('div','admin-lines');
+  const display=reversed?[...items].reverse():items;
+  if(!display.length)return E('div','empty',placeholder);
+  const lines=display.slice(0,80).map(text=>[E('p','',text),String(text)]);
+  if(lines.length>1)root.append(recordSearch('Filter these records',lines));
+  box.append(...lines.map(([line])=>line));
+  return add(root,box);
+}
 async function renderWorkshop(){
-  if(!world.canEditFactions){content.append(E('div','notice','Faction Workshop requires operator permission.'));return;}
-  content.append(E('div','notice','NPC FACTION WORKSHOP · Create unique-culture NPC realms, edit their simulation traits, and design actual HYW regiment presets. The Workshop uses its existing server-side draft and recruitment validators. Player regiments are managed under My Kingdom and War Council.'));
+  if(!canOpenAdmin()){content.append(E('div','notice','Faction Workshop requires operator permission.'));return;}
+  content.append(E('div','notice','NPC FACTION WORKSHOP · Create unique-culture NPC realms, edit their simulation traits, and design actual HYW regiment presets. Player regiments are managed under Politics & War.'));
   const wrap=E('div','workshop-wrap');const loading=E('div','empty loading','Loading NPC Faction Workshop…');wrap.append(loading);content.append(wrap);
   try{if(!workshopUrl)workshopUrl=(await request('/api/workshop')).url;if(activeTab!=='admin'||adminSub!=='studio')return;
     const iframe=E('iframe','workshop-frame');iframe.src=workshopUrl;iframe.title='NPC Faction Workshop';iframe.setAttribute('referrerpolicy','no-referrer');wrap.replaceChildren(iframe);
@@ -844,24 +1069,32 @@ async function renderChronicle(){
   add(overview,fact('Renown',safeNumber(chronicleData.totalRenown)),fact('Notoriety',safeNumber(chronicleData.totalNotoriety)));
   content.append(overview,rule());
   const grid=E('div','grid');const left=section('Discovered Records',(chronicleData.entries||[]).length+' entries');
-  const records=E('div','stack tight');
-  (chronicleData.entries||[]).forEach(entry=>{
-    const card=E('div','chronicle-entry');
-    add(card,E('span','label',entry.category+' · Day '+entry.day),E('strong','',entry.title),E('p','',entry.detail),E('small','',entry.source+' · '+entry.heardIn));records.append(card);
-  });
-  left.append(records.children.length?records:E('div','empty','You have not recorded any discoveries yet.'));
+  left.append(ledgerArchive(chronicleData.entries||[]));
   const right=section('Regional Recognition');
   const regions=E('div','stack tight');
-  (chronicleData.renownRegions||[]).forEach(region=>{
+  const regionsSearch=(chronicleData.renownRegions||[]).map(region=>{
     const card=E('div','chronicle-entry');add(card,E('strong','',region.kingdom),E('p','',region.title+' · '+region.tier),E('small','',region.score+' renown · '+region.notoriety+' notoriety'));regions.append(card);
+    return [card,[region.kingdom,region.title,region.tier].join(' ')];
   });
+  if(regionsSearch.length>1)right.append(recordSearch('Find a region or title',regionsSearch));
   right.append(regions.children.length?regions:E('div','empty','No regional recognition recorded.'));
   add(grid,left,right);content.append(grid);
 }
-function selectTab(tab){if(!titles[tab])return;activeTab=tab;render();}
-byId('tabs').addEventListener('click',e=>{const button=e.target.closest('button[data-tab]');if(button)selectTab(button.dataset.tab);});
+function selectTab(tab){
+  if(!Object.hasOwn(titles,tab)||(tab==='admin'&&!canOpenAdmin()))return;
+  const changed=activeTab!==tab;
+  activeTab=tab;
+  render();
+  if(changed)window.scrollTo(0,0);
+}
+byId('tabs').addEventListener('click',e=>{
+  const tab=e.target.closest('button[data-tab]')?.dataset.tab;
+  if(!tab)return;
+  if(tab==='politics')politicsSub='relations';
+  if(tab==='mykingdom'&&activeTab!=='mykingdom')mySub='kingdom';
+  selectTab(tab);
+});
 byId('refresh').onclick=()=>refresh();
-byId('native').onclick=()=>action('native');
 const displayDialog=byId('display-dialog');byId('settings').onclick=()=>displayDialog.showModal();
 const scale=byId('scale');const compact=byId('compact-mode');const contrast=byId('high-contrast');
 function applyPreferences(){
@@ -872,3 +1105,266 @@ function applyPreferences(){
 try{const saved=JSON.parse(localStorage.getItem('bannerclaims-web-ledger-preferences')||'{}');if(saved.scale)scale.value=saved.scale;compact.checked=!!saved.compact;contrast.checked=!!saved.contrast;}catch(_){/* ignore */}
 scale.oninput=compact.onchange=contrast.onchange=applyPreferences;applyPreferences();
 refresh();
+
+
+/* Offline graph fallback: live authoritative rules and purchases come from /api/state. */
+const ascVampireNodes = [["predators_leap","Predator's Leap","predation","ABILITY",""],["mesmerize","Mesmerize","domination","ABILITY",""],["blood_drain","Blood Drain","bloodcraft","ABILITY",""],["monstrous_strength","Monstrous Strength","monstrosity","ABILITY",""],["bloodrush","Bloodrush","monstrosity","ABILITY",""],["night_senses","Night Senses","shadow","PASSIVE",""],["wall_cling","Wall Latch","predation","MODIFIER","predators_leap"],["soft_landing","Soft Landing","predation","TERTIARY","predators_leap,bloodrush"],["target_pounce","Target Pounce","predation","MODIFIER","predators_leap"],["bat_form","Bat Form","predation","ABILITY","wall_cling,night_senses"],["heartbeat_tracking","Heartbeat Tracking","predation","PASSIVE","night_senses,blood_drain"],["patient_hunter","Patient Hunter","predation","TERTIARY","heartbeat_tracking,target_pounce"],["command_thrall","Command Thrall","domination","MODIFIER","mesmerize"],["borrowed_face","Borrowed Face","domination","ABILITY","command_thrall"],["shared_senses","Shared Senses","domination","PASSIVE","command_thrall,night_senses"],["body_possession","Body Possession","domination","ABILITY","borrowed_face,shared_senses"],["lingering_command","Lingering Command","domination","TERTIARY","command_thrall"],["blood_sigils","Blood Sigils","bloodcraft","ABILITY","blood_drain"],["elastic_vein","Elastic Vein","bloodcraft","TERTIARY","blood_drain"],["crimson_threads","Crimson Threads","bloodcraft","MODIFIER","blood_sigils,mesmerize"],["heart_rupture","Heart Rupture","bloodcraft","ABILITY","blood_drain"],["sanguine_puppet","Sanguine Puppet","bloodcraft","MODIFIER","command_thrall,blood_drain"],["measured_grip","Measured Grip","monstrosity","TERTIARY","monstrous_strength"],["impact_mastery","Impact Mastery","monstrosity","TERTIARY","monstrous_strength"],["corner_runner","Corner Runner","monstrosity","TERTIARY","bloodrush"],["controlled_hunger","Controlled Hunger","monstrosity","TERTIARY","bloodrush"],["gentle_hand","Gentle Hand","monstrosity","TERTIARY","monstrous_strength"],["living_shield","Living Shield","monstrosity","ABILITY","monstrous_strength"],["kinetic_pounce","Kinetic Pounce","monstrosity","MODIFIER","predators_leap,bloodrush"],["rending_throw","Rending Throw","monstrosity","MODIFIER","monstrous_strength,blood_drain"],["mist_form","Mist Form","shadow","ABILITY","bat_form,night_senses"],["shadow_anchor","Shadow Anchor","shadow","ABILITY","night_senses,soft_landing"],["uninvited","Uninvited","shadow","ABILITY","shadow_anchor,mist_form"],["silent_predator","Silent Predator","shadow","TERTIARY","shadow_anchor,wall_cling"],["apex_predator","Apex Predator","predation","KEYSTONE","target_pounce,heartbeat_tracking"],["sovereign_circulation","Sovereign Circulation","bloodcraft","KEYSTONE","crimson_threads,sanguine_puppet"],["apex_pursuit","Apex Pursuit","predation","ASCENDANCY","apex_predator,heartbeat_tracking"],["between_heartbeats","Between Heartbeats","predation","ASCENDANCY","apex_pursuit"],["crimson_dominion","Crimson Dominion","bloodcraft","ASCENDANCY","sovereign_circulation,crimson_threads"],["royal_tribute","Royal Tribute","bloodcraft","ASCENDANCY","crimson_dominion"],["dominion_of_will","Dominion of Will","domination","ASCENDANCY","body_possession,command_thrall"],["empty_throne","The Empty Throne","domination","ASCENDANCY","dominion_of_will"],["living_crucible","Living Crucible","bloodcraft","ASCENDANCY","blood_sigils,heart_rupture"],["hemal_construct","Hemal Construct","bloodcraft","ASCENDANCY","living_crucible"],["echoes_of_tomorrow","Echoes of Tomorrow","shadow","ASCENDANCY","heartbeat_tracking,shadow_anchor"],["fatebound","Fatebound","shadow","ASCENDANCY","echoes_of_tomorrow"]];
+const ascDisciplines = ['predation','domination','bloodcraft','monstrosity','shadow'];
+const ascArchetypes = [
+  ['Nightstalker','The Hunt Eternal','predation','apex_pursuit'],
+  ['Blood Sovereign','The Crimson Court','bloodcraft','crimson_dominion'],
+  ['Dreadlord','The Throne of Will','domination','dominion_of_will'],
+  ['Crimson Alchemist','The Living Crucible','bloodcraft','living_crucible'],
+  ['Sanguine Oracle','The Veiled Future','shadow','echoes_of_tomorrow']
+];
+let ascSelected='predators_leap', ascPath='nightstalker', ascFilter='all', ascSearch='';
+let ascView={x:0,y:0,zoom:1.14};
+const ascPaths=[
+  {id:'nightstalker',name:'Nightstalker',tag:'The Hunt Eternal',disc:'predation',intro:'Shadow, mobility and precision hunting.'},
+  {id:'blood_sovereign',name:'Blood Sovereign',tag:'The Crimson Court',disc:'bloodcraft',intro:'Sustained bloodcraft, bonds and command.'},
+  {id:'dreadlord',name:'Dreadlord',tag:'The Throne of Will',disc:'domination',intro:'Control, servants and intimidating presence.'},
+  {id:'crimson_alchemist',name:'Crimson Alchemist',tag:'The Living Crucible',disc:'bloodcraft',intro:'Experimental bloodcraft and metamorphosis.'},
+  {id:'sanguine_oracle',name:'Sanguine Oracle',tag:'The Veiled Future',disc:'shadow',intro:'Perception, prediction and haunting fate.'}
+];
+// Server-side mastery progression, grouped into three short, non-crossing internal paths.
+// These are presented as focused trees when viewing an Ascendancy island; the
+// main Bloodline Web remains uncluttered and server data defines every purchase.
+const ascMasteryRoutes = {"nightstalker":[["ns_ambush_1","ns_ambush_2","ns_ambush_3","ns_no_witnesses"],["ns_evasion_1","ns_evasion_2","ns_evasion_3","ns_between_shadows"],["ns_pursuit_1","ns_pursuit_2","ns_pursuit_3","ns_endless_hunt"]],"blood_sovereign":[["bs_court_1","bs_court_2","bs_court_3","bs_throne_of_veins"],["bs_covenant_1","bs_covenant_2","bs_covenant_3","bs_living_covenant"],["bs_command_1","bs_command_2","bs_command_3","bs_crimson_legion"]],"dreadlord":[["dl_siege_1","dl_siege_2","dl_siege_3","dl_black_coronation"],["dl_terror_1","dl_terror_2","dl_terror_3","dl_dread_harvest"],["dl_bulwark_1","dl_bulwark_2","dl_bulwark_3","dl_unbroken_throne"]],"crimson_alchemist":[["ca_mutation_1","ca_mutation_2","ca_mutation_3","ca_perfect_aberration"],["ca_construct_1","ca_construct_2","ca_construct_3","ca_heart_foundry"],["ca_transmute_1","ca_transmute_2","ca_transmute_3","ca_red_elixir"]],"sanguine_oracle":[["so_omens_1","so_omens_2","so_omens_3","so_unwritten_hour"],["so_threads_1","so_threads_2","so_threads_3","so_fated_snare"],["so_reversal_1","so_reversal_2","so_reversal_3","so_second_sight"]]};
+const ascMasteryTitles = ['ASSAULT / AMBUSH','CONTROL / UTILITY','DEFENSE / ADAPTATION'];
+const ascText=id=>String(id||'').replaceAll('_',' ').replace(/\b\w/g,ch=>ch.toUpperCase());
+const ascImage=id=>'./ascendancy/skill_'+id+'.png';
+const ascTitles=new Map(ascVampireNodes.map(n=>[n[0],n[1]]));
+function ascNodeData(){
+  const live=world?.ascendancy;
+  if(live?.nodes?.length)return live.nodes;
+  return ascVampireNodes.map(a=>({id:a[0],title:a[1],discipline:a[2],kind:a[3],cost:1,
+    anyParent:a[4]?a[4].split(','):[],allParents:[],excludes:[],archetype:'',effect:'Progression data unavailable.',reason:'Not connected',owned:false}));
+}
+let ascPurchaseQueue = Promise.resolve();
+function ascRequest(type,payload,confirm){
+  if (type !== 'asc_unlock') return action(type,payload,confirm);
+  ascPurchaseQueue = ascPurchaseQueue.then(() => action(type,payload));
+  return ascPurchaseQueue;
+}
+/* BLOODLINE ATLAS: presentation-only placements. Purchase rules remain on the server.
+ * The main arteries form a planar atlas; cross-discipline AND/OR requirements are
+ * surfaced in the inspector and the selected path overlay, not tangled permanently. */
+/* Geometry of the Vampire blood-web: the heart is the origin of the shared
+ * powers; a chosen Ascendancy is an independent two-node island, NEVER a
+ * prerequisite implied by a line from a shared discipline. Coordinates are
+ * visual only and do not replace server-side progression rules. */
+const ascAtlasSize={width:3410,height:2325,heart:[1705,1162.5]};
+// POE-inspired atlas: enough world-space around each authored power for
+// diamond capillaries and full-size hexagonal skills, rather than stacking
+// augments under neighboring nodes. Zoom and pan expose that added detail.
+const ascAtlasSpaceScale=1.55;
+const ascAtlasExpandPoint=(x,y)=>[
+  Math.round(ascAtlasSize.heart[0]+(x-1100)*ascAtlasSpaceScale),
+  Math.round(ascAtlasSize.heart[1]+(y-735)*ascAtlasSpaceScale)
+];
+const ascAtlasLanes=[
+ {id:'predation',label:'PREDATION',subtitle:'HUNT · PURSUE · EXECUTE',cx:750,cy:735,dx:-1,dy:0,hue:'#f45872',glyph:'☾',oldCx:180,oldHy:738},
+ {id:'domination',label:'DOMINATION',subtitle:'CONTROL · COMMAND · BIND',cx:1315,cy:465,dx:.6,dy:-.8,hue:'#e4a65a',glyph:'♛',oldCx:445,oldHy:738},
+ {id:'monstrosity',label:'MONSTROSITY',subtitle:'STRENGTH · ENDURANCE',cx:1000,cy:1045,dx:-.29,dy:.957,hue:'#85bbf9',glyph:'⚔',oldCx:725,oldHy:750},
+ {id:'bloodcraft',label:'BLOODCRAFT',subtitle:'ALTER · INFUSE · TRANSFORM',cx:1485,cy:805,dx:1,dy:.06,hue:'#9eec91',glyph:'✧',oldCx:1005,oldHy:738},
+ {id:'shadow',label:'SHADOW',subtitle:'PERCEIVE · ANTICIPATE',cx:875,cy:445,dx:-.56,dy:-.828,hue:'#c781ee',glyph:'◉',oldCx:1270,oldHy:738}
+];
+const ascAtlasClusters=[
+ {id:'nightstalker',name:'NIGHTSTALKER',title:'The Hunter in Shadow',color:'#c975ea',x:135,y:155,glyph:'☾',nodes:['apex_pursuit','between_heartbeats']},
+ {id:'blood_sovereign',name:'BLOOD SOVEREIGN',title:'The Master of Blood',color:'#f16a75',x:2050,y:160,glyph:'♛',nodes:['crimson_dominion','royal_tribute']},
+ {id:'dreadlord',name:'DREADLORD',title:'The Lord of Terror',color:'#80bbf8',x:135,y:1360,glyph:'♜',nodes:['dominion_of_will','empty_throne']},
+ {id:'crimson_alchemist',name:'CRIMSON ALCHEMIST',title:'The Artisan of Flesh',color:'#91d777',x:2050,y:1360,glyph:'⚗',nodes:['living_crucible','hemal_construct']},
+ {id:'sanguine_oracle',name:'SANGUINE ORACLE',title:'The Seer of Prey',color:'#edc776',x:2060,y:755,glyph:'◉',nodes:['echoes_of_tomorrow','fatebound']}
+];
+// Layout coordinates were previously authored on a 2200 × 1500 grid.
+// Scale the discipline gates and islands *once* with the shared nodes.
+ascAtlasLanes.forEach(l=>{[l.cx,l.cy]=ascAtlasExpandPoint(l.cx,l.cy);});
+ascAtlasClusters.forEach(c=>{[c.x,c.y]=ascAtlasExpandPoint(c.x,c.y);});
+const ascAtlasLegacyPositions={
+ predators_leap:[180,675],wall_cling:[115,598],target_pounce:[242,598],soft_landing:[106,535],heartbeat_tracking:[247,535],bat_form:[116,452],patient_hunter:[245,452],apex_predator:[180,365],
+ mesmerize:[445,675],command_thrall:[445,596],borrowed_face:[382,512],shared_senses:[507,512],lingering_command:[445,443],body_possession:[445,365],
+ monstrous_strength:[665,675],bloodrush:[785,675],measured_grip:[589,598],impact_mastery:[666,598],corner_runner:[785,598],controlled_hunger:[859,598],gentle_hand:[596,521],living_shield:[670,521],kinetic_pounce:[782,521],rending_throw:[860,521],
+ blood_drain:[1005,675],blood_sigils:[932,598],elastic_vein:[1005,598],heart_rupture:[1077,598],crimson_threads:[932,510],sanguine_puppet:[1066,510],sovereign_circulation:[1005,365],
+ night_senses:[1270,675],mist_form:[1205,580],shadow_anchor:[1335,580],uninvited:[1205,495],silent_predator:[1335,495],
+ apex_pursuit:[180,266],between_heartbeats:[180,169],dominion_of_will:[445,266],empty_throne:[445,169],crimson_dominion:[725,266],royal_tribute:[725,169],living_crucible:[1005,266],hemal_construct:[1005,169],echoes_of_tomorrow:[1270,266],fatebound:[1270,169]
+};
+const ascAtlasPositions=(()=>{
+ const points={};
+ for(const n of ascVampireNodes){
+   const [id,,disc,kind]=n;
+   if(kind==='ASCENDANCY'){
+     const island=ascAtlasClusters.find(c=>c.nodes.includes(id));
+     if(island)points[id]=[island.x,island.y+(island.nodes[0]===id?36:-38)];
+     continue;
+   }
+   const src=ascAtlasLegacyPositions[id], lane=ascAtlasLanes.find(l=>l.id===disc);
+   if(!src||!lane)continue;
+   const outward=(lane.oldHy-src[1])*.83*ascAtlasSpaceScale;
+   const lateral=(src[0]-lane.oldCx)*.83*ascAtlasSpaceScale;
+   points[id]=[Math.round(lane.cx+lane.dx*outward-lane.dy*lateral),
+               Math.round(lane.cy+lane.dy*outward+lane.dx*lateral)];
+ }
+ // Keep the alternate-prerequisite landing node on its own lower branch;
+ // this prevents its route crossing the Wall Latch → Bat Form chain.
+ points.soft_landing=ascAtlasExpandPoint(618,894);
+ return points;
+})();
+// Per-skill capillary canopy positions are constrained against every authored
+// node and against other first-rank diamonds. Generated from the source graph
+// and tested with node-to-node / diamond-to-diamond clearance checks.
+const ascAtlasCanopyBudLocations={"apex_predator":[[635,1233],[612,1210],[596,1184],[580,1116],[612,1116],[635,1093]],"apex_pursuit":[[296,359],[267,388],[229,403],[189,403],[151,388],[122,359]],"bat_form":[[835,1342],[795,1350],[756,1342],[722,1320],[699,1286],[690,1247]],"between_heartbeats":[[122,167],[151,138],[189,123],[229,123],[267,138],[296,167]],"blood_drain":[[2397,1380],[2356,1377],[2319,1360],[2292,1329],[2279,1291],[2281,1250]],"blood_sigils":[[2391,1147],[2414,1113],[2448,1091],[2488,1083],[2528,1091],[2562,1113]],"bloodrush":[[1344,1698],[1357,1660],[1384,1629],[1421,1612],[1462,1609],[1500,1622]],"body_possession":[[2346,213],[2400,232],[2443,270],[2469,321],[2473,378],[2455,433]],"borrowed_face":[[2047,436],[2064,399],[2095,372],[2133,359],[2174,362],[2210,408]],"command_thrall":[[2307,660],[2273,716],[2218,755],[2153,770],[2088,759],[2031,724]],"controlled_hunger":[[1157,1813],[1156,1781],[1184,1685],[1231,1638],[1292,1612],[1359,1611]],"corner_runner":[[1439,2003],[1365,1995],[1298,1961],[1249,1902],[1225,1831],[1231,1756]],"crimson_dominion":[[3265,366],[3236,395],[3198,410],[3158,410],[3120,395],[3091,366]],"crimson_threads":[[2663,1110],[2691,1140],[2705,1178],[2703,1219],[2686,1256],[2657,1284]],"dominion_of_will":[[134,2040],[188,2021],[245,2023],[303,2083],[336,2090],[355,2144]],"echoes_of_tomorrow":[[3280,1289],[3251,1318],[3213,1333],[3173,1333],[3135,1318],[3106,1289]],"elastic_vein":[[2540,1220],[2559,1245],[2567,1274],[2566,1305],[2552,1332],[2536,1358]],"empty_throne":[[123,1944],[186,1923],[252,1927],[337,1979],[357,2005],[379,2068]],"fatebound":[[3106,1097],[3135,1068],[3173,1053],[3213,1053],[3251,1068],[3280,1097]],"gentle_hand":[[1690,1921],[1705,1951],[1707,1984],[1697,2015],[1675,2040],[1646,2055]],"heart_rupture":[[2561,1437],[2531,1464],[2493,1478],[2452,1476],[2415,1459],[2387,1429]],"heartbeat_tracking":[[809,1028],[834,997],[870,977],[910,972],[950,983],[982,1009]],"hemal_construct":[[3091,2034],[3119,2006],[3158,1990],[3194,1998],[3236,2005],[3260,1967]],"impact_mastery":[[1476,1907],[1462,1868],[1464,1828],[1481,1791],[1510,1763],[1536,1746]],"kinetic_pounce":[[1408,2009],[1422,2049],[1364,2049],[1311,2027],[1274,1986],[1327,1932]],"lingering_command":[[2164,333],[2212,302],[2268,292],[2324,299],[2380,332],[2411,412]],"living_crucible":[[2985,2137],[3011,2066],[3062,2010],[3168,1949],[3208,1971],[3277,1999]],"living_shield":[[1590,2007],[1563,2024],[1530,2030],[1500,2022],[1471,2003],[1453,1976]],"measured_grip":[[1722,1746],[1769,1780],[1799,1828],[1809,1885],[1796,1941],[1763,1988]],"mesmerize":[[1940,692],[1946,635],[1973,584],[2018,548],[2073,532],[2130,537]],"mist_form":[[1212,689],[1172,697],[1132,689],[1099,666],[1076,632],[1068,592]],"monstrous_strength":[[1606,1653],[1645,1665],[1677,1691],[1696,1727],[1700,1768],[1689,1806]],"night_senses":[[1403,596],[1415,635],[1412,675],[1393,711],[1362,738],[1323,750]],"patient_hunter":[[617,1162],[600,1087],[612,1013],[651,948],[711,903],[784,884]],"predators_leap":[[1187,1154],[1182,1195],[1163,1230],[1131,1256],[1092,1268],[1051,1263]],"rending_throw":[[1243,1988],[1205,1959],[1180,1917],[1173,1870],[1186,1823],[1197,1852]],"royal_tribute":[[3091,174],[3120,145],[3158,130],[3198,130],[3236,145],[3265,174]],"sanguine_puppet":[[2691,1336],[2696,1377],[2684,1416],[2659,1447],[2623,1467],[2582,1472]],"shadow_anchor":[[1341,397],[1377,416],[1403,448],[1415,486],[1412,527],[1393,563]],"shared_senses":[[2355,462],[2386,499],[2400,546],[2396,594],[2374,637],[2337,668]],"silent_predator":[[1165,402],[1173,371],[1193,344],[1221,327],[1254,322],[1286,330]],"soft_landing":[[929,1510],[893,1491],[867,1461],[854,1422],[857,1381],[875,1345]],"sovereign_circulation":[[2851,1221],[2876,1254],[2887,1293],[2882,1333],[2861,1369],[2829,1394]],"target_pounce":[[985,958],[1013,938],[1066,960],[1106,1001],[1128,1054],[1128,1111]],"uninvited":[[1024,559],[1009,521],[1009,481],[1024,443],[1053,414],[1091,398]],"wall_cling":[[935,1340],[903,1315],[883,1279],[878,1239],[889,1200],[914,1168]]};
+
+const ascAtlasVisualRoutes={
+ predators_leap:'heart',wall_cling:'predators_leap',target_pounce:'predators_leap',soft_landing:'predators_leap',heartbeat_tracking:null,bat_form:'wall_cling',patient_hunter:'heartbeat_tracking',apex_predator:'heartbeat_tracking',
+ mesmerize:'heart',command_thrall:'mesmerize',borrowed_face:'command_thrall',shared_senses:'command_thrall',lingering_command:'command_thrall',body_possession:'shared_senses',
+ monstrous_strength:'heart',bloodrush:'heart',measured_grip:'monstrous_strength',impact_mastery:'monstrous_strength',corner_runner:'bloodrush',controlled_hunger:'bloodrush',gentle_hand:'monstrous_strength',living_shield:'monstrous_strength',kinetic_pounce:'bloodrush',rending_throw:null,
+ blood_drain:'heart',blood_sigils:'blood_drain',elastic_vein:'blood_drain',heart_rupture:'blood_drain',crimson_threads:'blood_sigils',sanguine_puppet:'blood_drain',sovereign_circulation:'crimson_threads',
+ night_senses:'heart',mist_form:'night_senses',shadow_anchor:'night_senses',uninvited:'mist_form',silent_predator:'shadow_anchor',
+ apex_pursuit:'apex_predator',between_heartbeats:'apex_pursuit',dominion_of_will:'body_possession',empty_throne:'dominion_of_will',crimson_dominion:'sovereign_circulation',royal_tribute:'crimson_dominion',living_crucible:'heart_rupture',hemal_construct:'living_crucible',echoes_of_tomorrow:'shadow_anchor',fatebound:'echoes_of_tomorrow'
+};
+function ascAtlasPath(a,b){
+  const x1=a[0],y1=a[1],x2=b[0],y2=b[1],dy=y2-y1;
+  if(Math.abs(x1-x2)<2)return `M${x1},${y1} L${x2},${y2}`;
+  return `M${x1},${y1} C${x1},${y1+dy*.55} ${x2},${y2-dy*.55} ${x2},${y2}`;
+}
+
+
+/* Soundscape for the Bloodline Web. Play only in response to explicit user
+ * interaction; use Web Audio so there are no external assets or HTTP routes. */
+let ascBloodAudioEnabled=true;
+try{ascBloodAudioEnabled=localStorage.getItem('realmforge.ascendancy.bloodAudio')!=='off';}catch(_){}
+let ascBloodAudioContext=null,ascBloodNoise=null;
+function ascBloodPumpSound(){
+  if(!ascBloodAudioEnabled)return;
+  const AudioClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioClass)return;
+  try{
+    const context=ascBloodAudioContext||(ascBloodAudioContext=new AudioClass());
+    if(context.state==='suspended')context.resume().catch(()=>{});
+    const t=context.currentTime+.012;
+    // Two staggered, bass-heavy valve impacts make one anatomical beat.
+    [0,.105].forEach((delay,index)=>{
+      const osc=context.createOscillator(),gain=context.createGain();
+      osc.type='sine';
+      osc.frequency.setValueAtTime(index?66:86,t+delay);
+      osc.frequency.exponentialRampToValueAtTime(index?41:52,t+delay+.21);
+      gain.gain.setValueAtTime(.0001,t+delay);
+      gain.gain.exponentialRampToValueAtTime(index?.105:.18,t+delay+.018);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+delay+.23);
+      osc.connect(gain);gain.connect(context.destination);
+      osc.start(t+delay);osc.stop(t+delay+.25);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
+    });
+    // Filtered bubbling/viscous blood movement accompanies the advancing line.
+    if(!ascBloodNoise){
+      const size=Math.floor(context.sampleRate*.9);
+      ascBloodNoise=context.createBuffer(1,size,context.sampleRate);
+      const data=ascBloodNoise.getChannelData(0);
+      // Deterministic texture (no uncontrolled random bursts across pumps).
+      let seed=817;
+      for(let i=0;i<size;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=(seed/2147483648-1)*.8;}
+    }
+    const bubbles=context.createBufferSource(),filter=context.createBiquadFilter(),wet=context.createGain();
+    bubbles.buffer=ascBloodNoise;filter.type='bandpass';filter.Q.value=.85;
+    filter.frequency.setValueAtTime(410,t);
+    filter.frequency.exponentialRampToValueAtTime(175,t+.7);
+    wet.gain.setValueAtTime(.0001,t);
+    wet.gain.linearRampToValueAtTime(.043,t+.08);
+    wet.gain.setValueAtTime(.043,t+.38);
+    wet.gain.exponentialRampToValueAtTime(.0001,t+.75);
+    bubbles.connect(filter);filter.connect(wet);wet.connect(context.destination);
+    bubbles.start(t);bubbles.stop(t+.78);
+    bubbles.onended=()=>{bubbles.disconnect();filter.disconnect();wet.disconnect();};
+  }catch(_){/* Browser audio might be disabled; never block node selection. */}
+}
+let ascOldAtlasCleanup=null;
+
+/* Realmforge Bloodline Web Atlas. All gameplay data is server-authored. */
+let ascAtlasShowPath=true;
+let ascAtlasPreview='';
+let ascAtlasFocus='';
+let ascAtlasCirculationOpen=false;
+let ascAtlasPathsExpanded=false;
+const pactCategories = {
+  faith: {
+    name:'Faith', symbol:'✶', description:'Explore the patrons, traditions, and interventions of Realmforge.'
+  },
+  callings: {
+    name:'Callings', symbol:'◆', description:'Explore character builds, questlines, and appearance.'
+  }
+};
+
+function renderPacts(){
+  if(vampireAtlasOpen){
+    renderAscendancy();
+    const back=btn('← Back to Vampire',()=>{
+      vampireAtlasOpen=false;
+      render();
+      content.querySelector('.pact-atlas-button')?.focus();
+    },'pact-back');
+    content.prepend(back);
+    return;
+  }
+
+  const root=E('section','pacts pact-'+pactCategory);
+  const nav=E('nav','pact-nav');
+  nav.setAttribute('aria-label','Pact categories');
+  for(const [id,category] of Object.entries(pactCategories)){
+    const choice=btn(category.name,()=>{
+      pactCategory=id;
+      render();
+      content.querySelector('.pact-category[aria-pressed="true"]')?.focus();
+    },'pact-category');
+    choice.prepend(E('span','pact-category-mark',category.symbol));
+    choice.firstChild.setAttribute('aria-hidden','true');
+    choice.setAttribute('aria-pressed',String(id===pactCategory));
+    nav.append(choice);
+  }
+  const category=pactCategories[pactCategory];
+  add(root,nav);
+  if(pactCategory==='faith'){
+    const faith=faiths.find(entry=>entry.id===openFaith);
+    if(faith) root.append(renderFaithPage(faith));
+    else {
+      root.append(E('p','pact-description',category.description));
+      renderFaithDirectory(root);
+    }
+    content.append(root);
+    return;
+  }
+  const calling=callings.find(entry=>entry.id===openCalling);
+  if(calling) root.append(renderCallingPage(calling));
+  else {
+    root.append(E('p','pact-description',category.description));
+    renderCallingDirectory(root);
+  }
+  content.append(root);
+}
+
+/* Realmforge Bloodweb II: fail visibly if a built JAR omits the matching renderer. */
+function renderAscendancy(){
+  const expected='realmforge-vampire-atlas-smooth-audio-20261110';
+  const loaded=window.RF_BLOODWEB_V2_BUILD_ID;
+  function failure(message,error){
+    content.replaceChildren();
+    const panel=E('section','section asc-viewer-error');
+    panel.style.cssText='margin:24px;padding:24px;border:2px solid #bb6870;background:#24121b;color:#f6d5c5;line-height:1.65;';
+    panel.append(E('h2','','Bloodweb II failed to load'));
+    panel.append(E('p','',message));
+    panel.append(E('p','','Expected renderer: '+expected));
+    panel.append(E('p','','Loaded renderer: '+(loaded||'NOT LOADED')));
+    panel.append(E('p','','Check that your mods folder contains only one Realmforge/Banner Claims JAR. The JAR must include assets/bannerclaim/web-ledger/bloodweb-v2.js and bloodweb-v2.css.'));
+    content.append(panel);
+    status('Bloodweb II failed to load; see Vampire under Pacts',true);
+    console.error('[Realmforge Bloodweb II]',message,error||'');
+  }
+  if(typeof window.renderBloodwebV2!=='function'||loaded!==expected){
+    failure('The compiled JAR did not load the matching Bloodweb V2 JavaScript. The previous Atlas will not be displayed as a fallback.');
+    return;
+  }
+  try{
+    window.renderBloodwebV2();
+  }catch(error){
+    failure('The Bloodweb V2 renderer threw an error: '+(error&&error.message?error.message:String(error)),error);
+  }
+}

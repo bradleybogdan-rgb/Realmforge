@@ -6,6 +6,18 @@
   <meta name="referrer" content="no-referrer">
   <title>Banner Claims · Kingdom Ledger</title>
   <link rel="stylesheet" href="ledger.css">
+  <link rel="stylesheet" href="bloodweb-v2.css">
+  <link rel="stylesheet" href="heraldry-studio.css">
+  <link rel="stylesheet" href="faith.css">
+  <link rel="stylesheet" href="callings.css">
+  <link rel="stylesheet" href="ledger-experience.css">
+  <script src="atlas-flow-data.js" defer></script>
+  <script src="atlas-effects.js" defer></script>
+  <script src="bloodweb-v2.js" defer></script>
+  <script src="heraldry-studio.js" defer></script>
+  <script src="faith.js" defer></script>
+  <script src="callings.js" defer></script>
+  <script src="ledger-experience.js" defer></script>
   <script src="ledger.js" defer></script>
 </head>
 <body>
@@ -19,20 +31,17 @@
         <span class="world-pill" id="world-pill">Connecting to your kingdom…</span>
         <button class="icon-button" id="refresh" title="Refresh live data" aria-label="Refresh">↻</button>
         <button class="icon-button" id="settings" title="Display settings" aria-label="Settings">⚙</button>
-        <button class="button outline compact" id="native">Native Ledger</button>
       </div>
     </header>
     <nav class="tabs" id="tabs" aria-label="Ledger pages">
-      <button class="tab selected" data-tab="lands">Lands</button>
-      <button class="tab" data-tab="resources">Resources</button>
-      <button class="tab" data-tab="mykingdom">My Kingdom</button>
-      <button class="tab" data-tab="politics">Politics</button>
-      <button class="tab" data-tab="war">War Council</button>
-      <button class="tab" data-tab="admin" id="admin-tab" hidden>Administration</button>
+      <button class="tab selected" data-tab="mykingdom">My Kingdom</button>
+      <button class="tab" data-tab="politics">Politics &amp; War</button>
+      <button class="tab" data-tab="ascendancy">Pacts</button>
       <button class="tab" data-tab="chronicle">Chronicle</button>
+      <button class="tab" data-tab="admin" id="admin-tab" hidden>Administration</button>
     </nav>
     <main class="paper" id="paper" tabindex="-1">
-      <div class="paper-header"><div><div class="overline ink-muted" id="eyebrow">THE KINGDOM'S DOMAIN</div><h2 id="page-title">Lands &amp; Territories</h2><p id="page-description">Browse your holdings and manage your borders.</p></div><div class="seal" aria-hidden="true">✥</div></div>
+      <div class="paper-header"><div><div class="overline ink-muted" id="eyebrow">THE KINGDOM DOMAIN</div><h2 id="page-title">My Kingdom</h2><p id="page-description">Holdings, treasuries, and kingdom affairs.</p></div><div class="seal" aria-hidden="true">✥</div></div>
       <div class="paper-rule"></div>
       <div id="page-content" class="page-content" aria-live="polite"><div class="empty">Connecting to Minecraft…</div></div>
       <div class="paper-foot"><span id="page-foot-left">BANNER CLAIMS · ROYAL RECORDS</span><span id="page-foot-right">Secure local session</span></div>

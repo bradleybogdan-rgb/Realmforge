@@ -14,9 +14,19 @@ function notice(message,bad=false){const el=$('status');el.textContent=message;e
 async function api(path,payload){const options={headers:{'X-BC-Token':token}};if(payload){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(payload);}
  const response=await fetch(path,options);let body;try{body=await response.json();}catch{throw Error('Invalid server response');}if(!response.ok)throw Error(body.error||`HTTP ${response.status}`);return body;}
 async function load(preferred=current){try{state=await api('/api/state');if(doctrineMode){render();return;}if(!state.kingdoms.some(k=>k.name===preferred))preferred=state.kingdoms[0]?.name||'';current=preferred;
- const choice=$('kingdom');choice.replaceChildren(...state.kingdoms.map(k=>E('option',`${k.name} (${k.culture.replaceAll('_',' ')})`,{value:k.name})));
- choice.value=current;$('worldInfo').textContent=`${state.kingdoms.length} / ${state.cultures.length} cultures assigned · ${state.unitItems.length} real HYW unit items detected`;render();}
+ updateKingdomPicker();render();}
  catch(e){notice(e.message,true);}}
+function updateKingdomPicker(){
+ if(!state||doctrineMode)return;
+ const choice=$('kingdom'),query=$('kingdom-filter').value.trim().toLowerCase();
+ const matches=state.kingdoms.filter(k=>[k.name,k.culture.replaceAll('_',' ')].join(' ').toLowerCase().includes(query));
+ const options=matches.map(k=>E('option',`${k.name} (${k.culture.replaceAll('_',' ')})`,{value:k.name}));
+ if(!matches.some(k=>k.name===current))options.unshift(E('option',current?current+' (current)':'Select a kingdom',{value:current}));
+ choice.replaceChildren(...options);
+ choice.value=current;
+ $('worldInfo').textContent=query?`${matches.length} of ${state.kingdoms.length} kingdoms match`:`${state.kingdoms.length} / ${state.cultures.length} cultures assigned · ${state.unitItems.length} recruitment items`;
+}
+$('kingdom-filter').addEventListener('input',updateKingdomPicker);
 const currentKingdom=()=>state?.kingdoms.find(k=>k.name===current);
 function field(label,element,note){const wrap=E('label',label);wrap.append(element);if(note)wrap.append(E('span',note,{className:'hint'}));return wrap;}
 function select(items,selected,show=x=>x,disabled=false){const s=E('select');for(const item of items){const value=typeof item==='string'?item:item.id;const text=show(item);s.append(E('option',text,{value}));}s.value=selected;if(disabled)s.disabled=true;return s;}
@@ -24,7 +34,7 @@ function formProfile(pool,selected){const box=E('div');const chosen=()=>pool.fin
  const s=select(pool,selected,x=>x.name);const help=E('p','',{className:'hint'});s.addEventListener('change',()=>{const item=chosen();help.replaceChildren(E('span',item?.description||''),E('span',item?.rules||'',{className:'rules'}));});box.append(s,help);s.dispatchEvent(new Event('change'));return {box,select:s};}
 function render(){const root=$('view');root.replaceChildren();if(!state)return;
  if(doctrineMode)return renderPlayerDoctrine(root);
- document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+ document.querySelectorAll('.tab').forEach(t=>{const active=t.dataset.tab===tab;t.classList.toggle('active',active);t.setAttribute('aria-pressed',String(active));});
  if(tab==='studio')return renderStudio(root);
  if(tab==='create')return renderCreate(root);
  const k=currentKingdom();if(!k){root.append(E('div','No kingdoms exist in this world. Use Create kingdom to add one.',{className:'empty'}));return;}

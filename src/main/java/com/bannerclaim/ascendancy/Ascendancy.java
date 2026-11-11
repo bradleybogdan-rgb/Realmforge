@@ -1,0 +1,128 @@
+package com.bannerclaim.ascendancy;
+
+import com.bannerclaim.ascendancy.command.AscendancyCommands;
+import com.bannerclaim.ascendancy.progression.Progress;
+import com.bannerclaim.ascendancy.network.ProgressSync;
+import com.bannerclaim.ascendancy.ability.VampireAbilities;
+import com.bannerclaim.ascendancy.ability.VampireAdvanced;
+import com.bannerclaim.ascendancy.ability.VampireSurvival;
+import com.bannerclaim.ascendancy.ability.WallLatchRuntime;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+public final class Ascendancy {
+    public static final String MODID = "bannerclaim";
+    public Ascendancy(IEventBus modBus) {
+        modBus.addListener(ProgressSync::register);
+        NeoForge.EVENT_BUS.addListener(AscendancyCommands::register);
+        NeoForge.EVENT_BUS.addListener(this::onLogin);
+        NeoForge.EVENT_BUS.addListener(this::onRespawn);
+        NeoForge.EVENT_BUS.addListener(this::onDimensionChange);
+        NeoForge.EVENT_BUS.addListener(this::onLogout);
+        NeoForge.EVENT_BUS.addListener(this::onClone);
+        NeoForge.EVENT_BUS.addListener(this::onKill);
+        NeoForge.EVENT_BUS.addListener(this::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(this::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(this::onTick);
+    }
+    private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer player) ProgressSync.send(player);
+    }
+    private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
+        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); ProgressSync.send(player); }
+    }
+    private void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); ProgressSync.send(player); }
+    }
+    private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer player) VampireAbilities.clear(player);
+    }
+    private void onClone(PlayerEvent.Clone e) {
+        // Vanilla entity persistent data is not guaranteed to survive player recreation.
+        var old = e.getOriginal();
+        boolean wasDead = old.isDeadOrDying();
+        if (wasDead) old.revive();
+        Progress.load(old).save(e.getEntity());
+        if (wasDead) old.kill();
+    }
+    private void onKill(LivingDeathEvent e) {
+        if (!(e.getSource().getEntity() instanceof ServerPlayer player)) return;
+        // Defeating hostile creatures develops Vampire mastery without inventory crafting or AFK feeding.
+        // Once-per-tick credit limits mass-spawn farms and instantaneous AoE kill bursts.
+        var p=Progress.load(player);
+        if (!"vampire".equals(p.primary)) return;
+        long now=player.serverLevel().getGameTime();
+        boolean changed=false;
+        if(e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy
+                && now>p.lastBloodlineKillTick) {
+            p.lastBloodlineKillTick=now;
+            if(p.gainBloodlineExperience(1)) {
+                changed=true;
+                player.sendSystemMessage(Component.literal("Bloodline mastery advanced to rank "
+                    +p.bloodlineRank+". +1 Ascendancy skill point."));
+            }
+        }
+        String feat=e.getEntity() instanceof EnderDragon?"dragon":e.getEntity() instanceof WitherBoss?"wither":"";
+        if(!feat.isEmpty() && p.awardOnce(feat,3)) {
+            changed=true;
+            player.sendSystemMessage(Component.literal("Ascendancy feat: " + feat
+                    + " defeated! +3 skill points (first completion only)."));
+        }
+        // Persist the kill counter even when it has not yet earned a point.
+        p.save(player);
+        com.bannerclaim.ascendancy.ability.VampireMasteryRuntime.onKill(player,e.getEntity());
+        com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime.afterKill(player,e.getEntity());
+        if(changed)ProgressSync.send(player);
+    }
+    private void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+        if(e.getLevel().isClientSide())return;
+        var entity=e.getEntity();
+        if(!VampireAdvanced.isKnownTemporary(entity)) e.setCanceled(true);
+    }
+    private void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) {
+        if (e.getEntity() instanceof ServerPlayer player && player.isAlive()) {
+            VampireAdvanced.onDamaged(player);
+            com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime.afterDamaged(player,e.getSource().getEntity());
+            com.bannerclaim.ascendancy.ability.VampireMasteryRuntime.onDamaged(player,e.getSource().getEntity());
+            com.bannerclaim.ascendancy.ability.VampireMasteryRuntime.onAllyDamaged(player);
+            VampireAdvanced.fatebound(player, e.getSource().getEntity());
+        }
+        if(e.getSource().getEntity() instanceof ServerPlayer attacker &&
+                e.getEntity() instanceof net.minecraft.world.entity.LivingEntity victim &&
+                victim != attacker) {
+            VampireAdvanced.onStrike(attacker,victim);
+            com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime.afterStrike(attacker,victim);
+        }
+    }
+    private void onTick(PlayerTickEvent.Post e) {
+        if (!(e.getEntity() instanceof ServerPlayer player)) return;
+        VampireAbilities.tick(player);
+        WallLatchRuntime.tick(player);
+        VampireSurvival.tick(player);
+        if (player.tickCount % 100 != 0) return;
+        var p=Progress.load(player);
+        if ("vampire".equals(p.primary)) {
+            // All Vampire-specific passive gifts now run in VampireSurvival.
+            return;
+        }
+        if (!p.unlocked.contains("discipline")) return;
+        // Initial class gifts are intentionally modest; later versions use ability modifiers.
+        switch(p.primary) {
+            case "shadowblade" -> player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false));
+            case "paladin", "druid" -> player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 0, true, false));
+            case "warlord" -> player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 140, 0, true, false));
+            case "arcanist", "occultist" -> player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 140, 0, true, false));
+            case "necromancer" -> player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 140, 0, true, false));
+            default -> { }
+        }
+    }
+}

@@ -25,12 +25,17 @@ final class RegimentHeraldryTextureCache {
         BannerClaim.MODID,"textures/gui/heraldry_glow.png");
 
     static ResourceLocation banner(Minecraft mc,String heraldry) {
-        return banner(mc,heraldry,"INFANTRY");
+        return banner(mc,heraldry,256);
     }
-
-    /** Role name is transmitted with the regiment roster and determines the
-     * small unit-identity stamp, independent of the player's kingdom crest. */
-    static ResourceLocation banner(Minecraft mc,String heraldry,String role) {
+    static ResourceLocation banner(Minecraft mc,String heraldry,int resolution) {
+        return banner(mc,heraldry,"INFANTRY",resolution);
+    }
+    static ResourceLocation banner(Minecraft mc,String heraldry,String role){
+        return banner(mc,heraldry,role,256);
+    }
+    static ResourceLocation banner(Minecraft mc,String heraldry,String role,int resolution) {
+        if(heraldry!=null&&HeraldryStudioRecipe.isStudioId(heraldry))
+            return HeraldryStudioTextureCache.banner(mc,heraldry,resolution);
         Heraldry.Design design=Heraldry.design(heraldry);
         String badge=badge(role);
         String key=design.id()+"|"+badge;
@@ -63,8 +68,8 @@ final class RegimentHeraldryTextureCache {
                         int sy=Math.min(crest.getHeight()-1,(y-crestTop)*crest.getHeight()/crestH);
                         color=RegimentHeraldryPixels.overlay(color,crestColor,alpha(crest,sx,sy));
                     }
-                    // Single-texture, shader-safe regiment identification plaque.
-                    // Clip to the pointed cloth so the type never appears outside it.
+                    // Role identifier baked into the lower cloth so Iris does
+                    // not recolor a separate transparent banner layer.
                     if(alpha(field,x,y)>0 && x>=15&&x<49&&y>=66&&y<85){
                         color=RegimentHeraldryPixels.overlay(color,0xFF16221E,210);
                         int gx=x-20,gy=y-70;
@@ -113,8 +118,6 @@ final class RegimentHeraldryTextureCache {
             default -> "INF";
         };
     }
-    /** Tiny deterministic 3x5 font; drawn once when composing a 64x96 texture.
-     * The 2x pixels remain visible through mip/linear sampling at distance. */
     private static boolean letterPixel(char c,int x,int y){
         int bits=switch(c){
             case 'A' -> 0b010_101_111_101_101;
@@ -142,6 +145,7 @@ final class RegimentHeraldryTextureCache {
         Minecraft mc=Minecraft.getInstance();
         for(ResourceLocation id:CACHE.values())mc.getTextureManager().release(id);
         CACHE.clear();
+        HeraldryStudioTextureCache.clear();
     }
     private static NativeImage read(Minecraft mc,String path)throws IOException{
         ResourceLocation location=ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,path);

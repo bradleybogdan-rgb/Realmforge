@@ -1,0 +1,145 @@
+package com.bannerclaim.ascendancy.client;
+
+import java.util.*;
+
+/** UI-only loadout state: an entry never grants a spell or an Ascendancy skill. */
+public final class WheelModel {
+    public static final int PER_PAGE = 8, PAGES = 3, CAPACITY = PER_PAGE * PAGES;
+    public static final String COMBAT = "combat", TRAVEL = "travel";
+    public static final List<String> VAMPIRE_POWERS = List.of(
+            "feed", "hunt_mark", "blood_scent", "graveguard", "blood_drain", "heart_rupture", "predators_leap", "bloodrush", "monstrous_strength", "mesmerize", "mist_form",
+            "blood_sigils", "apex_pursuit", "crimson_dominion", "dominion_of_will",
+            "living_crucible", "echoes_of_tomorrow", "royal_tribute",
+            "bat_form", "borrowed_face", "body_possession", "shadow_anchor",
+            "uninvited", "hemal_construct",
+            "bs_covenant_2",
+            "bs_throne_of_veins",
+            "ca_mutation_2",
+            "ca_perfect_aberration",
+            "dl_black_coronation",
+            "dl_siege_2",
+            "ns_evasion_2",
+            "ns_no_witnesses",
+            "so_threads_2",
+            "so_unwritten_hour");
+    private static final Map<String, String> LABELS = Map.ofEntries(
+            Map.entry("feed", "Feed"), Map.entry("hunt_mark", "Hunter's Brand"),
+            Map.entry("blood_scent", "Blood Scent"), Map.entry("graveguard", "Graveguard"),
+            Map.entry("blood_drain", "Blood Drain"),
+            Map.entry("heart_rupture", "Heart Rupture"), Map.entry("predators_leap", "Predator's Leap"),
+            Map.entry("bloodrush", "Bloodrush"), Map.entry("monstrous_strength", "Monstrous Strength"),
+            Map.entry("mesmerize", "Mesmerize"), Map.entry("mist_form", "Mist Form"),
+            Map.entry("blood_sigils", "Blood Sigils"), Map.entry("apex_pursuit", "Apex Pursuit"),
+            Map.entry("crimson_dominion", "Crimson Dominion"), Map.entry("dominion_of_will", "Dominion of Will"),
+            Map.entry("living_crucible", "Living Crucible"), Map.entry("echoes_of_tomorrow", "Echoes of Tomorrow"),
+            Map.entry("royal_tribute", "Royal Tribute"),
+            Map.entry("bat_form", "Bat Form"), Map.entry("borrowed_face", "Borrowed Face"),
+            Map.entry("body_possession", "Body Possession"), Map.entry("shadow_anchor", "Shadow Anchor"),
+            Map.entry("uninvited", "Uninvited"), Map.entry("hemal_construct", "Hemal Construct"),
+            Map.entry("bs_covenant_2", "Blood Covenant"),
+            Map.entry("bs_throne_of_veins", "Throne of Veins"),
+            Map.entry("ca_mutation_2", "Sanguine Blades"),
+            Map.entry("ca_perfect_aberration", "Perfect Aberration"),
+            Map.entry("dl_black_coronation", "Black Coronation"),
+            Map.entry("dl_siege_2", "Crimson Cataclysm"),
+            Map.entry("ns_evasion_2", "Shadow Double"),
+            Map.entry("ns_no_witnesses", "No Witnesses"),
+            Map.entry("so_threads_2", "Red Thread"),
+            Map.entry("so_unwritten_hour", "Unwritten Hour"));
+
+    private final Map<String, String[]> loadouts = new LinkedHashMap<>();
+    private String activeLoadout = COMBAT;
+    private String selected = "";
+    private boolean seeded;
+    private boolean vampireDefaultsAdded;
+    private boolean replaceIronWheel = true;
+
+    public WheelModel() {
+        loadouts.put(COMBAT, new String[CAPACITY]);
+        loadouts.put(TRAVEL, new String[CAPACITY]);
+    }
+    public String activeLoadout() { return activeLoadout; }
+    public void setActiveLoadout(String value) { if(loadouts.containsKey(value)) activeLoadout=value; }
+    public void switchLoadout() { activeLoadout = activeLoadout.equals(COMBAT) ? TRAVEL : COMBAT; }
+    public String selected() { return selected; }
+    public void select(String spec) { selected = valid(spec) && !"empty".equals(spec) ? spec : ""; }
+    public boolean seeded() { return seeded; }
+    public boolean vampireDefaultsAdded() { return vampireDefaultsAdded; }
+    public void markVampireDefaultsAdded(boolean b) { vampireDefaultsAdded=b; }
+    public boolean replaceIronWheel() { return replaceIronWheel; }
+    public void setReplaceIronWheel(boolean enabled) { replaceIronWheel=enabled; }
+    public String at(int index) { return at(activeLoadout,index); }
+    public String at(String loadout,int index) {
+        if (index<0 || index>=CAPACITY || !loadouts.containsKey(loadout)) return null;
+        return loadouts.get(loadout)[index];
+    }
+    public void assign(String loadout,int index,String spec) {
+        if(index>=0 && index<CAPACITY && loadouts.containsKey(loadout) && valid(spec)) loadouts.get(loadout)[index] = spec;
+    }
+    public static boolean valid(String spec) {
+        if(spec == null || spec.equals("empty")) return true;
+        if(spec.length()>150) return false;
+        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6));
+        return spec.matches("spell:[a-z0-9_.-]+:[a-z0-9_./-]+");
+    }
+    public static boolean isClass(String spec) { return spec!=null && spec.startsWith("class:"); }
+    public static boolean isSpell(String spec) { return spec!=null && spec.startsWith("spell:"); }
+    public static String title(String spec) { return isClass(spec) ? LABELS.getOrDefault(spec.substring(6),spec) : spec; }
+    public static boolean unlocked(String spec, String primary, Collection<String> unlocked) {
+        if (!isClass(spec)) return true;
+        String ability = spec.substring(6);
+        return "vampire".equals(primary) && ("feed".equals(ability) || unlocked.contains(ability));
+    }
+    public void initialize(boolean vampire, List<String> availableSpells) {
+        if(!seeded) seeded=true;
+        if(vampire && !vampireDefaultsAdded) {
+            String[] combat=loadouts.get(COMBAT), travel=loadouts.get(TRAVEL);
+            int index=0;
+            // Seed a compact starter bar, not all 31 registered Vampire powers.
+            // Filling every slot would crowd out Iron's Spells, the entire reason
+            // for the unified wheel. All advanced powers remain slot-edit candidates.
+            for(String id:List.of("feed","blood_drain","heart_rupture","predators_leap",
+                    "bloodrush","monstrous_strength","mesmerize","mist_form")) {
+                // On a late Vampire awakening preserve any custom slots or equipped spells.
+                while(index<CAPACITY && combat[index]!=null)index++;
+                if(index<CAPACITY)combat[index++]="class:"+id;
+            }
+            index=0;
+            for(String id:List.of("predators_leap","feed","bloodrush","monstrous_strength","blood_drain","heart_rupture")) {
+                while(index<CAPACITY && travel[index]!=null)index++;
+                if(index<CAPACITY)travel[index++]="class:"+id;
+            }
+            vampireDefaultsAdded=true;
+        }
+        fillSpells(availableSpells);
+        if(selected.isEmpty()) {
+            for(int i=0;i<CAPACITY;i++) {
+                String candidate=at(i);
+                if(candidate!=null && !candidate.equals("empty") && (!isClass(candidate) || vampire)) {selected=candidate;break;}
+            }
+        }
+    }
+    public void fillSpells(List<String> spellIds) {
+        for(var pair: loadouts.entrySet()) {
+            var slots=pair.getValue();
+            for(String id : spellIds) {
+                String spec="spell:"+id;
+                if(!valid(spec)) continue;
+                boolean exists=false;
+                for(String s : slots) if(spec.equals(s)) { exists=true; break; }
+                if(exists) continue;
+                for(int i=0;i<slots.length;i++) if(slots[i]==null) {slots[i]=spec;break;}
+            }
+        }
+    }
+    /** Right-click editing. 'empty' is intentional and will not auto-fill. */
+    public void cycle(int slot,List<String> candidates,int direction) {
+        if(slot<0||slot>=CAPACITY) return;
+        List<String> values=new ArrayList<>();values.add("empty");
+        for(String candidate : candidates) if(valid(candidate) && !values.contains(candidate)) values.add(candidate);
+        String now=at(slot);
+        int old=values.indexOf(now); if(old<0) old=0;
+        int next=Math.floorMod(old + (direction<0?-1:1), values.size());
+        assign(activeLoadout,slot,values.get(next));
+    }
+}

@@ -32,6 +32,7 @@ final class Heraldry {
     static boolean contains(String[] options,String value){return Arrays.asList(options).contains(value);}
     static boolean valid(String id){
         if(id==null)return false;
+        if(HeraldryStudioRecipe.isStudioId(id))return HeraldryStudioRecipe.decode(id)!=null;
         for(String choice:IDS)if(choice.equals(id))return true;
         return parseCustom(id)!=null;
     }
@@ -46,6 +47,18 @@ final class Heraldry {
         return new Design(parts[1],parts[2],parts[3],parts[4],parts[5]);
     }
     static Design design(String id){
+        if(id!=null&&HeraldryStudioRecipe.isStudioId(id)){
+            HeraldryStudioRecipe.Recipe r=HeraldryStudioRecipe.decode(id);
+            if(r!=null){
+                String symbol="lion";
+                int color=0xFFFFFF;
+                for(HeraldryStudioRecipe.Layer layer:r.layers())if(layer.kind()==HeraldryStudioRecipe.STAMP){
+                    if(contains(DEVICES,layer.asset())){symbol=layer.asset();color=layer.color();break;}
+                }
+                return new Design(symbol,nearestColor(r.fieldColor()),nearestColor(color),
+                    "none".equals(r.trim())?"none":nearestColor(r.trimColor()),"plain");
+            }
+        }
         Design custom=id==null?null:parseCustom(id);
         if(custom!=null)return custom;
         if(valid(id)){
@@ -73,12 +86,24 @@ final class Heraldry {
     }
     static String name(String id){
         if(!valid(id))return "Unknown heraldry";
+        if(HeraldryStudioRecipe.isStudioId(id))return "Custom layered standard";
         Design d=design(id);
         return pretty(d.field())+" "+pretty(d.device())
             +("plain".equals(d.layout())?"":" / "+pretty(d.layout()));
     }
     static String pretty(String s){return Character.toUpperCase(s.charAt(0))
         +s.substring(1).replace('_',' ');}
+    /** Closest vanilla dye for the compatibility banner when given 24-bit colors. */
+    private static String nearestColor(int rgb){
+        String closest="white";long best=Long.MAX_VALUE;
+        for(String name:COLORS){
+            int value=rgb(name);int dr=((rgb>>16)&255)-((value>>16)&255);
+            int dg=((rgb>>8)&255)-((value>>8)&255),db=(rgb&255)-(value&255);
+            long d=dr*dr*3L+dg*dg*4L+db*db*2L;
+            if(d<best){best=d;closest=name;}
+        }
+        return closest;
+    }
     /** Stable sRGB palette usable by both banner renderer and preview code. */
     static int rgb(String color){
         return switch(color){

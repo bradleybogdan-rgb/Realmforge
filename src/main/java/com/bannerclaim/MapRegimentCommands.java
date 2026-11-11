@@ -56,6 +56,7 @@ public final class MapRegimentCommands {
         pending=null;menu=null;
     }
     static void closeMenu(){menu=null;}
+    static void refreshBattalionMenu(){if(menu!=null)menu.refreshBattalionLabels();}
     static void clearSelection(){
         selection.clear();dragging=false;pending=null;menu=null;
     }
