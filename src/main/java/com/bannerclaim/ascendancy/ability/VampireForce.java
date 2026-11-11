@@ -193,8 +193,10 @@ public final class VampireForce {
                     player.setDeltaMovement(heading.x*1.1,Math.max(.55,motion.y),heading.z*1.1);
                     stopRush(player);
                 }
-                if (player.tickCount % 4 == 0)
+                if (player.tickCount % 4 == 0) {
                     VampireArtFx.rush(player.serverLevel(),player.position(),heading);
+                    if(player.tickCount%32==0)VampireArtFx.sprite(player,3,player,45);
+                }
             }
         }
 
@@ -215,9 +217,11 @@ public final class VampireForce {
                 Vec3 offset = goal.subtract(mob.position());
                 if (player.serverLevel().noCollision(mob, mob.getBoundingBox().move(offset))) {
                     mob.setPos(goal.x, goal.y, goal.z);
-                    if(player.tickCount%10==0)
+                    if(player.tickCount%10==0) {
                         VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
                                 mob.position().add(0,mob.getBbHeight()*.5,0),true);
+                        if(player.tickCount%30==0)VampireArtFx.sprite(player,3,mob,45);
+                    }
                     mob.setDeltaMovement(Vec3.ZERO);
                     mob.fallDistance = 0;
                     mob.hurtMarked = true;

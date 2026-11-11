@@ -458,6 +458,7 @@ public final class VampireBloodwebRuntime {
                     for(LivingEntity e:foes(player,5,7))shove(e,player.position(),.8);
                 GUARDS.remove(id);
             }else if(player.tickCount%12==0){
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,4,player,48);
                 player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
                         player.getX(),player.getY()+.15,player.getZ(),9,.65,.12,.65,.01);
             }
@@ -468,6 +469,7 @@ public final class VampireBloodwebRuntime {
             if(now>mark.until()||!(target instanceof LivingEntity e)||!hostile(player,e))MARKS.remove(id);
             else if(player.tickCount%12==0) {
                 VampireArtFx.mark(player.serverLevel(),(LivingEntity)target,now);
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,0,(LivingEntity)target,48);
                 if("mod_hunt_mark__bloodtrail".equals(modifier(Progress.load(player),"hunt_mark"))) {
                     player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
                             target.getX(),target.getY()+.7,target.getZ(),7,.35,.30,.35,.03);
@@ -478,7 +480,10 @@ public final class VampireBloodwebRuntime {
         Anchor bound=ANCHORS.get(id);
         if(bound!=null){
             if(now>bound.until()||bound.dimension()!=player.level().dimension())ANCHORS.remove(id);
-            else if(player.tickCount%12==0)VampireArtFx.anchor(player.serverLevel(),bound.point(),now);
+            else if(player.tickCount%12==0) {
+                VampireArtFx.anchor(player.serverLevel(),bound.point(),now);
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,4,null,bound.point(),48);
+            }
         }
         Echo echo=ECHOES.get(id);
         if(echo!=null){

@@ -305,7 +305,10 @@ public final class VampireAbilities {
         Long mistUntil=MIST_FORMS.get(player.getUUID());
         if(mistUntil!=null){
             if(player.serverLevel().getGameTime()>=mistUntil || !player.isAlive())MIST_FORMS.remove(player.getUUID());
-            else if(player.tickCount%7==0)VampireArtFx.mist(player.serverLevel(),player.position(),player.tickCount);
+            else if(player.tickCount%7==0){
+                VampireArtFx.mist(player.serverLevel(),player.position(),player.tickCount);
+                if(player.tickCount%28==0)VampireArtFx.sprite(player,5,player,42);
+            }
         }
         UUID owner = player.getUUID();
         if (!FEEDING.containsKey(owner) && !BONDS.containsKey(owner)) return;
@@ -351,6 +354,7 @@ public final class VampireAbilities {
             } else if(now%8==0 && outside==0) {
                 VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
                         victim.position().add(0,victim.getBbHeight()*.6,0),false);
+                if(player.tickCount%32==0)VampireArtFx.sprite(player,2,victim,46);
                 BONDS.put(owner,new Bond(bond.target(),bond.end(),bond.nextPulse(),outside));
             } else if (now >= bond.nextPulse()) {
                 // Channel can exist out of line of sight, but cannot drain beyond its range.

@@ -243,6 +243,8 @@ public final class VampireAdvanced {
                 if(player.tickCount%12==0)
                     VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
                             possession.puppet().getEyePosition(),true);
+                if(player.tickCount%36==0)
+                    VampireArtFx.sprite(player,7,possession.puppet(),45);
             }
         }
         Sigil inscribed=SIGILS.get(player.getUUID());
@@ -252,6 +254,7 @@ public final class VampireAdvanced {
                     ||!enemyOf(player,marked))SIGILS.remove(player.getUUID());
             else if(player.tickCount%8==0) {
                 VampireArtFx.sigil(player.serverLevel(),marked,now);
+                if(player.tickCount%24==0)VampireArtFx.sprite(player,2,marked,45);
                 if(player.tickCount%24==0){
                     for(LivingEntity encroaching:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                             marked.getBoundingBox().inflate(2.6),e->e!=marked&&enemyOf(player,e)))
@@ -262,7 +265,10 @@ public final class VampireAdvanced {
         ShadowMark planted=ANCHORS.get(player.getUUID());
         if(planted!=null&&player.tickCount%12==0&&planted.dimension()==player.level().dimension()
                 &&now<planted.expires())
-            VampireArtFx.anchor(player.serverLevel(),planted.position(),now);
+            {
+                VampireArtFx.anchor(player.serverLevel(),planted.position(),now);
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,4,null,planted.position(),45);
+            }
         if (player.tickCount % 20 != 0) return;
         // Borrowed Face is infiltration: hostile minds repeatedly forget the caster,
         // instead of simply offering Mist Form's mobility and damage resistance.
@@ -271,6 +277,7 @@ public final class VampireAdvanced {
             if(now>=glamour || !player.isAlive())GLAMOURS.remove(player.getUUID());
             else {
                 VampireArtFx.glamour(player.serverLevel(),player.position(),now);
+                VampireArtFx.sprite(player,6,player,45);
                 for(LivingEntity enemy:nearby(player,7,10))
                     if(enemy instanceof Mob mob && mob.getTarget()==player)mob.setTarget(null);
             }
