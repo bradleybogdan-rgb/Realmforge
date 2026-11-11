@@ -53,6 +53,9 @@ public record ProgressSync(String primary, String archetype, int points, int blo
         registrar.playToClient(VampireVfxPayload.TYPE,VampireVfxPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(() ->
                 com.bannerclaim.ascendancy.client.VampireEffectsClient.receive(payload)));
+        registrar.playToClient(VampireAbilityHudPayload.TYPE,VampireAbilityHudPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.VampireAbilityHudClient.receive(payload)));
         registrar.playToClient(BatArtsVisualPayload.TYPE,BatArtsVisualPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(() ->
                 com.bannerclaim.ascendancy.client.BatArtsClient.receive(payload)));
@@ -74,5 +77,7 @@ public record ProgressSync(String primary, String archetype, int points, int blo
     public static void send(ServerPlayer player) {
         Progress p = Progress.load(player);
         PacketDistributor.sendToPlayer(player, new ProgressSync(p.primary, p.archetype, p.points, p.blood, VampireAbilities.isFeeding(player), VampireAbilities.isBonded(player), VampireForce.rushing(player), VampireForce.carrying(player), List.copyOf(p.unlocked)));
+        // Successful casts immediately refresh the cooldown/action indicators.
+        com.bannerclaim.ascendancy.ability.VampireAbilityHudServer.send(player);
     }
 }

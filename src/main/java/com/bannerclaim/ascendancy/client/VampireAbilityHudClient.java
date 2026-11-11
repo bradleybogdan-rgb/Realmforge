@@ -95,7 +95,7 @@ public final class VampireAbilityHudClient {
         if(mode!=2&&remaining<=0)return;
         String name=mode==1?"SLAM":mode==2?"SWARM":"VEIL";
         String amount=mode==2
-                ?state.swarmCount()+" / "+state.swarmCapacity()+" FLOCKS"
+                ?(state.swarmCount()*12)+" / "+(state.swarmCapacity()*12)+" BATS"
                 :time(remaining);
         g.drawString(mc.font,name,left,barTop-16,GOLD,false);
         g.drawString(mc.font,amount,right-mc.font.width(amount),barTop-16,

@@ -30,6 +30,13 @@ public final class UnifiedWheelClient {
 
     public static boolean replacesIron() { return IronSpellBridge.installed() && ensure() && profile.replaceIronWheel(); }
     public static boolean active() { return open; }
+    /** The combat HUD highlights the currently equipped Vampire ability. */
+    public static String selectedVampireAbility() {
+        if(profile==null)return null;
+        String selected=profile.selected();
+        return selected!=null&&WheelModel.isClass(selected)
+                ?selected.substring(6):null;
+    }
     public static KeyMapping fallbackWheel() { return AscendancyClient.WHEEL; }
     public static KeyMapping fallbackCast() { return AscendancyClient.CAST; }
 

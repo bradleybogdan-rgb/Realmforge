@@ -118,6 +118,10 @@ public final class Ascendancy {
         VampireAbilities.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
+        // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted
+        // abilities without forcing a full progression sync on every frame.
+        if(player.tickCount%10==0)
+            com.bannerclaim.ascendancy.ability.VampireAbilityHudServer.send(player);
         if (player.tickCount % 100 != 0) return;
         var p=Progress.load(player);
         if ("vampire".equals(p.primary)) {
