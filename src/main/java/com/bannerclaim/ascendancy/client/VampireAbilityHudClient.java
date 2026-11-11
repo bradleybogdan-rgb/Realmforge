@@ -71,7 +71,7 @@ public final class VampireAbilityHudClient {
             case "predators_leap" -> "LEAP";
             case "mesmerize" -> "MESMERIZE";
             case "mist_form" -> "MIST";
-            case "bat_form" -> "BAT ART";
+            case "bat_form" -> "BAT ARTS";
             case "hunt_mark" -> "HUNT";
             case "blood_scent" -> "SCENT";
             case "graveguard" -> "GUARD";
