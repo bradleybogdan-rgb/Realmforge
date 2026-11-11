@@ -128,16 +128,20 @@ public final class VampireWebDesign {
       new Tertiary("duration","Guard Window","Brace window +10% / rank",10),
       new Tertiary("force","Retaliation","Counterpush +5% / rank",5),
       new Tertiary("control","Recoil Control","Recoil slow +10% / rank",10))),
-    new Skill("bat_form","Bat Form","shadow","","Three mutually exclusive bat arts. Slam is a momentum attack in flying Bat Form; Swarm instead summons loyal bat flocks; Veil unleashes a large bat-and-wind storm. Recast to dismiss an active form, swarm or veil.",List.of(
-      new Modifier("mod_bat_form__night_dive","Slam","Hold Sneak in flight to launch forward, accelerate rapidly and turn with heavy inertia. Passing through humanoid-sized enemies captures up to three, dramatically slowing flight. Colliding with terrain or a larger enemy releases velocity-based knockback and scatters all captives. Boost lasts 3 seconds, +1 second per Duration rank."),
-      new Modifier("mod_bat_form__echo_locator","Swarm","Instead of transforming, summon one loyal bat flock, plus one more per Reach rank. Flocks follow as tames, envelop and gently bite enemies to heal you, and lift prey up and away. Hold Sneak to form a wall of flocks two blocks in front of your gaze."),
-      new Modifier("mod_bat_form__decoy_flock","Veil","Instead of transforming, unleash a 32x32-block tornado of frantic bats and wind gusts for 30 seconds, +10 seconds per Duration rank. Non-allied creatures are blinded, Slowness II, and hit by stronger, randomized gusts every 5 ticks.")),List.of(
-      new Tertiary("tempo","Recovery","Bat art cooldown −5% / rank",5),
-      new Tertiary("economy","Blood Thrift","Bat art blood cost −1 / rank",1),
-      new Tertiary("reach","Flock Multiplication","Swarm adds +1 tame flock per rank (1 to 5)",1),
-      new Tertiary("duration","Gathering Storm","Slam boost +1 second / rank; Veil +10 seconds / rank; base flight lifetime +10% / rank",10),
-      new Tertiary("force","Collision Energy","Slam impact knockback +5% / rank",5),
-      new Tertiary("control","Flock Vigor","Stronghold bat wall and lifting control +10% / rank",10))),
+    new Skill("bat_form","Bat Arts","shadow","",
+      "Three exclusive bat arts: Slam transforms you into a fast kinetic flock, Swarm summons loyal bat groups, and Veil conjures a 32-block storm that transforms you into bats. During Veil you may switch between human and bat form freely while inside its area, without blood or cooldown cost.",List.of(
+      new Modifier("mod_bat_form__night_dive","Slam",
+          "Become bats and hold Sneak to accelerate with heavy steering inertia and longer speed trails. Fly through small hostiles to grab them (severely reducing flight speed), then strike a wall, ground, or large entity to scatter them with immense knockback. Boost lasts 3 seconds +1 second per Storm Longevity rank."),
+      new Modifier("mod_bat_form__echo_locator","Swarm",
+          "Summon 1–5 loyal bat flocks instead of transforming. Flocks follow, envelop hostile targets, heal you through small bites, and carry enemies upward and away. Hold Sneak to arrange them in a wall two blocks ahead; Flock Multitude increases their numbers."),
+      new Modifier("mod_bat_form__decoy_flock","Veil",
+          "Conjure a 32×32-block bat vortex for 30 seconds +10 seconds per Storm Longevity rank. You become a flying bat swarm while inside the area, can recast free to become human, and recast free again to become bats. Leaving the storm automatically returns you to human form without ending Veil. Enemies suffer Blindness, Slowness II, and strong gusts every 5 ticks.")),List.of(
+      new Tertiary("tempo","Bat Art Recovery","Initial Bat Arts cooldown −5% / rank; switching forms inside Veil is always free",5),
+      new Tertiary("economy","Blood Offering","Initial Bat Arts blood cost −1 / rank; Veil transformation toggles cost no blood",1),
+      new Tertiary("reach","Flock Multitude","Swarm summons +1 loyal bat flock / rank, from 1 to 5",1),
+      new Tertiary("duration","Storm Longevity","Slam speed boost +1 second / rank; Veil persists +10 seconds / rank; basic bat flight lifetime +10% / rank",10),
+      new Tertiary("force","Slam Cataclysm","Slam's velocity-based collision shockwave increases by 5% / rank",5),
+      new Tertiary("control","Swarm Uplift","Swarm knockback and enemy lifting +10% / rank",10))),
     new Skill("mist_form","Mist Form","shadow","","Dissolve into swift mist to break contact; strikes are crippled while the mist persists.",List.of(
       new Modifier("mod_mist_form__gloom_ambush","Gloom Ambush","The nearest pursuer loses sight of you as you enter the mist and is marked for retaliation."),
       new Modifier("mod_mist_form__haunting_wake","Haunting Wake","Mist leaves a short-lived trail that slows enemies crossing it."),

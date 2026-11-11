@@ -391,6 +391,9 @@ public final class VampireBatArtsRuntime {
     private static void tickCourt(ServerPlayer p,Court court) {
         long now=p.serverLevel().getGameTime();
         boolean wall=p.isShiftKeyDown();
+        Progress progress=Progress.load(p);
+        double liftScale=1+.10*VampireAugments.level(
+                progress.unlocked,"bat_form","control");
         int n=court.groups().size();
         Vec3 look=p.getLookAngle();
         Vec3 horizontal=new Vec3(look.x,0,look.z);
@@ -431,7 +434,9 @@ public final class VampireBatArtsRuntime {
                         new AABB(group.point,group.point).inflate(.85,1.1,.85),
                         e->VampireBloodwebRuntime.hostile(p,e))) {
                     Vec3 away=foe.position().subtract(p.position());
-                    if(away.horizontalDistanceSqr()>.01)foe.push(away.x*.08,.035,away.z*.08);
+                    if(away.horizontalDistanceSqr()>.01)
+                        foe.push(away.x*.08*liftScale,.035*liftScale,
+                                away.z*.08*liftScale);
                 }
             }else if(quarry!=null&&now>=group.nextBite
                     &&group.point.distanceToSqr(quarry.position().add(0,quarry.getBbHeight()*.5,0))<3.6){
@@ -454,8 +459,9 @@ public final class VampireBatArtsRuntime {
                 Vec3 away=quarry.position().subtract(p.position());
                 Vec3 horizontalAway=new Vec3(away.x,0,away.z);
                 if(horizontalAway.lengthSqr()>.01)horizontalAway=horizontalAway.normalize();
-                quarry.push(horizontalAway.x*(.018*attackers),
-                        .028*attackers,horizontalAway.z*(.018*attackers));
+                quarry.push(horizontalAway.x*(.018*attackers)*liftScale,
+                        .028*attackers*liftScale,
+                        horizontalAway.z*(.018*attackers)*liftScale);
                 quarry.hurtMarked=true;
             }
         }
