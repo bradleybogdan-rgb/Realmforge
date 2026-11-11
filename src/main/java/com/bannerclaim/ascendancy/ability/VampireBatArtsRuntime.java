@@ -126,8 +126,7 @@ public final class VampireBatArtsRuntime {
         for(int i=0;i<count;i++)groups.add(new Swarm(owner.getEyePosition()));
         COURTS.put(owner.getUUID(),new Court(groups,owner.level().dimension()));
         owner.getPersistentData().putInt(SAVED_SWARM_COUNT,count);
-        play(owner,SoundEvents.BAT_TAKEOFF,.90f,.68f);
-        play(owner,SoundEvents.ILLUSIONER_CAST_SPELL,.5f,1.45f);
+        VampireAudio.swarmSummon(owner);
         owner.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
                 owner.getX(),owner.getY()+1,owner.getZ(),36,1.1,1.0,1.1,.07);
         for(int i=0;i<count;i++)visual(owner,(byte)1,i,owner.getEyePosition(),0,18);
@@ -139,6 +138,7 @@ public final class VampireBatArtsRuntime {
     private static void stopSwarm(ServerPlayer player,boolean forget) {
         Court court=COURTS.remove(player.getUUID());
         if(forget)player.getPersistentData().remove(SAVED_SWARM_COUNT);
+        if(court!=null&&forget)VampireAudio.swarmDismiss(player);
         if(court!=null)for(int i=0;i<court.groups().size();i++)
             visual(player,(byte)1,i,court.groups().get(i).point,0,0);
     }
@@ -162,9 +162,7 @@ public final class VampireBatArtsRuntime {
         int ticks=BatSlamPhysics.veilTicks(ranks);
         Veil active=new Veil(p.position(),now+ticks,p.level().dimension());
         VEILS.put(p.getUUID(),active);
-        play(p,SoundEvents.BAT_TAKEOFF,1.3f,.53f);
-        play(p,SoundEvents.ILLUSIONER_CAST_SPELL,1.0f,.62f);
-        play(p,SoundEvents.BREEZE_WHIRL,.85f,.72f);
+        VampireAudio.veilStart(p,active.center);
         p.serverLevel().sendParticles(ParticleTypes.GUST_EMITTER_LARGE,
                 active.center.x,active.center.y+1.4,active.center.z,4,2,1,2,.04);
         visual(p,(byte)2,0,active.center,0,48);
@@ -176,6 +174,7 @@ public final class VampireBatArtsRuntime {
             // Only the disguise ends here. The normal cooldown is untouched,
             // and it is never possible to stay in bat form beyond Veil expiry.
             VampireAdvanced.stopVeilBat(p);
+            VampireAudio.veilEnd(p,veil.center);
             visual(p,(byte)2,0,veil.center,0,0);
         }
     }
@@ -220,9 +219,7 @@ public final class VampireBatArtsRuntime {
             slam=new Slam(now);
             SLAMS.put(owner,slam);
             SLAM_SPENT.put(owner,true);
-            play(p,SoundEvents.BAT_TAKEOFF,1.2f,.58f);
-            play(p,SoundEvents.PHANTOM_FLAP,.8f,.65f);
-            play(p,SoundEvents.BREEZE_WHIRL,.54f,.60f);
+            VampireAudio.slamBuild(p,.22f);
         }
         Progress tuning=Progress.load(p);
         int ranks=VampireAugments.level(tuning.unlocked,"bat_form","duration");
@@ -255,7 +252,7 @@ public final class VampireBatArtsRuntime {
                 // Notify the caster immediately so client prediction applies carry drag
                 // on the very next tick instead of waiting for the 5-tick heartbeat.
                 visual(p,(byte)3,0,p.position(),slam.caught.size(),14);
-                play(p,SoundEvents.BAT_TAKEOFF,.55f,1.35f);
+                VampireAudio.slamPickup(p);
             } else if(!canCarry||slam.caught.size()>=MAX_PICKUPS) {
                 impact(p,slam);return true; // Large targets and full hands are obstacles.
             }
@@ -269,8 +266,8 @@ public final class VampireBatArtsRuntime {
         moveCaptives(p,slam);
         if(now%2==0)VampireArtFx.slamTrail(p.serverLevel(),p.position(),p.getDeltaMovement(),
                 BatSlamPhysics.trailDensity(slam.speed));
-        if(now%14==0)play(p,SoundEvents.PHANTOM_FLAP,
-                Math.min(.95f,.35f+(float)slam.speed*.22f),Math.max(.49f,1.3f-(float)slam.speed*.35f));
+        if(now%16==0)
+            VampireAudio.slamBuild(p,(float)Math.min(1,slam.speed/BatSlamPhysics.TOP_SPEED));
         if(now%5==0)visual(p,(byte)3,0,p.position(),slam.caught.size(),14);
         return false;
     }
@@ -316,9 +313,7 @@ public final class VampireBatArtsRuntime {
             enemy.push(Math.cos(angle)*burst,.42+burst*.12,Math.sin(angle)*burst);
             enemy.hurtMarked=true;
         }
-        play(p,SoundEvents.GENERIC_EXPLODE.value(),1.5f,.72f);
-        play(p,SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),1.0f,.72f);
-        play(p,SoundEvents.BAT_TAKEOFF,1.0f,.7f);
+        VampireAudio.slamImpact(p);
         VampireArtFx.nightDive(p.serverLevel(),center,p.serverLevel().getGameTime());
         BlockPos at=p.blockPosition().below();
         BlockState blocks=p.serverLevel().getBlockState(at);
@@ -397,6 +392,9 @@ public final class VampireBatArtsRuntime {
         Progress progress=Progress.load(p);
         double liftScale=1+.10*VampireAugments.level(
                 progress.unlocked,"bat_form","control");
+        int biteDelay=Math.max(8,12-VampireAugments.level(progress.unlocked,"bat_form","duration"));
+        float biteDamage=.5f*(1+.05f*VampireAugments.level(progress.unlocked,"bat_form","force"));
+        if(wall&&now%30==0)VampireAudio.swarmWall(p);
         int n=court.groups().size();
         Vec3 look=p.getLookAngle();
         Vec3 horizontal=new Vec3(look.x,0,look.z);
@@ -443,8 +441,9 @@ public final class VampireBatArtsRuntime {
                 }
             }else if(quarry!=null&&now>=group.nextBite
                     &&group.point.distanceToSqr(quarry.position().add(0,quarry.getBbHeight()*.5,0))<3.6){
-                group.nextBite=now+12;
-                if(quarry.hurt(p.damageSources().playerAttack(p),.5f)) {
+                group.nextBite=now+biteDelay;
+                if(quarry.hurt(p.damageSources().playerAttack(p),biteDamage)) {
+                    if(i==0)VampireAudio.swarmBite(p,quarry.position());
                     p.heal(.45f); // real damage landed, no free regeneration when idle
                     p.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR,
                             quarry.getX(),quarry.getY()+quarry.getBbHeight()*.5,quarry.getZ(),
@@ -468,11 +467,15 @@ public final class VampireBatArtsRuntime {
                 quarry.hurtMarked=true;
             }
         }
-        if(now%80==0)play(p,SoundEvents.BAT_AMBIENT,.50f,.8f);
+        if(now%80==0)VampireAudio.swarmAmbient(p);
     }
     private static void tickVeil(ServerPlayer p,Veil veil) {
         long tick=p.serverLevel().getGameTime();
         Vec3 c=veil.center();
+        Progress tuning=Progress.load(p);
+        int reachRank=VampireAugments.level(tuning.unlocked,"bat_form","reach");
+        int forceRank=VampireAugments.level(tuning.unlocked,"bat_form","force");
+        int controlRank=VampireAugments.level(tuning.unlocked,"bat_form","control");
         // Every five ticks, rather than querying entities or pushing them twenty
         // times a second. Each pulse is now approximately 4–5x stronger.
         if(VampireHudMath.veilPulse(tick)) {
@@ -480,11 +483,15 @@ public final class VampireBatArtsRuntime {
                     new AABB(c,c).inflate(16,10,16),
                     e->VampireAbilities.eligible(p,e))) {
                 if(tick%20==0) {
-                    entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,45,0,false,true));
-                    entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,45,1,false,true));
+                    int linger=45+5*controlRank;
+                    entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,linger,0,false,true));
+                    entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,linger,1,false,true));
                 }
                 double angle=p.getRandom().nextDouble()*2*Math.PI;
-                double strength=.48+.24*p.getRandom().nextDouble();
+                double edge=Math.min(1,Math.max(
+                        Math.abs(entity.getX()-c.x),Math.abs(entity.getZ()-c.z))/16.);
+                double strength=(.48+.24*p.getRandom().nextDouble())
+                        *(1+.08*reachRank*edge)*(1+.05*forceRank);
                 entity.push(Math.cos(angle)*strength,
                         .10+p.getRandom().nextDouble()*.16,
                         Math.sin(angle)*strength);
@@ -502,12 +509,7 @@ public final class VampireBatArtsRuntime {
                     12,12,3,12,.025);
         }
         if(tick%25==0)visual(p,(byte)2,0,c,0,55);
-        if(tick%80==0) {
-            p.serverLevel().playSound(null,BlockPos.containing(c),
-                    SoundEvents.PHANTOM_FLAP,SoundSource.HOSTILE,.85f,.55f);
-            p.serverLevel().playSound(null,BlockPos.containing(c),
-                    SoundEvents.BREEZE_WHIRL,SoundSource.AMBIENT,.75f,.70f);
-        }
+        if(tick%80==0)VampireAudio.veilLoop(p,c);
     }
     private VampireBatArtsRuntime(){}
 }
