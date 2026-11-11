@@ -31,6 +31,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class VampireBatArtsRuntime {
     private static final int MAX_PICKUPS=3;
+    private static final String SAVED_SWARM_COUNT="realmforge_tame_bat_swarms";
     private record Captive(Mob mob,boolean hadNoAi,boolean hadNoGravity) {}
     private static final class Slam {
         final long started;
@@ -75,6 +76,7 @@ public final class VampireBatArtsRuntime {
         List<Swarm> groups=new ArrayList<>(count);
         for(int i=0;i<count;i++)groups.add(new Swarm(owner.getEyePosition()));
         COURTS.put(owner.getUUID(),new Court(groups,owner.level().dimension()));
+        owner.getPersistentData().putInt(SAVED_SWARM_COUNT,count);
         play(owner,SoundEvents.BAT_TAKEOFF,.90f,.68f);
         play(owner,SoundEvents.ILLUSIONER_CAST_SPELL,.5f,1.45f);
         owner.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
@@ -83,9 +85,19 @@ public final class VampireBatArtsRuntime {
         return "Swarm: "+count+" loyal bat "+(count==1?"flock":"flocks")+" summoned. Hold Sneak to form a defensive wall; cast again to dismiss.";
     }
     public static void dismissSwarm(ServerPlayer player) {
+        stopSwarm(player,true);
+    }
+    private static void stopSwarm(ServerPlayer player,boolean forget) {
         Court court=COURTS.remove(player.getUUID());
+        if(forget)player.getPersistentData().remove(SAVED_SWARM_COUNT);
         if(court!=null)for(int i=0;i<court.groups().size();i++)
             visual(player,(byte)1,i,court.groups().get(i).point,0,0);
+    }
+    private static void recoverSwarm(ServerPlayer owner,int count) {
+        List<Swarm> groups=new ArrayList<>(count);
+        for(int i=0;i<count;i++)groups.add(new Swarm(owner.getEyePosition()));
+        COURTS.put(owner.getUUID(),new Court(groups,owner.level().dimension()));
+        // Tame swarms survive reconnects without a second cast or duplicate cost.
     }
     public static String veil(ServerPlayer p,Progress progress) {
         removeVeil(p);
@@ -107,7 +119,7 @@ public final class VampireBatArtsRuntime {
     }
     public static void clear(ServerPlayer p) {
         releaseSlam(p);
-        dismissSwarm(p);
+        stopSwarm(p,false);
         removeVeil(p);
         SLAM_SPENT.remove(p.getUUID());
     }
@@ -160,8 +172,8 @@ public final class VampireBatArtsRuntime {
                 slam.caught.add(new Captive(mob,mob.isNoAi(),mob.isNoGravity()));
                 mob.setNoAi(true);mob.setNoGravity(true);mob.setDeltaMovement(Vec3.ZERO);
                 play(p,SoundEvents.BAT_TAKEOFF,.55f,1.35f);
-            } else if(!canCarry) {
-                impact(p,slam);return true; // A large entity is an obstacle.
+            } else if(!canCarry||slam.caught.size()>=MAX_PICKUPS) {
+                impact(p,slam);return true; // Large targets and full hands are obstacles.
             }
         }
         Vec3 before=p.getDeltaMovement();
@@ -220,7 +232,7 @@ public final class VampireBatArtsRuntime {
             enemy.push(Math.cos(angle)*burst,.42+burst*.12,Math.sin(angle)*burst);
             enemy.hurtMarked=true;
         }
-        play(p,SoundEvents.GENERIC_EXPLODE,1.5f,.72f);
+        play(p,SoundEvents.GENERIC_EXPLODE.value(),1.5f,.72f);
         play(p,SoundEvents.BAT_TAKEOFF,1.0f,.7f);
         VampireArtFx.nightDive(p.serverLevel(),center,p.serverLevel().getGameTime());
         BlockPos at=p.blockPosition().below();
@@ -238,12 +250,24 @@ public final class VampireBatArtsRuntime {
     public static void tick(ServerPlayer p) {
         UUID owner=p.getUUID();
         Progress progress=Progress.load(p);
-        if(!p.isAlive()||!"vampire".equals(progress.primary)) {clear(p);return;}
+        if(!p.isAlive()||!"vampire".equals(progress.primary)) {
+            if(!"vampire".equals(progress.primary))p.getPersistentData().remove(SAVED_SWARM_COUNT);
+            clear(p);return;
+        }
         Court court=COURTS.get(owner);
+        if(court==null&&progress.unlocked.contains("mod_bat_form__echo_locator")){
+            int saved=p.getPersistentData().getInt(SAVED_SWARM_COUNT);
+            if(saved>0) {
+                recoverSwarm(p,Math.min(BatSlamPhysics.swarmCount(
+                        VampireAugments.level(progress.unlocked,"bat_form","reach")),
+                        Math.max(1,Math.min(5,saved))));
+                court=COURTS.get(owner);
+            }
+        }
         if(court!=null) {
             if(court.dimension()!=p.level().dimension()
                     ||!progress.unlocked.contains("mod_bat_form__echo_locator")){
-                dismissSwarm(p);
+                stopSwarm(p,!progress.unlocked.contains("mod_bat_form__echo_locator"));
             }else tickCourt(p,court);
         }
         Veil veil=VEILS.get(owner);
