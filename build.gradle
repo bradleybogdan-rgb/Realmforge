@@ -641,3 +641,34 @@ tasks.register('auditVampireVisualAuditTest', JavaExec) {
     workingDir = project.projectDir
 }
 tasks.named('check') { dependsOn tasks.named('auditVampireVisualAuditTest') }
+
+
+// Predator's Leap / Bat Form modifier regressions run with JDK only.
+// The integration audit guards NeoForge hooks and gameplay/UI descriptions.
+tasks.register('compileVampireMovementModifiersAudit', JavaCompile) {
+    source = files(
+            'src/main/java/com/bannerclaim/ascendancy/ability/WallLatchPhysics.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/VampireLeapBalance.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/BatDivePhysics.java',
+            'tools/VampireMovementModifiersTest.java',
+            'tools/VampireModifierIntegrationAudit.java'
+    )
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('vampire-movement-modifier-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+['VampireMovementModifiersTest','VampireModifierIntegrationAudit'].each { testClass ->
+    tasks.register("audit${testClass}", JavaExec) {
+        group = 'verification'
+        description = "Runs Vampire movement regression ${testClass}."
+        dependsOn tasks.named('compileVampireMovementModifiersAudit')
+        classpath = files(layout.buildDirectory.dir('vampire-movement-modifier-classes'))
+        mainClass = testClass
+        workingDir = project.projectDir
+    }
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditVampireMovementModifiersTest'),
+              tasks.named('auditVampireModifierIntegrationAudit')
+}
