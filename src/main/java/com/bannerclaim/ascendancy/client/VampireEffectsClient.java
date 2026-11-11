@@ -36,6 +36,9 @@ public final class VampireEffectsClient {
 
     public static void receive(VampireVfxPayload packet) {
         Minecraft mc=Minecraft.getInstance();
+        // A packet can arrive before the first render after joining a world.
+        // Record the level now so that the first draw does not erase fresh effects.
+        if(mc.level!=previousLevel){ACTIVE.clear();previousLevel=mc.level;}
         if(mc.level==null||packet.ownerId()<0||packet.kind()<0||packet.kind()>7
                 ||packet.ticks()<0||packet.ticks()>200
                 ||!Double.isFinite(packet.x())||!Double.isFinite(packet.y())

@@ -623,3 +623,21 @@ tasks.register('compileVampireCorePolishAudit', JavaCompile) {
 tasks.named('check') {
     dependsOn tasks.named('auditBatFlightPhysicsTest'), tasks.named('auditVampireCorePolishTest')
 }
+
+
+// Vampire phase 2: asset, dispatch and lifetime regressions; JDK-only.
+tasks.register('compileVampireVisualAudit', JavaCompile) {
+    source = files('tools/VampireVisualAuditTest.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('vampire-visual-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditVampireVisualAuditTest', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileVampireVisualAudit')
+    classpath = files(layout.buildDirectory.dir('vampire-visual-audit-classes'))
+    mainClass = 'VampireVisualAuditTest'
+    workingDir = project.projectDir
+}
+tasks.named('check') { dependsOn tasks.named('auditVampireVisualAuditTest') }
