@@ -61,6 +61,37 @@ public final class VampireBatArtsRuntime {
     public static boolean hasSwarm(ServerPlayer p){return COURTS.containsKey(p.getUUID());}
     public static boolean hasVeil(ServerPlayer p){return VEILS.containsKey(p.getUUID());}
 
+    /** Compact server-owned HUD snapshot. Mode: 0 idle, 1 Slam, 2 Swarm, 3 Veil.
+     * Durations and summon counts are sampled from actual live controllers,
+     * never inferred from cosmetic client animation packets.
+     */
+    public record Meter(byte mode,int remaining,int total,int current,int capacity) { }
+    public static Meter meter(ServerPlayer player,Progress progress) {
+        UUID id=player.getUUID();
+        long now=player.serverLevel().getGameTime();
+        Slam slam=SLAMS.get(id);
+        if(slam!=null) {
+            int total=BatSlamPhysics.boostTicks(
+                    VampireAugments.level(progress.unlocked,"bat_form","duration"));
+            int remaining=Math.max(0,total-(int)Math.max(0,now-slam.started));
+            return new Meter((byte)1,remaining,total,0,0);
+        }
+        Court court=COURTS.get(id);
+        if(court!=null) {
+            int capacity=BatSlamPhysics.swarmCount(
+                    VampireAugments.level(progress.unlocked,"bat_form","reach"));
+            return new Meter((byte)2,0,0,Math.min(5,court.groups().size()),capacity);
+        }
+        Veil veil=VEILS.get(id);
+        if(veil!=null) {
+            int total=BatSlamPhysics.veilTicks(
+                    VampireAugments.level(progress.unlocked,"bat_form","duration"));
+            int remaining=(int)Math.max(0,Math.min(total,veil.ends()-now));
+            return new Meter((byte)3,remaining,total,0,0);
+        }
+        return new Meter((byte)0,0,0,0,0);
+    }
+
     private static void play(ServerPlayer player,net.minecraft.sounds.SoundEvent sound,float volume,float pitch){
         player.serverLevel().playSound(null,player.blockPosition(),sound,SoundSource.PLAYERS,volume,pitch);
     }
@@ -407,22 +438,24 @@ public final class VampireBatArtsRuntime {
     private static void tickVeil(ServerPlayer p,Veil veil) {
         long tick=p.serverLevel().getGameTime();
         Vec3 c=veil.center();
-        for(LivingEntity entity:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                new AABB(c,c).inflate(16,10,16),
-                e->VampireAbilities.eligible(p,e))) {
-            // Server PvP and tame protections remain respected.
-            if(tick%18==0) {
-                entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,35,0,false,true));
-                entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,35,1,false,true));
-            }
-            double angle=p.getRandom().nextDouble()*2*Math.PI;
-            double strength=.095+.055*p.getRandom().nextDouble();
-            entity.push(Math.cos(angle)*strength,p.getRandom().nextDouble()*.07-.012,
-                    Math.sin(angle)*strength);
-            entity.hurtMarked=true;
-        }
+        // Every five ticks, rather than querying entities or pushing them twenty
+        // times a second. Each pulse is now approximately 4–5x stronger.
         if(tick%5==0) {
-            // Bounded gust ring across the full 32x32 area; no entities per bat.
+            for(LivingEntity entity:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                    new AABB(c,c).inflate(16,10,16),
+                    e->VampireAbilities.eligible(p,e))) {
+                if(tick%20==0) {
+                    entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,45,0,false,true));
+                    entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,45,1,false,true));
+                }
+                double angle=p.getRandom().nextDouble()*2*Math.PI;
+                double strength=.48+.24*p.getRandom().nextDouble();
+                entity.push(Math.cos(angle)*strength,
+                        .10+p.getRandom().nextDouble()*.16,
+                        Math.sin(angle)*strength);
+                entity.hurtMarked=true;
+            }
+            // The particles remain decoupled from individual creature checks.
             for(int i=0;i<16;i++){
                 double a=i*2.399963229728653+tick*.08;
                 double radius=3+(i%5)*2.9;
@@ -430,7 +463,8 @@ public final class VampireBatArtsRuntime {
                 double y=c.y+1.3+(i%4)*1.3;
                 p.serverLevel().sendParticles(ParticleTypes.GUST,x,y,z,1,.05,.2,.05,.04);
             }
-            p.serverLevel().sendParticles(ParticleTypes.CLOUD,c.x,c.y+1.2,c.z,12,12,3,12,.025);
+            p.serverLevel().sendParticles(ParticleTypes.CLOUD,c.x,c.y+1.2,c.z,
+                    12,12,3,12,.025);
         }
         if(tick%25==0)visual(p,(byte)2,0,c,0,55);
         if(tick%80==0) {
