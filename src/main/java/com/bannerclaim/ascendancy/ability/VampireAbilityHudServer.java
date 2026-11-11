@@ -56,7 +56,7 @@ public final class VampireAbilityHudServer {
         cooldowns.sort(Comparator.comparingDouble(
                 (VampireAbilityHudPayload.Cooldown c)->(double)c.remaining()/c.total())
                 .reversed());
-        if(cooldowns.size()>12)cooldowns=new ArrayList<>(cooldowns.subList(0,12));
+        if(cooldowns.size()>12)cooldowns.subList(12,cooldowns.size()).clear();
         PacketDistributor.sendToPlayer(player,new VampireAbilityHudPayload(
                 active.mode(),active.remaining(),active.total(),
                 active.current(),active.capacity(),List.copyOf(cooldowns)));
