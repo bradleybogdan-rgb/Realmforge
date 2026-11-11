@@ -50,6 +50,10 @@ public final class VampireMovementModifiersTest {
         check(speed<=BatSlamPhysics.TOP_SPEED+.0001,"terminal speed bounded");
         double[] turn=BatSlamPhysics.step(next[0],next[1],next[2],90,0,71,0,true);
         check(turn[2]>.70,"high inertia makes a hard turn slow");
+        double[] steerBase=BatSlamPhysics.step(0,0,1,90,0,12,0,true,0);
+        double[] steerUpgraded=BatSlamPhysics.step(0,0,1,90,0,12,0,true,4);
+        check(steerUpgraded[0]<steerBase[0],"Wing Steering improves slow turning");
+        check(steerUpgraded[2]>0.7,"max Wing Steering still retains inertia");
         double[] carried=BatSlamPhysics.step(next[0],next[1],next[2],0,0,70,2,true);
         check(BatSlamPhysics.speed(carried[0],carried[1],carried[2])<speed*.5,
                 "captives immediately reduce movement speed");
