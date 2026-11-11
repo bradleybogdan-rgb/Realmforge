@@ -32,6 +32,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class VampireBatArtsRuntime {
     private static final int MAX_PICKUPS=3;
     private static final String SAVED_SWARM_COUNT="realmforge_tame_bat_swarms";
+    private static final String CAPTIVE_TAG="realmforge_bat_slam_captive";
+    private static final String PREV_AI="realmforge_slam_previous_ai";
+    private static final String PREV_GRAVITY="realmforge_slam_previous_gravity";
     private record Captive(Mob mob,boolean hadNoAi,boolean hadNoGravity) {}
     private static final class Slam {
         final long started;
@@ -127,7 +130,19 @@ public final class VampireBatArtsRuntime {
         if(!c.mob.isRemoved()){
             c.mob.setNoAi(c.hadNoAi);
             c.mob.setNoGravity(c.hadNoGravity);
+            c.mob.getPersistentData().remove(CAPTIVE_TAG);
+            c.mob.getPersistentData().remove(PREV_AI);
+            c.mob.getPersistentData().remove(PREV_GRAVITY);
         }
+    }
+    /** A crash mid-Slam must not leave a creature with AI or gravity disabled. */
+    public static void recoverOrphanedCaptive(net.minecraft.world.entity.Entity entity) {
+        if(!(entity instanceof Mob mob)||!mob.getPersistentData().getBoolean(CAPTIVE_TAG))return;
+        mob.setNoAi(mob.getPersistentData().getBoolean(PREV_AI));
+        mob.setNoGravity(mob.getPersistentData().getBoolean(PREV_GRAVITY));
+        mob.getPersistentData().remove(CAPTIVE_TAG);
+        mob.getPersistentData().remove(PREV_AI);
+        mob.getPersistentData().remove(PREV_GRAVITY);
     }
     public static void releaseSlam(ServerPlayer player) {
         Slam slam=SLAMS.remove(player.getUUID());
@@ -170,6 +185,9 @@ public final class VampireBatArtsRuntime {
                     && mob.getMaxHealth()<=60 && !mob.isPassenger() && !mob.isVehicle();
             if(canCarry&&slam.caught.size()<MAX_PICKUPS) {
                 slam.caught.add(new Captive(mob,mob.isNoAi(),mob.isNoGravity()));
+                mob.getPersistentData().putBoolean(CAPTIVE_TAG,true);
+                mob.getPersistentData().putBoolean(PREV_AI,mob.isNoAi());
+                mob.getPersistentData().putBoolean(PREV_GRAVITY,mob.isNoGravity());
                 mob.setNoAi(true);mob.setNoGravity(true);mob.setDeltaMovement(Vec3.ZERO);
                 play(p,SoundEvents.BAT_TAKEOFF,.55f,1.35f);
             } else if(!canCarry||slam.caught.size()>=MAX_PICKUPS) {
@@ -380,7 +398,8 @@ public final class VampireBatArtsRuntime {
             p.serverLevel().sendParticles(ParticleTypes.CLOUD,c.x,c.y+1.2,c.z,12,12,3,12,.025);
         }
         if(tick%25==0)visual(p,(byte)2,0,c,0,55);
-        if(tick%80==0)play(p,SoundEvents.PHANTOM_FLAP,.85f,.55f);
+        if(tick%80==0)p.serverLevel().playSound(null,
+                BlockPos.containing(c),SoundEvents.PHANTOM_FLAP,SoundSource.HOSTILE,.85f,.55f);
     }
     private VampireBatArtsRuntime(){}
 }

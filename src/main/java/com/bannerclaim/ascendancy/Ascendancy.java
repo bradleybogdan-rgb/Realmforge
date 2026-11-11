@@ -88,6 +88,7 @@ public final class Ascendancy {
     private void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
         if(e.getLevel().isClientSide())return;
         var entity=e.getEntity();
+        com.bannerclaim.ascendancy.ability.VampireBatArtsRuntime.recoverOrphanedCaptive(entity);
         if(!VampireAdvanced.isKnownTemporary(entity)) e.setCanceled(true);
     }
     private void onBeforeDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre e) {
