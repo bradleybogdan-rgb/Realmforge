@@ -269,11 +269,12 @@ public final class VampireAbilities {
         }
         Leap leap=LEAPS.get(owner);
         if(leap==null)return;
-        if(!player.isAlive()||now<leap.start()||now-leap.start()>60) {
+        Progress progress=Progress.load(player);
+        int window=VampireAugments.duration(progress.unlocked,"predators_leap",60);
+        if(!player.isAlive()||now<leap.start()||now-leap.start()>window) {
             LEAPS.remove(owner);return;
         }
-        Progress progress=Progress.load(player);
-        if(leap.hit()==null&&VampireLeapBalance.contactWindow(now,leap.start())) {
+        if(leap.hit()==null&&VampireLeapBalance.contactWindow(now,leap.start(),window)) {
             // A small contact volume ensures an actual physical hit, never nearby
             // enemies within the old 2.35-block landing shock radius.
             for(LivingEntity enemy:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
@@ -304,7 +305,7 @@ public final class VampireAbilities {
             }
             leap=LEAPS.get(owner);
         }
-        if(!VampireLeapBalance.readyToLand(now,leap.start(),player.onGround()))return;
+        if(!VampireLeapBalance.readyToLand(now,leap.start(),player.onGround(),window))return;
         LEAPS.remove(owner);
         int hits=leap.hit()!=null?1:0;
         for(LivingEntity enemy:player.serverLevel().getEntitiesOfClass(LivingEntity.class,

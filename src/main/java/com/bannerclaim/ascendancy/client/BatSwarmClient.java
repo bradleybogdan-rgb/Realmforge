@@ -117,7 +117,7 @@ public final class BatSwarmClient {
         double t=(mc.level.getGameTime()+partial)*.20;
         Vec3 camera=event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers=mc.renderBuffers().bufferSource();
-        RenderType layer=RenderType.entityCutoutNoCull(ATLAS);
+        RenderType layer=RenderType.entityTranslucent(ATLAS);
         VertexConsumer out=buffers.getBuffer(layer);
         boolean drew=false;
         for(var entry:ACTIVE.entrySet()){
@@ -139,12 +139,10 @@ public final class BatSwarmClient {
                 double dy=Math.sin(t*2.1+i*1.7)*.34+(i%4-1.5)*.18;
                 float size=.20f+.055f*(i%4);
                 int frame=((int)Math.floor(t*10+i*1.65))&3;
-                float u0=frame*.25f,u1=u0+.25f;
                 PoseStack pose=event.getPoseStack();
                 pose.pushPose();
                 pose.translate(x+dx-camera.x,y+dy-camera.y,z+dz-camera.z);
                 pose.mulPose(event.getCamera().rotation());
-                var mat=pose.last().pose();
                 quad(out,pose,size,frame,246);
                 pose.popPose();
                 drew=true;
