@@ -196,6 +196,9 @@ public final class VampireBatArtsRuntime {
                 mob.getPersistentData().putBoolean(PREV_AI,mob.isNoAi());
                 mob.getPersistentData().putBoolean(PREV_GRAVITY,mob.isNoGravity());
                 mob.setNoAi(true);mob.setNoGravity(true);mob.setDeltaMovement(Vec3.ZERO);
+                // Notify the caster immediately so client prediction applies carry drag
+                // on the very next tick instead of waiting for the 5-tick heartbeat.
+                visual(p,(byte)3,0,p.position(),slam.caught.size(),14);
                 play(p,SoundEvents.BAT_TAKEOFF,.55f,1.35f);
             } else if(!canCarry||slam.caught.size()>=MAX_PICKUPS) {
                 impact(p,slam);return true; // Large targets and full hands are obstacles.
