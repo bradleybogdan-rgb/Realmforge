@@ -24,7 +24,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 @EventBusSubscriber(modid="bannerclaim",value=Dist.CLIENT)
 public final class BatArtsClient {
-    private record Group(Vec3 center,int pose,long until) {}
+    private record Group(Vec3 previous,Vec3 center,int pose,long updated,long until) {}
     private record Veil(Vec3 center,long started,long until) {}
     private record Carry(int count,long until) {}
     private static final Map<Long,Group> GROUPS=new HashMap<>();
@@ -48,8 +48,13 @@ public final class BatArtsClient {
         if(payload.kind()==1) {
             long key=key(payload.ownerId(),payload.index());
             if(payload.life()<=0)GROUPS.remove(key);
-            else GROUPS.put(key,new Group(new Vec3(payload.x(),payload.y(),payload.z()),
-                    Math.min(2,Math.max(0,payload.flags())),now+Math.min(30,payload.life())));
+            else {
+                Vec3 point=new Vec3(payload.x(),payload.y(),payload.z());
+                Group prior=GROUPS.get(key);
+                GROUPS.put(key,new Group(prior==null?point:prior.center(),point,
+                        Math.min(2,Math.max(0,payload.flags())),now,
+                        now+Math.min(30,payload.life())));
+            }
         }else if(payload.kind()==2){
             if(payload.life()<=0)VEILS.remove(payload.ownerId());
             else {
@@ -95,7 +100,9 @@ public final class BatArtsClient {
         boolean rendered=false;
         for(var entry:GROUPS.entrySet()) {
             Group group=entry.getValue();
-            Vec3 p=group.center();
+            // Smooth packet updates into continuous flock flight.
+            double interpolation=Math.max(0,Math.min(1,(time-group.updated())/5.0));
+            Vec3 p=group.previous().lerp(group.center(),interpolation);
             if(p.distanceToSqr(camera)>88*88)continue;
             int pose=group.pose();
             int groupIndex=(int)(entry.getKey()&255);
@@ -114,7 +121,7 @@ public final class BatArtsClient {
                     dy=Math.sin(theta*1.7)*.35+(i%3-1)*.17;
                 }
                 float size=.19f+.042f*(i%4);
-                int frame=((int)Math.floor(time*11+i*.72+groupIndex))&3;
+                int frame=((int)Math.floor(time*.75+i*.72+groupIndex))&3;
                 draw(out,event.getPoseStack(),event.getCamera().rotation(),
                         p.add(dx,dy,dz),camera,size,frame,245);
                 rendered=true;
@@ -133,7 +140,7 @@ public final class BatArtsClient {
                 double y=1.0+(i%9)*.72+Math.sin(theta*2+time*.11)*.9;
                 Vec3 world=veil.center().add(x,y,z);
                 float size=.19f+.032f*(i%6);
-                int frame=((int)Math.floor(time*11.0+i*.67))&3;
+                int frame=((int)Math.floor(time*.82+i*.67))&3;
                 int alpha=(int)(228*Math.min(1,(veil.until()-time)/8.0));
                 if(alpha<=0)continue;
                 draw(out,event.getPoseStack(),event.getCamera().rotation(),

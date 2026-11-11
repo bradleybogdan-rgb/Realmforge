@@ -143,6 +143,10 @@ public final class BatSwarmClient {
             double z=player.zOld+(player.getZ()-player.zOld)*partial;
             double age=Math.max(0,(mc.level.getGameTime()+partial-entry.getValue().started())/20.0);
             double expand=1+.55*Math.max(0,1-age/.65);
+            Vec3 travel=player.getDeltaMovement();
+            double speed=travel.length();
+            // During the Slam, bats stretch into a comet-like flock behind their master.
+            double tail=Math.min(2.25,Math.max(0,speed-.38)*1.4);
             if(new Vec3(x,y,z).distanceToSqr(camera)>72*72)continue;
             for(int i=0;i<14;i++){
                 double phase=i*2.399963229728653;
@@ -155,7 +159,10 @@ public final class BatSwarmClient {
                 int frame=((int)Math.floor(t*10+i*1.65))&3;
                 PoseStack pose=event.getPoseStack();
                 pose.pushPose();
-                pose.translate(x+dx-camera.x,y+dy-camera.y,z+dz-camera.z);
+                double drag=(i%5)*.22*tail;
+                pose.translate(x+dx-travel.x*drag-camera.x,
+                        y+dy-travel.y*drag-camera.y,
+                        z+dz-travel.z*drag-camera.z);
                 pose.mulPose(event.getCamera().rotation());
                 quad(out,pose,size,frame,246);
                 pose.popPose();
