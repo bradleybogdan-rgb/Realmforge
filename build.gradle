@@ -651,6 +651,9 @@ tasks.register('compileVampireMovementModifiersAudit', JavaCompile) {
             'src/main/java/com/bannerclaim/ascendancy/ability/VampireLeapBalance.java',
             'src/main/java/com/bannerclaim/ascendancy/ability/BatDivePhysics.java',
             'src/main/java/com/bannerclaim/ascendancy/ability/BatSlamPhysics.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/VampireHudMath.java',
+            'tools/VampireHudMathTest.java',
+            'tools/VampireHudIntegrationAudit.java',
             'tools/VampireMovementModifiersTest.java',
             'tools/VampireModifierIntegrationAudit.java'
     )
@@ -659,7 +662,8 @@ tasks.register('compileVampireMovementModifiersAudit', JavaCompile) {
     options.release = 21
     options.encoding = 'UTF-8'
 }
-['VampireMovementModifiersTest','VampireModifierIntegrationAudit'].each { testClass ->
+['VampireMovementModifiersTest','VampireModifierIntegrationAudit',
+ 'VampireHudMathTest','VampireHudIntegrationAudit'].each { testClass ->
     tasks.register("audit${testClass}", JavaExec) {
         group = 'verification'
         description = "Runs Vampire movement regression ${testClass}."
@@ -671,5 +675,7 @@ tasks.register('compileVampireMovementModifiersAudit', JavaCompile) {
 }
 tasks.named('check') {
     dependsOn tasks.named('auditVampireMovementModifiersTest'),
-              tasks.named('auditVampireModifierIntegrationAudit')
+              tasks.named('auditVampireModifierIntegrationAudit'),
+              tasks.named('auditVampireHudMathTest'),
+              tasks.named('auditVampireHudIntegrationAudit')
 }
