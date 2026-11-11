@@ -118,6 +118,7 @@ public final class VampireBatArtsRuntime {
         VEILS.put(p.getUUID(),active);
         play(p,SoundEvents.BAT_TAKEOFF,1.3f,.53f);
         play(p,SoundEvents.ILLUSIONER_CAST_SPELL,1.0f,.62f);
+        play(p,SoundEvents.BREEZE_WHIRL,.85f,.72f);
         p.serverLevel().sendParticles(ParticleTypes.GUST_EMITTER_LARGE,
                 active.center.x,active.center.y+1.4,active.center.z,4,2,1,2,.04);
         visual(p,(byte)2,0,active.center,0,48);
@@ -170,6 +171,7 @@ public final class VampireBatArtsRuntime {
             SLAM_SPENT.put(owner,true);
             play(p,SoundEvents.BAT_TAKEOFF,1.2f,.58f);
             play(p,SoundEvents.PHANTOM_FLAP,.8f,.65f);
+            play(p,SoundEvents.BREEZE_WHIRL,.54f,.60f);
         }
         int ranks=VampireAugments.level(Progress.load(p).unlocked,"bat_form","duration");
         int elapsed=(int)Math.max(0,now-slam.started);
@@ -261,6 +263,7 @@ public final class VampireBatArtsRuntime {
             enemy.hurtMarked=true;
         }
         play(p,SoundEvents.GENERIC_EXPLODE.value(),1.5f,.72f);
+        play(p,SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),1.0f,.72f);
         play(p,SoundEvents.BAT_TAKEOFF,1.0f,.7f);
         VampireArtFx.nightDive(p.serverLevel(),center,p.serverLevel().getGameTime());
         BlockPos at=p.blockPosition().below();
@@ -430,8 +433,12 @@ public final class VampireBatArtsRuntime {
             p.serverLevel().sendParticles(ParticleTypes.CLOUD,c.x,c.y+1.2,c.z,12,12,3,12,.025);
         }
         if(tick%25==0)visual(p,(byte)2,0,c,0,55);
-        if(tick%80==0)p.serverLevel().playSound(null,
-                BlockPos.containing(c),SoundEvents.PHANTOM_FLAP,SoundSource.HOSTILE,.85f,.55f);
+        if(tick%80==0) {
+            p.serverLevel().playSound(null,BlockPos.containing(c),
+                    SoundEvents.PHANTOM_FLAP,SoundSource.HOSTILE,.85f,.55f);
+            p.serverLevel().playSound(null,BlockPos.containing(c),
+                    SoundEvents.BREEZE_WHIRL,SoundSource.AMBIENT,.75f,.70f);
+        }
     }
     private VampireBatArtsRuntime(){}
 }
