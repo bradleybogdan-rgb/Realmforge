@@ -1,0 +1,54 @@
+# Bat Form revision: Slam / Swarm / Veil
+**Date:** 2026-11-11
+**Branch:** `feature/vampire-core-polish-pass1-2026-11-11`
+
+This supersedes the *Night Dive / Echo Locator / Decoy Flock* behavior and descriptions in
+`VAMPIRE_PREDATION_SHADOW_MODIFIERS_2026-11-11.md`. The old IDs remain for save
+compatibility. There are **no new skill nodes** or changes to unrelated Vampire abilities.
+
+## Modifier mapping (legacy node IDs retained)
+| Node ID | New name | Action |
+| --- | --- | --- |
+| `mod_bat_form__night_dive` | Slam | Bat Form flight + hold Sneak to boost into high-inertia momentum |
+| `mod_bat_form__echo_locator` | Swarm | Summon loyal autonomous bat flocks instead of transforming |
+| `mod_bat_form__decoy_flock` | Veil | Cast a fixed-area 32x32-block vortex instead of transforming |
+
+These remain mutually exclusive modifiers on the existing `bat_form` skill.
+
+## Slam
+- W/A/S/D/Jump permit ordinary Bat Form flight until the vampire holds Sneak in the air. The boost starts at 0.83 blocks/tick and accelerates to a bounded 2.08, with gradual, inertia-heavy turning in the camera's 3D direction (no forced downward pull).
+- The boost runs **3 seconds +1 second per Duration tertiary rank** (max 7 seconds), with an increasing cap of 28 red speed streaks per emission. Letting go reduces acceleration, but does not magically pivot the player.
+- Fly through a validated hostile mob at or below approximately humanoid size (1.2 wide, 2.25 tall, <=60 maximum health) to capture it. Up to 3 enemies can be held; their AI and gravity are temporarily suspended while they fly beside the vampire. The first captive reduces top movement speed to 30%; additional captures to 20% then 12%, so hauling prey far is difficult. Friendly troops, pets, bosses, players, and unvalidated targets are excluded.
+- Slam into **terrain** or a **too-large enemy** (or a fourth prospective pickup) to detonate. The server transfers actual motion speed into an outward shockwave, includes each captured enemy in its own radial launch direction, spawns ground-specific block particles, a strong sound pair and an animated 20-bat impact scatter. World blocks do **not** break.
+- Timeout, death, logout, dimension transfer and normal recast all restore captured mobs' original AI/gravity without detonation. Persistent captive tags also allow recovery after a crash.
+
+## Swarm
+- Cast Bat Form with **Swarm** selected to summon **one tame-like virtual flock**, +1 flock per **Reach** tertiary rank (1–5). The flock does not change the player's movement, nor spawn independent bat AI entities. Each flock comprises 12 painted, animated sprites around a shared, server-authoritative center.
+- Uncommanded flocks orbit the player, independently navigate toward hostile threats, envelop and deal small recurring bites (0.5 health damage) while healing the caster on successful hits (0.45 health). Several flocks attacking one victim lift and carry it increasingly upward and away.
+- Holding **Sneak** places all flocks in a defensive side-by-side wall **2 blocks in front of the player's gaze**. They maintain this formation and push hostile creatures away on contact. Releasing Sneak returns to tame-like following/attack behavior.
+- Server-controlled group steering includes capped flight speed, simple obstruction avoidance, and smooth client interpolation. Each flock uses only 12 animated quads, not 12 independent entities.
+- Recast to dismiss; counts are stored in the player's persistent data and recover after reconnect and player cloning. The individual cosmetic bats cannot be attacked as vanilla tame entities; the magical flocks behave as loyal server-authoritative summons.
+
+## Veil
+- Cast Bat Form with **Veil** selected to create an anchored **32x32-block** vortex filled with 72 animated bat sprites, red/gray cloud turbulence and Minecraft gust particles.
+- Duration **30 seconds +10 seconds per Duration tertiary rank**, up to 70 seconds.
+- Every tick, non-allied eligible creatures within the square and a +/-10-block height range are buffeted in random directions. Every 18 ticks, Blindness and Slowness II are refreshed.
+- Excludes players and all tame creatures to honor the current no-PvP and pet-protection policy; hostile/neutral untamed creatures can be affected.
+- Veil's area is anchored at the cast location. Its visuals use heartbeat packets; sounds are spatialized to the vortex center.
+
+## Visual/audio choices
+- Reuses the existing transparent 4-frame `vampire_bat_swarm.png` with untinted RGB (preserving the painted charcoal, crimson wings and eyes).
+- Slam visually stretches the flock behind the player's velocity and emits increasing numbers of speed streaks. Swarm has separate orbit, attack envelope and defensive wall animations, and Veil opens into a spiraling 72-bat vortex.
+- Layered spatial vanilla audio: Bat Takeoff, Phantom Flap, Illusioner cast harmonics, Bat Ambient, and the pitched explosive impact. No external audio dependency or new custom OGG is required.
+- Client is cosmetic: all targets, damage, knockback, catches, healing, statuses and durations come from the logical server.
+
+## Validation
+- `auditVampireMovementModifiersTest`: 42 pure-Java assertions for wall/leap regressions, Slam acceleration/inertia/carry drag, Swarm counts, Veil duration and velocity-based shock; the Java rules suite was also run locally.
+- `auditVampireModifierIntegrationAudit`: source-level checks for server/client dispatch, packets, lifecycle, VFX and revised tooltips.
+- A complete NeoForge `./gradlew build`, dedicated server boot, and in-game shader/render validation remain to be performed using the updated branch. Do not treat pure-Java or static checks as proof of in-game behavior.
+
+### Manual smoke test
+1. **Slam:** Aim level, hold Sneak midair and confirm increasing forward speed, slow cornering and density of streaks; aim upward and verify no downward suction. Test 3sec and 4sec boosts, then catch 1–3 zombies, notice severe slowdown, and collide into wall. Verify captives scatter and regular nearby enemies receive force proportional to approach speed; verify no world changes or PvP.
+2. **Swarm:** Cast with Reach 0 and Reach 4, count one and five flocks; hold Sneak and rotate view to see the wall follow exactly two blocks ahead; release to see follow/attack/healing/lift. Reconnect, respawn and verify persisted followers. Make sure AI/gravity of hostile mobs are unaffected by ordinary follow behavior.
+3. **Veil:** Cast in an area with multiple eligible hostile/neutral untamed mobs. Verify 32x32 area, staggered gusts and 72 spiraling bats, Blindness and Slowness II, randomized force every tick, 30sec and 70sec expiry, pet/friendly exclusions and no effect outside radius.
+4. Repeat all three on a dedicated server with two spectators, Iris shaders on and off, and remote clients joining after a cast.
