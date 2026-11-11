@@ -56,8 +56,7 @@ public final class VampireAdvanced {
     private static final Map<UUID,Ward> WARDS=new HashMap<>();
     private static final Map<UUID,BatShape> BAT_SHAPES=new HashMap<>();
     private static final Map<UUID,BatInput> BAT_INPUTS=new HashMap<>();
-    private static final Set<UUID> NIGHT_DIVING=new HashSet<>();
-    private static final Map<UUID,Long> BAT_DECOY_UNTIL=new HashMap<>();
+
     private static final Map<UUID,Possession> POSSESSIONS=new HashMap<>();
     private static final Map<UUID,Long> POSSESSION_LAST_STEER=new HashMap<>();
     private static final Map<UUID,Long> GLAMOURS=new HashMap<>();
@@ -82,8 +81,7 @@ public final class VampireAdvanced {
     private static void finishBat(ServerPlayer player,boolean landedFromDive) {
         BatShape form=BAT_SHAPES.remove(player.getUUID());
         BAT_INPUTS.remove(player.getUUID());
-        boolean diving=NIGHT_DIVING.remove(player.getUUID());
-        BAT_DECOY_UNTIL.remove(player.getUUID());
+        VampireBatArtsRuntime.releaseSlam(player);
         if(form==null)return;
         player.setNoGravity(form.hadNoGravity());
         player.getAbilities().mayfly=form.hadMayfly();
@@ -96,7 +94,7 @@ public final class VampireAdvanced {
             player.removeEffect(MobEffects.INVISIBILITY);
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
                 player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(player.getId(),false));
-        if(landedFromDive&&diving)VampireBloodwebRuntime.onBatReleased(player,true);
+        // Only confirmed obstacle collisions emit a Slam shockwave.
     }
     /** Inputs contain intent, never untrusted player positions or impulses. */
     public static void steerBat(ServerPlayer player,byte forward,byte strafe,byte climb,float yaw) {
@@ -104,12 +102,6 @@ public final class VampireAdvanced {
                 ||forward<-1||forward>1||strafe<-1||strafe>1||climb<-1||climb>1)return;
         BAT_INPUTS.put(player.getUUID(),new BatInput(forward,strafe,climb,yaw,
                 player.serverLevel().getGameTime()));
-    }
-    /** NeoForge target acquisition is rejected during the brief Decoy Flock window. */
-    public static boolean decoyUntargetable(ServerPlayer player) {
-        Long until=BAT_DECOY_UNTIL.get(player.getUUID());
-        return until!=null&&BAT_SHAPES.containsKey(player.getUUID())
-                &&player.serverLevel().getGameTime()<until&&player.isAlive();
     }
     public static boolean hasWard(ServerPlayer player){return WARDS.containsKey(player.getUUID());}
     private static void finishWard(ServerPlayer player){finishWard(player,false);}
@@ -131,6 +123,7 @@ public final class VampireAdvanced {
     }
     public static void clear(ServerPlayer player) {
         ANCHORS.remove(player.getUUID()); finishWard(player);finishPossession(player);finishBat(player);
+        VampireBatArtsRuntime.clear(player);
         GLAMOURS.remove(player.getUUID());SIGILS.remove(player.getUUID());CRUCIBLES.remove(player.getUUID());
         CRUCIBLE_STRIKES.remove(player.getUUID());OMENS.remove(player.getUUID());
         OMEN_RESPONSES.remove(player.getUUID());AMBUSH_STRIKES.remove(player.getUUID());
@@ -210,54 +203,43 @@ public final class VampireAdvanced {
     public static void tick(ServerPlayer player) {
         long now=player.serverLevel().getGameTime();
         VampireMasteryRuntime.tick(player);
+        VampireBatArtsRuntime.tick(player);
         var bat=BAT_SHAPES.get(player.getUUID());
         if(bat!=null) {
             BatInput input=BAT_INPUTS.get(player.getUUID());
             boolean fresh=input!=null&&now-input.received()<=10;
             if(now>=bat.expires()||player.level().dimension()!=bat.dimension()
                     ||!player.isAlive()||player.isPassenger()||player.isInWater())finishBat(player);
-            else if(NIGHT_DIVING.contains(player.getUUID())&&(player.onGround()||player.verticalCollision))
-                finishBat(player,true);
-            else if(now-bat.began()>3&&fresh&&input.climb()<0
-                    &&(player.onGround()||player.verticalCollision))finishBat(player,false);
             else {
-                // Once the drop is triggered, releasing Sneak cannot stop it.
-                if(now-bat.began()>3&&fresh&&input.climb()<0&&!player.onGround()
-                        &&!player.verticalCollision
-                        &&Progress.load(player).unlocked.contains("mod_bat_form__night_dive"))
-                    NIGHT_DIVING.add(player.getUUID());
-                player.setNoGravity(true);
-                Vec3 old=player.getDeltaMovement();
-                double[] motion=NIGHT_DIVING.contains(player.getUUID())
-                        ?BatDivePhysics.step(old.x,old.y,old.z)
-                        :BatFlightPhysics.step(old.x,old.y,old.z,
-                                fresh?input.forward():0,fresh?input.strafe():0,
-                                fresh?input.climb():0,fresh?input.yaw():player.getYRot());
-                if(player.horizontalCollision){motion[0]*=.5;motion[2]*=.5;}
-                player.setDeltaMovement(motion[0],motion[1],motion[2]);
-                player.hurtMarked=true;
-                player.fallDistance=0;
-                if(player.tickCount%3==0)
-                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                if(decoyUntargetable(player)) {
-                    // Existing hostile targets are cleared; target-change event stops reacquisition.
-                    for(Mob mob:player.serverLevel().getEntitiesOfClass(Mob.class,
-                            player.getBoundingBox().inflate(24),m->m.getTarget()==player)){
-                        mob.setTarget(null);mob.getNavigation().stop();
+                boolean slamOwned=Progress.load(player).unlocked.contains("mod_bat_form__night_dive");
+                byte climb=(byte)(fresh?input.climb():0);
+                float yaw=fresh?input.yaw():player.getYRot();
+                boolean impact=slamOwned&&VampireBatArtsRuntime.tickSlam(player,climb,yaw);
+                if(impact)finishBat(player,false);
+                else if(!VampireBatArtsRuntime.slamming(player)
+                        &&now-bat.began()>3&&climb<0
+                        &&(player.onGround()||player.verticalCollision))finishBat(player,false);
+                else {
+                    player.setNoGravity(true);
+                    if(!VampireBatArtsRuntime.slamming(player)) {
+                        Vec3 old=player.getDeltaMovement();
+                        double[] motion=BatFlightPhysics.step(old.x,old.y,old.z,
+                                fresh?input.forward():0,fresh?input.strafe():0,climb,yaw);
+                        if(player.horizontalCollision){motion[0]*=.5;motion[2]*=.5;}
+                        player.setDeltaMovement(motion[0],motion[1],motion[2]);
                     }
-                }else BAT_DECOY_UNTIL.remove(player.getUUID());
-                if(player.tickCount%20==0) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                            player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(player.getId(),true));
-                    Progress progress=Progress.load(player);
-                    if(progress.unlocked.contains("mod_bat_form__echo_locator"))
-                        for(LivingEntity hidden:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                                player.getBoundingBox().inflate(VampireAugments.reach(progress.unlocked,"bat_form",12)),
-                                e->VampireBloodwebRuntime.hostile(player,e)))
-                            effect(hidden,MobEffects.GLOWING,35,0);
+                    player.hurtMarked=true;player.fallDistance=0;
+                    if(player.tickCount%3==0)
+                        player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                    if(player.tickCount%20==0)
+                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                                player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(
+                                        player.getId(),true));
+                    if(player.tickCount%5==0)
+                        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                                player.getX(),player.getY()+.75,player.getZ(),
+                                3,.3,.3,.3,.008);
                 }
-                if(player.tickCount%5==0)player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                        player.getX(),player.getY()+.75,player.getZ(),3,.3,.3,.3,.008);
             }
         }
         var possession=POSSESSIONS.get(player.getUUID());
@@ -407,8 +389,16 @@ public final class VampireAdvanced {
         }
         if (!"vampire".equals(p.primary) || !p.unlocked.contains(id)) return "Unlock " + id.replace('_', ' ') + " first.";
         if("bat_form".equals(id)&&BAT_SHAPES.containsKey(player.getUUID())){
-            finishBat(player,true);
+            finishBat(player,false);
             return "Bat Form released; the flock reforms into your body.";
+        }
+        if("bat_form".equals(id)&&VampireBatArtsRuntime.hasSwarm(player)){
+            VampireBatArtsRuntime.dismissSwarm(player);
+            return "Swarm dismissed; the loyal bats retreat into shadow.";
+        }
+        if("bat_form".equals(id)&&VampireBatArtsRuntime.hasVeil(player)){
+            VampireBatArtsRuntime.removeVeil(player);
+            return "Veil dispersed.";
         }
         if(VampireMasteryRuntime.isCoronated(player) && "bat_form".equals(id))
             return "The siege stance seals your Bat Form.";
@@ -491,30 +481,32 @@ public final class VampireAdvanced {
         // Resource and cooldown commits happen only once an actual effect is available.
         p.blood -= VampireAugments.bloodCost(p.unlocked,id,power.bloodCost());
         p.signatureCooldowns.put(id, now);
+        String batMessage=null;
         switch (id) {
             case "bat_form" -> {
-                int duration=VampireAugments.duration(p.unlocked,id,190);
-                var abilities=player.getAbilities();
-                long started=player.serverLevel().getGameTime();
-                BAT_SHAPES.put(player.getUUID(),new BatShape(player.level().dimension(),
-                        started,started+duration,player.isNoGravity(),
-                        abilities.mayfly,abilities.flying,player.hasEffect(MobEffects.INVISIBILITY)));
-                NIGHT_DIVING.remove(player.getUUID());
-                if(p.unlocked.contains("mod_bat_form__decoy_flock")) {
-                    int rank=VampireAugments.level(p.unlocked,"bat_form","control");
-                    BAT_DECOY_UNTIL.put(player.getUUID(),started+BatDivePhysics.decoyTicks(rank));
+                // Exclusive behavioral modifiers: Swarm summons followers;
+                // Veil creates a stationary storm; Slam retains flying form.
+                if(p.unlocked.contains("mod_bat_form__echo_locator")){
+                    batMessage=VampireBatArtsRuntime.summon(player,p);
+                }else if(p.unlocked.contains("mod_bat_form__decoy_flock")){
+                    batMessage=VampireBatArtsRuntime.veil(player,p);
+                }else{
+                    int duration=VampireAugments.duration(p.unlocked,id,190);
+                    var abilities=player.getAbilities();
+                    long started=player.serverLevel().getGameTime();
+                    BAT_SHAPES.put(player.getUUID(),new BatShape(player.level().dimension(),
+                            started,started+duration,player.isNoGravity(),
+                            abilities.mayfly,abilities.flying,player.hasEffect(MobEffects.INVISIBILITY)));
+                    abilities.mayfly=true;abilities.flying=false;
+                    player.onUpdateAbilities();player.setNoGravity(true);
+                    player.fallDistance=0;
+                    effect(player,MobEffects.NIGHT_VISION,duration,0);
+                    effect(player,MobEffects.INVISIBILITY,duration,0);
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                            player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(player.getId(),true));
+                    player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                            player.getX(),player.getY()+1,player.getZ(),44,.8,1,.8,.07);
                 }
-                abilities.mayfly=true;
-                abilities.flying=false;
-                player.onUpdateAbilities();
-                player.setNoGravity(true);
-                player.fallDistance=0;
-                effect(player,MobEffects.NIGHT_VISION,duration,0);
-                effect(player,MobEffects.INVISIBILITY,duration,0);
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                        player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(player.getId(),true));
-                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                        player.getX(),player.getY()+1,player.getZ(),44,.8,1,.8,.07);
             }
             case "borrowed_face" -> {
                 int duration=VampireAugments.duration(p.unlocked,id,170);
@@ -673,7 +665,8 @@ public final class VampireAdvanced {
         ProgressSync.send(player);
         VampireBloodwebRuntime.afterCast(player,p,id,victim,player.position());
         return switch (id) {
-            case "bat_form" -> "Bat Form: steer with WASD, rise with Jump, dive with Sneak, recast to reform.";
+            case "bat_form" -> batMessage!=null?batMessage:
+                    "Bat Form: fly with WASD and Jump. Hold Sneak to accelerate a Slam if selected; recast to reform.";
             case "borrowed_face" -> "Borrowed Face: your glamour hides you from hostile eyes.";
             case "body_possession" -> "Body Possession: watch through a commanded hostile while your real body remains exposed; damage breaks the trance.";
             case "shadow_anchor" -> "Shadow Anchor: a return point is bound for sixty seconds.";
