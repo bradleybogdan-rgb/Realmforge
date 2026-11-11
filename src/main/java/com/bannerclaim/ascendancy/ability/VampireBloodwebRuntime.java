@@ -313,11 +313,16 @@ public final class VampireBloodwebRuntime {
     }
     /** Release a bat disguise only when it truly ends; the launch does not trigger a dive. */
     public static void onBatReleased(ServerPlayer player,boolean descending){
-        if(!descending||!"mod_bat_form__night_dive".equals(modifier(Progress.load(player),"bat_form")))return;
+        Progress p=Progress.load(player);
+        if(!descending||!"mod_bat_form__night_dive".equals(modifier(p,"bat_form")))return;
+        float damage=VampireAugments.force(p.unlocked,"bat_form",3.0f);
         for(LivingEntity e:foes(player,4.5,7)){
+            e.hurt(player.damageSources().playerAttack(player),damage);
             shove(e,player.position(),.65);
             fx(e,MobEffects.MOVEMENT_SLOWDOWN,55,1);
         }
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                player.getX(),player.getY()+.25,player.getZ(),28,1.5,.35,1.5,.06);
         player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,player.getX(),player.getY()+.2,player.getZ(),18,.8,.25,.8,.04);
     }
     /** Unstable Core detonates only as a construct ends, never when it is summoned. */

@@ -128,8 +128,8 @@ public final class VampireWebDesign {
       new Tertiary("duration","Guard Window","Brace window +10% / rank",10),
       new Tertiary("force","Retaliation","Counterpush +5% / rank",5),
       new Tertiary("control","Recoil Control","Recoil slow +10% / rank",10))),
-    new Skill("bat_form","Bat Form","shadow","","Fly as a temporary bat avatar while the vulnerable real body follows your flight.",List.of(
-      new Modifier("mod_bat_form__night_dive","Night Dive","Descending out of Bat Form creates a short shock against hostile creatures at landing."),
+    new Skill("bat_form","Bat Form","shadow","","Dissolve into an animated flock of bats. Steer with movement, rise with Jump, descend with Sneak, or recast to reform; your real hurtbox follows the flock.",List.of(
+      new Modifier("mod_bat_form__night_dive","Night Dive","Dive with Sneak and touch the ground to reform in a damaging shock against nearby hostiles."),
       new Modifier("mod_bat_form__echo_locator","Echo Locator","Flying near hidden hostile creatures briefly outlines them through terrain."),
       new Modifier("mod_bat_form__decoy_flock","Decoy Flock","The initial transformation briefly disrupts enemy targeting as bats scatter.")),List.of(
       new Tertiary("tempo","Recovery","Cooldown −5% / rank",5),

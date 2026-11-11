@@ -50,6 +50,13 @@ public record ProgressSync(String primary, String archetype, int points, int blo
         var registrar=event.registrar("3");
         registrar.playToClient(TYPE, STREAM_CODEC, (payload, context) ->
             context.enqueueWork(() -> com.bannerclaim.ascendancy.client.ClientProgress.receive(payload)));
+        registrar.playToClient(BatFormStatePayload.TYPE,BatFormStatePayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.BatSwarmClient.receive(payload)));
+        registrar.playToServer(BatFlightInputPayload.TYPE,BatFlightInputPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() -> {
+                if(context.player() instanceof ServerPlayer player)BatFlightInputPayload.handle(player,payload);
+            }));
         registrar.playToServer(PossessionInputPayload.TYPE, PossessionInputPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> {
                 if(context.player() instanceof ServerPlayer player) PossessionInputPayload.handle(player,payload);
