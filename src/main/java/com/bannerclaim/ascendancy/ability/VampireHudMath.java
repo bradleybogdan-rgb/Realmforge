@@ -17,6 +17,10 @@ public final class VampireHudMath {
     public static int secondsTenths(int remainingTicks) {
         return Math.max(0,(remainingTicks+1)/2); // 20 ticks/s => tenths
     }
+    /** An intense gust every quarter-second, not a per-tick physics push. */
+    public static boolean veilPulse(long gameTick) {
+        return gameTick>=0&&gameTick%5==0;
+    }
     public static int segments(int current,int capacity) {
         return Math.max(0,Math.min(Math.max(0,capacity),current));
     }

@@ -440,7 +440,7 @@ public final class VampireBatArtsRuntime {
         Vec3 c=veil.center();
         // Every five ticks, rather than querying entities or pushing them twenty
         // times a second. Each pulse is now approximately 4–5x stronger.
-        if(tick%5==0) {
+        if(VampireHudMath.veilPulse(tick)) {
             for(LivingEntity entity:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
                     new AABB(c,c).inflate(16,10,16),
                     e->VampireAbilities.eligible(p,e))) {
