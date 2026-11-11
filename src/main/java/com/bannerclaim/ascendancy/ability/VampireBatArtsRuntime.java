@@ -60,6 +60,21 @@ public final class VampireBatArtsRuntime {
     public static boolean slamming(ServerPlayer p){return SLAMS.containsKey(p.getUUID());}
     public static boolean hasSwarm(ServerPlayer p){return COURTS.containsKey(p.getUUID());}
     public static boolean hasVeil(ServerPlayer p){return VEILS.containsKey(p.getUUID());}
+    /** Remaining storm lifetime, not the unrelated Bat Arts cooldown. */
+    public static int veilRemaining(ServerPlayer p) {
+        Veil veil=VEILS.get(p.getUUID());
+        if(veil==null||veil.dimension()!=p.level().dimension())return 0;
+        return (int)Math.max(0,Math.min(1400,veil.ends()-p.serverLevel().getGameTime()));
+    }
+    /** Restrict transformation to the actual 2x2-chunk effect area. */
+    public static boolean insideVeil(ServerPlayer p) {
+        Veil veil=VEILS.get(p.getUUID());
+        int remaining=veilRemaining(p);
+        return veil!=null && VampireVeilRules.toggleAllowed(
+                veil.dimension()==p.level().dimension(),p.isAlive(),remaining,
+                VampireVeilRules.within(p.getX(),p.getY(),p.getZ(),
+                        veil.center().x,veil.center().y,veil.center().z));
+    }
 
     /** Compact server-owned HUD snapshot. Mode: 0 idle, 1 Slam, 2 Swarm, 3 Veil.
      * Durations and summon counts are sampled from actual live controllers,
@@ -157,7 +172,12 @@ public final class VampireBatArtsRuntime {
     }
     public static void removeVeil(ServerPlayer p) {
         Veil veil=VEILS.remove(p.getUUID());
-        if(veil!=null)visual(p,(byte)2,0,veil.center,0,0);
+        if(veil!=null) {
+            // Only the disguise ends here. The normal cooldown is untouched,
+            // and it is never possible to stay in bat form beyond Veil expiry.
+            VampireAdvanced.stopVeilBat(p);
+            visual(p,(byte)2,0,veil.center,0,0);
+        }
     }
     public static void clear(ServerPlayer p) {
         releaseSlam(p);
@@ -336,8 +356,14 @@ public final class VampireBatArtsRuntime {
         if(veil!=null) {
             if(veil.dimension()!=p.level().dimension()
                     ||p.serverLevel().getGameTime()>=veil.ends()
-                    ||!progress.unlocked.contains("mod_bat_form__decoy_flock"))removeVeil(p);
-            else tickVeil(p,veil);
+                    ||!progress.unlocked.contains("mod_bat_form__decoy_flock")) {
+                removeVeil(p);
+            } else {
+                // Leaving the square or its vertical envelope reforms the
+                // player, but the field persists for its original remaining time.
+                if(!insideVeil(p))VampireAdvanced.stopVeilBat(p);
+                tickVeil(p,veil);
+            }
         }
     }
     /** Shared inexpensive flock steering, avoiding hard wall clipping without
