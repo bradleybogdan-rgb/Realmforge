@@ -21,7 +21,7 @@ public final class BatSlamPhysics {
     }
     public static double carryMultiplier(int caught) {
         if(caught<=0)return 1;
-        return Math.max(.22,.45-.09*(caught-1));
+        return Math.max(.12,.30-.10*(caught-1));
     }
     /** Look direction derives from vanilla camera yaw (0 faces south) and pitch. */
     public static double[] forward(float yaw,float pitch) {
