@@ -303,6 +303,28 @@ public final class VampireBatArtsRuntime {
             else tickVeil(p,veil);
         }
     }
+    /** Shared inexpensive flock steering, avoiding hard wall clipping without
+     * giving every bat its own pathfinding brain.
+     */
+    private static Vec3 moveFlock(ServerPlayer owner,Vec3 from,Vec3 destination,boolean wall){
+        Vec3 delta=destination.subtract(from);
+        double max=wall?.52:.48;
+        Vec3 candidate=delta.length()<=max?destination:from.add(delta.normalize().scale(max));
+        if(owner.serverLevel().noCollision(owner,new AABB(candidate,candidate).inflate(.3,.35,.3)))
+            return candidate;
+        Vec3 higher=candidate.add(0,.70,0);
+        if(owner.serverLevel().noCollision(owner,new AABB(higher,higher).inflate(.3,.35,.3)))
+            return higher;
+        Vec3 side=new Vec3(-delta.z,0,delta.x);
+        if(side.lengthSqr()>.01){
+            side=side.normalize().scale(.5);
+            for(Vec3 attempt:List.of(from.add(side),from.subtract(side))){
+                if(owner.serverLevel().noCollision(owner,new AABB(attempt,attempt).inflate(.3,.35,.3)))
+                    return attempt;
+            }
+        }
+        return from;
+    }
     private static void tickCourt(ServerPlayer p,Court court) {
         long now=p.serverLevel().getGameTime();
         boolean wall=p.isShiftKeyDown();
@@ -339,7 +361,7 @@ public final class VampireBatArtsRuntime {
                         1.1+Math.sin(spin*1.5)*.28,Math.sin(spin)*1.8);
                 pose=0;group.targetId=null;
             }
-            group.point=group.point.lerp(goal,wall?.30:.20);
+            group.point=moveFlock(p,group.point,goal,wall);
             if(wall) {
                 // Defensive flutter wall creates space without attacking friends.
                 for(LivingEntity foe:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
