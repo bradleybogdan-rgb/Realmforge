@@ -32,7 +32,7 @@ These remain mutually exclusive modifiers on the existing `bat_form` skill.
 ## Veil
 - Cast Bat Form with **Veil** selected to create an anchored **32x32-block** vortex filled with 72 animated bat sprites, red/gray cloud turbulence and Minecraft gust particles.
 - Duration **30 seconds +10 seconds per Duration tertiary rank**, up to 70 seconds.
-- Every tick, non-allied eligible creatures within the square and a +/-10-block height range are buffeted in random directions. Every 18 ticks, Blindness and Slowness II are refreshed.
+- Every 5 ticks, non-allied eligible creatures within the square and a +/-10-block height range receive a stronger random-direction impulse (horizontal 0.48–0.72 with upward lift). The expensive entity scan now runs four times per second instead of twenty. Blindness and Slowness II refresh every 20 ticks for continuous coverage.
 - Excludes players and all tame creatures to honor the current no-PvP and pet-protection policy; hostile/neutral untamed creatures can be affected.
 - Veil's area is anchored at the cast location. Its visuals use heartbeat packets; sounds are spatialized to the vortex center.
 
@@ -52,3 +52,15 @@ These remain mutually exclusive modifiers on the existing `bat_form` skill.
 2. **Swarm:** Cast with Reach 0 and Reach 4, count one and five flocks; hold Sneak and rotate view to see the wall follow exactly two blocks ahead; release to see follow/attack/healing/lift. Reconnect, respawn and verify persisted followers. Make sure AI/gravity of hostile mobs are unaffected by ordinary follow behavior.
 3. **Veil:** Cast in an area with multiple eligible hostile/neutral untamed mobs. Verify 32x32 area, staggered gusts and 72 spiraling bats, Blindness and Slowness II, randomized force every tick, 30sec and 70sec expiry, pet/friendly exclusions and no effect outside radius.
 4. Repeat all three on a dedicated server with two spectators, Iris shaders on and off, and remote clients joining after a cast.
+
+## Compact HUD and cooldown indicators
+
+- Vampire HUD registered above all GUI layers, centered at the bottom of the screen above vanilla XP. It respects F1/hide-GUI and pauses while a full-screen menu is visible.
+- **Slam:** Crimson duration meter drains for the actual remaining active boost time, alongside `SLAM` and a seconds-and-tenths label.
+- **Swarm:** Segmented bar shows live flock capacity and total painted bat sprites (`12 / 60 BATS` through `60 / 60 BATS` when five groups are available). Each of up to five segments stands for a 12-bat group.
+- **Veil:** Purple timed meter drains for the actual remaining active duration, with its duration-rank extension reflected by the bar.
+- **Cooldown indicators:** Compact Gothic text chips appear just above the main ability meter (or directly above XP when no meter is running). Up to six currently recovering abilities are shown with remaining seconds. The selected wheel ability gets priority and a gold highlight.
+- All meters and cooldowns are sampled on the server. `VampireAbilityHudPayload` synchronizes actual live Slam/Swarm/Veil state plus persisted cooldown clocks; a 10-tick heartbeat updates the HUD and successful casts also sync immediately. The client smooths the timer between packets but cannot change game state.
+- A 35-tick stale-packet timeout, world change cleanup and non-Vampire checks prevent ghost HUD elements after disconnection.
+
+New pure-JDK Gradle checks: `auditVampireHudMathTest` (HUD timing/segments and Veil's quarter-second cadence) and `auditVampireHudIntegrationAudit` (source wiring). Full NeoForge build and multiplayer visual checks are still outstanding.
