@@ -60,6 +60,10 @@ public final class VampireAbilityHudServer {
         // but use their original base durations from the actual cast gates.
         progress.signatureCooldowns.forEach((id,began)->
                 add(cooldowns,progress,id,server,began,base(id)));
+        // While Veil is active, Bat Arts is a FREE form toggle despite the
+        // original activation cooldown; do not label it unavailable on the HUD.
+        if(active.mode()==3)
+            cooldowns.removeIf(c->"bat_form".equals(c.abilityId()));
         cooldowns.sort(Comparator.comparingDouble(
                 (VampireAbilityHudPayload.Cooldown c)->(double)c.remaining()/c.total())
                 .reversed());
