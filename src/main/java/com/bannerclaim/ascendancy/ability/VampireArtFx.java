@@ -74,6 +74,9 @@ public final class VampireArtFx {
         sprite(caster,kind,target,null,life);
     }
     public static void cast(ServerPlayer caster,String skill,LivingEntity target) {
+        // One successful cast supplies both its visual effect and spatial audio.
+        // Bat Arts has a dedicated multi-phase sound sequence in its controller.
+        VampireAudio.cast(caster,skill);
         ServerLevel l=caster.serverLevel();
         Vec3 p=caster.position();
         long tick=l.getGameTime();

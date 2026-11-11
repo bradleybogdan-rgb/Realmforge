@@ -84,10 +84,11 @@ public final class VampireAdvanced {
     private static void finishBat(ServerPlayer player){finishBat(player,false);}
     private static void finishBat(ServerPlayer player,boolean landedFromDive) {
         BatShape form=BAT_SHAPES.remove(player.getUUID());
-        VEIL_BATS.remove(player.getUUID());
+        boolean wasVeiled=VEIL_BATS.remove(player.getUUID());
         BAT_INPUTS.remove(player.getUUID());
         VampireBatArtsRuntime.releaseSlam(player);
         if(form==null)return;
+        VampireAudio.reform(player,wasVeiled);
         player.setNoGravity(form.hadNoGravity());
         player.getAbilities().mayfly=form.hadMayfly();
         player.getAbilities().flying=form.hadFlying();
@@ -113,6 +114,7 @@ public final class VampireAdvanced {
                 started,started+duration,player.isNoGravity(),
                 abilities.mayfly,abilities.flying,player.hasEffect(MobEffects.INVISIBILITY)));
         if(fromVeil)VEIL_BATS.add(player.getUUID());
+        VampireAudio.transform(player,fromVeil);
         abilities.mayfly=true;abilities.flying=false;
         player.onUpdateAbilities();player.setNoGravity(true);
         player.fallDistance=0;
