@@ -103,7 +103,8 @@ public final class BatSwarmClient {
         double[] next=localSlamStarted>=0
                 ?BatSlamPhysics.step(old.x,old.y,old.z,
                         mc.player.getYRot(),mc.player.getXRot(),elapsed,
-                        BatArtsClient.carryCount(mc.player.getId()),climb<0)
+                        BatArtsClient.carryCount(mc.player.getId()),climb<0,
+                        VampireAugments.level(ClientProgress.unlockedSet(),"bat_form","control"))
                 :BatFlightPhysics.step(old.x,old.y,old.z,
                         forward,strafe,climb,mc.player.getYRot());
         mc.player.setDeltaMovement(next[0],next[1],next[2]);

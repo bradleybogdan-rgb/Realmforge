@@ -36,6 +36,11 @@ public final class BatSlamPhysics {
     /** Returns x/y/z velocity. After boost expires momentum gently disperses. */
     public static double[] step(double vx,double vy,double vz,
                                 float yaw,float pitch,int elapsed,int carried,boolean accelerating) {
+        return step(vx,vy,vz,yaw,pitch,elapsed,carried,accelerating,0);
+    }
+    public static double[] step(double vx,double vy,double vz,
+                                float yaw,float pitch,int elapsed,int carried,boolean accelerating,
+                                int controlRanks) {
         if(!Double.isFinite(vx)||!Double.isFinite(vy)||!Double.isFinite(vz))
             return new double[]{0,0,0};
         double[] look=forward(yaw,pitch);
@@ -44,8 +49,8 @@ public final class BatSlamPhysics {
             double kick=IMPULSE*carryMultiplier(carried);
             return new double[]{look[0]*kick,look[1]*kick,look[2]*kick};
         }
-        // Preserve inertia: 0.048 radians worth of directional correction per tick.
-        double steering=.035;
+        // Wing Steering improves slow, inertial turning without permitting sharp pivots.
+        double steering=.035*(1+.08*Math.max(0,Math.min(4,controlRanks)));
         double nx=vx/current*(1-steering)+look[0]*steering;
         double ny=vy/current*(1-steering)+look[1]*steering;
         double nz=vz/current*(1-steering)+look[2]*steering;

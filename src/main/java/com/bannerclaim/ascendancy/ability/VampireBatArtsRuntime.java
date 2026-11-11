@@ -224,7 +224,10 @@ public final class VampireBatArtsRuntime {
             play(p,SoundEvents.PHANTOM_FLAP,.8f,.65f);
             play(p,SoundEvents.BREEZE_WHIRL,.54f,.60f);
         }
-        int ranks=VampireAugments.level(Progress.load(p).unlocked,"bat_form","duration");
+        Progress tuning=Progress.load(p);
+        int ranks=VampireAugments.level(tuning.unlocked,"bat_form","duration");
+        int controlRank=VampireAugments.level(tuning.unlocked,"bat_form","control");
+        int catchRank=VampireAugments.level(tuning.unlocked,"bat_form","reach");
         int elapsed=(int)Math.max(0,now-slam.started);
         if(elapsed>=BatSlamPhysics.boostTicks(ranks)){
             // The boost has a fixed active window, not indefinite high-speed flight.
@@ -237,7 +240,7 @@ public final class VampireBatArtsRuntime {
         }
         // Passing through an enemy below humanoid size captures it without an immediate explosion.
         for(LivingEntity candidate:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                p.getBoundingBox().inflate(.36,.32,.36),
+                p.getBoundingBox().inflate(.36*(1+.08*catchRank),.32*(1+.08*catchRank),.36*(1+.08*catchRank)),
                 e->VampireBloodwebRuntime.hostile(p,e))) {
             if(!(candidate instanceof Mob mob)||!candidate.isAlive())continue;
             if(slam.caught.stream().anyMatch(c->c.mob==mob))continue;
@@ -259,7 +262,7 @@ public final class VampireBatArtsRuntime {
         }
         Vec3 before=p.getDeltaMovement();
         double[] step=BatSlamPhysics.step(before.x,before.y,before.z,
-                yaw,p.getXRot(),elapsed,slam.caught.size(),climb<0);
+                yaw,p.getXRot(),elapsed,slam.caught.size(),climb<0,controlRank);
         p.setDeltaMovement(step[0],step[1],step[2]);
         p.hurtMarked=true;p.fallDistance=0;
         slam.speed=BatSlamPhysics.speed(step[0],step[1],step[2]);
