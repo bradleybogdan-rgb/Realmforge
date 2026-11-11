@@ -56,6 +56,10 @@ public final class VampireAdvanced {
     private static final Map<UUID,Ward> WARDS=new HashMap<>();
     private static final Map<UUID,BatShape> BAT_SHAPES=new HashMap<>();
     private static final Map<UUID,BatInput> BAT_INPUTS=new HashMap<>();
+    /** Tracks Veil's optional disguise separately from the original Bat Arts flight.
+     * It never owns a second storm, blood cost, or cooldown.
+     */
+    private static final Set<UUID> VEIL_BATS=new HashSet<>();
 
     private static final Map<UUID,Possession> POSSESSIONS=new HashMap<>();
     private static final Map<UUID,Long> POSSESSION_LAST_STEER=new HashMap<>();
@@ -80,6 +84,7 @@ public final class VampireAdvanced {
     private static void finishBat(ServerPlayer player){finishBat(player,false);}
     private static void finishBat(ServerPlayer player,boolean landedFromDive) {
         BatShape form=BAT_SHAPES.remove(player.getUUID());
+        VEIL_BATS.remove(player.getUUID());
         BAT_INPUTS.remove(player.getUUID());
         VampireBatArtsRuntime.releaseSlam(player);
         if(form==null)return;
@@ -95,6 +100,33 @@ public final class VampireAdvanced {
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
                 player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(player.getId(),false));
         // Only confirmed obstacle collisions emit a Slam shockwave.
+    }
+    /** The original transformation visuals/flight are reused for Veil's caster,
+     * including animation for nearby clients. The exact remaining storm lifetime
+     * is used instead of the ordinary Bat Form 190-tick timer.
+     */
+    private static void enterBat(ServerPlayer player,int duration,boolean fromVeil) {
+        if(duration<=0 || BAT_SHAPES.containsKey(player.getUUID()))return;
+        var abilities=player.getAbilities();
+        long started=player.serverLevel().getGameTime();
+        BAT_SHAPES.put(player.getUUID(),new BatShape(player.level().dimension(),
+                started,started+duration,player.isNoGravity(),
+                abilities.mayfly,abilities.flying,player.hasEffect(MobEffects.INVISIBILITY)));
+        if(fromVeil)VEIL_BATS.add(player.getUUID());
+        abilities.mayfly=true;abilities.flying=false;
+        player.onUpdateAbilities();player.setNoGravity(true);
+        player.fallDistance=0;
+        effect(player,MobEffects.NIGHT_VISION,duration,0);
+        effect(player,MobEffects.INVISIBILITY,duration,0);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(
+                        player.getId(),true));
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                player.getX(),player.getY()+1,player.getZ(),44,.8,1,.8,.07);
+    }
+    /** Only a Veil-owned disguise can be ended by the vortex controller. */
+    public static void stopVeilBat(ServerPlayer player) {
+        if(VEIL_BATS.contains(player.getUUID()))finishBat(player,false);
     }
     /** Inputs contain intent, never untrusted player positions or impulses. */
     public static void steerBat(ServerPlayer player,byte forward,byte strafe,byte climb,float yaw) {
@@ -211,12 +243,14 @@ public final class VampireAdvanced {
             if(now>=bat.expires()||player.level().dimension()!=bat.dimension()
                     ||!player.isAlive()||player.isPassenger()||player.isInWater())finishBat(player);
             else {
-                boolean slamOwned=Progress.load(player).unlocked.contains("mod_bat_form__night_dive");
+                boolean slamOwned=!VEIL_BATS.contains(player.getUUID())
+                        &&Progress.load(player).unlocked.contains("mod_bat_form__night_dive");
                 byte climb=(byte)(fresh?input.climb():0);
                 float yaw=fresh?input.yaw():player.getYRot();
                 boolean impact=slamOwned&&VampireBatArtsRuntime.tickSlam(player,climb,yaw);
                 if(impact)finishBat(player,false);
-                else if(!VampireBatArtsRuntime.slamming(player)
+                else if(!VEIL_BATS.contains(player.getUUID())
+                        &&!VampireBatArtsRuntime.slamming(player)
                         &&now-bat.began()>3&&climb<0
                         &&(player.onGround()||player.verticalCollision))finishBat(player,false);
                 else {
@@ -389,16 +423,28 @@ public final class VampireAdvanced {
         }
         if (!"vampire".equals(p.primary) || !p.unlocked.contains(id)) return "Unlock " + id.replace('_', ' ') + " first.";
         if("bat_form".equals(id)&&BAT_SHAPES.containsKey(player.getUUID())){
+            boolean veiled=VEIL_BATS.contains(player.getUUID());
             finishBat(player,false);
-            return "Bat Form released; the flock reforms into your body.";
+            ProgressSync.send(player);
+            return veiled
+                    ? "Veil: human form restored. Recast within the vortex to become bats again."
+                    : "Bat Arts: your flock reforms into your body.";
         }
         if("bat_form".equals(id)&&VampireBatArtsRuntime.hasSwarm(player)){
             VampireBatArtsRuntime.dismissSwarm(player);
             return "Swarm dismissed; the loyal bats retreat into shadow.";
         }
         if("bat_form".equals(id)&&VampireBatArtsRuntime.hasVeil(player)){
-            VampireBatArtsRuntime.removeVeil(player);
-            return "Veil dispersed.";
+            // Repeated activation during the existing storm is free, even when
+            // Bat Arts' regular cast cooldown has not yet recovered.
+            if(!VampireBatArtsRuntime.insideVeil(player))
+                return "Return inside Veil's 32-block storm to become bats again.";
+            int remaining=VampireBatArtsRuntime.veilRemaining(player);
+            if(remaining<=0)return "The Veil has faded.";
+            enterBat(player,remaining,true);
+            ProgressSync.send(player);
+            return "Veil: bat-swarm form restored for the remaining "
+                    +((remaining+19)/20)+" seconds. Recast to return to human form.";
         }
         if(VampireMasteryRuntime.isCoronated(player) && "bat_form".equals(id))
             return "The siege stance seals your Bat Form.";
@@ -490,22 +536,12 @@ public final class VampireAdvanced {
                     batMessage=VampireBatArtsRuntime.summon(player,p);
                 }else if(p.unlocked.contains("mod_bat_form__decoy_flock")){
                     batMessage=VampireBatArtsRuntime.veil(player,p);
+                    // First cast creates the vortex and transforms its caster.
+                    // Later casts only flip this form and spend zero blood.
+                    enterBat(player,VampireBatArtsRuntime.veilRemaining(player),true);
                 }else{
                     int duration=VampireAugments.duration(p.unlocked,id,190);
-                    var abilities=player.getAbilities();
-                    long started=player.serverLevel().getGameTime();
-                    BAT_SHAPES.put(player.getUUID(),new BatShape(player.level().dimension(),
-                            started,started+duration,player.isNoGravity(),
-                            abilities.mayfly,abilities.flying,player.hasEffect(MobEffects.INVISIBILITY)));
-                    abilities.mayfly=true;abilities.flying=false;
-                    player.onUpdateAbilities();player.setNoGravity(true);
-                    player.fallDistance=0;
-                    effect(player,MobEffects.NIGHT_VISION,duration,0);
-                    effect(player,MobEffects.INVISIBILITY,duration,0);
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                            player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(player.getId(),true));
-                    player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                            player.getX(),player.getY()+1,player.getZ(),44,.8,1,.8,.07);
+                    enterBat(player,duration,false);
                 }
             }
             case "borrowed_face" -> {
