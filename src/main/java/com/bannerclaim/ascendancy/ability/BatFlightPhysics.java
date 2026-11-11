@@ -11,7 +11,9 @@ public final class BatFlightPhysics {
         if(!Float.isFinite(yaw)||!Double.isFinite(vx)||!Double.isFinite(vy)||!Double.isFinite(vz))
             return new double[]{0,0,0};
         double angle=Math.toRadians(yaw),sin=Math.sin(angle),cos=Math.cos(angle);
-        double dx=-sin*forward+cos*strafe,dz=cos*forward+sin*strafe;
+        // Minecraft yaw 0 points +Z; camera-right is -X, not +X.
+        // Keep this handedness in the shared solver for client prediction AND server steering.
+        double dx=-sin*forward-cos*strafe,dz=cos*forward-sin*strafe;
         double scale=Math.max(1,Math.hypot(dx,dz));
         double targetX=HORIZONTAL_SPEED*dx/scale,targetZ=HORIZONTAL_SPEED*dz/scale;
         double targetY=climb>0?ASCENT_SPEED:climb<0?-DESCENT_SPEED:0;
