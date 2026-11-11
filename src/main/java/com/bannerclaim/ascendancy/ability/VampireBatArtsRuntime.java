@@ -1,0 +1,362 @@
+package com.bannerclaim.ascendancy.ability;
+
+import com.bannerclaim.ascendancy.network.BatArtsVisualPayload;
+import com.bannerclaim.ascendancy.network.BatDiveBurstPayload;
+import com.bannerclaim.ascendancy.progression.Progress;
+import com.bannerclaim.ascendancy.progression.VampireAugments;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** Server authority for three mutually exclusive Bat Form modifiers:
+ * inertia Slam, tame virtual Swarm groups, and a fixed-area Veil.
+ * Client packets are cosmetic only; no fake mobs or per-bat AI are spawned.
+ */
+public final class VampireBatArtsRuntime {
+    private static final int MAX_PICKUPS=3;
+    private record Captive(Mob mob,boolean hadNoAi,boolean hadNoGravity) {}
+    private static final class Slam {
+        final long started;
+        final List<Captive> caught=new ArrayList<>();
+        double speed;
+        Slam(long started){this.started=started;}
+    }
+    private static final class Swarm {
+        Vec3 point;
+        UUID targetId;
+        long nextBite;
+        Swarm(Vec3 point){this.point=point;}
+    }
+    private record Court(List<Swarm> groups,
+                         net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {}
+    private record Veil(Vec3 center,long ends,
+                        net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {}
+    private static final Map<UUID,Slam> SLAMS=new HashMap<>();
+    private static final Map<UUID,Court> COURTS=new HashMap<>();
+    private static final Map<UUID,Veil> VEILS=new HashMap<>();
+    private static final Map<UUID,Boolean> SLAM_SPENT=new HashMap<>();
+
+    public static boolean slamming(ServerPlayer p){return SLAMS.containsKey(p.getUUID());}
+    public static boolean hasSwarm(ServerPlayer p){return COURTS.containsKey(p.getUUID());}
+    public static boolean hasVeil(ServerPlayer p){return VEILS.containsKey(p.getUUID());}
+
+    private static void play(ServerPlayer player,net.minecraft.sounds.SoundEvent sound,float volume,float pitch){
+        player.serverLevel().playSound(null,player.blockPosition(),sound,SoundSource.PLAYERS,volume,pitch);
+    }
+    private static void visual(ServerPlayer owner,byte kind,int index,Vec3 at,int flags,int life) {
+        if(!Double.isFinite(at.x)||!Double.isFinite(at.y)||!Double.isFinite(at.z))return;
+        var packet=new BatArtsVisualPayload(owner.getId(),kind,(byte)index,
+                at.x,at.y,at.z,(byte)flags,life);
+        for(ServerPlayer viewer:owner.serverLevel().players())
+            if(viewer==owner||viewer.distanceToSqr(at)<96*96)
+                PacketDistributor.sendToPlayer(viewer,packet);
+    }
+    public static String summon(ServerPlayer owner,Progress p) {
+        dismissSwarm(owner);
+        int ranks=VampireAugments.level(p.unlocked,"bat_form","reach");
+        int count=BatSlamPhysics.swarmCount(ranks);
+        List<Swarm> groups=new ArrayList<>(count);
+        for(int i=0;i<count;i++)groups.add(new Swarm(owner.getEyePosition()));
+        COURTS.put(owner.getUUID(),new Court(groups,owner.level().dimension()));
+        play(owner,SoundEvents.BAT_TAKEOFF,.90f,.68f);
+        play(owner,SoundEvents.ILLUSIONER_CAST_SPELL,.5f,1.45f);
+        owner.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                owner.getX(),owner.getY()+1,owner.getZ(),36,1.1,1.0,1.1,.07);
+        for(int i=0;i<count;i++)visual(owner,(byte)1,i,owner.getEyePosition(),0,18);
+        return "Swarm: "+count+" loyal bat "+(count==1?"flock":"flocks")+" summoned. Hold Sneak to form a defensive wall; cast again to dismiss.";
+    }
+    public static void dismissSwarm(ServerPlayer player) {
+        Court court=COURTS.remove(player.getUUID());
+        if(court!=null)for(int i=0;i<court.groups().size();i++)
+            visual(player,(byte)1,i,court.groups().get(i).point,0,0);
+    }
+    public static String veil(ServerPlayer p,Progress progress) {
+        removeVeil(p);
+        long now=p.serverLevel().getGameTime();
+        int ranks=VampireAugments.level(progress.unlocked,"bat_form","duration");
+        int ticks=BatSlamPhysics.veilTicks(ranks);
+        Veil active=new Veil(p.position(),now+ticks,p.level().dimension());
+        VEILS.put(p.getUUID(),active);
+        play(p,SoundEvents.BAT_TAKEOFF,1.3f,.53f);
+        play(p,SoundEvents.ILLUSIONER_CAST_SPELL,1.0f,.62f);
+        p.serverLevel().sendParticles(ParticleTypes.GUST_EMITTER_LARGE,
+                active.center.x,active.center.y+1.4,active.center.z,4,2,1,2,.04);
+        visual(p,(byte)2,0,active.center,0,48);
+        return "Veil: an enormous bat vortex engulfs a 32-block-wide zone for "+ticks/20+" seconds.";
+    }
+    public static void removeVeil(ServerPlayer p) {
+        Veil veil=VEILS.remove(p.getUUID());
+        if(veil!=null)visual(p,(byte)2,0,veil.center,0,0);
+    }
+    public static void clear(ServerPlayer p) {
+        releaseSlam(p);
+        dismissSwarm(p);
+        removeVeil(p);
+        SLAM_SPENT.remove(p.getUUID());
+    }
+    private static void restore(Captive c) {
+        if(!c.mob.isRemoved()){
+            c.mob.setNoAi(c.hadNoAi);
+            c.mob.setNoGravity(c.hadNoGravity);
+        }
+    }
+    public static void releaseSlam(ServerPlayer player) {
+        Slam slam=SLAMS.remove(player.getUUID());
+        if(slam!=null)for(Captive c:slam.caught)restore(c);
+        SLAM_SPENT.remove(player.getUUID());
+    }
+    /** Returns true only when a confirmed obstacle or large enemy has caused impact.
+     * Caller must then end Bat Form; releaseSlam restores every captive on cancellation.
+     */
+    public static boolean tickSlam(ServerPlayer p,int climb,float yaw) {
+        UUID owner=p.getUUID();
+        Slam slam=SLAMS.get(owner);
+        long now=p.serverLevel().getGameTime();
+        if(slam==null) {
+            if(climb>=0||p.onGround()||SLAM_SPENT.containsKey(owner))return false;
+            slam=new Slam(now);
+            SLAMS.put(owner,slam);
+            SLAM_SPENT.put(owner,true);
+            play(p,SoundEvents.BAT_TAKEOFF,1.2f,.58f);
+            play(p,SoundEvents.PHANTOM_FLAP,.8f,.65f);
+        }
+        int ranks=VampireAugments.level(Progress.load(p).unlocked,"bat_form","duration");
+        int elapsed=(int)Math.max(0,now-slam.started);
+        if(elapsed>=BatSlamPhysics.boostTicks(ranks)){
+            // The boost has a fixed active window, not indefinite high-speed flight.
+            releaseSlam(p);
+            SLAM_SPENT.put(owner,true);
+            return false;
+        }
+        if(elapsed>2&&(p.horizontalCollision||p.verticalCollision||p.onGround())) {
+            impact(p,slam);return true;
+        }
+        // Passing through an enemy below humanoid size captures it without an immediate explosion.
+        for(LivingEntity candidate:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                p.getBoundingBox().inflate(.36,.32,.36),
+                e->VampireBloodwebRuntime.hostile(p,e))) {
+            if(!(candidate instanceof Mob mob)||!candidate.isAlive())continue;
+            if(slam.caught.stream().anyMatch(c->c.mob==mob))continue;
+            boolean canCarry=mob.getBbWidth()<=1.2 && mob.getBbHeight()<=2.25
+                    && mob.getMaxHealth()<=60 && !mob.isPassenger() && !mob.isVehicle();
+            if(canCarry&&slam.caught.size()<MAX_PICKUPS) {
+                slam.caught.add(new Captive(mob,mob.isNoAi(),mob.isNoGravity()));
+                mob.setNoAi(true);mob.setNoGravity(true);mob.setDeltaMovement(Vec3.ZERO);
+                play(p,SoundEvents.BAT_TAKEOFF,.55f,1.35f);
+            } else if(!canCarry) {
+                impact(p,slam);return true; // A large entity is an obstacle.
+            }
+        }
+        Vec3 before=p.getDeltaMovement();
+        double[] step=BatSlamPhysics.step(before.x,before.y,before.z,
+                yaw,p.getXRot(),elapsed,slam.caught.size(),climb<0);
+        p.setDeltaMovement(step[0],step[1],step[2]);
+        p.hurtMarked=true;p.fallDistance=0;
+        slam.speed=BatSlamPhysics.speed(step[0],step[1],step[2]);
+        moveCaptives(p,slam);
+        if(now%2==0)VampireArtFx.slamTrail(p.serverLevel(),p.position(),p.getDeltaMovement(),
+                BatSlamPhysics.trailDensity(slam.speed));
+        if(now%14==0)play(p,SoundEvents.PHANTOM_FLAP,
+                Math.min(.95f,.35f+(float)slam.speed*.22f),Math.max(.49f,1.3f-(float)slam.speed*.35f));
+        if(now%5==0)visual(p,(byte)3,0,p.position(),slam.caught.size(),14);
+        return false;
+    }
+    private static void moveCaptives(ServerPlayer p,Slam slam) {
+        Vec3 look=p.getLookAngle();
+        for(int i=0;i<slam.caught.size();i++){
+            Captive c=slam.caught.get(i);
+            Mob mob=c.mob;
+            if(!mob.isAlive()||mob.level()!=p.level()){restore(c);slam.caught.remove(i--);continue;}
+            double theta=i*2.4+p.tickCount*.14;
+            Vec3 desired=p.position().add(-look.x*.3+Math.cos(theta)*.42,
+                    .35+(i%2)*.7,-look.z*.3+Math.sin(theta)*.42);
+            Vec3 shift=desired.subtract(mob.position());
+            if(p.serverLevel().noCollision(mob,mob.getBoundingBox().move(shift))) {
+                mob.setPos(desired.x,desired.y,desired.z);
+                mob.setDeltaMovement(Vec3.ZERO);mob.hurtMarked=true;mob.fallDistance=0;
+            } else {restore(c);slam.caught.remove(i--);}
+        }
+    }
+    private static void impact(ServerPlayer p,Slam slam) {
+        SLAMS.remove(p.getUUID());
+        Vec3 center=p.position();
+        int rank=VampireAugments.level(Progress.load(p).unlocked,"bat_form","force");
+        double force=Math.max(BatSlamPhysics.IMPULSE,slam.speed);
+        int i=0;
+        for(Captive c:slam.caught){
+            restore(c);
+            if(!c.mob.isAlive()||c.mob.level()!=p.level())continue;
+            double angle=i++*2.399963229728653+p.getYRot()*.0174532925;
+            double burst=BatSlamPhysics.shock(force,0,rank)*1.15;
+            c.mob.setDeltaMovement(Math.cos(angle)*burst,.65+burst*.13,Math.sin(angle)*burst);
+            c.mob.hurtMarked=true;
+        }
+        for(LivingEntity enemy:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                new AABB(center,center).inflate(BatSlamPhysics.RADIUS,4,BatSlamPhysics.RADIUS),
+                entity->VampireBloodwebRuntime.hostile(p,entity))) {
+            if(slam.caught.stream().anyMatch(c->c.mob==enemy))continue;
+            Vec3 offset=enemy.position().subtract(center);
+            double d=Math.sqrt(offset.x*offset.x+offset.z*offset.z);
+            if(d>BatSlamPhysics.RADIUS||!p.hasLineOfSight(enemy))continue;
+            double burst=BatSlamPhysics.shock(force,d,rank);
+            double angle=d>.01?Math.atan2(offset.z,offset.x):p.getYRot()*.0174532925;
+            enemy.push(Math.cos(angle)*burst,.42+burst*.12,Math.sin(angle)*burst);
+            enemy.hurtMarked=true;
+        }
+        play(p,SoundEvents.GENERIC_EXPLODE,1.5f,.72f);
+        play(p,SoundEvents.BAT_TAKEOFF,1.0f,.7f);
+        VampireArtFx.nightDive(p.serverLevel(),center,p.serverLevel().getGameTime());
+        BlockPos at=p.blockPosition().below();
+        BlockState blocks=p.serverLevel().getBlockState(at);
+        if(blocks.isAir())blocks=p.serverLevel().getBlockState(at.below());
+        if(!blocks.isAir())p.serverLevel().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,blocks),
+                center.x,center.y+.25,center.z,95,1.7,.45,1.7,.28);
+        p.serverLevel().sendParticles(ParticleTypes.EXPLOSION,center.x,center.y+.35,center.z,
+                8,2,.3,2,.05);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p,new BatDiveBurstPayload(
+                p.getId(),center.x,center.y+.65,center.z));
+    }
+
+    /** One controller per owner, capped at five billboard flocks, no pathfinding bat entities. */
+    public static void tick(ServerPlayer p) {
+        UUID owner=p.getUUID();
+        Progress progress=Progress.load(p);
+        if(!p.isAlive()||!"vampire".equals(progress.primary)) {clear(p);return;}
+        Court court=COURTS.get(owner);
+        if(court!=null) {
+            if(court.dimension()!=p.level().dimension()
+                    ||!progress.unlocked.contains("mod_bat_form__echo_locator")){
+                dismissSwarm(p);
+            }else tickCourt(p,court);
+        }
+        Veil veil=VEILS.get(owner);
+        if(veil!=null) {
+            if(veil.dimension()!=p.level().dimension()
+                    ||p.serverLevel().getGameTime()>=veil.ends()
+                    ||!progress.unlocked.contains("mod_bat_form__decoy_flock"))removeVeil(p);
+            else tickVeil(p,veil);
+        }
+    }
+    private static void tickCourt(ServerPlayer p,Court court) {
+        long now=p.serverLevel().getGameTime();
+        boolean wall=p.isShiftKeyDown();
+        int n=court.groups().size();
+        Vec3 look=p.getLookAngle();
+        Vec3 horizontal=new Vec3(look.x,0,look.z);
+        if(horizontal.lengthSqr()<.001)horizontal=new Vec3(0,0,1);
+        horizontal=horizontal.normalize();
+        Vec3 right=new Vec3(-horizontal.z,0,horizontal.x);
+        LivingEntity quarry=null;
+        if(!wall){
+            for(LivingEntity e:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                    p.getBoundingBox().inflate(13),v->VampireBloodwebRuntime.hostile(p,v))){
+                if(quarry==null||p.distanceToSqr(e)<p.distanceToSqr(quarry))quarry=e;
+            }
+        }
+        for(int i=0;i<n;i++) {
+            Swarm group=court.groups().get(i);
+            Vec3 goal;
+            int pose;
+            if(wall) {
+                goal=p.getEyePosition().add(horizontal.scale(2.0))
+                        .add(right.scale((i-(n-1)*.5)*1.35));
+                pose=1;
+            }else if(quarry!=null) {
+                double spin=now*.08+i*2*Math.PI/n;
+                goal=quarry.position().add(Math.cos(spin)*.64,
+                        quarry.getBbHeight()*.55+Math.sin(spin*1.1)*.38,
+                        Math.sin(spin)*.64);
+                pose=2;group.targetId=quarry.getUUID();
+            }else {
+                double spin=now*.045+i*2*Math.PI/n;
+                goal=p.position().add(Math.cos(spin)*1.8,
+                        1.1+Math.sin(spin*1.5)*.28,Math.sin(spin)*1.8);
+                pose=0;group.targetId=null;
+            }
+            group.point=group.point.lerp(goal,wall?.30:.20);
+            if(wall) {
+                // Defensive flutter wall creates space without attacking friends.
+                for(LivingEntity foe:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                        new AABB(group.point,group.point).inflate(.85,1.1,.85),
+                        e->VampireBloodwebRuntime.hostile(p,e))) {
+                    Vec3 away=foe.position().subtract(p.position());
+                    if(away.horizontalDistanceSqr()>.01)foe.push(away.x*.08,.035,away.z*.08);
+                }
+            }else if(quarry!=null&&now>=group.nextBite
+                    &&group.point.distanceToSqr(quarry.position().add(0,quarry.getBbHeight()*.5,0))<3.6){
+                group.nextBite=now+12;
+                if(quarry.hurt(p.damageSources().playerAttack(p),.5f)) {
+                    p.heal(.45f); // real damage landed, no free regeneration when idle
+                    p.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR,
+                            quarry.getX(),quarry.getY()+quarry.getBbHeight()*.5,quarry.getZ(),
+                            3,.32,.3,.32,.025);
+                }
+            }
+            if(now%5==0)visual(p,(byte)1,i,group.point,pose,16);
+        }
+        // Multiple attacking groups lift the same prey faster and carry it away from owner.
+        if(quarry!=null) {
+            int attackers=0;
+            for(Swarm group:court.groups())
+                if(group.point.distanceToSqr(quarry.position().add(0,quarry.getBbHeight()*.5,0))<6.25)attackers++;
+            if(attackers>0) {
+                Vec3 away=quarry.position().subtract(p.position());
+                Vec3 horizontalAway=new Vec3(away.x,0,away.z);
+                if(horizontalAway.lengthSqr()>.01)horizontalAway=horizontalAway.normalize();
+                quarry.push(horizontalAway.x*(.018*attackers),
+                        .028*attackers,horizontalAway.z*(.018*attackers));
+                quarry.hurtMarked=true;
+            }
+        }
+        if(now%80==0)play(p,SoundEvents.BAT_AMBIENT,.50f,.8f);
+    }
+    private static void tickVeil(ServerPlayer p,Veil veil) {
+        long tick=p.serverLevel().getGameTime();
+        Vec3 c=veil.center();
+        for(LivingEntity entity:p.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                new AABB(c,c).inflate(16,10,16),
+                e->VampireAbilities.eligible(p,e))) {
+            // Server PvP and tame protections remain respected.
+            if(tick%18==0) {
+                entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,35,0,false,true));
+                entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,35,1,false,true));
+            }
+            double angle=p.getRandom().nextDouble()*2*Math.PI;
+            double strength=.095+.055*p.getRandom().nextDouble();
+            entity.push(Math.cos(angle)*strength,p.getRandom().nextDouble()*.07-.012,
+                    Math.sin(angle)*strength);
+            entity.hurtMarked=true;
+        }
+        if(tick%5==0) {
+            // Bounded gust ring across the full 32x32 area; no entities per bat.
+            for(int i=0;i<16;i++){
+                double a=i*2.399963229728653+tick*.08;
+                double radius=3+(i%5)*2.9;
+                double x=c.x+Math.cos(a)*radius,z=c.z+Math.sin(a)*radius;
+                double y=c.y+1.3+(i%4)*1.3;
+                p.serverLevel().sendParticles(ParticleTypes.GUST,x,y,z,1,.05,.2,.05,.04);
+            }
+            p.serverLevel().sendParticles(ParticleTypes.CLOUD,c.x,c.y+1.2,c.z,12,12,3,12,.025);
+        }
+        if(tick%25==0)visual(p,(byte)2,0,c,0,55);
+        if(tick%80==0)play(p,SoundEvents.PHANTOM_FLAP,.85f,.55f);
+    }
+    private VampireBatArtsRuntime(){}
+}
