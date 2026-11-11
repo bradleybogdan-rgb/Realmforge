@@ -80,3 +80,38 @@ The caster may remain transformed **only within the 32×32 horizontal area and 2
 Regression tasks: `auditVampireVeilToggleTest` validates the pure 2×2-chunk area and repeated free toggles; `auditVampireVeilIntegrationAudit` verifies tree names, reusable flight render, form expiry, boundary cleanup, and early cast bypass of normal cooldown gating. Both run under `./gradlew check`.
 
 **In-game acceptance test:** Start Veil, inspect your own bat silhouette in third-person and a second player's view, recast twice inside the field, verify normal cooldown/blood unchanged and the Veil HUD timer never restarts. Fly across each of the four horizontal boundaries and above the storm; verify instant human form and the Veil vortex continues. Reenter and recast with 1 second remaining, then verify expiry returns you to human form. Test in a dedicated server, with and without Iris shaders.
+
+## Revision: art-specific tertiary upgrade cards and spatial SFX
+
+**Correction to earlier generic Bat Arts descriptions:** The six tertiary families are shared across the exclusive Slam, Swarm and Veil choices, but their **displayed titles and tooltips now resolve against the purchased modifier**. This happens for the Bloodweb's selected inspector, hover card, and text search. It does not add nodes, duplicate ranks or migrate save IDs. The old `echo_locator`/`decoy_flock`/`night_dive` suffixes remain private save-compatibility identifiers; their user-visible names are **Swarm**, **Veil** and **Slam**.
+
+| Tertiary family | Slam (kinetic flight) | Swarm (loyal flocks) | Veil (anchored storm) |
+|---|---|---|---|
+| Tempo | **Kinetic Recovery**: initial cooldown −5%/rank | **Brood Recovery**: initial cooldown −5%/rank | **Storm Recovery**: initial cooldown −5%/rank; toggles remain free |
+| Economy | **Predator's Reserve**: initial blood −1/rank | **Bloodbound Brood**: initial blood −1/rank | **Storm Offering**: initial blood −1/rank; toggles remain free |
+| Reach | **Predatory Catch**: pickup radius +8%/rank | **Flock Multiplication**: +1 flock/rank, up to five | **Outer Winds**: outer-edge gust strength +8%/rank; width fixed at 32 blocks |
+| Duration | **Sustained Acceleration**: Slam boost +1 sec/rank | **Relentless Bites**: interval −1 tick/rank (12 → 8) | **Veil Longevity**: +10 sec/rank |
+| Force | **Cataclysmic Impact**: collision knockback +5%/rank | **Fang Pressure**: small bite damage +5%/rank | **Howling Winds**: buffeting impulse +5%/rank |
+| Control | **Wing Steering**: turn response +8%/rank, still inertial | **Swarm Uplift**: lifting/wall force +10%/rank | **Lingering Disarray**: Blindness and Slowness II linger +5 ticks/rank |
+
+Each rank affects server mechanics, and Slam's steering modifier is used in the client predictor as well. `VampireBatArtUpgrades` is the pure Java display rulebook; `VampireGraph.displayTitle/displayEffect` and `VampireGraphScreen` display the right variant. Prior tree API `Node.id` and graph purchase IDs remain identical.
+
+### Sound palette and performance
+- **Every successful Vampire cast** now has a layer of audible, spatialized vanilla Minecraft 1.21.1 sound cues via `VampireAudio.cast`, triggered by `VampireArtFx.cast` after cast validation. Specific motifs distinguish predation, domination, bloodcraft, monstrous strength, shadows and other Ascendancy powers; failed casts do not play the success cue.
+- **Slam:** layered bat-wing takeoff and gust initiation; speed-responsive bat-flap/wind pulses every 16 ticks; pickup snap; 3-layer explosion/wind/bat impact. Loops are rate-limited instead of played each tick.
+- **Swarm:** bat release/incantation; retreat; fluttering defensive wall every 30 ticks; low-volume bite attack on the first flock; quiet idle bat ambience every 80 ticks.
+- **Veil:** initial bat takeoff, low-pitched sorcery and strong wind; 80-tick localized ambient wing/wind loop anchored at the vortex center; rising, thinning retreat sound on expiry. The player's Veil bat/human toggle also plays a distinct bat formation/reformation cue.
+- All audio is sent by the logical server and audible to nearby players. **No separate custom OGG recordings are bundled**: this pass layers existing Minecraft sound resources to keep the mod portable and avoid new binary assets. Custom-recorded audio can replace these cues later without changing ability timing or logic.
+
+### Regression
+- New `VampireBatArtUpgradeTest` runs pure JDK assertions across all 18 art/tertiary combinations, checking correct distinct names and no retired labels.
+- New `VampireBatArtUpgradeIntegrationAudit` checks the Bloodweb inspector/search wiring, all art-specific tier mechanics, multiplayer bat-form transitions, spatial sound hooks and loop throttles.
+- `VampireHudIntegrationAudit` was adjusted to recognize Veil's newly rank-scaled strong pulses, avoiding another obsolete source-assertion build failure.
+- Both new tasks are attached to Gradle `check`. A full NeoForge compile and live in-game audio mix still require validation on the new feature-branch source.
+
+### In-game acceptance checklist
+1. Select each of Slam, Swarm and Veil on a fresh test character, inspect each of the six tertiary cards, hover them, and search by a newly shown name. All names/effects should match the chosen art. Older save unlocks should still be present.
+2. Level Slam's Catch and Steering dials separately, confirming expanded physical pickup reach and better but still deliberate turning; observe that control updates match on a dedicated-server spectator.
+3. Test 1–5 swarms with the duration and damage upgrades; confirm quicker, still low-damage bites and expected health recovery, and check defensive wall/lift effects.
+4. Test Veil's edge winds, gust force and lingering status upgrade while remaining within its fixed 32×32 horizontal boundary.
+5. Turn all sound categories on, cast and dismiss each art; verify takeoff, gusts, accelerate, carry, impact, bitten-prey, storm ambience and end cues. Check nearby multiplayer clients hear the effects without per-tick sound spam.
