@@ -14,6 +14,11 @@ let politicsSub = 'relations', workshopUrl = null, chronicleData = null;
 let mySub = 'kingdom', adminSub = 'overview', adminKingdom = '', adminIntel = 'economy', adminData = null, catalog = null;
 let selectedWarHolding = '';
 let pactCategory = 'callings', vampireAtlasOpen = false;
+const linkedCalling=new URLSearchParams(location.search).get('calling');
+if(['lycanthrope','lich'].includes(linkedCalling)){
+  activeTab='ascendancy';
+  openCalling=linkedCalling;
+}
 const titles = {
   mykingdom:['My Kingdom','THE KINGDOM DOMAIN','Holdings, treasuries, and kingdom affairs.'],
   politics:['Politics & War','THE ROYAL COUNCIL','Foreign relations, covert operations, and field regiments.'],
@@ -103,14 +108,19 @@ function render(){
   renderLedgerChapter(activeTab);
   if(activeTab!=='ascendancy')vampireAtlasOpen=false;
   const showingAtlas=activeTab==='ascendancy'&&vampireAtlasOpen;
+  const showingMoon=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='lycanthrope'&&!showingAtlas;
+  const showingLich=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='lich'&&!showingAtlas;
   document.body.classList.toggle('ascendancy-active',showingAtlas);
+  document.body.classList.toggle('moon-ledger-active',showingMoon);
+  document.body.classList.toggle('lich-ledger-active',showingLich);
+  cryptAudio.sync(showingLich);
   // The Bloodline Web uses a Realmforge identity without renaming unrelated tabs.
   const brandName=document.querySelector('.brand h1');
   const brandSubtitle=document.querySelector('.brand .overline');
   const brandMark=document.querySelector('.brand-mark');
   if(brandName)brandName.textContent=showingAtlas?'Realmforge':'Kingdom Ledger';
-  if(brandSubtitle)brandSubtitle.textContent=showingAtlas?'THE BLOODLINE LEDGER':'BANNER CLAIMS · THE ROYAL ARCHIVES';
-  if(brandMark)brandMark.textContent=showingAtlas?'✥':ledgerChapters[activeTab].mark;
+  if(brandSubtitle)brandSubtitle.textContent=showingLich?'THE OSSUARY':showingMoon?'THE MOON LEDGER':showingAtlas?'THE BLOODLINE LEDGER':'BANNER CLAIMS · THE ROYAL ARCHIVES';
+  if(brandMark)brandMark.textContent=showingLich?'◇':showingMoon?'☾':showingAtlas?'✥':ledgerChapters[activeTab].mark;
   if(!showingAtlas&&typeof window.bw2Cleanup==='function'){window.bw2Cleanup();window.bw2Cleanup=null;}
   content.replaceChildren();
   if(!world){content.append(E('div','empty','Waiting for Minecraft world data…'));return;}
@@ -1295,6 +1305,14 @@ const pactCategories = {
 };
 
 function renderPacts(){
+  if(pactCategory==='callings'&&openCalling==='lich'&&!vampireAtlasOpen){
+    content.append(renderLichLedger());
+    return;
+  }
+  if(pactCategory==='callings'&&openCalling==='lycanthrope'&&!vampireAtlasOpen){
+    content.append(renderMoonLedger());
+    return;
+  }
   if(vampireAtlasOpen){
     renderAscendancy();
     const back=btn('← Back to Vampire',()=>{

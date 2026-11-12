@@ -15,8 +15,7 @@ final class PossessionInputClient {
                 mc.player.tickCount%3!=0)return;
         byte forward=(byte)((mc.options.keyUp.isDown()?1:0)-(mc.options.keyDown.isDown()?1:0));
         byte strafe=(byte)((mc.options.keyRight.isDown()?1:0)-(mc.options.keyLeft.isDown()?1:0));
-        if(forward==0 && strafe==0)return;
-        PacketDistributor.sendToServer(new PossessionInputPayload(mc.player.getYRot(),forward,strafe));
+        PacketDistributor.sendToServer(new PossessionInputPayload(mc.player.getYRot(),forward,strafe,mc.options.keyAttack.isDown()));
     }
     private PossessionInputClient() { }
 }

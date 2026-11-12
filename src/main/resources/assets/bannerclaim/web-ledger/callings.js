@@ -17,34 +17,12 @@ const callings = [
     looks:[['Bloodline Red','A dark mantle with garnet thread.','#a62a48','♰'],['Crimson Veil','A veil and a sharper crimson accent.','#ed4662','☾'],['Ivory Nocturne','Pale embroidery and a silver mourning clasp.','#ead1b6','◇']]
   },
   {
-    id:'lycanthrope', name:'Lycanthrope', mark:'☾', role:'Pack hunter', mechanic:'Scent and frenzy',
-    premise:'Follow trails other hunters can’t see. Give in to the beast for speed and power, then fight for control before frenzy scatters the pack.',
-    build:[
-      ['Moonrunner','Pursuit','Hold a scent through rain or across water. Trade raw fury for a transformation you can sustain while moving.'],
-      ['Packwarden','Protection','Mark prey for allied wolves and pull the pack back to defend an injured ally.'],
-      ['Redmaw','Frenzy','Chain takedowns to extend a feral burst. The longer it lasts, the harder it is to retreat on command.']
-    ],
-    quests:[
-      ['Tracks at Dusk','Follow a broken scent trail to the pack that survived the last full moon.','Scent journal'],
-      ['Run With the Pack','Bring the whole pack home after a hunt through contested territory.','Frostfang'],
-      ['The Red Moon','Hold your ground through a blood moon without turning on your own pack.','Redmoon Pelt']
-    ],
-    looks:[['Pine Wolf','A dark woodland pelt.','#93bcae','☾'],['Frostfang','Silver fur and white frost along the muzzle.','#bde6fa','❄'],['Redmoon Pelt','Ruddy guard hairs and a scarlet moon mark.','#da6672','◐']]
+    id:'lycanthrope', name:'Lycanthrope', mark:'☾', role:'Territorial hunter', mechanic:'Moon rites and home ranges',
+    premise:'Read tracks and tend a home range by day. At dusk, take the shape of a wolf, bear, or lynx and hunt by moonlight.'
   },
   {
-    id:'lich', name:'Lich', mark:'◇', role:'Soul architect', mechanic:'Phylactery tether',
-    premise:'Your body is a temporary vessel. Anchor your soul in a phylactery and choose how much power to draw through the tether.',
-    build:[
-      ['Bone Regent','Minions','Bind a few durable bone servants to the phylactery. A longer leash leaves the vessel exposed.'],
-      ['Soul Scribe','Rituals','Inscribed tombs store a ritual you can trigger from inside the tether’s range.'],
-      ['Grave Lantern','Recovery','Spend a stored soul to recover at your vessel. Each return reveals a clue to its location.']
-    ],
-    quests:[
-      ['Name the Vessel','Recover an empty reliquary and inscribe a name it will remember.','Phylactery journal'],
-      ['The Tomb That Answers','Retrieve the fragments of a ritual from three sealed chambers.','Graveglass'],
-      ['What Death Keeps','Defend the vessel while your old body crumbles and the new one takes shape.','Ossuary Crown']
-    ],
-    looks:[['Tomb Robes','Weathered burial cloth and a tarnished clasp.','#79dedb','◇'],['Graveglass','A glassy blue light within exposed bone.','#5cbfff','✧'],['Ossuary Crown','An ivory crown woven through the ribs of a veil.','#e5ce9e','♜']]
+    id:'lich', name:'Lich', mark:'◇', role:'Soul architect', mechanic:'Phylactery and soul circuits',
+    premise:'Anchor your soul, recover echoes from the fallen, and inscribe the arts that will outlast your body.'
   },
   {
     id:'simbiote', name:'Simbiote', mark:'✣', role:'Parasitic infection', mechanic:'Biomass and host control',

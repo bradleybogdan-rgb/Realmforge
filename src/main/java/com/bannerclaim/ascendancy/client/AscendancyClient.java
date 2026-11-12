@@ -35,10 +35,17 @@ public final class AscendancyClient {
     public static final class GameEvents {
         @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) { ClientProgress.clear(); return; }
+            if (mc.player == null) { ClientProgress.clear(); BatSwarmClient.tick(mc); BatArtsClient.tick(mc); return; }
             WallLatchClient.tick(mc);
             PossessionInputClient.tick(mc);
-            if (OPEN.consumeClick() && mc.screen == null) mc.setScreen(new VampireGraphScreen());
+            BatSwarmClient.tick(mc);
+            BatArtsClient.tick(mc);
+            if (OPEN.consumeClick() && mc.screen == null) {
+                var progress = ClientProgress.snapshot();
+                if (progress != null && "lycanthrope".equals(progress.primary())) mc.player.connection.sendCommand("ascendancy moonledger");
+                else if (progress != null && "lich".equals(progress.primary())) mc.player.connection.sendCommand("ascendancy ossuary");
+                else mc.setScreen(new VampireGraphScreen());
+            }
             if (mc.screen == null && !IRON_INSTALLED) {
                 if (WHEEL.consumeClick()) UnifiedWheelClient.fallbackOpenPressed();
                 if (CAST.consumeClick()) UnifiedWheelClient.fallbackCastPressed();

@@ -6,6 +6,10 @@ import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.progression.VampireAugments;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import com.bannerclaim.ascendancy.network.BatDiveBurstPayload;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +19,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Display;
 import net.minecraft.nbt.CompoundTag;
@@ -29,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
+import java.util.Set;
+import java.util.HashSet;
 
 /** Server-only advanced blood arts. Never targets players or pet/kingdom troops offensively.
  * A selected spell/ability on the client is NEVER proof of an unlocked Vampire node.
@@ -41,24 +46,31 @@ public final class VampireAdvanced {
     private record Ward(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
                         Vec3 position, long expires, List<Display.BlockDisplay> effigies) { }
     private record BatShape(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
-                            Bat bat, long expires) { }
+                            long began,long expires,boolean hadNoGravity,boolean hadMayfly,
+                            boolean hadFlying,boolean hadInvisibility) { }
+    private record BatInput(byte forward,byte strafe,byte climb,float yaw,long received) { }
     private record Possession(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
                               Mob puppet, LivingEntity previousTarget, Vec3 body, long expires) { }
     private static final Map<UUID,ShadowMark> ANCHORS=new HashMap<>();
     private static final Map<UUID,Ward> WARDS=new HashMap<>();
     private static final Map<UUID,BatShape> BAT_SHAPES=new HashMap<>();
+    private static final Map<UUID,BatInput> BAT_INPUTS=new HashMap<>();
+    /** Tracks Veil's optional disguise separately from the original Bat Arts flight.
+     * It never owns a second storm, blood cost, or cooldown.
+     */
+    private static final Set<UUID> VEIL_BATS=new HashSet<>();
+
     private static final Map<UUID,Possession> POSSESSIONS=new HashMap<>();
     private static final Map<UUID,Long> POSSESSION_LAST_STEER=new HashMap<>();
+    private static final Map<UUID,Long> POSSESSION_LAST_ATTACK=new HashMap<>();
     private static final Map<UUID,Long> GLAMOURS=new HashMap<>();
     private static final Map<UUID,Long> CRUCIBLES=new HashMap<>();
     private static final Map<UUID,Long> CRUCIBLE_STRIKES=new HashMap<>();
-    private static final Map<UUID,Long> OMENS=new HashMap<>();
-    private static final Map<UUID,Long> OMEN_RESPONSES=new HashMap<>();
     private static final Map<UUID,Long> AMBUSH_STRIKES=new HashMap<>();
-    private static final Map<UUID,Long> DREAD_AURAS=new HashMap<>();
     private static void finishPossession(ServerPlayer player) {
         Possession held=POSSESSIONS.remove(player.getUUID());
         POSSESSION_LAST_STEER.remove(player.getUUID());
+        POSSESSION_LAST_ATTACK.remove(player.getUUID());
         if(held==null)return;
         // Never leave the camera following a target after control expires, damage, logout or death.
         player.connection.send(new ClientboundSetCameraPacket(player));
@@ -67,15 +79,63 @@ public final class VampireAdvanced {
             held.puppet().setTarget(held.previousTarget());
     }
     private static void finishBat(ServerPlayer player){finishBat(player,false);}
-    private static void finishBat(ServerPlayer player,boolean expiredNaturally) {
+    private static void finishBat(ServerPlayer player,boolean landedFromDive) {
         BatShape form=BAT_SHAPES.remove(player.getUUID());
-        if(form!=null&&expiredNaturally)VampireBloodwebRuntime.onBatReleased(player,player.getDeltaMovement().y<-.09);
-        if(form!=null && !form.bat().isRemoved())form.bat().discard();
-        // The invisibility effect belongs to this form; stop it immediately on cancellation.
-        if(form!=null && !GLAMOURS.containsKey(player.getUUID()) &&
-                !player.hasEffect(MobEffects.DAMAGE_RESISTANCE))
+        boolean wasVeiled=VEIL_BATS.remove(player.getUUID());
+        BAT_INPUTS.remove(player.getUUID());
+        VampireBatArtsRuntime.releaseSlam(player);
+        if(form==null)return;
+        VampireAudio.reform(player,wasVeiled);
+        player.setNoGravity(form.hadNoGravity());
+        player.getAbilities().mayfly=form.hadMayfly();
+        player.getAbilities().flying=form.hadFlying();
+        player.onUpdateAbilities();
+        player.fallDistance=0;
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                player.getX(),player.getY()+.9,player.getZ(),22,.65,.9,.65,.045);
+        if(!form.hadInvisibility()&&!GLAMOURS.containsKey(player.getUUID()))
             player.removeEffect(MobEffects.INVISIBILITY);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(player.getId(),false));
+        // Only confirmed obstacle collisions emit a Slam shockwave.
     }
+    /** The original transformation visuals/flight are reused for Veil's caster,
+     * including animation for nearby clients. The exact remaining storm lifetime
+     * is used instead of the ordinary Bat Form 190-tick timer.
+     */
+    private static void enterBat(ServerPlayer player,int duration,boolean fromVeil) {
+        if(duration<=0 || BAT_SHAPES.containsKey(player.getUUID()))return;
+        var abilities=player.getAbilities();
+        long started=player.serverLevel().getGameTime();
+        BAT_SHAPES.put(player.getUUID(),new BatShape(player.level().dimension(),
+                started,started+duration,player.isNoGravity(),
+                abilities.mayfly,abilities.flying,player.hasEffect(MobEffects.INVISIBILITY)));
+        if(fromVeil)VEIL_BATS.add(player.getUUID());
+        VampireAudio.transform(player,fromVeil);
+        abilities.mayfly=true;abilities.flying=false;
+        player.onUpdateAbilities();player.setNoGravity(true);
+        player.fallDistance=0;
+        effect(player,MobEffects.NIGHT_VISION,duration,0);
+        effect(player,MobEffects.INVISIBILITY,duration,0);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(
+                        player.getId(),true));
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                player.getX(),player.getY()+1,player.getZ(),44,.8,1,.8,.07);
+    }
+    /** Only a Veil-owned disguise can be ended by the vortex controller. */
+    public static void stopVeilBat(ServerPlayer player) {
+        if(VEIL_BATS.contains(player.getUUID()))finishBat(player,false);
+    }
+    /** Inputs contain intent, never untrusted player positions or impulses. */
+    public static void steerBat(ServerPlayer player,byte forward,byte strafe,byte climb,float yaw) {
+        if(!BAT_SHAPES.containsKey(player.getUUID())||!Float.isFinite(yaw)
+                ||forward<-1||forward>1||strafe<-1||strafe>1||climb<-1||climb>1)return;
+        BAT_INPUTS.put(player.getUUID(),new BatInput(forward,strafe,climb,yaw,
+                player.serverLevel().getGameTime()));
+    }
+    public static boolean isPossessing(ServerPlayer player){return POSSESSIONS.containsKey(player.getUUID());}
+    static boolean inBatForm(ServerPlayer player){return BAT_SHAPES.containsKey(player.getUUID());}
     public static boolean hasWard(ServerPlayer player){return WARDS.containsKey(player.getUUID());}
     private static void finishWard(ServerPlayer player){finishWard(player,false);}
     private static void finishWard(ServerPlayer player,boolean expiredNaturally) {
@@ -89,38 +149,32 @@ public final class VampireAdvanced {
      * registered in runtime maps before being added to the world.
      */
     public static boolean isKnownTemporary(Entity entity) {
-        if(entity.getTags().contains("realmforge_ephemeral_bat"))
-            return BAT_SHAPES.values().stream().anyMatch(v->v.bat()==entity);
+        if(entity.getTags().contains("realmforge_ephemeral_bat"))return false;
         if(entity.getTags().contains("realmforge_ephemeral_hemal_construct"))
             return WARDS.values().stream().anyMatch(v->v.effigies().contains(entity));
         return true;
     }
     public static void clear(ServerPlayer player) {
         ANCHORS.remove(player.getUUID()); finishWard(player);finishPossession(player);finishBat(player);
+        VampireBatArtsRuntime.clear(player);
         GLAMOURS.remove(player.getUUID());CRUCIBLES.remove(player.getUUID());
-        CRUCIBLE_STRIKES.remove(player.getUUID());OMENS.remove(player.getUUID());
-        OMEN_RESPONSES.remove(player.getUUID());AMBUSH_STRIKES.remove(player.getUUID());
-        DREAD_AURAS.remove(player.getUUID());
+        CRUCIBLE_STRIKES.remove(player.getUUID());AMBUSH_STRIKES.remove(player.getUUID());
         VampireMasteryRuntime.clear(player);
     }
     /** Damage to the exposed player's real body immediately breaks the camera link. */
     public static void onDamaged(ServerPlayer player) {
+        VampireManeuvers.damaged(player);
         finishPossession(player);
         // A glamour breaks when struck; Mist Form remains a distinct escape skill.
-        if(GLAMOURS.remove(player.getUUID())!=null) player.removeEffect(MobEffects.INVISIBILITY);
-        Long until=OMENS.get(player.getUUID());
-        long now=player.serverLevel().getGameTime();
-        if(until!=null && now<until && now>=OMEN_RESPONSES.getOrDefault(player.getUUID(),-1000000L)+100) {
-            OMEN_RESPONSES.put(player.getUUID(),now);
-            // Prophetic escape: the FIRST successful hit grants a short response window.
-            effect(player,MobEffects.ABSORPTION,75,0);
-            effect(player,MobEffects.MOVEMENT_SPEED,55,1);
+        if(GLAMOURS.remove(player.getUUID())!=null) {
+            VampireArtFx.sprite(player,6,player,0);
         }
     }
     /** Attacks can trigger a conditional bloodcraft mutation or a backstab,
      * unlike generic always-on melee-strength potion bonuses.
      */
     public static void onStrike(ServerPlayer player, LivingEntity victim) {
+        if(GLAMOURS.remove(player.getUUID())!=null)VampireArtFx.sprite(player,6,player,0);
         if(!enemyOf(player,victim))return;
         long now=player.serverLevel().getGameTime();
         Long expires=CRUCIBLES.get(player.getUUID());
@@ -151,7 +205,7 @@ public final class VampireAdvanced {
     /** Client steering of a possessed hostile. Movement is pathfinding, never teleporting,
      * and the target mob is resolved from server-only state rather than a client-sent ID.
      */
-    public static void steerPossessed(ServerPlayer player,float yaw,int forward,int strafe) {
+    public static void steerPossessed(ServerPlayer player,float yaw,int forward,int strafe,boolean attack) {
         Possession possession=POSSESSIONS.get(player.getUUID());
         if(possession==null || !player.isAlive() ||
                 player.serverLevel().getGameTime()>=possession.expires() ||
@@ -162,9 +216,22 @@ public final class VampireAdvanced {
         long serverTick=player.serverLevel().getGameTime();
         if(serverTick<POSSESSION_LAST_STEER.getOrDefault(player.getUUID(),-1000000L)+3)return;
         POSSESSION_LAST_STEER.put(player.getUUID(),serverTick);
-        double[] motion=PossessionSteering.direction(yaw,forward,strafe);
-        if(motion[0]==0 && motion[1]==0)return;
         Mob mob=possession.puppet();
+        if(mob.getTarget()!=null)mob.setTarget(null);
+        if(attack&&serverTick>=POSSESSION_LAST_ATTACK.getOrDefault(player.getUUID(),-1000000L)+16){
+            Vec3 gaze=Vec3.directionFromRotation(0,yaw);
+            for(LivingEntity foe:VampireBloodwebRuntime.foesNear(player,mob.position(),3,8)){
+                if(foe==mob||mob.distanceToSqr(foe)>9||!mob.hasLineOfSight(foe)
+                        ||gaze.dot(foe.position().subtract(mob.position()).normalize())<.55)continue;
+                POSSESSION_LAST_ATTACK.put(player.getUUID(),serverTick);
+                mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                foe.hurt(mob.damageSources().mobAttack(mob),3f);
+                VampireArtFx.technique(player,"gaze",mob.getEyePosition(),foe.position(),.65,true);
+                break;
+            }
+        }
+        double[] motion=PossessionSteering.direction(yaw,forward,strafe);
+        if(motion[0]==0 && motion[1]==0){mob.getNavigation().stop();return;}
         mob.getNavigation().moveTo(mob.getX()+motion[0]*4,mob.getY(),
                 mob.getZ()+motion[1]*4,1.04);
     }
@@ -173,19 +240,45 @@ public final class VampireAdvanced {
     public static void tick(ServerPlayer player) {
         long now=player.serverLevel().getGameTime();
         VampireMasteryRuntime.tick(player);
+        VampireBatArtsRuntime.tick(player);
         var bat=BAT_SHAPES.get(player.getUUID());
         if(bat!=null) {
-            if(now>=bat.expires() || player.level().dimension()!=bat.dimension()
-                    || !player.isAlive() || !bat.bat().isAlive()) finishBat(player,
-                    player.isAlive() && player.level().dimension()==bat.dimension() && now>=bat.expires());
+            BatInput input=BAT_INPUTS.get(player.getUUID());
+            boolean fresh=input!=null&&now-input.received()<=10;
+            if(now>=bat.expires()||player.level().dimension()!=bat.dimension()
+                    ||!player.isAlive()||player.isPassenger()||player.isInWater())finishBat(player);
             else {
-                // Bat is a transient visible avatar; the player remains the real hurtbox.
-                bat.bat().setPos(player.getX(), player.getY()+.5, player.getZ());
-                bat.bat().setYRot(player.getYRot());
-                bat.bat().setDeltaMovement(Vec3.ZERO);
-                bat.bat().fallDistance=0;
-                if(player.tickCount%6==0)player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                        player.getX(),player.getY()+.65,player.getZ(),3,.25,.20,.25,.004);
+                boolean slamOwned=!VEIL_BATS.contains(player.getUUID())
+                        &&Progress.load(player).unlocked.contains("mod_bat_form__night_dive");
+                byte climb=(byte)(fresh?input.climb():0);
+                float yaw=fresh?input.yaw():player.getYRot();
+                boolean impact=slamOwned&&VampireBatArtsRuntime.tickSlam(player,climb,yaw);
+                if(impact)finishBat(player,false);
+                else if(!VEIL_BATS.contains(player.getUUID())
+                        &&!VampireBatArtsRuntime.slamming(player)
+                        &&now-bat.began()>3&&climb<0
+                        &&(player.onGround()||player.verticalCollision))finishBat(player,false);
+                else {
+                    player.setNoGravity(true);
+                    if(!VampireBatArtsRuntime.slamming(player)) {
+                        Vec3 old=player.getDeltaMovement();
+                        double[] motion=BatFlightPhysics.step(old.x,old.y,old.z,
+                                fresh?input.forward():0,fresh?input.strafe():0,climb,yaw);
+                        if(player.horizontalCollision){motion[0]*=.5;motion[2]*=.5;}
+                        player.setDeltaMovement(motion[0],motion[1],motion[2]);
+                    }
+                    player.hurtMarked=true;player.fallDistance=0;
+                    if(player.tickCount%3==0)
+                        player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                    if(player.tickCount%20==0)
+                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                                player,new com.bannerclaim.ascendancy.network.BatFormStatePayload(
+                                        player.getId(),true));
+                    if(player.tickCount%5==0)
+                        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                                player.getX(),player.getY()+.75,player.getZ(),
+                                3,.3,.3,.3,.008);
+                }
             }
         }
         var possession=POSSESSIONS.get(player.getUUID());
@@ -202,27 +295,35 @@ public final class VampireAdvanced {
                 player.setDeltaMovement(Vec3.ZERO);
                 if(player.distanceToSqr(possession.body())>.75*.75)
                     player.teleportTo(possession.body().x,possession.body().y,possession.body().z);
+                if(player.tickCount%12==0)
+                    VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
+                            possession.puppet().getEyePosition(),true);
+                if(player.tickCount%36==0)
+                    VampireArtFx.sprite(player,7,possession.puppet(),45);
             }
         }
+        ShadowMark planted=ANCHORS.get(player.getUUID());
+        if(planted!=null&&player.tickCount%12==0&&planted.dimension()==player.level().dimension()
+                &&now<planted.expires())
+            {
+                VampireArtFx.anchor(player.serverLevel(),planted.position(),now);
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,4,null,planted.position(),45);
+            }
         if (player.tickCount % 20 != 0) return;
         // Borrowed Face is infiltration: hostile minds repeatedly forget the caster,
         // instead of simply offering Mist Form's mobility and damage resistance.
         Long glamour=GLAMOURS.get(player.getUUID());
         if(glamour!=null) {
-            if(now>=glamour || !player.isAlive())GLAMOURS.remove(player.getUUID());
-            else for(LivingEntity enemy:nearby(player,7,10))
-                if(enemy instanceof Mob mob && mob.getTarget()==player)mob.setTarget(null);
-        }
-        // Empty Throne retains a limited suppressive aura after the initial
-        // shockwave. It suppresses only mobs currently attacking the caster.
-        Long dread=DREAD_AURAS.get(player.getUUID());
-        if(dread!=null) {
-            if(now>=dread)DREAD_AURAS.remove(player.getUUID());
-            else for(LivingEntity enemy:nearby(player,7,9)) {
-                if(enemy instanceof Mob mob && mob.getTarget()==player) {
-                    mob.setTarget(null);
-                    effect(mob,MobEffects.MOVEMENT_SLOWDOWN,32,0);
-                }
+            if(now>=glamour || !player.isAlive() || player.isSprinting()) {
+                GLAMOURS.remove(player.getUUID());
+                VampireArtFx.sprite(player,6,player,0);
+            }
+            else {
+                VampireArtFx.glamour(player.serverLevel(),player.position(),now);
+                VampireArtFx.sprite(player,6,player,45);
+                if(player.isShiftKeyDown())effect(player,MobEffects.INVISIBILITY,23,0);
+                for(LivingEntity enemy:nearby(player,player.isShiftKeyDown()?8:3,8))
+                    if(enemy instanceof Mob mob&&mob.getTarget()==player&&player.distanceToSqr(mob)>2.25)mob.setTarget(null);
             }
         }
         Ward ward=WARDS.get(player.getUUID());
@@ -253,6 +354,21 @@ public final class VampireAdvanced {
                 ward.position().x,ward.position().y+0.6,ward.position().z,14,1.1,.8,1.1,.02);
     }
 
+    private static String collapseWard(ServerPlayer player,Progress p){
+        Ward ward=WARDS.get(player.getUUID());
+        if(ward.dimension()!=player.level().dimension()||player.distanceToSqr(ward.position())>64)
+            return "Move within eight blocks to collapse your construct.";
+        int caught=0;
+        for(LivingEntity enemy:VampireBloodwebRuntime.foesNear(player,ward.position(),4.5,8)){
+            if(enemy.distanceToSqr(ward.position())>20.25||!VampireManeuvers.clearPath(player,ward.position().add(0,.7,0),enemy.getEyePosition()))continue;
+            VampireManeuvers.push(enemy,enemy.position().subtract(ward.position()),.76,.26);
+            caught++;
+        }
+        finishWard(player,true);
+        p.instability=Math.min(100,p.instability+6+caught);p.save(player);ProgressSync.send(player);
+        VampireArtFx.technique(player,"court",ward.position(),null,4.5,true);
+        return "Hemal Construct collapsed around "+caught+" hostiles.";
+    }
     private static boolean hostile(LivingEntity entity) {
         return entity.isAlive() && entity instanceof Enemy
                 && !(entity instanceof EnderDragon) && !(entity instanceof WitherBoss);
@@ -300,6 +416,30 @@ public final class VampireAdvanced {
             return "Body Possession released; your own sight returns.";
         }
         if (!"vampire".equals(p.primary) || !p.unlocked.contains(id)) return "Unlock " + id.replace('_', ' ') + " first.";
+        if("bat_form".equals(id)&&BAT_SHAPES.containsKey(player.getUUID())){
+            boolean veiled=VEIL_BATS.contains(player.getUUID());
+            finishBat(player,false);
+            ProgressSync.send(player);
+            return veiled
+                    ? "Veil: human form restored. Recast within the vortex to become bats again."
+                    : "Bat Arts: your flock reforms into your body.";
+        }
+        if("bat_form".equals(id)&&VampireBatArtsRuntime.hasSwarm(player)){
+            VampireBatArtsRuntime.dismissSwarm(player);
+            return "Swarm dismissed; the loyal bats retreat into shadow.";
+        }
+        if("bat_form".equals(id)&&VampireBatArtsRuntime.hasVeil(player)){
+            // Repeated activation during the existing storm is free, even when
+            // Bat Arts' regular cast cooldown has not yet recovered.
+            if(!VampireBatArtsRuntime.insideVeil(player))
+                return "Return inside Veil's 32-block storm to become bats again.";
+            int remaining=VampireBatArtsRuntime.veilRemaining(player);
+            if(remaining<=0)return "The Veil has faded.";
+            enterBat(player,remaining,true);
+            ProgressSync.send(player);
+            return "Veil: bat-swarm form restored for the remaining "
+                    +((remaining+19)/20)+" seconds. Recast to return to human form.";
+        }
         if(VampireMasteryRuntime.isCoronated(player) && "bat_form".equals(id))
             return "The siege stance seals your Bat Form.";
         if (!power.archetype().isEmpty() && !power.archetype().equals(p.archetype))
@@ -308,6 +448,7 @@ public final class VampireAdvanced {
             finishPossession(player);
             return "Body Possession released; camera restored.";
         }
+        if("hemal_construct".equals(id)&&WARDS.containsKey(player.getUUID()))return collapseWard(player,p);
         if (!VampireAdvancedBalance.ready(now, p.signatureCooldowns.getOrDefault(id, -1000000L), VampireAugments.cooldown(p.unlocked,id,power.cooldownTicks())))
             return "This blood art is still recovering.";
         if (p.blood < VampireAugments.bloodCost(p.unlocked,id,power.bloodCost()))
@@ -322,9 +463,9 @@ public final class VampireAdvanced {
             case "body_possession" -> {
                 victim = aimedEnemy(player, VampireAugments.reach(p.unlocked,id,8));
                 if (!(victim instanceof Mob)) return "Aim at a hostile mob within 8 blocks to dominate it.";
-                // Requires a second independent hostile; no friendly fire or PvP targets.
-                if (nearby(player, 11, 12).size() < 2)
-                    return "Dominion requires another hostile creature for your puppet to fight.";
+                LivingEntity candidate=victim;
+                if(POSSESSIONS.values().stream().anyMatch(active->active.puppet()==candidate))
+                    return "Another Vampire already inhabits that body.";
             }
             case "uninvited" -> {
                 ShadowMark mark=ANCHORS.get(player.getUUID());
@@ -350,12 +491,10 @@ public final class VampireAdvanced {
                 if (victim == null) return "Aim at a visible hostile creature within 14 blocks.";
             }
             case "crimson_dominion" -> {
-                crowd = nearby(player, VampireAugments.reach(p.unlocked,id,8), 8);
-                if (crowd.isEmpty()) return "No visible enemies to bind in your crimson domain.";
+                if(!player.onGround())return "Plant your court while standing on solid ground.";
             }
             case "dominion_of_will" -> {
-                crowd = nearby(player, VampireAugments.reach(p.unlocked,id,10), p.unlocked.contains("empty_throne") ? 8 : 5);
-                if (crowd.isEmpty()) return "No visible enemy minds to overwhelm.";
+                if(!player.onGround())return "Stand on solid ground to project your command.";
             }
             case "echoes_of_tomorrow" -> {
                 crowd = nearby(player, VampireAugments.reach(p.unlocked,id,16), 8);
@@ -381,52 +520,34 @@ public final class VampireAdvanced {
         // Resource and cooldown commits happen only once an actual effect is available.
         p.blood -= VampireAugments.bloodCost(p.unlocked,id,power.bloodCost());
         p.signatureCooldowns.put(id, now);
+        String batMessage=null;
         switch (id) {
             case "bat_form" -> {
-                int duration=VampireAugments.duration(p.unlocked,id,190);
-                finishBat(player);
-                Bat avatar=EntityType.BAT.create(player.serverLevel());
-                if(avatar!=null) {
-                    avatar.setNoAi(true);
-                    avatar.setNoGravity(true);
-                    avatar.setInvulnerable(true);
-                    avatar.setSilent(true);
-                    avatar.setPos(player.getX(),player.getY()+.5,player.getZ());
-                    avatar.addTag("realmforge_ephemeral_bat");
-                    BAT_SHAPES.put(player.getUUID(),new BatShape(player.level().dimension(),avatar,
-                            player.serverLevel().getGameTime()+duration));
-                    if(!player.serverLevel().addFreshEntity(avatar)) {
-                        BAT_SHAPES.remove(player.getUUID());
-                        avatar=null;
-                    }
+                // Exclusive behavioral modifiers: Swarm summons followers;
+                // Veil creates a stationary storm; Slam retains flying form.
+                if(p.unlocked.contains("mod_bat_form__echo_locator")){
+                    batMessage=VampireBatArtsRuntime.summon(player,p);
+                }else if(p.unlocked.contains("mod_bat_form__decoy_flock")){
+                    batMessage=VampireBatArtsRuntime.veil(player,p);
+                    // First cast creates the vortex and transforms its caster.
+                    // Later casts only flip this form and spend zero blood.
+                    enterBat(player,VampireBatArtsRuntime.veilRemaining(player),true);
+                }else{
+                    int duration=VampireAugments.duration(p.unlocked,id,190);
+                    enterBat(player,duration,false);
                 }
-                effect(player,MobEffects.LEVITATION,VampireAugments.duration(p.unlocked,id,28),0);
-                effect(player,MobEffects.SLOW_FALLING,duration,0);
-                effect(player,MobEffects.NIGHT_VISION,duration,0);
-                effect(player,MobEffects.MOVEMENT_SPEED,duration,0);
-                // Invisible human body; transient vanilla bat becomes the visible aerial form.
-                if(avatar!=null)effect(player,MobEffects.INVISIBILITY,duration,0);
-                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                        player.getX(),player.getY()+1,player.getZ(),30,.5,.7,.5,.03);
             }
             case "borrowed_face" -> {
                 int duration=VampireAugments.duration(p.unlocked,id,170);
                 GLAMOURS.put(player.getUUID(),player.serverLevel().getGameTime()+duration);
-                effect(player,MobEffects.INVISIBILITY,duration,0);
-                effect(player,MobEffects.WEAKNESS,duration,0);
                 for(LivingEntity enemy:nearby(player,6,8))if(enemy instanceof Mob mob)mob.setTarget(null);
             }
             case "body_possession" -> {
                 LivingEntity puppet=victim;
-                LivingEntity orderTarget=nearby(player,11,12).stream().filter(e->e!=puppet).findFirst().orElse(null);
-                if(puppet instanceof Mob mob && orderTarget!=null) {
+                if(puppet instanceof Mob mob) {
                     LivingEntity previous=mob.getTarget();
-                    mob.setTarget(orderTarget);
-                    effect(mob,MobEffects.DAMAGE_BOOST,VampireAugments.duration(p.unlocked,id,120),0);
-                    effect(mob,MobEffects.MOVEMENT_SPEED,VampireAugments.duration(p.unlocked,id,120),0);
+                    mob.setTarget(null);
                     int duration=VampireAugments.duration(p.unlocked,id,120);
-                    effect(player,MobEffects.MOVEMENT_SLOWDOWN,duration,4);
-                    effect(player,MobEffects.WEAKNESS,duration,1);
                     finishPossession(player);
                     POSSESSIONS.put(player.getUUID(),new Possession(player.level().dimension(),mob,
                             previous,player.position(),player.serverLevel().getGameTime()+duration));
@@ -477,64 +598,18 @@ public final class VampireAdvanced {
                 effect(player,MobEffects.ABSORPTION,VampireAugments.duration(p.unlocked,id,180),0);
             }
             case "blood_sigils" -> {
-                effect(victim, MobEffects.GLOWING, VampireAugments.duration(p.unlocked,id,140), 0);
-                effect(victim, MobEffects.MOVEMENT_SLOWDOWN, VampireAugments.duration(p.unlocked,id,100), 1);
-                effect(victim, MobEffects.WITHER, VampireAugments.duration(p.unlocked,id,80), 0);
-                if (p.unlocked.contains("crimson_threads")) {
-                    int spread = 0;
-                    for (LivingEntity other : player.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                            victim.getBoundingBox().inflate(4.0), e -> enemyOf(player, e))) {
-                        if (other == victim || !victim.hasLineOfSight(other)) continue;
-                        effect(other, MobEffects.MOVEMENT_SLOWDOWN, 70, 0);
-                        effect(other, MobEffects.WITHER, 50, 0);
-                        if (++spread >= 3) break;
-                    }
-                }
-                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                        victim.getX(), victim.getY() + 0.8, victim.getZ(), 18, .4, .5, .4, .06);
+                VampireManeuvers.start(player,p,VampireManeuvers.Art.SIGIL,id,victim,125);
+                effect(victim,MobEffects.GLOWING,80,0);
             }
             case "apex_pursuit" -> {
-                Vec3 direction = victim.position().subtract(player.position()).normalize();
-                Vec3 momentum = player.getDeltaMovement();
-                player.setDeltaMovement(momentum.x * .2 + direction.x * 1.45,
-                        Math.max(.32, direction.y * .5 + .4), momentum.z * .2 + direction.z * 1.45);
-                player.hurtMarked = true;
-                player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                effect(victim, MobEffects.GLOWING, VampireAugments.duration(p.unlocked,id,140), 0);
-                effect(player, MobEffects.MOVEMENT_SPEED,
-                        p.unlocked.contains("ns_pursuit_3")?140:100, 1);
-                if (p.unlocked.contains("between_heartbeats")) {
-                    effect(player, MobEffects.INVISIBILITY, 50, 0);
-                    effect(player, MobEffects.DAMAGE_BOOST, 70, 0);
-                }
+                Vec3 direction=player.getLookAngle();
+                VampireManeuvers.start(player,p,VampireManeuvers.Art.PURSUIT,id,victim,28);
+                VampireManeuvers.launch(player,player.getDeltaMovement().scale(.25)
+                        .add(direction.x*1.36,Math.max(.27,direction.y*.62+.23),direction.z*1.36));
+                effect(victim,MobEffects.GLOWING,42,0);
             }
-            case "crimson_dominion" -> {
-                for (LivingEntity enemy : crowd) {
-                    if(p.unlocked.contains("bs_command_3") && enemy instanceof Mob mob && mob.getTarget()==player)
-                        mob.setTarget(null);
-                    effect(enemy, MobEffects.MOVEMENT_SLOWDOWN, 120, 1);
-                    effect(enemy, MobEffects.WEAKNESS, 120, 1);
-                    effect(enemy, MobEffects.GLOWING, 120, 0);
-                }
-                effect(player, MobEffects.DAMAGE_RESISTANCE, 120, 0);
-                if (p.unlocked.contains("royal_tribute")) player.heal(Math.min(4, crowd.size()));
-                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                        player.getX(), player.getY() + 1, player.getZ(), 36, 3, 1, 3, .02);
-            }
-            case "dominion_of_will" -> {
-                if(p.unlocked.contains("empty_throne"))
-                    DREAD_AURAS.put(player.getUUID(),player.serverLevel().getGameTime()+120);
-                for (LivingEntity enemy : crowd) {
-                    effect(enemy, MobEffects.MOVEMENT_SLOWDOWN,
-                            p.unlocked.contains("empty_throne") ? 180 : 120, 2);
-                    effect(enemy, MobEffects.WEAKNESS,
-                            p.unlocked.contains("empty_throne") ? 180 : 120, 1);
-                    if (enemy instanceof Mob mob) mob.setTarget(null); // temporary aggression break, not permanent allegiance
-                    if (p.unlocked.contains("dl_terror_3"))effect(enemy,MobEffects.BLINDNESS,45,0);
-                }
-                effect(player, MobEffects.DAMAGE_BOOST, 140, 0);
-                if (p.unlocked.contains("empty_throne")) effect(player, MobEffects.DAMAGE_RESISTANCE, 140, 0);
-            }
+            case "crimson_dominion" -> VampireManeuvers.start(player,p,VampireManeuvers.Art.COURT,id,null,112);
+            case "dominion_of_will" -> VampireManeuvers.start(player,p,VampireManeuvers.Art.TERROR,id,null,55);
             case "living_crucible" -> {
                 effect(player, MobEffects.ABSORPTION, 200, 1);
                 effect(player, MobEffects.REGENERATION, 120, 0);
@@ -542,13 +617,7 @@ public final class VampireAdvanced {
                 player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
                         player.getX(), player.getY() + 1, player.getZ(), 25, .6, .7, .6, .03);
             }
-            case "echoes_of_tomorrow" -> {
-                OMENS.put(player.getUUID(),player.serverLevel().getGameTime()+
-                        VampireAugments.duration(p.unlocked,id,180));
-                for (LivingEntity enemy : crowd) effect(enemy, MobEffects.GLOWING, 180, 0);
-                effect(player, MobEffects.MOVEMENT_SPEED, 140, 1);
-                effect(player, MobEffects.DAMAGE_RESISTANCE, 120, 0);
-            }
+            case "echoes_of_tomorrow" -> VampireManeuvers.start(player,p,VampireManeuvers.Art.OMEN,id,crowd.getFirst(),120);
             case "royal_tribute" -> {
                 Progress their = Progress.load(recipient);
                 their.blood = VampireBalance.clamp(their.blood + transfer);
@@ -564,18 +633,19 @@ public final class VampireAdvanced {
         ProgressSync.send(player);
         VampireBloodwebRuntime.afterCast(player,p,id,victim,player.position());
         return switch (id) {
-            case "bat_form" -> "Bat Form: your body fades into a flying bat avatar while you glide.";
-            case "borrowed_face" -> "Borrowed Face: your glamour hides you from hostile eyes.";
-            case "body_possession" -> "Body Possession: watch through a commanded hostile while your real body remains exposed; damage breaks the trance.";
+            case "bat_form" -> batMessage!=null?batMessage:
+                    "Bat Form: fly with WASD and Jump. Hold Sneak to accelerate a Slam if selected; recast to reform.";
+            case "borrowed_face" -> "Borrowed Face: crouch to slip past hostile eyes. Sprinting, striking, or taking a hit breaks the disguise.";
+            case "body_possession" -> "Body Possession: WASD to steer, Attack to strike. Recast to return. Your real body remains exposed.";
             case "shadow_anchor" -> "Shadow Anchor: a return point is bound for sixty seconds.";
             case "uninvited" -> "Uninvited: returned to your anchored shadow.";
             case "hemal_construct" -> "Hemal Construct: a visible blood ward effigy repels close enemies and shelters its caster.";
-            case "blood_sigils" -> "Blood Sigils: your target is marked with wasting blood.";
-            case "apex_pursuit" -> "Apex Pursuit: launch toward your marked quarry.";
-            case "crimson_dominion" -> "Crimson Dominion: " + crowd.size() + " hostile creatures bound within your court.";
-            case "dominion_of_will" -> "Dominion of Will: " + crowd.size() + " enemies stagger under your command.";
+            case "blood_sigils" -> "Blood Sigils: the marked creature draws a thread from this spot. Recast to snap the line.";
+            case "apex_pursuit" -> "Apex Pursuit: commit to your aim and physically intercept the marked quarry.";
+            case "crimson_dominion" -> "Crimson Dominion: stand near the court. Crouch to bar its edge, stand to draw intruders inward.";
+            case "dominion_of_will" -> "Dominion of Will: sweep your gaze across the approaching line.";
             case "living_crucible" -> "Living Crucible: your flesh becomes a blood-forged bulwark.";
-            case "echoes_of_tomorrow" -> "Echoes of Tomorrow: " + crowd.size() + " hostile intentions revealed.";
+            case "echoes_of_tomorrow" -> "Echoes of Tomorrow: wait for the approach to light up, then sidestep and recast.";
             case "royal_tribute" -> "Royal Tribute: transferred " + transfer + " blood to " + recipient.getName().getString() + ".";
             default -> "Blood art activated.";
         };

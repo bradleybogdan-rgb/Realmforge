@@ -1,0 +1,44 @@
+{
+  "lich.bind": {"subtitle":"subtitles.bannerclaim.lich.bind","sounds":["bannerclaim:lich/bind"]},
+  "lich.bone": {"subtitle":"subtitles.bannerclaim.lich.bone","sounds":["bannerclaim:lich/bone"]},
+  "lich.echo": {"subtitle":"subtitles.bannerclaim.lich.echo","sounds":["bannerclaim:lich/echo"]},
+  "lich.ink": {"subtitle":"subtitles.bannerclaim.lich.ink","sounds":["bannerclaim:lich/ink"]},
+  "lich.return": {"subtitle":"subtitles.bannerclaim.lich.return","sounds":["bannerclaim:lich/return"]},
+  "lich.seal": {"subtitle":"subtitles.bannerclaim.lich.seal","sounds":["bannerclaim:lich/seal"]},
+  "lycanthrope.rite": {
+    "sounds": [
+      "bannerclaim:lycanthrope/rite"
+    ],
+    "subtitle": "subtitles.bannerclaim.lycanthrope.rite"
+  },
+  "lycanthrope.shift": {
+    "sounds": [
+      "bannerclaim:lycanthrope/shift"
+    ],
+    "subtitle": "subtitles.bannerclaim.lycanthrope.shift"
+  },
+  "lycanthrope.howl": {
+    "sounds": [
+      "bannerclaim:lycanthrope/howl"
+    ],
+    "subtitle": "subtitles.bannerclaim.lycanthrope.howl"
+  },
+  "lycanthrope.spoor": {
+    "sounds": [
+      "bannerclaim:lycanthrope/spoor"
+    ],
+    "subtitle": "subtitles.bannerclaim.lycanthrope.spoor"
+  },
+  "lycanthrope.claw": {
+    "sounds": [
+      "bannerclaim:lycanthrope/claw"
+    ],
+    "subtitle": "subtitles.bannerclaim.lycanthrope.claw"
+  },
+  "lycanthrope.marker": {
+    "sounds": [
+      "bannerclaim:lycanthrope/marker"
+    ],
+    "subtitle": "subtitles.bannerclaim.lycanthrope.marker"
+  }
+}

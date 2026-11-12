@@ -386,12 +386,12 @@ public final class VampireGraphScreen extends Screen {
         else {
             int iconSize=Math.max(32,Math.min(82,sw/3));
             illustratedNode(g,selected,sx+iconSize/2,tx+iconSize/2,iconSize);
-            fittedText(g,selected.title(),sx+iconSize+6,tx+4,sw-iconSize-6,0xFFFFDEBB);
+            fittedText(g,VampireGraph.displayTitle(selected,ClientProgress.unlockedSet()),sx+iconSize+6,tx+4,sw-iconSize-6,0xFFFFDEBB);
             VampireAugments.Key inspect=VampireAugments.parse(selected.id());
             int inspectRank=inspect==null||snap==null?0:VampireAugments.level(ClientProgress.unlockedSet(),inspect.owner(),inspect.family());
             fittedText(g,selected.kind().name()+(inspect==null?"":"   LEVEL "+inspectRank+"/4")+"   "+selected.cost()+" POINTS",sx+iconSize+6,tx+19,sw-iconSize-6,0xFFCEA8B1);
             tx+=iconSize+12;
-            String desc=selected.effect();
+            String desc=VampireGraph.displayEffect(selected,ClientProgress.unlockedSet());
             int at=0, maxChars=Math.max(13,(sw-6)/6);
             for(int i=0;i<4&&at<desc.length();i++){
                 int end=Math.min(desc.length(),at+maxChars);
@@ -406,7 +406,7 @@ public final class VampireGraphScreen extends Screen {
                 artButton(g,sx,tx,sw,26,mx>=sx&&mx<sx+sw&&my>=tx&&my<tx+26,confirm,confirm?"ENTER TO CONFIRM":"ENTER TO PURCHASE");
             }
         }
-        if(hovered!=null){int xx=Math.max(left+12,Math.min(right-175,mx+14)),yy=Math.max(top+12,Math.min(bottom-40,my+14));panel(g,xx,yy,166,34);text(g,trim(hovered.title(),23),xx+7,yy+6,0xFFFFD9D4);text(g,hovered.kind().name(),xx+7,yy+20,0xFFDBA4B3);}
+        if(hovered!=null){int xx=Math.max(left+12,Math.min(right-175,mx+14)),yy=Math.max(top+12,Math.min(bottom-40,my+14));panel(g,xx,yy,166,34);text(g,trim(VampireGraph.displayTitle(hovered,ClientProgress.unlockedSet()),23),xx+7,yy+6,0xFFFFD9D4);text(g,hovered.kind().name(),xx+7,yy+20,0xFFDBA4B3);}
         if(search){panel(g,left+20,bottom-70,Math.min(360,right-left-40),55);text(g,"SEARCH REAL SKILL NAMES",left+31,bottom-60,0xFFF0C399);text(g,query+"_",left+31,bottom-38,0xFFFFE0D8);}
         if(help){panel(g,left+22,top+20,Math.min(385,right-left-44),105);String[] h={"Drag to pan | Mouse wheel to zoom","Click skill | Enter to request purchase","I inspect | P server status | F search","A tree switch | R recenter | H help","G Feed | V Drain | B Rupture | J Leap | X Rush | C Grab"};for(int i=0;i<h.length;i++)text(g,h[i],left+33,top+32+i*17,0xFFFFD7D0);}
         g.fill(left+3,height-35,right-3,height-11,0xEF1A101D);
@@ -428,7 +428,7 @@ public final class VampireGraphScreen extends Screen {
     @Override public boolean mouseScrolled(double x,double y,double sx,double sy){bounds();if(x<left||x>right||y<top||y>bottom)return super.mouseScrolled(x,y,sx,sy);double old=aimZoom;aimZoom=Math.max(.4,Math.min(3,aimZoom*Math.pow(1.14,sy)));aimX=(x-centerX)-(x-centerX-aimX)*aimZoom/old;aimY=(y-centerY)-(y-centerY-aimY)*aimZoom/old;return true;}
     @Override public boolean charTyped(char cp,int modifiers){if(search&&cp>=32&&cp!=127&&query.length()<60){query+=cp;return true;}return super.charTyped(cp,modifiers);}
     @Override public boolean keyPressed(int key,int scan,int mods){
-        if(search){if(key==GLFW.GLFW_KEY_ESCAPE){search=false;return true;}if(key==GLFW.GLFW_KEY_BACKSPACE){if(!query.isEmpty())query=query.substring(0,query.length()-1);return true;}if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){for(Node n:VampireGraph.nodes())if(visible(n)&&(n.title().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))||n.id().contains(query.toLowerCase(Locale.ROOT)))){if(!n.archetype().isEmpty()){archetype=Arrays.asList(ASC).indexOf(n.archetype());if(!ascendancy)changeView(true);}else if(ascendancy)changeView(false);center(n);break;}search=false;return true;}return true;}
+        if(search){if(key==GLFW.GLFW_KEY_ESCAPE){search=false;return true;}if(key==GLFW.GLFW_KEY_BACKSPACE){if(!query.isEmpty())query=query.substring(0,query.length()-1);return true;}if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){for(Node n:VampireGraph.nodes())if(visible(n)&&(VampireGraph.displayTitle(n,ClientProgress.unlockedSet()).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))||n.id().contains(query.toLowerCase(Locale.ROOT)))){if(!n.archetype().isEmpty()){archetype=Arrays.asList(ASC).indexOf(n.archetype());if(!ascendancy)changeView(true);}else if(ascendancy)changeView(false);center(n);break;}search=false;return true;}return true;}
         if(key==GLFW.GLFW_KEY_ESCAPE && confirm){confirm=false;return true;}
         if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){
             if(selected!=null && "AVAILABLE".equals(purchaseReason(selected))){

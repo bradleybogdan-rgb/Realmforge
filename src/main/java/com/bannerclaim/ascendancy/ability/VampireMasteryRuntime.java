@@ -23,13 +23,14 @@ import java.util.*;
  * Transient combat state is deliberately discarded on logout / death / transfer.
  */
 public final class VampireMasteryRuntime {
-    private record Court(long expires, UUID willingAlly) { }
-    private record Prediction(UUID target, long expires) { }
+    private record Court(long expires, UUID willingAlly, Vec3 throne) { }
+    private record Prediction(UUID target, Vec3 stance, long expires) { }
+    private record SiegeStance(long expires, Vec3 footing, int charge) { }
     private record Hour(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
-                        Vec3 position, float health, long expires) { }
+                        Vec3 position, Vec3 velocity, float health, long expires) { }
     private static final Map<UUID,Court> COURTS=new HashMap<>();
     private static final Map<UUID,UUID> COVENANTS=new HashMap<>();
-    private static final Map<UUID,Long> CORONATIONS=new HashMap<>();
+    private static final Map<UUID,SiegeStance> CORONATIONS=new HashMap<>();
     private static final Map<UUID,Long> BLADES=new HashMap<>();
     private static final Map<UUID,Long> ABERRATIONS=new HashMap<>();
     private static final Map<UUID,Prediction> THREADS=new HashMap<>();
@@ -47,7 +48,8 @@ public final class VampireMasteryRuntime {
     }
     public static boolean isPower(String id){return POWERS.contains(id);}
     public static boolean isCoronated(ServerPlayer player){
-        return CORONATIONS.getOrDefault(player.getUUID(),0L)>player.getServer().getTickCount();
+        SiegeStance stance=CORONATIONS.get(player.getUUID());
+        return stance!=null&&stance.expires()>player.getServer().getTickCount();
     }
     public static boolean vulnerableToSun(ServerPlayer player){return VampireSurvival.sunlight(player);}
     public static void clear(ServerPlayer player){
@@ -89,7 +91,8 @@ public final class VampireMasteryRuntime {
             if(other==player||!other.isAlive()||!other.isShiftKeyDown()||
                     !allied(other,player) || !"vampire".equals(Progress.load(other).primary))continue;
             double distance=player.distanceToSqr(other);
-            if(distance<best){best=distance;candidate=other;}
+            if(distance<best&&player.hasLineOfSight(other)&&player.getLookAngle()
+                    .dot(other.getEyePosition().subtract(player.getEyePosition()).normalize())>.72){best=distance;candidate=other;}
         }
         return candidate;
     }
@@ -102,12 +105,17 @@ public final class VampireMasteryRuntime {
         // Recast Unwritten Hour during an existing snapshot: manually request the return.
         if("so_unwritten_hour".equals(id) && HOURS.containsKey(player.getUUID()))
             return triggerHour(player,p,"You return to the Unwritten Hour.");
+        if("bs_covenant_2".equals(id)&&COVENANTS.remove(player.getUUID())!=null){
+            COURTS.remove(player.getUUID());
+            return "Blood Covenant released. Upkeep ends.";
+        }
+        if("dl_black_coronation".equals(id)&&isCoronated(player))return releaseSiege(player);
         if(!VampireAdvancedBalance.ready(now,p.signatureCooldowns.getOrDefault(id,-1000000L),
                 VampireAugments.cooldown(p.unlocked,id,power.cooldownTicks())))
             return "This mastery power is still recovering.";
         int bloodCost=VampireAugments.bloodCost(p.unlocked,id,power.bloodCost());
         if(p.blood < bloodCost)return "Insufficient blood to invoke this mastery.";
-        LivingEntity target=null;List<LivingEntity> targets=List.of();ServerPlayer ally=null;
+        LivingEntity target=null;ServerPlayer ally=null;
         switch(id){
             case "ns_no_witnesses" -> {
                 target=VampireAbilities.aimedAt(player,8);
@@ -128,8 +136,7 @@ public final class VampireMasteryRuntime {
                 if(!player.onGround())return "Black Coronation must begin while standing on solid ground.";
             }
             case "dl_siege_2" -> {
-                targets=nearby(player,9,8);
-                if(targets.isEmpty()||p.resolve<20)return "Crimson Cataclysm needs enemies nearby and 20 Resolve.";
+                if(!player.onGround()||p.resolve<20)return "Crimson Cataclysm requires solid footing and 20 Resolve.";
             }
             case "so_threads_2" -> {
                 target=VampireAbilities.aimedAt(player,12);
@@ -149,20 +156,15 @@ public final class VampireMasteryRuntime {
         switch(id){
             case "ns_evasion_2" -> {
                 p.focus=Math.max(0,p.focus-18);
-                for(LivingEntity e:nearby(player,7,10))if(e instanceof Mob mob && mob.getTarget()==player)mob.setTarget(null);
-                effect(player,MobEffects.INVISIBILITY,45,0);
-                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                    player.getX(),player.getY()+.8,player.getZ(),28,.8,.6,.8,.03);
+                VampireManeuvers.start(player,p,VampireManeuvers.Art.DOUBLE,id,null,95);
+                effect(player,MobEffects.INVISIBILITY,24,0);
                 if(p.unlocked.contains("ns_between_shadows"))p.focus=Math.min(100,p.focus+8);
-                result="Shadow Double: hostile attention breaks. Evade before their gaze returns.";
+                result="Shadow Double: move away to lure pursuers to the decoy. Crouch and recast to switch places.";
             }
             case "ns_no_witnesses" -> {
                 p.focus-=65;
-                float damage=Math.min(14f,target.getMaxHealth()*.35f);
-                target.hurt(player.damageSources().playerAttack(player),damage);
-                effect(target,MobEffects.MOVEMENT_SLOWDOWN,50,2);
-                effect(player,MobEffects.INVISIBILITY,40,0);
-                result="No Witnesses: an exposed, isolated victim suffers a lethal hunting strike.";
+                VampireManeuvers.start(player,p,VampireManeuvers.Art.EXECUTION,id,target,92);
+                result="No Witnesses: circle behind the isolated quarry and close in while crouched.";
             }
             case "bs_covenant_2" -> {
                 COVENANTS.put(player.getUUID(),ally.getUUID());
@@ -170,70 +172,74 @@ public final class VampireMasteryRuntime {
                 result="Blood Covenant established with "+ally.getName().getString()+". Upkeep applies while bonded.";
             }
             case "bs_throne_of_veins" -> {
-                COURTS.put(player.getUUID(),new Court(now+300,COVENANTS.get(player.getUUID())));
-                result="Throne of Veins: your court is established for up to 15 seconds, blood upkeep required.";
+                COURTS.put(player.getUUID(),new Court(now+300,COVENANTS.get(player.getUUID()),player.position()));
+                result="Throne of Veins: position your ally across an approach to draw a blood barrier. Stay near the throne.";
             }
             case "dl_siege_2" -> {
                 p.resolve-=20;
-                for(LivingEntity e:targets){
-                    Vec3 away=e.position().subtract(player.position());
-                    if(away.horizontalDistanceSqr()>.1){away=away.normalize();e.push(away.x*.85,.28,away.z*.85);}
-                    effect(e,MobEffects.MOVEMENT_SLOWDOWN,55,1);
-                }
-                result="Crimson Cataclysm shatters the approaching enemy line.";
+                VampireManeuvers.start(player,p,VampireManeuvers.Art.BREACH,id,null,23);
+                result="Crimson Cataclysm: a fault runs forward until it hits solid terrain.";
             }
             case "dl_black_coronation" -> {
                 p.resolve-=65;
-                CORONATIONS.put(player.getUUID(),now+220);
-                result="Black Coronation: stand and crush the enemy. Your escape powers are sealed.";
+                CORONATIONS.put(player.getUUID(),new SiegeStance(now+220,player.position(),0));
+                result="Black Coronation: stand your ground and bank incoming impacts. Recast to drive them forward.";
             }
             case "ca_mutation_2" -> {
                 p.instability=VampireMasteryRules.clamp(p.instability+18);
-                BLADES.put(player.getUUID(),now+180);
-                result="Sanguine Blades: each successful attack cuts deeper and raises Instability.";
+                BLADES.put(player.getUUID(),now+VampireAugments.duration(p.unlocked,id,180));
+                VampireManeuvers.start(player,p,VampireManeuvers.Art.BLADES,id,null,180);
+                result="Sanguine Blades: cut distinct hostiles to seed the rake. Aim and recast to release it at an Instability cost.";
             }
             case "ca_perfect_aberration" -> {
                 p.instability=VampireMasteryRules.clamp(p.instability+45);
-                ABERRATIONS.put(player.getUUID(),now+160);
+                ABERRATIONS.put(player.getUUID(),now+VampireAugments.duration(p.unlocked,id,160));
+                VampireManeuvers.start(player,p,VampireManeuvers.Art.ABERRATION,id,null,160);
                 effect(player,MobEffects.ABSORPTION,180,2);
-                result="Perfect Aberration: eight seconds of volatile power, followed by exhaustion.";
+                result="Perfect Aberration: build pressure on distinct enemies, then recast to shed it and take exhaustion.";
             }
             case "so_threads_2" -> {
-                THREADS.put(player.getUUID(),new Prediction(target.getUUID(),now+180+
+                THREADS.put(player.getUUID(),new Prediction(target.getUUID(),player.position(),now+180+
                     (p.unlocked.contains("so_threads_3")?40:0) + tier(p,"so_omens")*10));
                 effect(target,MobEffects.GLOWING,175,0);
-                result="Red Thread: predict this hostile's next attempt to strike you.";
+                result="Red Thread: step off your casting spot, then face the named attacker and crouch to catch its next strike.";
             }
             case "so_unwritten_hour" -> {
                 HOURS.put(player.getUUID(),new Hour(player.level().dimension(),player.position(),
-                        player.getHealth(),now+140));
+                        player.getDeltaMovement(),player.getHealth(),now+140));
                 result="Unwritten Hour: a personal snapshot persists seven seconds. Recast to return.";
             }
             default -> { }
         }
         commit(player,p);
-        if(!"so_unwritten_hour".equals(id))VampireBloodwebRuntime.afterCast(player,p,id,target,player.position());
+        if(!"so_unwritten_hour".equals(id)&&!"ns_no_witnesses".equals(id))VampireBloodwebRuntime.afterCast(player,p,id,target,player.position());
         return result;
     }
     private static String triggerHour(ServerPlayer player,Progress p,String success){
-        Hour hour=HOURS.remove(player.getUUID());
+        Hour hour=HOURS.get(player.getUUID());
         if(hour==null)return "No Unwritten Hour is waiting.";
         if(hour.dimension()!=player.level().dimension()||!player.isAlive()||
                 player.getServer().getTickCount()>=hour.expires())return "The Unwritten Hour has already ended.";
-        Vec3 delta=hour.position().subtract(player.position());
-        if(!player.serverLevel().noCollision(player,player.getBoundingBox().move(delta)))
+        if(player.isPassenger()||player.distanceToSqr(hour.position())>32*32||!VampireManeuvers.safeRecall(player,hour.position()))
             return "The remembered location is obstructed; time cannot carry you there.";
+        HOURS.remove(player.getUUID());
         Vec3 departure=player.position();
         player.teleportTo(hour.position().x,hour.position().y,hour.position().z);
+        VampireManeuvers.launch(player,hour.velocity().scale(.7));
+        VampireArtFx.technique(player,"omen",departure,hour.position(),1.2,true);
         VampireBloodwebRuntime.onHourReturned(player,departure);
         // Never duplicate inventory, reset mana/cooldowns, resurrect players or affect the world.
         player.setHealth(Math.min(player.getMaxHealth(),Math.max(player.getHealth(),Math.min(hour.health(),player.getHealth()+6f))));
-        p.fateDebt=VampireMasteryRules.clamp(p.fateDebt+35);
+        int debt=18+(int)Math.min(17,Math.sqrt(departure.distanceToSqr(hour.position())));
+        p.fateDebt=VampireMasteryRules.clamp(p.fateDebt+debt);
         commit(player,p);
-        return success+" Fate Debt rises by 35.";
+        return success+" Fate Debt rises by "+debt+".";
     }
     /** One scan/sec per player. Cached meters are persistent across relogs; temporary bonds are not. */
     public static void tick(ServerPlayer player){
+        SiegeStance stance=CORONATIONS.get(player.getUUID());
+        if(stance!=null&&(player.getServer().getTickCount()>=stance.expires()
+                ||player.distanceToSqr(stance.footing())>3.24))CORONATIONS.remove(player.getUUID());
         if(player.tickCount%20!=0 || !player.isAlive())return;
         Progress p=Progress.load(player);
         if(!"vampire".equals(p.primary)||p.archetype.isEmpty())return;
@@ -264,23 +270,33 @@ public final class VampireMasteryRuntime {
                         effect(player,MobEffects.WEAKNESS,80,0);
                     }else{
                         int upkeep=p.unlocked.contains("bs_court_1")?1:2;
-                        if(p.blood>upkeep){p.blood-=upkeep;changed=true;}
+                        if(p.blood>upkeep){
+                            p.blood-=upkeep;changed=true;
+                            if(player.hasLineOfSight(ally)){
+                                VampireArtFx.technique(player,"court",player.getEyePosition(),ally.getEyePosition(),.58,false);
+                                if(player.isShiftKeyDown()&&player.distanceToSqr(ally)<=36){
+                                    for(LivingEntity foe:nearby(player,9,8)){
+                                        if(!(foe instanceof Mob mob)||mob.getTarget()!=ally||mob.distanceToSqr(ally)>16)continue;
+                                        if(mob.hasLineOfSight(player)&&p.blood>=4){
+                                            p.blood-=2;mob.setTarget(player);
+                                            VampireArtFx.technique(player,"court",ally.position(),player.position(),.65,true);
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         else {COVENANTS.remove(player.getUUID());COURTS.remove(player.getUUID());}
                     }
                 }
                 Court court=COURTS.get(player.getUUID());
                 if(court!=null){
-                    if(now>=court.expires()||p.blood<3 || !COVENANTS.containsKey(player.getUUID()))
+                    if(now>=court.expires()||p.blood<3 || player.distanceToSqr(court.throne())>49 || !COVENANTS.containsKey(player.getUUID()))
                         COURTS.remove(player.getUUID());
                     else {
                         p.blood-=3;changed=true;
-                        for(LivingEntity e:nearby(player,8,8)){
-                            if(e instanceof Mob mob && mob.getTarget()==player &&
-                                !(e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) &&
-                                !(e instanceof net.minecraft.world.entity.boss.wither.WitherBoss)){
-                                mob.setTarget(null);effect(e,MobEffects.MOVEMENT_SLOWDOWN,30,0);
-                            }
-                        }
+                        if(player.distanceToSqr(court.throne())>49)COURTS.remove(player.getUUID());
+                        else weaveCourt(player,court,p);
                         if(p.unlocked.contains("bs_crimson_legion")) {
                             String ours=KingdomMobAllegiance.kingdom(player.getServer(),player);
                             if(!ours.isEmpty())for(LivingEntity friend:player.serverLevel().getEntitiesOfClass(
@@ -300,17 +316,12 @@ public final class VampireMasteryRuntime {
                 if(p.resolve>35)effect(player,MobEffects.MOVEMENT_SLOWDOWN,30,0);
                 p.resolve=VampireMasteryRules.clamp(p.resolve+growth);changed=true;
                 if(isCoronated(player)){
-                    if(!rooted && p.resolve<30)CORONATIONS.remove(player.getUUID());
+                    if(player.distanceToSqr(stance.footing())>3.24 || !player.onGround())CORONATIONS.remove(player.getUUID());
                     else{
                         effect(player,MobEffects.DAMAGE_RESISTANCE,30,1);
                         effect(player,MobEffects.MOVEMENT_SLOWDOWN,30,3);
-                        if(now%40==0 && p.blood>=3){
-                            p.blood-=3;
-                            for(LivingEntity e:nearby(player,5,10)){
-                                Vec3 away=e.position().subtract(player.position());
-                                if(away.horizontalDistanceSqr()>.04){away=away.normalize();e.push(away.x*.42,.1,away.z*.42);}
-                            }
-                        }
+                        if(now%40==0 && p.blood>=3)p.blood-=3;
+                        VampireArtFx.technique(player,"terror",stance.footing(),null,1.1+stance.charge()*.12,false);
                         if(p.blood<3)CORONATIONS.remove(player.getUUID());
                     }
                 }else if(p.unlocked.contains("dl_unbroken_throne") && rooted && p.resolve>=60){
@@ -376,6 +387,14 @@ public final class VampireMasteryRuntime {
             case "nightstalker" -> {p.focus=Math.max(0,p.focus-25);changed=true;}
             case "dreadlord" -> {
                 p.resolve=VampireMasteryRules.clamp(p.resolve+12+tier(p,"dl_terror")*2);changed=true;
+                if(isCoronated(player)){
+                    SiegeStance stance=CORONATIONS.get(player.getUUID());
+                    if(player.distanceToSqr(stance.footing())<=3.24){
+                        int charge=Math.min(6,stance.charge()+1);
+                        CORONATIONS.put(player.getUUID(),new SiegeStance(stance.expires(),stance.footing(),charge));
+                        VampireManeuvers.say(player,"Coronation impact stored · "+charge+" / 6");
+                    }
+                }
                 if(p.unlocked.contains("dl_bulwark_3") && player.onGround() &&
                         player.getDeltaMovement().horizontalDistanceSqr()<.012 &&
                         now>=LAST_PARRY.getOrDefault(player.getUUID(),-99999L)+40){
@@ -386,8 +405,11 @@ public final class VampireMasteryRuntime {
             }
             case "sanguine_oracle" -> {
                 Prediction prediction=THREADS.get(player.getUUID());
-                if(prediction!=null && prediction.target().equals(enemy.getUUID()) && now<=prediction.expires()){
+                if(prediction!=null && prediction.target().equals(enemy.getUUID()) && now<=prediction.expires()
+                        &&player.isShiftKeyDown()&&player.distanceToSqr(prediction.stance())>1
+                        &&player.getLookAngle().dot(enemy.getEyePosition().subtract(player.getEyePosition()).normalize())>.45){
                     THREADS.remove(player.getUUID());
+                    VampireArtFx.technique(player,"omen",enemy.position(),player.position(),.7,true);
                     p.fateDebt=Math.max(0,p.fateDebt-12-tier(p,"so_omens")*3);
                     if(p.unlocked.contains("so_fated_snare"))effect(enemy,MobEffects.MOVEMENT_SLOWDOWN,120,3);
                     if(p.unlocked.contains("so_second_sight"))p.blood=VampireMasteryRules.clamp(p.blood+4);
@@ -396,6 +418,7 @@ public final class VampireMasteryRuntime {
                     if(p.unlocked.contains("so_omens_3"))p.blood=VampireMasteryRules.clamp(p.blood+1);
                     changed=true;
                 }else{
+                    if(prediction!=null&&prediction.target().equals(enemy.getUUID()))THREADS.remove(player.getUUID());
                     p.fateDebt=VampireMasteryRules.clamp(p.fateDebt+6+(p.unlocked.contains("so_second_sight")?3:0));changed=true;
                 }
                 if(HOURS.containsKey(player.getUUID()) && player.getHealth()<player.getMaxHealth()*.3f)
@@ -471,6 +494,45 @@ public final class VampireMasteryRuntime {
         if("crimson_alchemist".equals(p.archetype) && p.unlocked.contains("ca_transmute_1"))
             p.instability=Math.max(0,p.instability-6);
         p.save(player);
+    }
+    static void releaseBlades(ServerPlayer player){BLADES.remove(player.getUUID());}
+    static void releaseAberration(ServerPlayer player){
+        if(ABERRATIONS.remove(player.getUUID())==null)return;
+        VampireBloodwebRuntime.onAberrationExpired(player);
+        effect(player,MobEffects.WEAKNESS,180,1);
+        effect(player,MobEffects.MOVEMENT_SLOWDOWN,100,1);
+    }
+    private static String releaseSiege(ServerPlayer player){
+        SiegeStance stance=CORONATIONS.remove(player.getUUID());
+        if(stance.charge()==0||!player.onGround()||player.distanceToSqr(stance.footing())>3.24)
+            return "Black Coronation ends without a discharge.";
+        double radius=3.0+stance.charge()*.55;
+        Vec3 aim=player.getLookAngle();
+        for(LivingEntity enemy:nearby(player,radius,8)){
+            Vec3 delta=enemy.position().subtract(player.position());
+            if(delta.lengthSqr()>radius*radius||aim.dot(delta.normalize())<.5)continue;
+            VampireManeuvers.push(enemy,delta,.45+stance.charge()*.14,.24);
+            effect(enemy,MobEffects.MOVEMENT_SLOWDOWN,25+stance.charge()*4,1);
+        }
+        VampireArtFx.technique(player,"terror",player.position(),player.position().add(aim.scale(radius)),1.3,true);
+        return "Black Coronation: stored impacts drive the line back.";
+    }
+    private static void weaveCourt(ServerPlayer player,Court court,Progress progress){
+        ServerPlayer ally=player.getServer().getPlayerList().getPlayer(court.willingAlly());
+        if(ally==null||ally.level()!=player.level()||!ally.isAlive())return;
+        Vec3 start=court.throne().add(0,.65,0), end=ally.position().add(0,.65,0);
+        Vec3 line=end.subtract(start);
+        double length=line.lengthSqr();
+        if(length<4||length>144||!VampireManeuvers.clearPath(player,start,end))return;
+        VampireArtFx.technique(player,"court",start,end,.8,false);
+        double width=1.15+VampireAugments.level(progress.unlocked,"bs_throne_of_veins","control")*.11;
+        for(LivingEntity e:VampireBloodwebRuntime.foesNear(player,start,13,16)){
+            Vec3 body=e.position().add(0,e.getBbHeight()*.5,0);
+            double t=body.subtract(start).dot(line)/length;
+            if(t<0||t>1||body.distanceToSqr(start.add(line.scale(t)))>width*width)continue;
+            VampireManeuvers.push(e,body.subtract(start.add(line.scale(t))),.62,.12);
+            effect(e,MobEffects.MOVEMENT_SLOWDOWN,30,1);
+        }
     }
     private VampireMasteryRuntime(){}
 }

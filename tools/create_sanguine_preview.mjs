@@ -13,6 +13,18 @@ const effectsJs=await read('atlas-effects.js'),flowDataJs=await read('atlas-flow
 const [faithJs,faithCss]=await Promise.all(['faith.js','faith.css'].map(read));
 const [callingsJs,callingsCss]=await Promise.all(['callings.js','callings.css'].map(read));
 const [experienceJs,experienceCss]=await Promise.all(['ledger-experience.js','ledger-experience.css'].map(read));
+const [moonJs,moonCss]=await Promise.all(['moon-ledger.js','moon-ledger.css'].map(read));
+const [lichJs,lichCss]=await Promise.all(['lich-ledger.js','lich-ledger.css'].map(read));
+const ossuaryAudio=Object.fromEntries(await Promise.all(
+  ['ambience','unlock','telekinesis','wheel',...Array.from({length:6},(_,i)=>'pickup-'+(i+1))].map(async name=>
+    [name,'data:audio/ogg;base64,'+(await fs.readFile(path.join(web,'ossuary-audio',name+'.ogg'))).toString('base64')])
+));
+const lichDesign=JSON.parse(await read('../lich/design.json'));
+const lich={primary:'vampire',ascendancy:'',finish:'verdigris',coherence:56,echoes:[0,0,0],reserve:0,ink:0,
+  owned:[],modulations:{},ranks:{},journal:[],fieldState:'No vessel bound'};
+const lycanDesign=JSON.parse(await read('../lycanthrope/design.json'));
+const lycanthrope={primary:'vampire',ascendancy:'',lineage:'',coat:'pine',phaseIndex:4,night:true,form:0,
+  stamina:100,marks:0,rites:0,owned:[],modulations:{},ranks:{},range:[],signs:[],journal:[]};
 const startInFaith=process.argv.includes('--faith');
 const fullLedger=process.argv.includes('--ledger');
 ledgerJs=ledgerJs.replace('const sessionToken = decodeURIComponent(location.hash.substring(1));',"const sessionToken = 'offline-preview';");
@@ -20,7 +32,7 @@ ledgerJs=ledgerJs.replaceAll('Connected to your world','Offline design preview Â
 const context={window:{}};vm.runInNewContext(atlasJs.slice(0,atlasJs.indexOf('\n')),context);
 const aliases={hunt_mark:'target_pounce',blood_scent:'heartbeat_tracking',graveguard:'living_shield'};
 const asset=async name=>'data:image/png;base64,'+(await fs.readFile(path.join(web,'ascendancy',name))).toString('base64');
-const images={};
+const images={moonConstellations:'data:image/png;base64,'+(await fs.readFile(path.join(web,'calling-art/moon-constellations-outline.png'))).toString('base64'),moonRites:'data:image/png;base64,'+(await fs.readFile(path.join(web,'calling-art/moon-rites.png'))).toString('base64'),moon:'data:image/png;base64,'+(await fs.readFile(path.join(web,'calling-art/moonrange.png'))).toString('base64')};
 for(const kind of ['faith','calling','ledger']){
   const art=path.join(web,kind+'-art');
   const files=(await fs.readdir(art)).filter(file=>file.endsWith('.jpg'));
@@ -28,6 +40,8 @@ for(const kind of ['faith','calling','ledger']){
     [file,'data:image/jpeg;base64,'+(await fs.readFile(path.join(art,file))).toString('base64')])));
 }
 images.heart=await asset('vampire_heart_origin.png');
+images.ossuary='data:image/png;base64,'+(await fs.readFile(path.join(web,'calling-art/ossuary-plinths.png'))).toString('base64');
+images.ossuaryObjects='data:image/png;base64,'+(await fs.readFile(path.join(web,'calling-art/ossuary-objects.png'))).toString('base64');
 images.heartBed=await asset('vampire_heart_vascular_bed.png');
 images.veinTiles={};for(const file of ['crimson_decay_core_6k.png',...['nightstalker','blood_sovereign','dreadlord','crimson_alchemist','sanguine_oracle'].map(id=>'crimson_decay_'+id+'.png')])images.veinTiles[file]=await asset(file);
 atlasJs=atlasJs.replaceAll("'./ascendancy/vampire_heart_origin.png'",'window.__RF_PREVIEW_IMAGES.heart');
@@ -36,9 +50,10 @@ atlasJs=atlasJs.replace(/^const bw2VeinImage=.*$/m,'const bw2VeinImage=file=>win
 atlasCss=atlasCss.replace("'./ascendancy/vampire_ascendancy_background.png'",JSON.stringify(await asset('vampire_ascendancy_background.png')));
 // Unused legacy panels have external art. The active Atlas has its own inline artwork.
 ledgerCss=ledgerCss.replace(/url\([^)]*\)/g,'none');
-const mock={diplomacy:{displayName:startInFaith?'OFFLINE FAITH PREVIEW':'OFFLINE PACTS PREVIEW'},ledger:{entries:[]},canEditFactions:false,player:'Preview',ascendancy:{primary:'vampire',blood:78,bloodState:'Sated',bloodlineRank:8,bloodlineExperience:28,bloodlineNext:44,points:7,archetype:'',unlocked:['predators_leap','mod_predators_leap__wall_latch','aug_predators_leap__tempo_1','aug_predators_leap__tempo_2','aug_predators_leap__reach_1'],nodes:[]}};
+const mock={lycanDesign,lycanthrope,diplomacy:{displayName:startInFaith?'OFFLINE FAITH PREVIEW':'OFFLINE PACTS PREVIEW'},ledger:{entries:[]},canEditFactions:false,player:'Preview',ascendancy:{primary:'vampire',blood:78,bloodState:'Sated',bloodlineRank:8,bloodlineExperience:28,bloodlineNext:44,points:7,archetype:'',unlocked:['predators_leap','mod_predators_leap__wall_latch','aug_predators_leap__tempo_1','aug_predators_leap__tempo_2','aug_predators_leap__reach_1'],nodes:[]}};
 const safeScript=text=>text.replaceAll('</script','<\\/script');
 const readApis=fullLedger?{'/api/state':{...mock,...ledgerSample},...ledgerSampleReads}:{'/api/state':mock};
+Object.assign(readApis['/api/state'],{lichDesign,lich});
 let heraldryJs='',heraldryCss='';
 if(fullLedger){
   [heraldryJs,heraldryCss]=await Promise.all(['heraldry-studio.js','heraldry-studio.css'].map(read));
@@ -60,7 +75,7 @@ if(fullLedger){
     .replace('<script src="/app.js" defer></script>',()=>'<script>'+safeScript('window.fetch=async (path,opts)=>new Response(JSON.stringify(opts?.method==="POST"?{error:"Read-only preview"}:'+JSON.stringify(workshopSample)+'),{status:opts?.method==="POST"?403:200});'+offlineWorkshop)+'</script>');
   readApis['/api/workshop']={url:'data:text/html;charset=utf-8;base64,'+Buffer.from(frame).toString('base64')};
 }
-const init='window.__RF_PREVIEW_IMAGES='+JSON.stringify(images)+';const previewApis='+JSON.stringify(readApis)+';'+
+const init='window.__RF_PREVIEW_IMAGES='+JSON.stringify(images)+';window.__RF_OSSUARY_AUDIO='+JSON.stringify(ossuaryAudio)+';const previewApis='+JSON.stringify(readApis)+';'+
   'window.fetch=async (path,opts)=>{const key=String(path);const ok=key==="/api/ready"||opts?.method!=="POST"&&Object.hasOwn(previewApis,key);return new Response(JSON.stringify(ok?previewApis[key]||{}:{error:"This action requires the connected Minecraft world."}),{status:ok?200:403,headers:{"Content-Type":"application/json"}});};';
 const entry=fullLedger?'':'window.addEventListener("load",()=>{'+(startInFaith?'pactCategory="faith";':'')+
   'document.querySelector("[data-tab=ascendancy]").click();});';
@@ -75,10 +90,14 @@ html=html.replace('<title>Banner Claims Â· Kingdom Ledger</title>',fullLedger?'<
   .replace('<script src="atlas-flow-data.js" defer></script>','')
   .replace('<script src="atlas-effects.js" defer></script>','')
   .replace('<script src="heraldry-studio.js" defer></script>','')
+  .replace('<link rel="stylesheet" href="moon-ledger.css">',()=>'<style>'+moonCss+'</style>')
+  .replace('<link rel="stylesheet" href="lich-ledger.css">',()=>'<style>'+lichCss+'</style>')
+  .replace('<script src="lich-ledger.js" defer></script>','')
+  .replace('<script src="moon-ledger.js" defer></script>','')
   .replace('<script src="ledger.js" defer></script>','')
   .replace('<script src="faith.js" defer></script>','')
   .replace('<script src="callings.js" defer></script>','')
   .replace('<script src="ledger-experience.js" defer></script>','')
-  .replace('</body>',()=>[init,flowDataJs,effectsJs,atlasJs,heraldryJs,faithJs,callingsJs,experienceJs,ledgerJs,entry].map(script=>'<script>'+safeScript(script)+'</script>').join('')+'</body>');
+  .replace('</body>',()=>[init,flowDataJs,effectsJs,atlasJs,heraldryJs,faithJs,callingsJs,experienceJs,moonJs,lichJs,ledgerJs,entry].map(script=>'<script>'+safeScript(script)+'</script>').join('')+'</body>');
 await fs.mkdir(path.dirname(output),{recursive:true});await fs.writeFile(output,html);
 console.log('Read-only preview: '+output);

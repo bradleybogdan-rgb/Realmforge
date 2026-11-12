@@ -47,9 +47,32 @@ public record ProgressSync(String primary, String archetype, int points, int blo
         });
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar=event.registrar("3");
+        var registrar=event.registrar("6");
+        registrar.playToClient(com.bannerclaim.ascendancy.lich.LichHudPayload.TYPE,com.bannerclaim.ascendancy.lich.LichHudPayload.CODEC,
+            (payload,context)->context.enqueueWork(() -> com.bannerclaim.ascendancy.lich.LichClient.receive(payload)));
+        registrar.playToClient(com.bannerclaim.ascendancy.lycanthrope.LycanthropeVisual.TYPE,com.bannerclaim.ascendancy.lycanthrope.LycanthropeVisual.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() -> com.bannerclaim.ascendancy.lycanthrope.LycanthropeClient.receive(payload)));
         registrar.playToClient(TYPE, STREAM_CODEC, (payload, context) ->
             context.enqueueWork(() -> com.bannerclaim.ascendancy.client.ClientProgress.receive(payload)));
+        registrar.playToClient(VampireVfxPayload.TYPE,VampireVfxPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.VampireEffectsClient.receive(payload)));
+        registrar.playToClient(VampireAbilityHudPayload.TYPE,VampireAbilityHudPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.VampireAbilityHudClient.receive(payload)));
+        registrar.playToClient(BatArtsVisualPayload.TYPE,BatArtsVisualPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.BatArtsClient.receive(payload)));
+        registrar.playToClient(BatDiveBurstPayload.TYPE,BatDiveBurstPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.BatSwarmClient.receive(payload)));
+        registrar.playToClient(BatFormStatePayload.TYPE,BatFormStatePayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() ->
+                com.bannerclaim.ascendancy.client.BatSwarmClient.receive(payload)));
+        registrar.playToServer(BatFlightInputPayload.TYPE,BatFlightInputPayload.STREAM_CODEC,
+            (payload,context)->context.enqueueWork(() -> {
+                if(context.player() instanceof ServerPlayer player)BatFlightInputPayload.handle(player,payload);
+            }));
         registrar.playToServer(PossessionInputPayload.TYPE, PossessionInputPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> {
                 if(context.player() instanceof ServerPlayer player) PossessionInputPayload.handle(player,payload);
@@ -58,5 +81,7 @@ public record ProgressSync(String primary, String archetype, int points, int blo
     public static void send(ServerPlayer player) {
         Progress p = Progress.load(player);
         PacketDistributor.sendToPlayer(player, new ProgressSync(p.primary, p.archetype, p.points, p.blood, VampireAbilities.isFeeding(player), VampireAbilities.isBonded(player), VampireForce.rushing(player), VampireForce.carrying(player), List.copyOf(p.unlocked)));
+        // Successful casts immediately refresh the cooldown/action indicators.
+        com.bannerclaim.ascendancy.ability.VampireAbilityHudServer.send(player);
     }
 }

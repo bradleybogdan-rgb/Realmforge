@@ -1,6 +1,8 @@
 package com.bannerclaim.ascendancy;
 
 import com.bannerclaim.ascendancy.command.AscendancyCommands;
+import com.bannerclaim.ascendancy.lycanthrope.Lycanthrope;
+import com.bannerclaim.ascendancy.lich.Lich;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.ability.VampireAbilities;
@@ -25,26 +27,42 @@ public final class Ascendancy {
         modBus.addListener(ProgressSync::register);
         NeoForge.EVENT_BUS.addListener(AscendancyCommands::register);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
+        NeoForge.EVENT_BUS.addListener(this::onStartTracking);
         NeoForge.EVENT_BUS.addListener(this::onRespawn);
         NeoForge.EVENT_BUS.addListener(this::onDimensionChange);
         NeoForge.EVENT_BUS.addListener(this::onLogout);
         NeoForge.EVENT_BUS.addListener(this::onClone);
         NeoForge.EVENT_BUS.addListener(this::onKill);
+        NeoForge.EVENT_BUS.addListener(this::onBeforeDamage);
+        NeoForge.EVENT_BUS.addListener(this::onMelee);
+
         NeoForge.EVENT_BUS.addListener(this::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(this::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(this::onTick);
+        NeoForge.EVENT_BUS.addListener(this::onShelfInteraction);
+    }
+    private void onShelfInteraction(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
+        if(event.getEntity() instanceof ServerPlayer player&&event.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND
+                &&Lich.interactWithShelf(player,event.getPos())){
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            event.setCanceled(true);
+        }
+    }
+    private void onStartTracking(PlayerEvent.StartTracking e){
+        if(e.getEntity() instanceof ServerPlayer observer&&e.getTarget() instanceof ServerPlayer subject)
+            Lycanthrope.track(observer,subject);
     }
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer player) ProgressSync.send(player);
     }
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Lycanthrope.clear(player); Lich.respawn(player); VampireAbilities.clear(player); ProgressSync.send(player); }
     }
     private void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); ProgressSync.send(player); }
     }
     private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) VampireAbilities.clear(player);
+        if (e.getEntity() instanceof ServerPlayer player) { Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); }
     }
     private void onClone(PlayerEvent.Clone e) {
         // Vanilla entity persistent data is not guaranteed to survive player recreation.
@@ -52,10 +70,16 @@ public final class Ascendancy {
         boolean wasDead = old.isDeadOrDying();
         if (wasDead) old.revive();
         Progress.load(old).save(e.getEntity());
+        Lycanthrope.copy(new Lycanthrope.PlayerPair(old,e.getEntity()));
+        Lich.copy(old,e.getEntity());
+        com.bannerclaim.ascendancy.ability.VampireBatArtsRuntime.copySavedSwarm(
+                old,e.getEntity());
         if (wasDead) old.kill();
     }
     private void onKill(LivingDeathEvent e) {
+        if(e.getEntity() instanceof ServerPlayer deceased)Lich.death(deceased);
         if (!(e.getSource().getEntity() instanceof ServerPlayer player)) return;
+        Lich.fallen(player,e.getEntity());
         // Defeating hostile creatures develops Vampire mastery without inventory crafting or AFK feeding.
         // Once-per-tick credit limits mass-spawn farms and instantaneous AoE kill bursts.
         var p=Progress.load(player);
@@ -86,7 +110,30 @@ public final class Ascendancy {
     private void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
         if(e.getLevel().isClientSide())return;
         var entity=e.getEntity();
+        com.bannerclaim.ascendancy.ability.VampireBatArtsRuntime.recoverOrphanedCaptive(entity);
         if(!VampireAdvanced.isKnownTemporary(entity)) e.setCanceled(true);
+    }
+    private void onMelee(net.neoforged.neoforge.event.entity.player.AttackEntityEvent e){
+        if(e.getEntity() instanceof ServerPlayer player){
+            if(VampireAbilities.isMist(player)||VampireAdvanced.isPossessing(player))e.setCanceled(true);
+            else { VampireAbilities.beginMelee(player,e.getTarget()); Lycanthrope.beginMelee(player,e.getTarget()); }
+        }
+    }
+    private void onBeforeDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre e) {
+        if(e.getSource().getDirectEntity() instanceof ServerPlayer attacker && VampireAbilities.isMist(attacker)) {
+            e.setNewDamage(0);
+            return;
+        }
+        if(e.getEntity() instanceof ServerPlayer player){
+            e.setNewDamage(Lycanthrope.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
+            e.setNewDamage(Lich.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
+            e.setNewDamage(com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime
+                    .mitigateGuardDamage(player,e.getSource().getEntity(),e.getNewDamage()));
+        }
+        if(e.getSource().getDirectEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
+            e.setNewDamage(Lycanthrope.strike(attacker,e.getEntity(),e.getNewDamage()));
+        if(e.getSource().getEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
+            e.setNewDamage(Lich.strike(attacker,e.getEntity(),e.getSource().getDirectEntity(),e.getNewDamage()));
     }
     private void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) {
         if (e.getEntity() instanceof ServerPlayer player && player.isAlive()) {
@@ -96,18 +143,24 @@ public final class Ascendancy {
             com.bannerclaim.ascendancy.ability.VampireMasteryRuntime.onAllyDamaged(player);
             VampireAdvanced.fatebound(player, e.getSource().getEntity());
         }
-        if(e.getSource().getEntity() instanceof ServerPlayer attacker &&
+        if(e.getNewDamage()>0 && e.getSource().getEntity() instanceof ServerPlayer attacker &&
                 e.getEntity() instanceof net.minecraft.world.entity.LivingEntity victim &&
                 victim != attacker) {
             VampireAdvanced.onStrike(attacker,victim);
-            com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime.afterStrike(attacker,victim);
+            if(e.getSource().getDirectEntity()==attacker)VampireAbilities.onMeleeDamage(attacker,victim);
         }
     }
     private void onTick(PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer player)) return;
         VampireAbilities.tick(player);
+        Lycanthrope.tick(player);
+        Lich.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
+        // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted
+        // abilities without forcing a full progression sync on every frame.
+        if(player.tickCount%10==0)
+            com.bannerclaim.ascendancy.ability.VampireAbilityHudServer.tick(player);
         if (player.tickCount % 100 != 0) return;
         var p=Progress.load(player);
         if ("vampire".equals(p.primary)) {

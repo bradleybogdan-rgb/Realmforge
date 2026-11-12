@@ -27,9 +27,9 @@ public final class VampireForce {
     private static final Map<UUID, Rush> RUSHES = new HashMap<>();
     private static final Map<UUID, Carry> CARRIES = new HashMap<>();
     private static final Map<UUID, Throw> THROWS = new HashMap<>();
-    private record Rush(Vec3 heading, long nextBloodTick) { }
-    private record Carry(Mob mob, boolean hadNoAi, boolean hadNoGravity, long expires) { }
-    private record Throw(Mob mob, boolean hadNoAi, boolean hadNoGravity, long released, long expires) { }
+    private record Rush(Vec3 heading, double bank, long nextBloodTick) { }
+    private record Carry(Mob mob, boolean hadNoAi, boolean hadNoGravity, long began, long expires) { }
+    private record Throw(Mob mob, boolean hadNoAi, boolean hadNoGravity, Vec3 previous, double speed, long released, long expires) { }
 
     public static boolean rushing(ServerPlayer player) { return RUSHES.containsKey(player.getUUID()); }
     public static boolean carrying(ServerPlayer player) { return CARRIES.containsKey(player.getUUID()); }
@@ -72,9 +72,9 @@ public final class VampireForce {
         if (direction.lengthSqr() < 0.001) return "Look along the ground to start Bloodrush.";
         progress.blood -= 2; // Up-front cost prevents cost-free toggle spam.
         progress.save(player);
-        RUSHES.put(id, new Rush(direction.normalize(), player.serverLevel().getGameTime() + 10));
+        RUSHES.put(id, new Rush(direction.normalize(), 0, player.serverLevel().getGameTime() + 10));
         ProgressSync.send(player);
-        return "Bloodrush begun. Turn to steer; press again to release momentum. Blood drains while active.";
+        return "Bloodrush begun. Crouch to drift and bank momentum, then stand to release the boost. Recast to coast. Blood drains while active.";
     }
 
     public static String strength(ServerPlayer player, Progress progress) {
@@ -109,14 +109,15 @@ public final class VampireForce {
             return "There is not enough room to lift that creature.";
         progress.blood -= 5;
         progress.save(player);
-        CARRIES.put(id, new Carry(mob, mob.isNoAi(), mob.isNoGravity(),
-                player.serverLevel().getGameTime() + (VampireAugments.duration(progress.unlocked,"monstrous_strength",120))));
+        long now=player.serverLevel().getGameTime();
+        CARRIES.put(id, new Carry(mob, mob.isNoAi(), mob.isNoGravity(), now,
+                now + (VampireAugments.duration(progress.unlocked,"monstrous_strength",120))));
         mob.setNoAi(true);
         mob.setNoGravity(true);
         mob.setDeltaMovement(Vec3.ZERO);
         mob.fallDistance = 0;
         ProgressSync.send(player);
-        return "Creature lifted. Press again to throw; sneak and press to lower with Gentle Hand.";
+        return "Creature lifted. Hold your grip to build throwing force, then aim and recast. Gentle Hand can lower the creature while crouched.";
     }
 
     private static void throwMob(ServerPlayer player, Carry carry, Progress progress) {
@@ -126,14 +127,17 @@ public final class VampireForce {
             return;
         }
         Vec3 look = player.getLookAngle();
-        Vec3 impulse = look.scale(1.25).add(0, 0.31, 0);
+        double hold = Math.min(1, (player.serverLevel().getGameTime()-carry.began()) / 24.0);
+        double weight = Math.min(1, mob.getBbWidth() * mob.getBbHeight() / 3.5);
+        Vec3 impulse = look.scale(.82 + hold*.67 - weight*.22)
+                .add(player.getDeltaMovement().scale(.38)).add(0,.28 - weight*.07,0);
         mob.setNoGravity(carry.hadNoGravity());
         // AI remains suspended during flight, then is restored on impact or timeout.
         mob.setDeltaMovement(impulse);
         mob.hurtMarked = true;
         mob.fallDistance = 0;
         long now = player.serverLevel().getGameTime();
-        THROWS.put(player.getUUID(), new Throw(mob, carry.hadNoAi(), carry.hadNoGravity(), now, now + 50));
+        THROWS.put(player.getUUID(), new Throw(mob, carry.hadNoAi(), carry.hadNoGravity(), mob.position(), impulse.length(), now, now + 50));
         // Measured Grip rewards holding a struggling victim deliberately: after
         // 2 seconds of restraint, throwing it briefly disrupts its footing.
         int maxHold=progress.unlocked.contains("measured_grip")?200:120;
@@ -160,10 +164,22 @@ public final class VampireForce {
                 Vec3 desired = new Vec3(look.x, 0, look.z);
                 if (desired.lengthSqr() < 0.001) desired = rush.heading();
                 else desired = desired.normalize();
+                boolean drift=player.isShiftKeyDown()&&player.onGround();
                 double steer = progress.unlocked.contains("mod_bloodrush__corner_runner") ? 0.19 : 0.11;
+                if(drift)steer*=2.45;
                 Vec3 heading = rush.heading().scale(1.0 - steer).add(desired.scale(steer)).normalize();
                 Vec3 motion = player.getDeltaMovement();
-                double speed = Math.min(0.96, Math.max(0.23, motion.horizontalDistance()) + (player.horizontalCollision ? 0.008 : 0.045));
+                double turn=1-Math.max(-1,Math.min(1,rush.heading().dot(desired)));
+                double bank=drift?Math.min(.28,rush.bank()+turn*.08):0;
+                double speed=drift?Math.max(.26,motion.horizontalDistance()*.80):
+                        Math.min(1.17,Math.max(.23,motion.horizontalDistance())+.045+rush.bank());
+                if(player.horizontalCollision){
+                    stopRush(player);
+                    VampireArtFx.technique(player,"terror",player.position(),null,.9,true);
+                    player.displayClientMessage(Component.literal("Bloodrush: collision broke your run."),true);
+                    return;
+                }
+                if(!drift&&rush.bank()>.05)VampireArtFx.technique(player,"blade",player.position(),player.position().add(heading.scale(1.8)),.65,true);
                 player.setDeltaMovement(heading.x * speed, motion.y, heading.z * speed);
                 player.hurtMarked = true;
                 // ServerPlayer movement is client-predicted; regularly synchronize the physical impulse.
@@ -179,7 +195,7 @@ public final class VampireForce {
                         player.displayClientMessage(Component.literal("Your blood reserve is exhausted."), true);
                     }
                 }
-                if (RUSHES.containsKey(id)) RUSHES.put(id, new Rush(heading, nextDrain));
+                if (RUSHES.containsKey(id)) RUSHES.put(id, new Rush(heading, bank, nextDrain));
                 if(progress.unlocked.contains("mod_bloodrush__ram") && now%5==0){
                     for(LivingEntity contact:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
                             player.getBoundingBox().inflate(1.2),e->VampireBloodwebRuntime.hostile(player,e))){
@@ -193,8 +209,11 @@ public final class VampireForce {
                     player.setDeltaMovement(heading.x*1.1,Math.max(.55,motion.y),heading.z*1.1);
                     stopRush(player);
                 }
-                if (player.tickCount % 5 == 0) player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
-                        player.getX(), player.getY() + 0.15, player.getZ(), 3, 0.25, 0.12, 0.25, 0.02);
+                if (player.tickCount % 4 == 0) {
+                    VampireArtFx.rush(player.serverLevel(),player.position(),heading);
+                    if(drift)VampireArtFx.technique(player,"blade",player.position(),null,.52+bank,false);
+                    if(player.tickCount%32==0)VampireArtFx.sprite(player,3,player,45);
+                }
             }
         }
 
@@ -213,8 +232,19 @@ public final class VampireForce {
                 Vec3 goal = player.getEyePosition().add(player.getLookAngle().scale(2.1))
                         .subtract(0, mob.getBbHeight() * 0.55, 0);
                 Vec3 offset = goal.subtract(mob.position());
-                if (player.serverLevel().noCollision(mob, mob.getBoundingBox().move(offset))) {
+                if (player.serverLevel().noCollision(mob, mob.getBoundingBox().move(offset))
+                        && VampireManeuvers.clearPath(player,mob.getEyePosition(),goal.add(0,mob.getEyeHeight(),0))) {
+                    if(player.tickCount%4==0&&player.getDeltaMovement().horizontalDistanceSqr()>.035){
+                        Vec3 motion=player.getDeltaMovement();
+                        double drag=Math.max(.65,.94-mob.getBbWidth()*mob.getBbHeight()*.07);
+                        VampireManeuvers.launch(player,new Vec3(motion.x*drag,motion.y,motion.z*drag));
+                    }
                     mob.setPos(goal.x, goal.y, goal.z);
+                    if(player.tickCount%10==0) {
+                        VampireArtFx.tether(player.serverLevel(),player.getEyePosition(),
+                                mob.position().add(0,mob.getBbHeight()*.5,0),true);
+                        if(player.tickCount%30==0)VampireArtFx.sprite(player,3,mob,45);
+                    }
                     mob.setDeltaMovement(Vec3.ZERO);
                     mob.fallDistance = 0;
                     mob.hurtMarked = true;
@@ -237,13 +267,17 @@ public final class VampireForce {
             } else if (now >= thrown.released() + 3) {
                 LivingEntity struck = null;
                 for (LivingEntity other : player.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                        mob.getBoundingBox().inflate(0.8), e -> e != mob && VampireAbilities.eligible(player, e))) {
+                        new net.minecraft.world.phys.AABB(thrown.previous(),mob.position()).inflate(.7),
+                        e -> e != mob && VampireBloodwebRuntime.hostile(player,e))) {
+                    if(!other.getBoundingBox().inflate(.4).intersects(mob.getBoundingBox())
+                            &&other.getBoundingBox().inflate(.4).clip(thrown.previous().add(0,.5,0),mob.position().add(0,.5,0)).isEmpty())continue;
+                    if(!mob.hasLineOfSight(other))continue;
                     struck = other;
                     break;
                 }
                 if (struck != null || mob.horizontalCollision || mob.verticalCollision) {
                     // A single collision resolves the throw; it cannot repeatedly damage victims.
-                    float damage = progress.unlocked.contains("mod_monstrous_strength__rending_throw") ? 5.0F : 3.0F;
+                    float damage = (float)(1.5+Math.min(5,thrown.speed()*2.8));
                     if (struck != null) struck.hurt(player.damageSources().playerAttack(player), damage + 1.0F);
                     mob.hurt(player.damageSources().playerAttack(player), damage);
                     if(progress.unlocked.contains("mod_monstrous_strength__rending_throw")) {
@@ -260,8 +294,13 @@ public final class VampireForce {
                     player.serverLevel().sendParticles(ParticleTypes.CRIT,
                             mob.getX(), mob.getY() + mob.getBbHeight() / 2, mob.getZ(),
                             8, 0.25, 0.3, 0.25, 0.12);
+                    VampireArtFx.landing(player.serverLevel(),mob.position(),now);
                     THROWS.remove(id);
                     restore(mob, thrown.hadNoAi(), thrown.hadNoGravity());
+                } else {
+                    THROWS.put(id,new Throw(mob,thrown.hadNoAi(),thrown.hadNoGravity(),mob.position(),
+                            mob.getDeltaMovement().length(),thrown.released(),thrown.expires()));
+                    if(now%4==0)VampireArtFx.technique(player,"blade",thrown.previous(),mob.position(),.58,false);
                 }
             }
         }

@@ -1,0 +1,211 @@
+
+body.lich-ledger-active {
+  --crypt-ink:#e6e3d1;--crypt-muted:#abc4ba;--crypt-gold:#dfc494;
+  --crypt-echo:#8beed5;--crypt-edge:#3a5350;--crypt-dark:#101a1b;--crypt-well:#0a1518;
+  background:radial-gradient(ellipse at 53% 0,#273a33 0%,#101b1b 48%,#090e11 100%) fixed;
+}
+body.lich-ledger-active .paper.ledger-chapter {
+  padding:0;background:var(--crypt-well);color:var(--crypt-ink);border:1px solid #52655b;box-shadow:0 18px 65px #0008;
+}
+body.lich-ledger-active .paper.ledger-chapter::before,
+body.lich-ledger-active :is(.paper-header,.paper-rule) {display:none}
+body.lich-ledger-active .page-content {margin:0;padding:0}
+body.lich-ledger-active .paper-foot {margin:0;padding:13px 24px;border-color:#354a43;color:var(--crypt-muted)}
+body.lich-ledger-active .tab.selected {background:#29423b;border-color:#a2c1a6;color:#f1e2bd}
+body.lich-ledger-active .brand-mark {background:#243733;color:var(--crypt-gold);border-color:#6f8d7e}
+.lich-page {color:var(--crypt-ink);background:var(--crypt-well);color-scheme:dark;font:14px/1.5 system-ui,sans-serif;min-width:0}
+.lich-page :is(h2,h3,h4,p) {margin:0;color:inherit}
+.lich-page :is(h2,h3,h4) {font-family:Georgia,'Times New Roman',serif;font-weight:400}
+.lich-page h3 {font-size:clamp(24px,3vw,37px);line-height:1.13;color:#eee6ce}
+.lich-page h4 {font-size:21px;color:#eee6ce}
+.lich-page p,.lich-page small {color:var(--crypt-muted)}
+.lich-page .crypt-button {
+  border:1px solid #54746b;border-radius:3px;background:#213533;color:var(--crypt-ink);font:inherit;
+  line-height:1.25;padding:8px 12px;min-height:36px;text-align:center;text-transform:none;letter-spacing:normal;
+  box-shadow:none;transition:background-color .18s,border-color .18s,color .18s,filter .18s;
+}
+.lich-page .crypt-button:hover:not(:disabled) {background:#37564e;border-color:#9bcebb;color:white}
+.lich-page :is(.crypt-button,summary):focus-visible {outline:2px solid #a9f3d7;outline-offset:3px}
+.lich-page .crypt-button:disabled {opacity:.46;cursor:default}
+.lich-page .crypt-quiet {color:var(--crypt-muted);background:transparent;border-color:transparent}
+.lich-page .crypt-gold {background:#bca77d;border-color:#dfc695;color:#101e1a;font-weight:750}
+.lich-page .crypt-gold:hover:not(:disabled) {background:#ead7a8;color:#0f1e18;border-color:#fff2cb}
+.crypt-top {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px clamp(10px,2.2vw,27px);border-bottom:1px solid #45655b80}
+.crypt-tabs,.crypt-path-switch {display:flex;gap:6px;flex-wrap:wrap}
+.lich-page .crypt-tab {background:transparent;border-color:transparent;color:var(--crypt-muted)}
+.lich-page .crypt-tab[aria-pressed="true"] {background:#253936;color:var(--crypt-gold);border-color:#64847b}
+.crypt-scene {width:100%;aspect-ratio:16 / 9;position:relative;isolation:isolate;overflow:hidden;background:#0b191b;container-type:inline-size}
+.crypt-art,.crypt-mist,.crypt-relics {position:absolute;inset:0;width:100%;height:100%}
+.crypt-art {display:block;pointer-events:none}
+.crypt-mist {
+  pointer-events:none;z-index:1;
+  background:radial-gradient(ellipse at 53% 72%,#84eee52e 0%,transparent 46%);
+  mix-blend-mode:screen;opacity:.31;animation:crypt-drift 10s ease-in-out infinite alternate;
+}
+@keyframes crypt-drift {to {transform:translateX(5%) scale(1.15);opacity:.61}}
+.crypt-title {position:absolute;z-index:2;top:4.5%;left:3.5%;text-shadow:0 3px 14px #050d10;pointer-events:none}
+.crypt-title span {font-size:clamp(9px,1vw,12px);color:var(--crypt-gold);text-transform:uppercase;letter-spacing:.26em}
+.lich-page .crypt-title h2 {font-size:clamp(20px,4.15vw,57px);line-height:1.02;color:#f3e7cd}
+.crypt-field {
+  position:absolute;z-index:2;right:3%;top:5%;padding:5px 8px;color:#c5e3d8;background:#0d2021cb;
+  border:1px solid #47796d;letter-spacing:.05em;font-size:clamp(9px,1vw,12px)
+}
+.crypt-relics {pointer-events:none;z-index:3}
+.lich-page .crypt-relic {
+  position:absolute;display:block;width:var(--object-width);aspect-ratio:1;min-height:0;padding:0;
+  translate:-50% var(--object-base);touch-action:none;user-select:none;
+  pointer-events:auto;background:transparent;border:0;color:#fbecd1;overflow:visible;cursor:grab;
+}
+.lich-page .crypt-relic:hover:not(:disabled),.lich-page .crypt-relic:focus-visible {background:transparent;border-color:transparent}
+.lich-page .crypt-relic[aria-pressed="true"] {cursor:default}
+.lich-page .crypt-relic:disabled {opacity:1}
+.crypt-object-sprite {
+  position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  filter:drop-shadow(0 4px 3px #0009);transition:filter .23s ease;
+}
+.crypt-object-sprite img {position:absolute;width:300%;height:200%;max-width:none;pointer-events:none}
+.crypt-relic:is(:hover,:focus-visible,[aria-pressed="true"]) .crypt-object-sprite {
+  filter:drop-shadow(0 4px 3px #0008) drop-shadow(0 0 7px #a1eed37a);
+}
+.lich-page .crypt-relic.crypt-flying {z-index:2}
+.lich-page .crypt-relic.crypt-gripped {cursor:grabbing;z-index:4}
+.crypt-relic.crypt-flying .crypt-object-sprite {filter:brightness(1.15) drop-shadow(0 0 5px #afffe7) drop-shadow(0 0 17px #85e5c7c7)}
+.crypt-relic-label {
+  position:absolute;bottom:calc(100% + var(--object-base) - 17px);left:50%;translate:-50% 100%;width:max-content;max-width:155%;
+  padding:3px 7px;font:clamp(10px,1.42vw,16px) Georgia,serif;text-shadow:0 1px 6px #000;
+  background:#10191ae9;border-bottom:1px solid #baaa77;opacity:0;transition:opacity .18s ease;pointer-events:none;
+}
+.crypt-relic:is(:hover,:focus-visible,[aria-pressed="true"]) .crypt-relic-label {opacity:1}
+.crypt-relic.crypt-flying .crypt-relic-label {opacity:0}
+.crypt-drop-target {
+  position:absolute;left:50%;top:87.8%;translate:-50% -50%;width:19%;height:6%;
+  border:1px solid #b0ffe0;border-radius:50%;opacity:0;transition:opacity .2s,box-shadow .2s;
+  background:radial-gradient(ellipse,#7de7bd80,transparent 70%);
+}
+.crypt-carrying .crypt-drop-target {opacity:.43}
+.crypt-drop-target.crypt-accepting {opacity:1;box-shadow:0 0 21px #aaffdfc9,inset 0 0 15px #aaffdfb8}
+.crypt-mote {
+  position:absolute;width:clamp(15px,5cqw,64px);height:clamp(12px,3cqw,38px);translate:-50% -50%;
+  border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse,#b1ffe399 0%,#7de8c454 31%,transparent 72%);
+  animation:crypt-lift-mist .55s ease-out forwards;
+}
+@keyframes crypt-lift-mist {
+  0% {opacity:.83;transform:translateY(0) scale(.48)}
+  100% {opacity:0;transform:translateY(-21px) scale(1.48)}
+}
+.lich-page .crypt-plinth-hint {margin-top:8px;color:#c4e2d5;font-size:clamp(10px,1.25vw,14px)}
+.crypt-tree,.crypt-machine {
+  position:absolute;z-index:4;left:50%;top:34.1%;width:34%;aspect-ratio:1;
+  translate:-50% -50%;pointer-events:none;
+}
+.crypt-machine {pointer-events:auto;touch-action:none;cursor:grab;user-select:none}
+.crypt-wheel-leaving,.crypt-wheel-leaving * {pointer-events:none!important}
+.crypt-machine.crypt-grabbing,.crypt-machine.crypt-grabbing button {cursor:grabbing}
+.crypt-machine.crypt-grabbing .crypt-gear-turn {transition:none}
+.crypt-shelf {margin-top:20px}
+.lich-page .crypt-wall-relic {
+  position:absolute;top:38%;left:6%;z-index:3;border-radius:50%;background:#152c2d;
+  color:#c5f6dc;box-shadow:0 0 12px #75e6bf8a
+}
+.lich-page .crypt-wall-relic.wall-1 {left:auto;right:6%}
+.crypt-tree::before,.crypt-tree::after {
+  content:'';position:absolute;inset:6%;border:1px solid #9ce7d057;border-radius:50%;
+  box-shadow:0 0 20px #83d9c237,inset 0 0 20px #83d9c225;
+  background:repeating-conic-gradient(from 5deg,#c9d9a430 0deg 1deg,transparent 1deg 15deg);
+  mask-image:radial-gradient(transparent 68%,#000 69%);
+  animation:crypt-ring-drift 36s linear infinite;
+}
+.crypt-tree::after {inset:27%;animation-direction:reverse;animation-duration:25s;opacity:.65}
+@keyframes crypt-ring-drift {to {rotate:1turn}}
+.lich-page .crypt-node,.lich-page .crypt-ring-turn,.lich-page .crypt-crystal {
+  position:absolute;pointer-events:auto;display:grid;place-items:center;translate:-50% -50%;
+  width:clamp(25px,3.6cqw,47px);height:clamp(25px,3.6cqw,47px);min-height:0;padding:0;
+  border-radius:50%;background:#112b2b;border-color:#75b29f;color:#c2f6dd;
+  box-shadow:0 0 10px #79f9d63a,inset 0 0 12px #79f9d631;
+  font:clamp(14px,2.2cqw,26px) Georgia,serif;
+}
+.lich-page .crypt-node.crypt-small {width:clamp(22px,2.6cqw,36px);height:clamp(22px,2.6cqw,36px);font-size:15px}
+.lich-page .crypt-node:is([aria-pressed="true"],.crypt-carved) {background:#2b5e52;border-color:#b8eed1;color:#fff1c8}
+.lich-page .crypt-node[aria-pressed="true"] {box-shadow:0 0 18px #95ffe391,inset 0 0 12px #79f9d656}
+.crypt-gear {position:absolute;inset:4%;border:1px solid #cfc49490;border-radius:50%;box-shadow:0 0 13px #86ffc02e}
+.crypt-gear.gear-1 {inset:19.8%}
+.crypt-gear.gear-2 {inset:31%}
+.crypt-gear-target,.crypt-gear-turn {position:absolute;inset:0;border-radius:50%;transform:rotate(var(--angle));pointer-events:none}
+.crypt-gear-turn {
+  border:1px dashed #76e6c090;background:conic-gradient(from -19deg,#78ffe629 0deg 37deg,transparent 46deg);
+  mask-clip:border-box;
+  transition:transform .32s cubic-bezier(.18,.78,.21,1);
+}
+.crypt-gear-target span,.crypt-gear-turn button {
+  position:absolute;left:50%;top:0;translate:-50% -50%;
+}
+.crypt-gear-target span {
+  color:#ffe7ab;font:clamp(13px,2.1cqw,26px) Georgia,serif;text-shadow:0 0 8px #d9c277;
+  width:clamp(27px,4.15cqw,54px);height:clamp(27px,4.15cqw,54px);
+  display:grid;place-items:center;border:1px solid #d1b986;border-radius:50%;background:#362f2299;
+}
+.lich-page .crypt-ring-turn {color:#a4ffe4;width:clamp(23px,3.1cqw,43px);height:clamp(23px,3.1cqw,43px)}
+.lich-page .crypt-crystal {left:50%;top:50%;font-size:clamp(14px,2.8cqw,30px);background:#1d463e}
+.crypt-machine.crypt-aligned .crypt-crystal {background:#417e68;border-color:#d8ffee;animation:crypt-seal-pulse .85s ease-in-out infinite alternate}
+@keyframes crypt-seal-pulse {to {box-shadow:0 0 28px #b8ffe2,inset 0 0 12px #a5ffdd}}
+.crypt-readout {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#162525;border-block:1px solid #3e5a51}
+.crypt-readout>div {padding:10px clamp(8px,1.7vw,18px);border-right:1px solid #3b544c;min-width:0}
+.crypt-readout small {display:block;font-size:11px}
+.crypt-readout strong {font-size:17px;color:var(--crypt-gold)}
+.crypt-readout meter {width:45%;max-width:70px}
+.crypt-echo.echo-0 strong {color:#f0ba80}
+.crypt-echo.echo-1 strong {color:#8ce1c3}
+.crypt-echo.echo-2 strong {color:#c9a8f0}
+.crypt-panel,.crypt-notice,.crypt-invitation {margin:14px clamp(10px,2.8vw,34px);padding:clamp(12px,1.9vw,23px);border:1px solid #3c5850;background:linear-gradient(140deg,#172928,#101d1f);border-radius:3px}
+.crypt-panel p {margin-top:7px;max-width:72ch}
+.crypt-panel-head {display:flex;align-items:center;justify-content:space-between;gap:13px}
+.crypt-cost {font-size:12px;color:var(--crypt-gold);white-space:nowrap}
+.crypt-inscribe {display:grid;gap:6px;justify-items:end;flex-shrink:0}
+.crypt-tip {font-size:12px}
+.crypt-gears-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:13px 0 8px}
+.crypt-gear-card {
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:center;gap:4px;padding:7px;
+  border:1px solid #536c60;background:#142627;
+}
+.crypt-gear-card>span {grid-column:1/-1;color:var(--crypt-gold);font-size:11px}
+.crypt-gear-card strong {color:#b3e7d9;font:18px Georgia,serif}
+.crypt-gear-card.aligned {border-color:#a1d6bb;background:#1e3932}
+.lich-page .crypt-tiny {padding:3px 7px;min-height:28px}
+.crypt-columns {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.crypt-vessel-card,.crypt-entry,.crypt-path-art {background:#112220;border:1px solid #415b51;padding:12px}
+.crypt-vessel-card .crypt-button {margin-top:10px}
+.crypt-finishes {margin-top:17px;display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.crypt-finishes h4 {margin-right:8px}
+.crypt-finish::before {content:'';display:inline-block;width:9px;height:9px;background:var(--finish);margin-right:7px;rotate:45deg;box-shadow:0 0 7px var(--finish)}
+.crypt-finish[aria-pressed="true"] {border-color:var(--finish);color:var(--finish)}
+.crypt-path-switch {margin:14px 0}
+.crypt-path-art,.crypt-entry {margin-top:9px}
+.crypt-path-art summary {cursor:pointer;color:var(--crypt-gold);font:18px Georgia,serif}
+.crypt-notice[hidden] {display:none}
+.crypt-notice.crypt-error {background:#382524;color:#ffcfb6;border-color:#ab6a60}
+.crypt-invitation {display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(max-width:760px){
+  .crypt-top {flex-wrap:wrap}
+  .crypt-tabs {order:3;width:100%;justify-content:center}
+  .lich-page .crypt-tab {padding:7px}
+  .crypt-relic-label {font-size:10px;max-width:135%;white-space:normal;padding:2px 4px}
+  .crypt-readout {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .crypt-readout>div:nth-child(n+4) {border-top:1px solid #3b544c}
+}
+@media(max-width:480px){
+  .crypt-scene {min-height:255px}
+  .crypt-art {object-fit:fill}
+  .crypt-tree,.crypt-machine {width:39%}
+  .lich-page .crypt-node.crypt-small {width:19px;height:19px;font-size:12px}
+  .crypt-relic-label {font-size:9px}
+  .crypt-panel-head,.crypt-invitation {align-items:flex-start;flex-direction:column}
+  .crypt-inscribe {justify-items:start}
+  .crypt-columns {grid-template-columns:1fr}
+  .crypt-gear-card {padding:5px;gap:2px}
+  .crypt-gear-card strong {font-size:13px;white-space:nowrap}
+  .lich-page .crypt-tiny {padding:3px 4px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .lich-page *, .lich-page *::before,.lich-page *::after {animation:none!important;transition:none!important}
+}

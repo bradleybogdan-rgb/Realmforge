@@ -4,6 +4,8 @@ import java.util.*;
 
 /** UI-only loadout state: an entry never grants a spell or an Ascendancy skill. */
 public final class WheelModel {
+    public static final List<String> LICH_POWERS=com.bannerclaim.ascendancy.lich.LichDesign.CATALOGUE.skills().stream()
+            .map(com.bannerclaim.ascendancy.lich.LichDesign.Skill::key).toList();
     public static final int PER_PAGE = 8, PAGES = 3, CAPACITY = PER_PAGE * PAGES;
     public static final String COMBAT = "combat", TRAVEL = "travel";
     public static final List<String> VAMPIRE_POWERS = List.of(
@@ -22,6 +24,8 @@ public final class WheelModel {
             "ns_no_witnesses",
             "so_threads_2",
             "so_unwritten_hour");
+    public static final List<String> LYCANTHROPE_POWERS=List.of(
+            "lycan_read_sign", "lycan_transform", "lycan_clawwork", "lycan_mark_territory", "lycan_howl", "lycan_rendezvous", "lycan_relay_run", "lycan_rear_guard", "lycan_claim_quarry", "lycan_crossing_cut", "lycan_last_stride", "lycan_foothold", "lycan_whitewater", "lycan_stone_gate", "lycan_second_skin", "lycan_limbcraft", "lycan_moon_dance", "lycan_still_watch", "lycan_drop_claw", "lycan_broken_cover");
     private static final Map<String, String> LABELS = Map.ofEntries(
             Map.entry("feed", "Feed"), Map.entry("hunt_mark", "Hunter's Brand"),
             Map.entry("blood_scent", "Blood Scent"), Map.entry("graveguard", "Graveguard"),
@@ -33,7 +37,7 @@ public final class WheelModel {
             Map.entry("crimson_dominion", "Crimson Dominion"), Map.entry("dominion_of_will", "Dominion of Will"),
             Map.entry("living_crucible", "Living Crucible"), Map.entry("echoes_of_tomorrow", "Echoes of Tomorrow"),
             Map.entry("royal_tribute", "Royal Tribute"),
-            Map.entry("bat_form", "Bat Form"), Map.entry("borrowed_face", "Borrowed Face"),
+            Map.entry("bat_form", "Bat Arts"), Map.entry("borrowed_face", "Borrowed Face"),
             Map.entry("body_possession", "Body Possession"), Map.entry("shadow_anchor", "Shadow Anchor"),
             Map.entry("uninvited", "Uninvited"), Map.entry("hemal_construct", "Hemal Construct"),
             Map.entry("bs_covenant_2", "Blood Covenant"),
@@ -79,15 +83,27 @@ public final class WheelModel {
     public static boolean valid(String spec) {
         if(spec == null || spec.equals("empty")) return true;
         if(spec.length()>150) return false;
-        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6));
+        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6))||LYCANTHROPE_POWERS.contains(spec.substring(6))||LICH_POWERS.contains(spec.substring(6));
         return spec.matches("spell:[a-z0-9_.-]+:[a-z0-9_./-]+");
     }
     public static boolean isClass(String spec) { return spec!=null && spec.startsWith("class:"); }
     public static boolean isSpell(String spec) { return spec!=null && spec.startsWith("spell:"); }
-    public static String title(String spec) { return isClass(spec) ? LABELS.getOrDefault(spec.substring(6),spec) : spec; }
+    public static String title(String spec) {
+        if(!isClass(spec))return spec;
+        String ability=spec.substring(6);
+        if(ability.startsWith("lich_")){
+            var art=com.bannerclaim.ascendancy.lich.LichDesign.skill(ability.substring(5));
+            return art==null?spec:art.title();
+        }
+        if(ability.startsWith("lycan_"))return java.util.Arrays.stream(ability.substring(6).split("_"))
+                .map(word->Character.toUpperCase(word.charAt(0))+word.substring(1)).collect(java.util.stream.Collectors.joining(" "));
+        return LABELS.getOrDefault(ability,spec);
+    }
     public static boolean unlocked(String spec, String primary, Collection<String> unlocked) {
         if (!isClass(spec)) return true;
         String ability = spec.substring(6);
+        if("lich".equals(primary))return LICH_POWERS.contains(ability)&&unlocked.contains(ability);
+        if("lycanthrope".equals(primary))return LYCANTHROPE_POWERS.contains(ability)&&unlocked.contains(ability);
         return "vampire".equals(primary) && ("feed".equals(ability) || unlocked.contains(ability));
     }
     public void initialize(boolean vampire, List<String> availableSpells) {

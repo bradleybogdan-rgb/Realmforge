@@ -7,6 +7,9 @@ import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.progression.VampireAugments;
 import com.bannerclaim.ascendancy.progression.VampireWebDesign;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -23,7 +26,9 @@ import java.util.*;
  * Temporary hunts, braces and echo zones die at logout / death / dimension changes.
  */
 public final class VampireBloodwebRuntime {
-    private record Mark(UUID victim,long until) {}
+    private record Mark(UUID victim,long until,boolean harvested) {
+        Mark(UUID victim,long until){this(victim,until,false);}
+    }
     private record Anchor(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,Vec3 point,long until) {}
     private record Guard(long until, Vec3 origin, boolean triggered) {}
     private record Echo(Vec3 point,long until, int radius,boolean repel) {}
@@ -45,10 +50,25 @@ public final class VampireBloodwebRuntime {
         String ours=KingdomMobAllegiance.kingdom(caster.getServer(),caster);
         return !ours.isEmpty()&&"HOSTILE".equals(DiplomacyManager.kingdomStatus(caster.getServer(),ours,kingdom));
     }
+    /** Evaluate departure/arrival zone effects at the actual point of the teleport. */
+    static List<LivingEntity> foesNear(ServerPlayer player,Vec3 point,double distance,int maximum) {
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                new AABB(point,point).inflate(distance),e->hostile(player,e))
+                .stream().sorted(Comparator.comparingDouble(e->e.position().distanceToSqr(point)))
+                .limit(maximum).toList();
+    }
     static List<LivingEntity> foes(ServerPlayer player,double distance,int maximum){
         return player.serverLevel().getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(distance),
                 e->hostile(player,e)&&player.hasLineOfSight(e)).stream()
                 .sorted(Comparator.comparingDouble(player::distanceToSqr)).limit(maximum).toList();
+    }
+    /** Scent intentionally penetrates walls, unlike ordinary combat targeting. */
+    private static List<LivingEntity> woundedFoes(ServerPlayer player,double radius,int cap,int sensitivity){
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(radius),
+                e->hostile(player,e)&&e.getHealth()<=e.getMaxHealth()*(.65+.05*sensitivity))
+                .stream().sorted(Comparator.comparingDouble(player::distanceToSqr))
+                .limit(cap).toList();
     }
     static LivingEntity aimed(ServerPlayer player,double distance){
         LivingEntity e=VampireAbilities.aimedAt(player,distance);
@@ -84,6 +104,7 @@ public final class VampireBloodwebRuntime {
         boolean returning="shadow_anchor".equals(id)&&ANCHORS.containsKey(player.getUUID());
         int blood=VampireAugments.bloodCost(p.unlocked,id,switch(id){
             case "hunt_mark"->9;case "blood_scent"->12;case "graveguard"->14;case "heart_rupture"->17;default->13;});
+        if(id.equals("graveguard")&&GUARDS.containsKey(player.getUUID()))return releaseGuard(player,p);
         if(!returning&&!ready(p,id,now,switch(id){
             case "hunt_mark"->160;case "blood_scent"->200;case "graveguard"->260;case "heart_rupture"->240;default->300;}))
             return "This blood art is still recovering.";
@@ -94,8 +115,11 @@ public final class VampireBloodwebRuntime {
             target=aimed(player,VampireAugments.reach(p.unlocked,id,12));
             if(target==null)return "Aim at a visible hostile target within range.";
         }
-        if(id.equals("blood_scent")&&foes(player,VampireAugments.reach(p.unlocked,id,16),15).isEmpty())
-            return "No nearby hostile intentions to sense.";
+        // A dry scent pulse must not consume blood or initiate a cooldown.
+        List<LivingEntity> sensed=id.equals("blood_scent")
+                ?woundedFoes(player,VampireAugments.reach(p.unlocked,id,16),15,VampireAugments.level(p.unlocked,id,"force")):List.of();
+        if(id.equals("blood_scent")&&sensed.isEmpty())
+            return "No wounded hostile creatures are close enough to sense.";
         if(id.equals("graveguard")&&!player.onGround())return "Graveguard must begin on solid ground.";
         if(id.equals("shadow_anchor")&&returning){
             Anchor a=ANCHORS.get(player.getUUID());
@@ -104,12 +128,16 @@ public final class VampireBloodwebRuntime {
             }
             double distance=VampireAugments.reach(p.unlocked,id,32);
             if(player.distanceToSqr(a.point())>distance*distance)return "Your anchor is out of range.";
-            Vec3 delta=a.point().subtract(player.position());
-            if(!player.serverLevel().noCollision(player,player.getBoundingBox().move(delta)))return "Anchor location is obstructed.";
+            if(!VampireManeuvers.safeRecall(player,a.point()))return "Anchor location is obstructed or unloaded.";
+            boolean blocked=!VampireManeuvers.clearPath(player,player.getEyePosition(),a.point().add(0,1,0));
+            if(blocked&&!player.isShiftKeyDown())
+                return "Your shadow line is blocked. Crouch and recast to fold around it for four extra blood.";
+            if(blocked&&p.blood<blood+4)return "The obstructed recall costs four additional blood.";
             Vec3 departure=player.position();
             player.teleportTo(a.point().x,a.point().y,a.point().z);
             player.fallDistance=0;ANCHORS.remove(player.getUUID());
-            commit(player,p,id,now,blood);
+            commit(player,p,id,now,blood+(blocked?4:0));
+            VampireArtFx.anchor(player.serverLevel(),departure,now);
             afterCast(player,p,id,null,departure);
             return "Shadow Anchor: returned safely through your bound shadow.";
         }
@@ -119,33 +147,27 @@ public final class VampireBloodwebRuntime {
                 MARKS.put(player.getUUID(),new Mark(target.getUUID(),now+VampireAugments.duration(p.unlocked,id,240)));
                 fx(target,MobEffects.GLOWING,VampireAugments.duration(p.unlocked,id,140),0);
             }
-            case "blood_scent" -> {
-                for(LivingEntity enemy:foes(player,VampireAugments.reach(p.unlocked,id,16),10))
-                    if(enemy.getHealth()<enemy.getMaxHealth()*.9f)fx(enemy,MobEffects.GLOWING,VampireAugments.duration(p.unlocked,id,110),0);
-            }
+            case "blood_scent" -> VampireManeuvers.start(player,p,VampireManeuvers.Art.SCENT,id,null,39);
             case "graveguard" -> {
                 GUARDS.put(player.getUUID(),new Guard(now+VampireAugments.duration(p.unlocked,id,100),player.position(),false));
                 player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
                         player.getX(),player.getY()+.3,player.getZ(),20,1,.3,1,.03);
             }
-            case "heart_rupture" -> {
-                float strength=VampireAugments.force(p.unlocked,id,5.5f);
-                target.hurt(player.damageSources().playerAttack(player),strength);
-                fx(target,MobEffects.MOVEMENT_SLOWDOWN,VampireAugments.control(p.unlocked,id,55),1);
-                player.heal(1f);
-                player.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR,target.getX(),target.getY()+1,
-                        target.getZ(),20,.45,.7,.45,.15);
+            case "heart_rupture" -> VampireManeuvers.start(player,p,VampireManeuvers.Art.RUPTURE,id,target,43);
+            case "shadow_anchor" -> {
+                ANCHORS.put(player.getUUID(),new Anchor(player.level().dimension(),player.position(),
+                        now+VampireAugments.duration(p.unlocked,id,1200)));
+                VampireArtFx.cast(player,id,null);
             }
-            case "shadow_anchor" -> ANCHORS.put(player.getUUID(),new Anchor(player.level().dimension(),player.position(),
-                    now+VampireAugments.duration(p.unlocked,id,1200)));
             default -> { }
         }
-        if(!id.equals("shadow_anchor"))afterCast(player,p,id,target,player.position());
+        if(id.equals("heart_rupture"))VampireArtFx.technique(player,"heart",target.position(),null,.65,false);
+        else if(!id.equals("shadow_anchor"))afterCast(player,p,id,target,player.position());
         return switch(id){
             case "hunt_mark"->"Hunter's Brand: quarry marked. Hunt it before the mark expires.";
-            case "blood_scent"->"Blood Scent: wounded enemies revealed around you.";
-            case "graveguard"->"Graveguard: hold your ground; moving breaks the brace.";
-            case "heart_rupture"->"Heart Rupture: a hostile's blood pressure fractures.";
+            case "blood_scent"->"Blood Scent: follow the widening ring as it picks up wounded hostiles.";
+            case "graveguard"->"Graveguard: face the attacker and hold your ground. Recast after a blocked hit to counter.";
+            case "heart_rupture"->"Heart Rupture: keep the marked heart in sight. Recast on the bright beat.";
             default->"Shadow Anchor: recall this safe point by casting again.";
         };
     }
@@ -153,27 +175,24 @@ public final class VampireBloodwebRuntime {
      * each modifier is a tactical response, not a numeric stat or unconditional buff.
      */
     public static void afterCast(ServerPlayer player,Progress p,String id,LivingEntity castTarget,Vec3 before){
+        // The visual signature is intrinsic to the base art, even without any modifier.
+        VampireArtFx.cast(player,id,castTarget);
         String m=modifier(p,id);if(m.isEmpty())return;
         LivingEntity target=castTarget!=null&&hostile(player,castTarget)?castTarget:aimed(player,14);
-        if(target==null){var enemies=foes(player,12,1);target=enemies.isEmpty()?null:enemies.get(0);}
+        if(target==null){
+            var enemies="blood_scent".equals(id)?woundedFoes(player,14,1,0):foes(player,12,1);
+            target=enemies.isEmpty()?null:enemies.get(0);
+        }
         int control=VampireAugments.control(p.unlocked,id,70);
         switch(m){
             // Predation: launch, a committed quarry, or a radial hunting read.
             case "mod_predators_leap__wall_latch" -> { } // live client/server physics hook
-            case "mod_predators_leap__target_pounce" -> { if(target!=null)fx(target,MobEffects.GLOWING,55,0); }
-            case "mod_predators_leap__ricochet" -> { } // on landing after a confirmed hit
+            case "mod_predators_leap__target_pounce" -> { } // contact pin lives in VampireAbilities.tickLeap
+            case "mod_predators_leap__ricochet" -> { } // instant contact cooldown refund lives in tickLeap
             case "mod_hunt_mark__packbreaker" -> { } // onKill checks the marked UUID
             case "mod_hunt_mark__bloodtrail" -> { if(target!=null)fx(target,MobEffects.GLOWING,control,0); }
             case "mod_hunt_mark__ambush" -> { } // rear strike consumes the mark
-            case "mod_blood_scent__blindspot" -> {
-                for(LivingEntity e:foes(player,14,6))if(e instanceof Mob mob &&
-                    e.getLookAngle().dot(player.position().subtract(e.position()).normalize())<-.25)mob.setTarget(null);
-            }
-            case "mod_blood_scent__pulse_chain" -> {
-                if(target!=null)for(LivingEntity e:player.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                     target.getBoundingBox().inflate(7),v->hostile(player,v)))fx(e,MobEffects.GLOWING,control,0);
-            }
-            case "mod_blood_scent__warning" -> {for(LivingEntity e:foes(player,12,6))if(e instanceof Mob mob&&mob.getTarget()==player){fx(e,MobEffects.MOVEMENT_SLOWDOWN,control,1);}}
+            case "mod_blood_scent__blindspot", "mod_blood_scent__pulse_chain", "mod_blood_scent__warning" -> { } // Wave contact in VampireManeuvers.
             // Domination: redirection, forced space, and surveillance.
             case "mod_mesmerize__false_order" -> {
                 if(target instanceof Mob mob){for(LivingEntity foe:foes(player,9,6))if(foe!=target){mob.setTarget(foe);break;}}
@@ -200,9 +219,7 @@ public final class VampireBloodwebRuntime {
                 if(target!=null)for(LivingEntity e:foes(player,9,6))if(e instanceof Mob mob&&e!=target)mob.setTarget(target);
             }
             case "mod_blood_drain__chain_tether" -> {if(target!=null)for(LivingEntity e:foes(player,8,3))if(e!=target)fx(e,MobEffects.GLOWING,60,0);}
-            case "mod_blood_sigils__crimson_threads" -> {if(target!=null)for(LivingEntity e:foes(player,8,4))if(e!=target){fx(e,MobEffects.WITHER,65,0);fx(e,MobEffects.GLOWING,85,0);}}
-            case "mod_blood_sigils__tripwire" -> {if(target!=null)for(LivingEntity e:foes(player,6,6))if(e!=target)fx(e,MobEffects.MOVEMENT_SLOWDOWN,control,1);}
-            case "mod_blood_sigils__blood_prison" -> {if(target!=null)fx(target,MobEffects.MOVEMENT_SLOWDOWN,control,5);}
+            case "mod_blood_sigils__crimson_threads", "mod_blood_sigils__tripwire", "mod_blood_sigils__blood_prison" -> { } // Live wire in VampireManeuvers.
             case "mod_heart_rupture__arterial_echo" -> {if(target!=null)ECHOES.put(player.getUUID(),new Echo(target.position(),player.getServer().getTickCount()+65,3,true));}
             case "mod_heart_rupture__scarlet_field" -> {if(target!=null)ECHOES.put(player.getUUID(),new Echo(target.position(),player.getServer().getTickCount()+100,4,false));}
             case "mod_heart_rupture__siphon_rescue" -> {
@@ -223,15 +240,15 @@ public final class VampireBloodwebRuntime {
             }
             case "mod_graveguard__groundbreaker" -> { }
             // Shadow: vision, retreat lanes, and control over target locks.
-            case "mod_bat_form__night_dive" -> { } // bat landing is signaled on the main flight tick
-            case "mod_bat_form__echo_locator" -> {for(LivingEntity e:foes(player,12,7))fx(e,MobEffects.GLOWING,control,0);}
-            case "mod_bat_form__decoy_flock" -> {for(LivingEntity e:foes(player,8,6))if(e instanceof Mob mob&&mob.getTarget()==player)mob.setTarget(null);}
+            case "mod_bat_form__night_dive" -> { } // momentum Slam controller handles impact
+            case "mod_bat_form__echo_locator" -> { } // tame swarm controller handles behavior
+            case "mod_bat_form__decoy_flock" -> { } // 32x32 Veil vortex controller handles debuffs
             case "mod_mist_form__gloom_ambush" -> {Mob mob=nearestAttacker(player);if(mob!=null){mob.setTarget(null);fx(mob,MobEffects.GLOWING,control,0);}}
             case "mod_mist_form__haunting_wake" -> {ECHOES.put(player.getUUID(),new Echo(player.position(),player.getServer().getTickCount()+100,4,false));}
             case "mod_mist_form__shrouded_extraction" -> {for(LivingEntity e:foes(player,7,7))if(e instanceof Mob mob&&mob.getTarget()!=player)mob.setTarget(null);}
-            case "mod_shadow_anchor__uninvited" -> {for(LivingEntity e:foes(player,8,7))fx(e,MobEffects.MOVEMENT_SLOWDOWN,control,1);}
-            case "mod_shadow_anchor__echo_guard" -> {for(LivingEntity e:foes(player,6,6))shove(e,player.position(),.5);}
-            case "mod_shadow_anchor__misdirection" -> {for(LivingEntity e:foes(player,8,7))if(e instanceof Mob mob&&mob.getTarget()==player){mob.setTarget(null);fx(e,MobEffects.BLINDNESS,control,0);}}
+            case "mod_shadow_anchor__uninvited" -> {for(LivingEntity e:foesNear(player,before,8,7))fx(e,MobEffects.MOVEMENT_SLOWDOWN,control,1);}
+            case "mod_shadow_anchor__echo_guard" -> {for(LivingEntity e:foesNear(player,player.position(),6,6))shove(e,player.position(),.5);}
+            case "mod_shadow_anchor__misdirection" -> {for(LivingEntity e:foesNear(player,before,8,7))if(e instanceof Mob mob&&mob.getTarget()==player){mob.setTarget(null);fx(e,MobEffects.BLINDNESS,control,0);}}
             // Nightstalker: an isolated hunter pays with Focus under scrutiny.
             case "mod_apex_pursuit__isolation" -> {if(target!=null&&foes(player,7,3).size()==1)fx(target,MobEffects.BLINDNESS,control,0);}
             case "mod_apex_pursuit__marked_return" -> {if(target!=null){MARKS.put(player.getUUID(),new Mark(target.getUUID(),player.getServer().getTickCount()+120));fx(target,MobEffects.GLOWING,120,0);}}
@@ -243,9 +260,7 @@ public final class VampireBloodwebRuntime {
             case "mod_ns_no_witnesses__last_breath" -> {if(target!=null)for(LivingEntity e:foes(player,7,6))if(e!=target)fx(e,MobEffects.MOVEMENT_SLOWDOWN,control,3);}
             case "mod_ns_no_witnesses__blood_oath" -> {if(target!=null&&target.isAlive())fx(target,MobEffects.GLOWING,control*2,0);}
             // Blood Sovereign: a strong court is expensive and ally-dependent.
-            case "mod_crimson_dominion__edict" -> {for(LivingEntity e:foes(player,9,7)){shove(e,player.position(),.28);if(e instanceof Mob mob)mob.setTarget(null);}}
-            case "mod_crimson_dominion__tribute_mark" -> {if(target!=null)fx(target,MobEffects.GLOWING,150,0);}
-            case "mod_crimson_dominion__court_of_silence" -> {if(target!=null)fx(target,MobEffects.BLINDNESS,control,0);}
+            case "mod_crimson_dominion__edict", "mod_crimson_dominion__tribute_mark", "mod_crimson_dominion__court_of_silence" -> { } // Boundary entry in VampireManeuvers.
             case "mod_bs_covenant_2__shelter" -> {ServerPlayer ally=closestAlliedVampire(player,8);if(ally!=null)fx(ally,MobEffects.ABSORPTION,control,0);}
             case "mod_bs_covenant_2__shared_mark" -> {for(LivingEntity e:foes(player,10,5))fx(e,MobEffects.GLOWING,control,0);}
             case "mod_bs_covenant_2__rally_call" -> {ServerPlayer ally=closestAlliedVampire(player,8);if(ally!=null)for(LivingEntity e:foes(player,8,7))shove(e,ally.position(),.4);}
@@ -253,8 +268,7 @@ public final class VampireBloodwebRuntime {
             case "mod_bs_throne_of_veins__royal_bulwark" -> {ServerPlayer ally=closestAlliedVampire(player,8);if(ally!=null)for(LivingEntity e:foes(player,8,7))shove(e,ally.position(),.55);}
             case "mod_bs_throne_of_veins__debt_collector" -> {for(LivingEntity e:foes(player,8,7))fx(e,MobEffects.GLOWING,control,0);}
             // Dreadlord: hold ground and trade escape for morale control.
-            case "mod_dl_siege_2__breach" -> {for(LivingEntity e:foes(player,8,8))if(player.getLookAngle().dot(e.position().subtract(player.position()).normalize())>.5)shove(e,player.position(),.7);}
-            case "mod_dl_siege_2__falling_wall" -> {for(LivingEntity e:foes(player,9,8))fx(e,MobEffects.MOVEMENT_SLOWDOWN,control,2);}
+            case "mod_dl_siege_2__breach", "mod_dl_siege_2__falling_wall" -> { } // Travelling fault in VampireManeuvers.
             case "mod_dl_siege_2__iron_banner" -> {for(net.minecraft.server.level.ServerPlayer ally:player.serverLevel().players())if(ally!=player&&player.isAlliedTo(ally)&&player.distanceToSqr(ally)<49)fx(ally,MobEffects.ABSORPTION,control,0);}
             case "mod_dominion_of_will__broken_morale" -> {for(LivingEntity e:foes(player,8,7))if(e.getHealth()<e.getMaxHealth()*.5f)shove(e,player.position(),.8);}
             case "mod_dominion_of_will__fear_chain" -> {for(LivingEntity e:foes(player,9,6))if(e instanceof Mob mob)mob.setTarget(null);}
@@ -295,14 +309,35 @@ public final class VampireBloodwebRuntime {
         return !ak.isBlank()&&!bk.isBlank()&&(ak.equals(bk)||
                 "ALLY".equals(DiplomacyManager.kingdomStatus(a.getServer(),ak,bk)));
     }
-    /** Release a bat disguise only when it truly ends; the launch does not trigger a dive. */
-    public static void onBatReleased(ServerPlayer player,boolean descending){
-        if(!descending||!"mod_bat_form__night_dive".equals(modifier(Progress.load(player),"bat_form")))return;
-        for(LivingEntity e:foes(player,4.5,7)){
-            shove(e,player.position(),.65);
-            fx(e,MobEffects.MOVEMENT_SLOWDOWN,55,1);
+    /** Night Dive emits a physical knockback pulse, not block damage or PvP damage. */
+    public static void onBatReleased(ServerPlayer player,boolean groundedDive) {
+        if(!groundedDive)return;
+        Progress p=Progress.load(player);
+        if(!p.unlocked.contains("mod_bat_form__night_dive"))return;
+        Vec3 impact=player.position();
+        int rank=VampireAugments.level(p.unlocked,"bat_form","force");
+        double radius=BatDivePhysics.SHOCK_RADIUS;
+        for(LivingEntity target:foesNear(player,impact,radius,24)) {
+            Vec3 diff=target.position().subtract(impact);
+            double distance=Math.sqrt(diff.x*diff.x+diff.z*diff.z);
+            if(distance>radius||Math.abs(diff.y)>3||!player.hasLineOfSight(target))continue;
+            double push=BatDivePhysics.knockback(distance,rank);
+            double angle=distance>.01?Math.atan2(diff.z,diff.x)
+                    :player.getYRot()*Math.PI/180+.5;
+            target.push(Math.cos(angle)*push,.55,Math.sin(angle)*push);
+            target.hurtMarked=true;
         }
-        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,player.getX(),player.getY()+.2,player.getZ(),18,.8,.25,.8,.04);
+        var l=player.serverLevel();
+        VampireArtFx.nightDive(l,impact,l.getGameTime());
+        BlockPos block=player.blockPosition().below();
+        BlockState debris=l.getBlockState(block);
+        if(debris.isAir())debris=l.getBlockState(block.below());
+        if(!debris.isAir())l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,debris),
+                impact.x,impact.y+.18,impact.z,105,1.7,.35,1.7,.36);
+        l.sendParticles(ParticleTypes.POOF,impact.x,impact.y+.28,impact.z,32,1.6,.26,1.6,.15);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                player,new com.bannerclaim.ascendancy.network.BatDiveBurstPayload(
+                        player.getId(),impact.x,impact.y+.6,impact.z));
     }
     /** Unstable Core detonates only as a construct ends, never when it is summoned. */
     /** The volatile mutation leaves a dangerous shell ONLY at the end of its lifetime. */
@@ -334,12 +369,16 @@ public final class VampireBloodwebRuntime {
         if(!hostile(player,victim))return;
         Progress p=Progress.load(player);long now=player.getServer().getTickCount();
         Mark mark=MARKS.get(player.getUUID());
-        if(mark!=null&&mark.until()>=now&&victim.getUUID().equals(mark.victim())&&
-                "mod_hunt_mark__ambush".equals(modifier(p,"hunt_mark"))){
+        if(mark!=null&&!mark.harvested()&&mark.until()>=now&&victim.getUUID().equals(mark.victim())&&player.distanceToSqr(victim)<16){
             Vec3 behind=player.position().subtract(victim.position());
             if(behind.horizontalDistanceSqr()>.001&&victim.getLookAngle().dot(behind.normalize())<-.3){
-                if(victim instanceof Mob mob)mob.setTarget(null);
-                fx(victim,MobEffects.BLINDNESS,60,0);MARKS.remove(player.getUUID());
+                String behavior=modifier(p,"hunt_mark");
+                if(!"mod_hunt_mark__packbreaker".equals(behavior))MARKS.remove(player.getUUID());
+                else MARKS.put(player.getUUID(),new Mark(mark.victim(),Math.min(mark.until(),now+55),true));
+                if("mod_hunt_mark__ambush".equals(behavior)&&victim instanceof Mob mob)mob.setTarget(null);
+                fx(victim,"mod_hunt_mark__ambush".equals(behavior)?MobEffects.BLINDNESS:MobEffects.MOVEMENT_SLOWDOWN,42,0);
+                p.blood=Math.min(100,p.blood+2);p.save(player);ProgressSync.send(player);
+                VampireArtFx.technique(player,"scent",victim.position(),null,.9,true);
             }
         }
         if("mod_ca_mutation_2__volatile_edge".equals(modifier(p,"ca_mutation_2"))){
@@ -349,11 +388,36 @@ public final class VampireBloodwebRuntime {
             p.blood=Math.min(100,p.blood+1);p.save(player);
         }
     }
+    /** Applies defense at the pre-health-damage hook, not after the hit has landed.
+     * Leaving the original spot or the ground immediately cancels protection.
+     */
+    private static boolean frontal(ServerPlayer player,LivingEntity attacker){
+        Vec3 direction=attacker.position().subtract(player.position()).normalize();
+        return direction.dot(player.getLookAngle())>.25;
+    }
+    private static String releaseGuard(ServerPlayer player,Progress p){
+        Guard guard=GUARDS.remove(player.getUUID());
+        if(!guard.triggered()||!player.onGround())return "Graveguard released.";
+        for(LivingEntity enemy:foes(player,VampireAugments.reach(p.unlocked,"graveguard",4.5),6))
+            if(frontal(player,enemy))shove(enemy,player.position(),.68);
+        VampireArtFx.technique(player,"terror",player.position(),player.position().add(player.getLookAngle().scale(4)),1,true);
+        return "Graveguard: the stored impact is released forward.";
+    }
+    public static float mitigateGuardDamage(ServerPlayer player,Entity attacker,float damage){
+        Guard guard=GUARDS.get(player.getUUID());
+        if(guard==null||attacker==null||!(attacker instanceof LivingEntity living)
+                ||!hostile(player,living))return damage;
+        long now=player.getServer().getTickCount();
+        boolean braced=now<=guard.until()&&player.onGround()
+                &&player.distanceToSqr(guard.origin())<=2.2 && frontal(player,living);
+        if(braced)GUARDS.put(player.getUUID(),new Guard(guard.until(),guard.origin(),true));
+        return VampireCorePolishRules.guardedDamage(damage,braced);
+    }
     public static void afterDamaged(ServerPlayer player,Entity source){
         if(!(source instanceof LivingEntity attacker)||!hostile(player,attacker))return;
         Progress p=Progress.load(player);long now=player.getServer().getTickCount();
         Guard guard=GUARDS.get(player.getUUID());
-        if(guard!=null&&now<=guard.until()&&player.onGround()&&player.distanceToSqr(guard.origin())<2.2){
+        if(guard!=null&&now<=guard.until()&&player.onGround()&&player.distanceToSqr(guard.origin())<2.2&&frontal(player,attacker)){
             GUARDS.put(player.getUUID(),new Guard(guard.until(),guard.origin(),true));
             String m=modifier(p,"graveguard");
             if("mod_graveguard__countercharge".equals(m)){shove(attacker,player.position(),.9);fx(attacker,MobEffects.GLOWING,70,0);}
@@ -392,9 +456,6 @@ public final class VampireBloodwebRuntime {
     public static void onLeapLanded(ServerPlayer player,boolean damagedTarget){
         if(!damagedTarget)return;
         Progress p=Progress.load(player);
-        if("mod_predators_leap__ricochet".equals(modifier(p,"predators_leap"))){
-            Vec3 v=player.getDeltaMovement();player.setDeltaMovement(v.x,.62,v.z);player.hurtMarked=true;player.fallDistance=0;
-        }
         if(VEILED_LEAP.remove(player.getUUID())!=null)fx(player,MobEffects.INVISIBILITY,70,0);
     }
     public static void tick(ServerPlayer player){
@@ -406,15 +467,34 @@ public final class VampireBloodwebRuntime {
                 if(guard.triggered()&&"mod_graveguard__groundbreaker".equals(modifier(Progress.load(player),"graveguard")))
                     for(LivingEntity e:foes(player,5,7))shove(e,player.position(),.8);
                 GUARDS.remove(id);
+            }else if(player.tickCount%12==0){
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,4,player,48);
+                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                        player.getX(),player.getY()+.15,player.getZ(),9,.65,.12,.65,.01);
             }
         }
         Mark mark=MARKS.get(id);
         if(mark!=null){
             Entity target=player.serverLevel().getEntity(mark.victim());
             if(now>mark.until()||!(target instanceof LivingEntity e)||!hostile(player,e))MARKS.remove(id);
-            else if(player.tickCount%20==0 &&"mod_hunt_mark__bloodtrail".equals(modifier(Progress.load(player),"hunt_mark"))) {
-                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,target.getX(),target.getY()+.7,target.getZ(),8,.4,.35,.4,.03);
-                fx((LivingEntity)target,MobEffects.GLOWING,35,0);
+            else if(player.tickCount%12==0) {
+                VampireArtFx.mark(player.serverLevel(),(LivingEntity)target,now);
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,0,(LivingEntity)target,48);
+                if("mod_hunt_mark__bloodtrail".equals(modifier(Progress.load(player),"hunt_mark"))) {
+                    player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE,
+                            target.getX(),target.getY()+.7,target.getZ(),7,.35,.30,.35,.03);
+                    fx((LivingEntity)target,MobEffects.GLOWING,35,0);
+                }
+            }
+        }
+        Anchor bound=ANCHORS.get(id);
+        if(bound!=null){
+            if(now>bound.until()||bound.dimension()!=player.level().dimension())ANCHORS.remove(id);
+            else if(player.tickCount%12==0) {
+                VampireArtFx.anchor(player.serverLevel(),bound.point(),now);
+                if(player.isShiftKeyDown()&&player.distanceToSqr(bound.point())<24*24)
+                    VampireArtFx.technique(player,"shadow",player.position().add(0,.18,0),bound.point().add(0,.18,0),.42,false);
+                if(player.tickCount%36==0)VampireArtFx.sprite(player,4,null,bound.point(),48);
             }
         }
         Echo echo=ECHOES.get(id);

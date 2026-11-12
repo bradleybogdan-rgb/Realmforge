@@ -70,12 +70,16 @@ public final class LedgerWebBridge {
 
 
     static boolean tryOpen(ServerPlayer player, LedgerPayload initial) {
+        return tryOpen(player, initial, "");
+    }
+
+    static boolean tryOpen(ServerPlayer player, LedgerPayload initial, String calling) {
         if (FMLEnvironment.dist != Dist.CLIENT || !player.server.isSingleplayer()
                 || !ModList.get().isLoaded("webgui")) return false;
         LedgerWebBridge bridge = instance;
         if (bridge == null) return false;
         try {
-            String url = bridge.start(player, initial);
+            String url = bridge.start(player, initial, calling);
             // Browser runtime selection is handled by the installed WebGUI version.
             Class<?> api = Class.forName("land.webgui.api.WebviewApi");
             int protocol = (int) api.getMethod("protocolVersion").invoke(null);
@@ -92,7 +96,7 @@ public final class LedgerWebBridge {
         }
     }
 
-    private String start(ServerPlayer player, LedgerPayload initial) throws IOException {
+    private String start(ServerPlayer player, LedgerPayload initial, String calling) throws IOException {
         synchronized (lock) {
             if (http == null || activeServer != player.server) {
                 shutdown();
@@ -116,7 +120,7 @@ public final class LedgerWebBridge {
             // Keep an explicit HTTP loopback address; old and new integrations can use it.
             // Do not log the URL: the fragment contains a bearer token.
             BannerClaim.LOGGER.info("Embedded Ledger local page listening at {} (session token omitted)", origin);
-            return origin + "/index.html#" + token;
+            return origin + "/index.html" + (calling.isEmpty() ? "" : "?calling=" + calling) + "#" + token;
         }
     }
 
@@ -160,7 +164,8 @@ public final class LedgerWebBridge {
                     "/", "/index.html", "/ledger.js", "/ledger.css", "/heraldry-studio.js",
                     "/heraldry-studio.css", "/bloodweb-v2.js", "/bloodweb-v2.css", "/atlas-flow-data.js",
                     "/atlas-effects.js", "/faith.js", "/faith.css", "/callings.js", "/callings.css",
-                    "/ledger-experience.js", "/ledger-experience.css").contains(path)) {
+                    "/ledger-experience.js", "/ledger-experience.css", "/moon-ledger.js", "/moon-ledger.css",
+                    "/lich-ledger.js", "/lich-ledger.css").contains(path)) {
                 Session current;
                 synchronized (lock) { current = session; }
                 if (current != null) current.pageRequested().set(true);
@@ -175,8 +180,17 @@ public final class LedgerWebBridge {
                 return;
             }
             // Ledger artwork is served only from packaged resources.
+            if ("GET".equals(method) && path.matches("^/ossuary-audio/(ambience|telekinesis|wheel|unlock|pickup-[1-6])\\.ogg$")) {
+                try (InputStream stream = getClass().getResourceAsStream("/assets/bannerclaim/web-ledger" + path)) {
+                    if (stream == null) { respond(exchange, 404, "text/plain", "Not found"); return; }
+                    respondBytes(exchange, 200, "audio/ogg", stream.readAllBytes());
+                }
+                return;
+            }
             if ("GET".equals(method) && (path.matches("^/ascendancy/[a-zA-Z0-9_-]+\\.png$")
                     || path.matches("^/faith-art/[a-z]+-(patron|intervention)\\.jpg$")
+                    || Set.of("/calling-art/moonrange.png", "/calling-art/moon-rites.png", "/calling-art/moon-constellations-outline.png",
+                            "/calling-art/ossuary.png", "/calling-art/ossuary-plinths.png", "/calling-art/ossuary-objects.png").contains(path)
                     || path.matches("^/(calling-art|ledger-art)/[a-z]+\\.jpg$"))) {
                 String resource = "/assets/bannerclaim/web-ledger" + path;
                 try (InputStream stream = getClass().getResourceAsStream(resource)) {
@@ -423,6 +437,10 @@ public final class LedgerWebBridge {
         state.add("foreignRelations", foreignRelations(player.server, diplomacy));
         state.add("heraldryStudio",GSON.toJsonTree(HeraldryStudioRecipe.fromHeraldry(diplomacy.heraldry())));
         state.add("ascendancy",ascendancyState(player));
+        state.add("lycanthrope",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.Lycanthrope.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
+        state.add("lycanDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.LycanthropeDesign.CATALOGUE));
+        state.add("lich",GSON.toJsonTree(com.bannerclaim.ascendancy.lich.Lich.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
+        state.add("lichDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.lich.LichDesign.CATALOGUE));
         state.add("companies", PatrolManager.webCompanies(player));
         state.add("construction", PlayerHoldingConstruction.forWeb(player));
         state.add("pendingConquest",GSON.toJsonTree(ClaimEvents.pendingConquestForWeb(player)));
@@ -621,6 +639,14 @@ public final class LedgerWebBridge {
     private String action(Session expected, JsonObject data) {
         ServerPlayer player = requirePlayer(expected);
         String operation = string(data, "type", 32);
+        if(operation.equals("lich")){
+            String message=com.bannerclaim.ascendancy.lich.Lich.manage(player,string(data,"operation",24),optional(data,"value",48),number(data,"choice"));
+            JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
+        }
+        if(operation.equals("lycan")){
+            String message=com.bannerclaim.ascendancy.lycanthrope.Lycanthrope.manage(player,string(data,"operation",24),optional(data,"value",48),number(data,"choice"));
+            JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
+        }
         if (operation.equals("asc_choose") || operation.equals("asc_unlock") || operation.equals("asc_path"))
             return ascendancyAction(player, data, operation);
         String dimension = optional(data, "dimension", 128);

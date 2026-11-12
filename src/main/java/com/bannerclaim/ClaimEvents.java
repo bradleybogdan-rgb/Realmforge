@@ -766,6 +766,14 @@ public class ClaimEvents {
             player.sendSystemMessage(Component.literal("The Web Ledger could not open. Check the WebGUI installation and game log."));
     }
 
+    public static boolean openMoonLedger(ServerPlayer player) {
+        return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "lycanthrope");
+    }
+
+    public static boolean openOssuary(ServerPlayer player) {
+        return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "lich");
+    }
+
     /** Shared server-authoritative snapshot for both native and embedded Ledger views. */
     static LedgerPayload ledgerSnapshotForWeb(ServerLevel level, ServerPlayer player) {
         ClaimData saved = data(level);
