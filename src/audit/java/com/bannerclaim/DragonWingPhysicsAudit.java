@@ -14,6 +14,18 @@ public final class DragonWingPhysicsAudit {
         check(!DragonWingPhysics.canDeploy(true,true,false,false,false,true,false),"vehicle excluded");
         check(!DragonWingPhysics.canDeploy(true,true,false,false,false,false,true),"spectator excluded");
         check(DragonWingPhysics.canDeploy(true,true,false,false,false,false,false),"ordinary falling allowed");
+        check(DragonWingPhysics.deployment(-1)==0,"negative deployment");
+        check(DragonWingPhysics.deployment(0)==0,"wings begin folded");
+        check(DragonWingPhysics.deployment(4)==.5,"wings halfway unfolded");
+        check(DragonWingPhysics.deployment(8)==1,"wings fully unfolded");
+        check(DragonWingPhysics.deployment(80)==1,"wings never overdeploy");
+        var early=DragonWingPhysics.advanceDeployed(true,true,false,1,.3,-.7,0,1,0,0);
+        var fully=DragonWingPhysics.advanceDeployed(true,true,false,8,.3,-.7,0,1,0,0);
+        check(early.motion().y()<fully.motion().y(),"early wing deployment is weaker");
+        check(!early.stabilized(),"one last-second tap cannot prevent fall damage");
+        check(fully.stabilized(),"fully deployed controlled descent stabilizes");
+        var invalid=DragonWingPhysics.advanceDeployed(true,true,false,8,Double.NaN,-.6,0,1,0,0);
+        check(!invalid.stabilized(),"nonfinite motion rejected");
         var folded=DragonWingPhysics.advance(false,false,false,0.1,-0.5,0.2,1,0,0);
         check(folded.mode()==Mode.FOLDED&&!folded.stabilized(),"folded unchanged");
         check(folded.motion().y()==-0.5,"folded fall untouched");

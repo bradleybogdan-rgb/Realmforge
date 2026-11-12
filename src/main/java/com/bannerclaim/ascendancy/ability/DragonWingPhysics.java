@@ -13,6 +13,23 @@ public final class DragonWingPhysics {
     public static final double MAX_DESCENT = -0.18;
     public static final double MIN_DESCENT = -0.075;
     public static final double GRIP_DESCENT = -0.105;
+    /** Smooth eight-tick wing unfurling; this also keeps landing protection from being instantaneous. */
+    public static double deployment(int ticks) {
+        return Math.max(0,Math.min(1,ticks / 8.0));
+    }
+    public static Result advanceDeployed(boolean deployed,boolean gliding,boolean gripping,int openTicks,
+            double vx,double vy,double vz,double lookX,double lookY,double lookZ) {
+        if(!Double.isFinite(vx)||!Double.isFinite(vy)||!Double.isFinite(vz)
+                ||!Double.isFinite(lookX)||!Double.isFinite(lookY)||!Double.isFinite(lookZ))
+            return new Result(new Motion(0,0,0),Mode.FOLDED,false);
+        Result ideal=advance(deployed,gliding,gripping,vx,vy,vz,lookX,lookY,lookZ);
+        if(ideal.mode()==Mode.FOLDED || ideal.mode()==Mode.GRIPPING)return ideal;
+        double fraction=deployment(openTicks);
+        Motion target=ideal.motion();
+        Motion motion=new Motion(vx+(target.x()-vx)*fraction,
+            vy+(target.y()-vy)*fraction,vz+(target.z()-vz)*fraction);
+        return new Result(motion,ideal.mode(),openTicks>=8&&motion.y()>=-.22);
+    }
     private DragonWingPhysics() {}
 
     public static boolean canDeploy(boolean dragonborn, boolean membranes, boolean grounded,
