@@ -39,6 +39,16 @@ public final class DragonGlidePhysicsAudit {
             ok(Double.isFinite(s.x())&&Double.isFinite(s.y())&&Double.isFinite(s.z()),"finite");
             ok(Math.hypot(s.x(),s.z())<=.830001,"speed cap");
         }
+        // Sustained upward pitch cannot manufacture unlimited climb height.
+        double accumulatedHeight=0;
+        var frame=DragonGlidePhysics.step(.72,-.09,0,1,.8,0,true,false);
+        for(int tick=0;tick<140;tick++){
+            frame=DragonGlidePhysics.step(frame.x(),frame.y(),frame.z(),1,.8,0,true,false);
+            accumulatedHeight+=frame.y();
+            ok(Double.isFinite(accumulatedHeight),"finite cumulative position");
+        }
+        ok(accumulatedHeight<0,"sustained pull-up cannot create perpetual ascent");
+        ok(!DragonGlidePhysics.step(Double.NaN,0,0,0,0,1,true,false).active(),"invalid motion rejected");
         ok(DragonGlidePhysics.safeLanding(-.18),"ordinary glide safe");
         ok(!DragonGlidePhysics.safeLanding(-.28),"fast dive not automatically safe");
         System.out.println("Dragon glide physics audit passed: "+checks+" assertions");

@@ -38,6 +38,10 @@ public final class DragonbornRuntime {
             discover(player,p,"survived_blow","You survived a blow; the scales remember.");
     }
     public static void tick(ServerPlayer player){
+        // Preserve the original once-per-second cost for non-gliding players.
+        // A deployed glide still receives a physics update every server tick.
+        if(player.tickCount%20!=0 && !player.isShiftKeyDown()
+                && !UNFURLED.contains(player.getUUID()))return;
         Progress p=Progress.load(player);
         if(!"dragonborn".equals(p.primary)){
             if(player.tickCount%20==0)clear(player);
