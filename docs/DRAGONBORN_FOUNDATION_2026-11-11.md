@@ -81,3 +81,14 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 - An independent deterministic movement harness passed **908 checks** covering eligibility, mode transitions, no upward acceleration, stable finite vectors, bounded horizontal velocity and continuous descent.
 - These are **rule-level checks only**; they do **not** validate the actual NeoForge entity physics or client/server synchronization.
 - GitHub Actions validation jobs for this development branch currently report failure **without executing workflow steps or producing usable compiler diagnostics**. The complete `./gradlew build` remains unverified. Do not merge or publish a JAR until a real game build and in-world flight tests pass.
+
+
+## v0.4 client flight prediction add-on
+
+This integration adopts the foundation's latest `DragonWingPhysics`, `DragonBreathClient` and
+`DragonbornRuntime` as the single authoritative implementations. The client now mirrors
+`DragonWingPhysics.advance` per tick instead of waiting for server motion correction.
+It does not add another standalone flight physics solver or a replacement breath HUD.
+Stonegrip is independently usable without Wing Membranes, with an explicit regression test.
+The server signals a changed velocity through `hasImpulse`. No placeholder effects
+or structure generation were added. Full NeoForge build and live multiplayer QA are pending.

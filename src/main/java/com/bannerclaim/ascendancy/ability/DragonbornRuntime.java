@@ -44,6 +44,7 @@ public final class DragonbornRuntime {
             movement.x,movement.y,movement.z,look.x,look.y,look.z);
         if(!next.stabilized())return;
         player.setDeltaMovement(next.motion().x(),next.motion().y(),next.motion().z());
+        player.hasImpulse=true;
         player.fallDistance=0;
     }
     private static void discover(ServerPlayer player,Progress p,String key,String message){
