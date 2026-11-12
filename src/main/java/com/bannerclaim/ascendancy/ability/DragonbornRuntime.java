@@ -25,17 +25,18 @@ public final class DragonbornRuntime {
     /** Per-tick wing controller; physics must not be applied every 20 ticks. */
     private static void wings(ServerPlayer player, Progress p) {
         boolean membranes=p.unlocked.contains("db_wings");
-        boolean eligible=DragonWingPhysics.canDeploy(
-            "dragonborn".equals(p.primary),membranes,player.onGround(),
-            player.isInWaterOrBubble()||player.isInLava(),player.isFallFlying()||player.getAbilities().flying,
-            player.isPassenger(),player.isSpectator());
-        if(!eligible)return;
+        boolean airborne=!player.onGround() && !player.isInWaterOrBubble() &&
+            !player.isInLava() && !player.isFallFlying() && !player.getAbilities().flying &&
+            !player.isPassenger() && !player.isSpectator();
+        if(!airborne)return;
         var movement=player.getDeltaMovement();
         boolean falling=movement.y< -0.075;
+        // Stonegrip is a distinct earlier body evolution: it must not require wings.
         boolean gripping=p.unlocked.contains("db_talons")&&player.isShiftKeyDown()
             &&player.horizontalCollision&&movement.y<0;
-        boolean manual=player.isShiftKeyDown();
-        boolean glide=p.unlocked.contains("db_glide")&&movement.horizontalDistanceSqr()>0.03;
+        boolean manual=membranes&&player.isShiftKeyDown();
+        boolean glide=membranes&&p.unlocked.contains("db_glide")&&
+            movement.horizontalDistanceSqr()>0.03;
         if(!gripping&&!falling)return;
         if(!gripping&&!manual&&!glide)return;
         var look=player.getLookAngle();
