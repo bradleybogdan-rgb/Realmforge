@@ -132,3 +132,32 @@
   .calling-page,.calling-body > * { animation:none; }
   .calling-page *,.calling-directory .calling-card,.calling-card .calling-art { transition:none; }
 }
+
+
+/* Authored Calling catalogs, rather than legacy concept "builds". */
+.calling-authored-main { padding:10px clamp(12px,3.4vw,40px) 16px; }
+.calling-authored-status { margin:7px 0 13px; color:var(--calling-accent)!important; font-size:.78rem; letter-spacing:.015em; }
+.calling-authored-art { display:grid; grid-template-columns:minmax(170px,1fr) minmax(0,1.75fr); gap:12px; }
+.calling-authored-list { max-height:520px; overflow:auto; display:grid; gap:6px; align-content:start; padding-right:4px; }
+.calling-authored-list .calling-choice { display:grid; justify-items:start; width:100%; text-align:left; padding:10px; gap:5px; }
+.calling-authored-list .calling-choice small { font-size:.62rem; }
+.calling-authored-detail { min-width:0; }
+.calling-authored-subtitle { margin:22px 0 10px!important; font-size:1.2rem!important; }
+.calling-authored-mods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
+.calling-authored-mod { padding:10px; border:1px solid #ffffff35; border-radius:5px; background:#ffffff0b; }
+.calling-authored-mod strong { color:var(--calling-accent); font-size:.82rem; }
+.calling-authored-mod p { font-size:.81rem; margin:4px 0 0; }
+.calling-authored-paths { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:10px 0; }
+.calling-authored-paths .calling-choice { text-align:center; font-size:.78rem; padding:12px 6px; }
+.calling-authored-identity { padding:12px; margin:8px 0; border:1px solid #ffffff35; border-radius:6px; }
+.calling-authored-identity strong { color:var(--calling-accent); }
+.calling-authored-identity p { font-size:.86rem; }
+.calling-authored-coats { display:flex; gap:8px; flex-wrap:wrap; }
+.calling-authored-coat { padding:9px 14px; border:1px solid var(--coat,#ffffff66); border-radius:5px; background:color-mix(in srgb,var(--coat,#333) 30%,var(--calling-ink)); }
+.calling-catalog-unavailable { margin:14px 0 3px; }
+@media(max-width:750px){
+ .calling-authored-art { grid-template-columns:1fr; }
+ .calling-authored-list { max-height:200px; }
+ .calling-authored-paths { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .calling-authored-mods { grid-template-columns:1fr; }
+}

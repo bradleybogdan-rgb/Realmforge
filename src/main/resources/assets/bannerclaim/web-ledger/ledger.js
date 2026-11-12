@@ -1295,6 +1295,19 @@ const pactCategories = {
 };
 
 function renderPacts(){
+  // Newer Realmforge builds ship dedicated interactive Lich/Moon ledgers.
+  // Use them only when both their renderer and server state are present;
+  // older builds fall back to the authored-catalog reader, never stale previews.
+  if(pactCategory==='callings'&&openCalling==='lich'&&!vampireAtlasOpen
+      &&typeof renderLichLedger==='function'&&world?.lich&&world?.lichDesign){
+    content.append(renderLichLedger());
+    return;
+  }
+  if(pactCategory==='callings'&&openCalling==='lycanthrope'&&!vampireAtlasOpen
+      &&typeof renderMoonLedger==='function'&&world?.lycanthrope&&world?.lycanDesign){
+    content.append(renderMoonLedger());
+    return;
+  }
   if(vampireAtlasOpen){
     renderAscendancy();
     const back=btn('← Back to Vampire',()=>{
