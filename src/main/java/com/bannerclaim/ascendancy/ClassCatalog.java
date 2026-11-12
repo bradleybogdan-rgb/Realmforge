@@ -8,6 +8,7 @@ public final class ClassCatalog {
     private static final Map<String, ClassDef> CLASSES = new LinkedHashMap<>();
     private static final Map<String, List<Skill>> SKILLS = new LinkedHashMap<>();
     static {
+        register("dragonborn", "Dragonborn", "Draconic growth, breath and ancestral knowledge", "Strata Wyrm", "Aerie Wyrm", "Brood Wyrm", "Crucible Wyrm", "Parallax Wyrm");
         register("vampire", "Vampire", "Blood, predation and dominion", "Blood Sovereign", "Nightstalker", "Crimson Alchemist", "Dreadlord", "Sanguine Oracle");
         register("paladin", "Paladin", "Oaths, protection and judgment", "Dawnbringer", "Oathkeeper", "Inquisitor", "Martyr", "Templar Marshal");
         register("necromancer", "Necromancer", "Death, souls and forbidden rites", "Lich Aspirant", "Bone Architect", "Soul Shepherd", "Plaguebearer", "Grave Monarch");
@@ -19,6 +20,12 @@ public final class ClassCatalog {
     }
     private static void register(String id, String name, String theme, String... archetypes) {
         CLASSES.put(id, new ClassDef(id, name, theme, List.of(archetypes)));
+        // Dragonborn uses the real, discovery-driven DragonbornGraph. Do not
+        // advertise generic placeholder nodes or premature Ascendancy choices.
+        if ("dragonborn".equals(id)) {
+            SKILLS.put(id, List.of());
+            return;
+        }
         List<Skill> nodes = new ArrayList<>();
         nodes.add(new Skill("awakening", "Awakening", "Your first step into " + name + " power.", null, null, 1));
         nodes.add(new Skill("discipline", "Discipline", "Unlocks the discipline's first passive gift.", "awakening", null, 1));

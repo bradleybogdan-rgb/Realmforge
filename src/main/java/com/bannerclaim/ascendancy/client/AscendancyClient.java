@@ -25,20 +25,37 @@ public final class AscendancyClient {
     private static final boolean IRON_INSTALLED = net.neoforged.fml.ModList.get().isLoaded("irons_spellbooks");
     public static final KeyMapping WHEEL = new KeyMapping("key.ascendancy.wheel", InputConstants.Type.KEYSYM,
             IRON_INSTALLED ? GLFW.GLFW_KEY_UNKNOWN : GLFW.GLFW_KEY_V, "key.categories.ascendancy");
+    // Independent of Iron's wheel integration; a dragon needs a remappable breath input.
+    private static final KeyMapping DRAGON_BREATH = new KeyMapping(
+        "key.ascendancy.dragon_breath", InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_B, "key.categories.ascendancy");
     public static final KeyMapping CAST = new KeyMapping("key.ascendancy.cast", InputConstants.Type.KEYSYM,
             IRON_INSTALLED ? GLFW.GLFW_KEY_UNKNOWN : GLFW.GLFW_KEY_R, "key.categories.ascendancy");
     @EventBusSubscriber(modid="bannerclaim", bus=EventBusSubscriber.Bus.MOD, value=Dist.CLIENT)
     public static final class ModEvents {
-        @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e) { e.register(OPEN); e.register(WHEEL); e.register(CAST); }
+        @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e) { e.register(OPEN); e.register(WHEEL); e.register(CAST); e.register(DRAGON_BREATH); }
     }
     @EventBusSubscriber(modid="bannerclaim", value=Dist.CLIENT)
     public static final class GameEvents {
         @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) { ClientProgress.clear(); return; }
+            DragonBreathClient.register();
+            DragonWingClient.register();
+            if (mc.player == null) {
+                DragonBreathClient.tick(mc,false);
+                DragonWingClient.tick(mc);
+                ClientProgress.clear();
+                return;
+            }
             WallLatchClient.tick(mc);
+            DragonWingClient.tick(mc);
             PossessionInputClient.tick(mc);
-            if (OPEN.consumeClick() && mc.screen == null) mc.setScreen(new VampireGraphScreen());
+            if (OPEN.consumeClick() && mc.screen == null) {
+                var snapshot = ClientProgress.snapshot();
+                mc.setScreen(snapshot != null && "dragonborn".equals(snapshot.primary())
+                    ? new DragonCodexScreen() : new VampireGraphScreen());
+            }
+            DragonBreathClient.tick(mc, DRAGON_BREATH.isDown());
             if (mc.screen == null && !IRON_INSTALLED) {
                 if (WHEEL.consumeClick()) UnifiedWheelClient.fallbackOpenPressed();
                 if (CAST.consumeClick()) UnifiedWheelClient.fallbackCastPressed();

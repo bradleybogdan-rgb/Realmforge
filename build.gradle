@@ -596,3 +596,50 @@ tasks.register('auditVassalagePolicy', JavaExec) {
     mainClass = 'com.bannerclaim.VassalagePolicyAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditVassalagePolicy') }
+
+
+// Dragonborn v0.1 pure-rule audit: runs on Java 21 without Minecraft classes.
+tasks.register('compileDragonbornFoundationAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/progression/DragonbornGraph.java',
+                   'src/audit/java/com/bannerclaim/DragonbornFoundationAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonborn-foundation-audit-classes')
+    options.release = 21
+}
+tasks.register('auditDragonbornFoundation', JavaExec) {
+    dependsOn tasks.named('compileDragonbornFoundationAudit')
+    classpath = files(layout.buildDirectory.dir('dragonborn-foundation-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonbornFoundation') }
+
+
+// Breathcraft pressure model is pure Java and tested separately from Minecraft.
+tasks.register('compileDragonBreathRulesAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java',
+                   'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragon-breath-audit-classes')
+    options.release = 21
+}
+tasks.register('auditDragonBreathRules', JavaExec) {
+    dependsOn tasks.named('compileDragonBreathRulesAudit')
+    classpath = files(layout.buildDirectory.dir('dragon-breath-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonBreathRules') }
+
+// Dragonborn wing dynamics: independent pure Java audit.
+tasks.register('compileDragonWingPhysicsAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
+                   'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragon-wing-audit-classes')
+    options.release = 21
+}
+tasks.register('auditDragonWingPhysics', JavaExec) {
+    dependsOn tasks.named('compileDragonWingPhysicsAudit')
+    classpath = files(layout.buildDirectory.dir('dragon-wing-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonWingPhysicsAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonWingPhysics') }
