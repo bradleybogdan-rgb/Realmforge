@@ -3,6 +3,7 @@ package com.bannerclaim.ascendancy.ability;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.progression.Progress;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -19,32 +20,61 @@ import java.util.*;
 /** A bounded, server-authoritative first slice; never edits world blocks. */
 public final class DragonbornRuntime {
     private static final Map<UUID,Long> INHALES=new HashMap<>();
+    private record WingSession(int openTicks,int safeTicks,boolean gripping) {}
+    private static final Map<UUID,WingSession> WINGS=new HashMap<>();
     private static final int MIN_INHALE=DragonBreathRules.MIN_TICKS,MAX_INHALE=DragonBreathRules.MAX_TICKS,COOLDOWN=DragonBreathRules.COOLDOWN_TICKS;
     private DragonbornRuntime(){}
-    public static void clear(ServerPlayer player){INHALES.remove(player.getUUID());}
-    /** Per-tick wing controller; physics must not be applied every 20 ticks. */
-    private static void wings(ServerPlayer player, Progress p) {
-        boolean membranes=p.unlocked.contains("db_wings");
-        boolean airborne=!player.onGround() && !player.isInWaterOrBubble() &&
-            !player.isInLava() && !player.isFallFlying() && !player.getAbilities().flying &&
-            !player.isPassenger() && !player.isSpectator();
-        if(!airborne)return;
-        var movement=player.getDeltaMovement();
-        boolean falling=movement.y< -0.075;
-        // Stonegrip is a distinct earlier body evolution: it must not require wings.
-        boolean gripping=p.unlocked.contains("db_talons")&&player.isShiftKeyDown()
-            &&player.horizontalCollision&&movement.y<0;
-        boolean manual=membranes&&player.isShiftKeyDown();
-        boolean glide=membranes&&p.unlocked.contains("db_glide")&&
-            movement.horizontalDistanceSqr()>0.03;
-        if(!gripping&&!falling)return;
-        if(!gripping&&!manual&&!glide)return;
+    public static void clear(ServerPlayer player){
+        INHALES.remove(player.getUUID());
+        WINGS.remove(player.getUUID());
+    }
+    /**
+     * One deterministic physics calculation per tick, mirrored on the local client.
+     * Stonegrip predates wings and remains independently available. Stabilizing
+     * a lethal fall requires sustained deployment; last-second taps cannot erase it.
+     */
+    private static void wings(ServerPlayer player,Progress progress) {
+        UUID id=player.getUUID();
+        boolean airborne=!player.onGround() && !player.isInWaterOrBubble()
+            && !player.isInLava() && !player.isFallFlying()
+            && !player.getAbilities().flying && !player.isPassenger()
+            && !player.isSpectator() && player.isAlive();
+        if(!airborne){WINGS.remove(id);return;}
+        var velocity=player.getDeltaMovement();
+        WingSession previous=WINGS.get(id);
+        boolean grip=progress.unlocked.contains("db_talons")
+            && player.isShiftKeyDown() && WallLatchRuntime.nextToWall(player)
+            && velocity.y<0;
+        boolean membranes=progress.unlocked.contains("db_wings");
+        boolean mastery=progress.unlocked.contains("db_glide");
+        boolean automatic=membranes && mastery && velocity.horizontalDistanceSqr()>0.035
+            && (previous!=null && !previous.gripping() || player.fallDistance>1.0f);
+        boolean deploy=membranes && (player.isShiftKeyDown() || automatic);
+        boolean glide=deploy && mastery;
+        if ((!deploy && !grip) || velocity.y>=-0.015) {
+            WINGS.remove(id);return;
+        }
+        int openTicks=previous==null || previous.gripping()!=grip
+            ? 1 : Math.min(40,previous.openTicks()+1);
         var look=player.getLookAngle();
-        var next=DragonWingPhysics.advance(manual||glide,glide,gripping,
-            movement.x,movement.y,movement.z,look.x,look.y,look.z);
-        if(!next.stabilized())return;
-        player.setDeltaMovement(next.motion().x(),next.motion().y(),next.motion().z());
-        player.fallDistance=0;
+        DragonWingPhysics.Result result=DragonWingPhysics.advanceDeployed(deploy,glide,grip,
+            openTicks,velocity.x,velocity.y,velocity.z,look.x,look.y,look.z);
+        if(result.mode()==DragonWingPhysics.Mode.FOLDED){WINGS.remove(id);return;}
+        var motion=result.motion();
+        player.setDeltaMovement(motion.x(),motion.y(),motion.z());
+        int safeTicks=result.stabilized()
+            ? Math.min(30,(previous==null?0:previous.safeTicks())+1):0;
+        if(safeTicks>=6)player.fallDistance=0;
+        WINGS.put(id,new WingSession(openTicks,safeTicks,grip));
+        player.hurtMarked=true;
+        if(player.tickCount%6==0)
+            player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        if(openTicks==1 && !grip)
+            player.serverLevel().playSound(null,player.blockPosition(),
+                SoundEvents.PHANTOM_FLAP,SoundSource.PLAYERS,.55f,.83f);
+        if(openTicks%16==0 && !grip && motion.y()<-.15)
+            player.serverLevel().sendParticles(ParticleTypes.CLOUD,
+                player.getX(),player.getY()+.45,player.getZ(),2,.18,.08,.18,.01);
     }
     private static void discover(ServerPlayer player,Progress p,String key,String message){
         if(!p.discoverDragon(key))return;
@@ -58,7 +88,7 @@ public final class DragonbornRuntime {
             discover(player,p,"survived_blow","You survived a blow; the scales remember.");
     }
     public static void tick(ServerPlayer player){
-        if(player.isSpectator())return;
+        if(player.isSpectator()){WINGS.remove(player.getUUID());return;}
         Progress p=Progress.load(player);
         if("dragonborn".equals(p.primary))wings(player,p);
         if(player.tickCount%20!=0)return;

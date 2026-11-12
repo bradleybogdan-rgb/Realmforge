@@ -40,12 +40,15 @@ public final class AscendancyClient {
         @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
             Minecraft mc = Minecraft.getInstance();
             DragonBreathClient.register();
+            DragonWingClient.register();
             if (mc.player == null) {
                 DragonBreathClient.tick(mc,false);
+                DragonWingClient.tick(mc);
                 ClientProgress.clear();
                 return;
             }
             WallLatchClient.tick(mc);
+            DragonWingClient.tick(mc);
             PossessionInputClient.tick(mc);
             if (OPEN.consumeClick() && mc.screen == null) {
                 var snapshot = ClientProgress.snapshot();

@@ -81,3 +81,12 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 - An independent deterministic movement harness passed **908 checks** covering eligibility, mode transitions, no upward acceleration, stable finite vectors, bounded horizontal velocity and continuous descent.
 - These are **rule-level checks only**; they do **not** validate the actual NeoForge entity physics or client/server synchronization.
 - GitHub Actions validation jobs for this development branch currently report failure **without executing workflow steps or producing usable compiler diagnostics**. The complete `./gradlew build` remains unverified. Do not merge or publish a JAR until a real game build and in-world flight tests pass.
+
+## v0.3 deployment, motion prediction and wing feedback (draft)
+
+- Server and local client calculate the same `DragonWingPhysics.advanceDeployed` movement each tick. Existing Vanilla player movement stays intact; dedicated server periodically corrects motion, as with Vampire Wall Latch.
+- Wing membranes unfurl over eight ticks; neither hovering nor unrestricted vertical flight is available. Mastered wings support forward momentum gliding; aiming down increases descent, and Stonegrip remains available before obtaining wings.
+- Fall damage resets only after at least six consecutively stabilized frames **after** full deployment, not by instantly tapping crouch before impact.
+- A compact flight readout displays unfolding, speed-based momentum, and Stonegrip; a bounded wing flap sound and occasional wake particles provide first-stage feedback.
+- This is still **pre-model gameplay**. No reused Dragon Survival/Skywyrms art, no new world structures, and no worldgen modifications.
+- Test in actual Minecraft before claiming flight stability: high-latency multiplayer, takeoff/landing, jumping near walls, Elytra, spectator, water/lava, dismounts, shift release, large drops, and low TPS. Inspect jitter and speed divergence between server and client.
