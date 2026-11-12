@@ -19,7 +19,7 @@ import java.util.*;
 /** A bounded, server-authoritative first slice; never edits world blocks. */
 public final class DragonbornRuntime {
     private static final Map<UUID,Long> INHALES=new HashMap<>();
-    private static final int MIN_INHALE=12,MAX_INHALE=65,COOLDOWN=100;
+    private static final int MIN_INHALE=DragonBreathRules.MIN_TICKS,MAX_INHALE=DragonBreathRules.MAX_TICKS,COOLDOWN=DragonBreathRules.COOLDOWN_TICKS;
     private DragonbornRuntime(){}
     public static void clear(ServerPlayer player){INHALES.remove(player.getUUID());}
     private static void discover(ServerPlayer player,Progress p,String key,String message){
@@ -59,7 +59,35 @@ public final class DragonbornRuntime {
         if(falling&&(wings||glide||talons))
             player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,35,0,true,false));
     }
-    /** First invocation inhales; second invocation after >=12 ticks releases. */
+    /** A press/release request from the bounded client payload. Never trusts client charge. */
+    public static void breathInput(ServerPlayer player,boolean pressed){
+        UUID id=player.getUUID();
+        if(player.isSpectator()||!player.isAlive()){
+            clear(player);return;
+        }
+        if(pressed){
+            if(INHALES.containsKey(id))return; // duplicates cannot reset the charge clock
+            Progress p=Progress.load(player);
+            if(!"dragonborn".equals(p.primary)||!p.unlocked.contains("db_breathcraft"))return;
+            if(DragonBreathRules.coolingDown(player.serverLevel().getGameTime(),p.lastDragonBreathTick)){
+                player.sendSystemMessage(Component.literal("Your Wyrmheart is still recovering."));
+                return;
+            }
+            breath(player);
+        }else{
+            Long started=INHALES.get(id);
+            if(started==null)return;
+            long elapsed=player.serverLevel().getGameTime()-started;
+            if(elapsed<MIN_INHALE||elapsed>MAX_INHALE){
+                clear(player);
+                if(elapsed>MAX_INHALE)
+                    player.sendSystemMessage(Component.literal("Your breath overheated and scattered."));
+                return;
+            }
+            breath(player);
+        }
+    }
+    /** Legacy two-invocation command for manual testing; key input uses breathInput. */
     public static String breath(ServerPlayer player){
         Progress p=Progress.load(player);
         if(!"dragonborn".equals(p.primary))return "Only Dragonborn can use Breathcraft.";
@@ -67,7 +95,7 @@ public final class DragonbornRuntime {
         long now=player.serverLevel().getGameTime();
         UUID id=player.getUUID();Long start=INHALES.get(id);
         if(start==null){
-            if(now-p.lastDragonBreathTick<COOLDOWN)return "Wyrmheart recovering.";
+            if(DragonBreathRules.coolingDown(now,p.lastDragonBreathTick))return "Wyrmheart recovering.";
             INHALES.put(id,now);
             player.serverLevel().playSound(null,player.blockPosition(),SoundEvents.ENDER_DRAGON_GROWL,SoundSource.PLAYERS,0.45f,1.45f);
             return "Inhaling... repeat /ascendancy dragon breath to exhale.";
@@ -79,14 +107,14 @@ public final class DragonbornRuntime {
         int charge=(int)elapsed;
         p.lastDragonBreathTick=now;p.save(player);
         Vec3 origin=player.getEyePosition(),look=player.getLookAngle().normalize();
-        double reach=Math.min(12,5+charge*0.11),cone=charge>=45?0.70:0.79;
+        double reach=DragonBreathRules.reach(charge),cone=DragonBreathRules.aimDotThreshold(charge);
         int hits=0;
         for(LivingEntity target:player.serverLevel().getEntitiesOfClass(LivingEntity.class,new AABB(origin,origin).inflate(reach),
                 entity->entity instanceof Enemy&&entity.isAlive())){
             Vec3 delta=target.getBoundingBox().getCenter().subtract(origin);
             double distance=delta.length();
             if(distance<0.2||distance>reach||delta.normalize().dot(look)<cone||!player.hasLineOfSight(target))continue;
-            if(target.hurt(player.damageSources().playerAttack(player),2.0f+Math.min(5f,charge*0.085f))){
+            if(target.hurt(player.damageSources().playerAttack(player),DragonBreathRules.damage(charge))){
                 target.setRemainingFireTicks(Math.max(target.getRemainingFireTicks(),40));hits++;
             }
         }

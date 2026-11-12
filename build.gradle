@@ -612,3 +612,19 @@ tasks.register('auditDragonbornFoundation', JavaExec) {
     mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonbornFoundation') }
+
+
+// Breathcraft pressure model is pure Java and tested separately from Minecraft.
+tasks.register('compileDragonBreathRulesAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java',
+                   'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragon-breath-audit-classes')
+    options.release = 21
+}
+tasks.register('auditDragonBreathRules', JavaExec) {
+    dependsOn tasks.named('compileDragonBreathRulesAudit')
+    classpath = files(layout.buildDirectory.dir('dragon-breath-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonBreathRules') }

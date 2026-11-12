@@ -39,7 +39,12 @@ public final class AscendancyClient {
     public static final class GameEvents {
         @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) { ClientProgress.clear(); return; }
+            DragonBreathClient.register();
+            if (mc.player == null) {
+                DragonBreathClient.tick(mc,false);
+                ClientProgress.clear();
+                return;
+            }
             WallLatchClient.tick(mc);
             PossessionInputClient.tick(mc);
             if (OPEN.consumeClick() && mc.screen == null) {
@@ -47,11 +52,7 @@ public final class AscendancyClient {
                 mc.setScreen(snapshot != null && "dragonborn".equals(snapshot.primary())
                     ? new DragonCodexScreen() : new VampireGraphScreen());
             }
-            if (mc.screen == null && DRAGON_BREATH.consumeClick()) {
-                var snapshot = ClientProgress.snapshot();
-                if (snapshot != null && "dragonborn".equals(snapshot.primary()))
-                    mc.player.connection.sendCommand("ascendancy dragon breath");
-            }
+            DragonBreathClient.tick(mc, DRAGON_BREATH.isDown());
             if (mc.screen == null && !IRON_INSTALLED) {
                 if (WHEEL.consumeClick()) UnifiedWheelClient.fallbackOpenPressed();
                 if (CAST.consumeClick()) UnifiedWheelClient.fallbackCastPressed();

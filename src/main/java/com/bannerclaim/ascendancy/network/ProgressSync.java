@@ -57,6 +57,11 @@ public record ProgressSync(String primary, String archetype, int points, int blo
         var registrar=event.registrar("4");
         registrar.playToClient(TYPE, STREAM_CODEC, (payload, context) ->
             context.enqueueWork(() -> com.bannerclaim.ascendancy.client.ClientProgress.receive(payload)));
+        registrar.playToServer(DragonBreathInputPayload.TYPE, DragonBreathInputPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> {
+                if(context.player() instanceof ServerPlayer player)
+                    DragonBreathInputPayload.handle(player,payload);
+            }));
         registrar.playToServer(PossessionInputPayload.TYPE, PossessionInputPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> {
                 if(context.player() instanceof ServerPlayer player) PossessionInputPayload.handle(player,payload);

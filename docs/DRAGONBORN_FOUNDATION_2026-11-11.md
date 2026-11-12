@@ -45,6 +45,23 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 ## Suggested next implementation slices
 
 - Replace fall-effect scaffolding with finite-state wing deployment, animation curves and server/client predicted glide physics.
-- Replace the remappable B-key two-tap inhale/exhale prototype with continuous hold/release input, a visible charge indicator and richer audiovisual feedback.
+- Replace the B-key hold/release prototype with stronger sound layering, physical breath animation, and server-confirmed HUD state (current HUD is locally predicted).
 - Prototype and iterate an original fully rigged dragon model, starting with the Aerie or Strata Wyrm.
 - Build the reversible structure framework before placing any sanctuaries or ancestral memory arenas.
+
+## v0.2 breath input slice (development branch)
+
+- The remappable B key now sends one PRESS and one RELEASE event instead of issuing a chat command; server receives no client-authored duration, damage, targets or block edits.
+- The first inhale uses server game time; release duration and cooldown are server-owned. Duplicate presses do not restart the clock; early releases cancel; overcharged releases are rejected.
+- The client renders a small Wyrmheart pressure indicator (inhaling, release ready, high pressure and overheated). This is client anticipation, **not** a server-acknowledged cast meter.
+- Damage, targeting cone and reach use a pure, auditable pressure model. The original command remains as a debugging fallback.
+- Key state is cleared on screen opening, logout, death or class change; the server also clears any remaining charge on respawn/dimension change/logout.
+- No terrain changes, structure placement, or worldgen are introduced.
+
+### Specific regression cases
+
+- Hold B for 0.3 seconds then release: no free hit. Hold 1 second: one valid blast. Hold > 3.25 seconds: reject overcharge.
+- Repeat pressed packets: duration remains measured from original press.
+- Swap to Vampire, logout, die, or enter another dimension during inhale: no persistent charge.
+- Drag player into creative/spectator: no breath in spectator. Verify breath never targets allied regiments, villagers or pets.
+- With a server under lag, the server determines duration from actual game ticks rather than trusting the HUD.
