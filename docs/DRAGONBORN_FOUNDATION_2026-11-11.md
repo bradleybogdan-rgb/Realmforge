@@ -74,3 +74,16 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 - Descent remains negative, horizontal speed is capped, diving changes descent and momentum, and no free creative flight or hovering is granted.
 - Server physics changes no blocks or structures. Disables itself for spectators, creative flying, Elytra flight, swimming, lava and vehicle riding.
 - Collision, movement and server reconciliation remain **in-world QA requirements**. Custom model/animated wings and client-side movement prediction are not yet present.
+
+
+## Wing prediction and independent talons — follow-on review
+
+**Source branch:** `feature/dragonborn-wing-prediction-v03` based on the latest v0.1 code, retaining the newer DragonBreathClient networking and Wyrmheart HUD.
+
+- Client movement now predicts **the identical DragonWingPhysics model** that the server authoritatively applies (no competing client physics algorithm).
+- Wing motion is reproduced per tick and a restrained cloud puff anticipates the gliding pose every 12 ticks until the original wing model/animations are ready.
+- **Stonegrip is independent of Wing Membranes.** A Dragonborn can buy and use the claws without buying wings first. Server/client eligibility now match.
+- Server marks velocity as an impulse, giving the movement sync layer an explicit correction signal.
+- This pass introduces no managed structures or world generation.
+
+**Tests still required:** client/server flight tracking with variable ping, falling against walls, multiplayer motion under load, creative/spectator/elytra exclusion and fall damage after folding. Real NeoForge compilation remains required.

@@ -47,6 +47,7 @@ public final class AscendancyClient {
             }
             WallLatchClient.tick(mc);
             PossessionInputClient.tick(mc);
+            DragonWingClient.tick(mc);
             if (OPEN.consumeClick() && mc.screen == null) {
                 var snapshot = ClientProgress.snapshot();
                 mc.setScreen(snapshot != null && "dragonborn".equals(snapshot.primary())

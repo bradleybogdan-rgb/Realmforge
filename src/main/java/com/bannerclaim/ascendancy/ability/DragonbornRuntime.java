@@ -29,13 +29,16 @@ public final class DragonbornRuntime {
             "dragonborn".equals(p.primary),membranes,player.onGround(),
             player.isInWaterOrBubble()||player.isInLava(),player.isFallFlying()||player.getAbilities().flying,
             player.isPassenger(),player.isSpectator());
-        if(!eligible)return;
         var movement=player.getDeltaMovement();
-        boolean falling=movement.y< -0.075;
         boolean gripping=p.unlocked.contains("db_talons")&&player.isShiftKeyDown()
-            &&player.horizontalCollision&&movement.y<0;
-        boolean manual=player.isShiftKeyDown();
-        boolean glide=p.unlocked.contains("db_glide")&&movement.horizontalDistanceSqr()>0.03;
+            &&player.horizontalCollision&&movement.y<0&&!player.onGround()
+            &&!player.isInWaterOrBubble()&&!player.isInLava()
+            &&!player.isFallFlying()&&!player.getAbilities().flying
+            &&!player.isPassenger()&&!player.isSpectator();
+        if(!eligible&&!gripping)return;
+        boolean falling=movement.y< -0.075;
+        boolean manual=eligible&&player.isShiftKeyDown();
+        boolean glide=eligible&&p.unlocked.contains("db_glide")&&movement.horizontalDistanceSqr()>0.03;
         if(!gripping&&!falling)return;
         if(!gripping&&!manual&&!glide)return;
         var look=player.getLookAngle();
@@ -43,6 +46,7 @@ public final class DragonbornRuntime {
             movement.x,movement.y,movement.z,look.x,look.y,look.z);
         if(!next.stabilized())return;
         player.setDeltaMovement(next.motion().x(),next.motion().y(),next.motion().z());
+        player.hasImpulse=true; // notify the server movement system about the correction
         player.fallDistance=0;
     }
     private static void discover(ServerPlayer player,Progress p,String key,String message){
