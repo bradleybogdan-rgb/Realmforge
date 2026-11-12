@@ -628,3 +628,18 @@ tasks.register('auditDragonBreathRules', JavaExec) {
     mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonBreathRules') }
+
+// Dragonborn wing dynamics: independent pure Java audit.
+tasks.register('compileDragonWingPhysicsAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
+                   'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragon-wing-audit-classes')
+    options.release = 21
+}
+tasks.register('auditDragonWingPhysics', JavaExec) {
+    dependsOn tasks.named('compileDragonWingPhysicsAudit')
+    classpath = files(layout.buildDirectory.dir('dragon-wing-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonWingPhysicsAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonWingPhysics') }

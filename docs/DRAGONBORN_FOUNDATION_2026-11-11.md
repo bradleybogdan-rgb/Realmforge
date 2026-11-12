@@ -65,3 +65,12 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 - Swap to Vampire, logout, die, or enter another dimension during inhale: no persistent charge.
 - Drag player into creative/spectator: no breath in spectator. Verify breath never targets allied regiments, villagers or pets.
 - With a server under lag, the server determines duration from actual game ticks rather than trusting the HUD.
+
+## v0.3 wing motion (development branch)
+
+- Removed the Dragonborn Slow Falling potion-effect scaffold and added a pure, deterministic gliding model.
+- Per-server-tick motion is separated from 20-tick discoveries and passive ability checks.
+- Wing Membranes: crouch to deploy during descent. Instinctive Glide: forward travel deploys without crouch. Stonegrip: crouch against a wall to brake a fall.
+- Descent remains negative, horizontal speed is capped, diving changes descent and momentum, and no free creative flight or hovering is granted.
+- Server physics changes no blocks or structures. Disables itself for spectators, creative flying, Elytra flight, swimming, lava and vehicle riding.
+- Collision, movement and server reconciliation remain **in-world QA requirements**. Custom model/animated wings and client-side movement prediction are not yet present.
