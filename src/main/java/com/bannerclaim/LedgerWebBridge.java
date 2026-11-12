@@ -512,8 +512,63 @@ public final class LedgerWebBridge {
             nodes.add(value);
         }
         reply.add("nodes", nodes);
+        // The Calling overview must use the same authoritative design records
+        // as the gameplay systems, never obsolete hard-coded browser previews.
+        reply.add("callingCatalog", callingCatalog(p));
         reply.addProperty("ironPresent", ModList.get().isLoaded("irons_spellbooks"));
         return reply;
+    }
+
+    /**
+     * Read the resource-based, authored Lich/Lycanthrope catalogs when present.
+     * Their newer design.json files ship in the later binary but are not part
+     * of the older GitHub Gradle source. Never fabricate "live" skill entries.
+     */
+    private static JsonObject readCallingDesign(String id) {
+        if (!"lich".equals(id) && !"lycanthrope".equals(id))
+            throw new IllegalArgumentException("Unknown calling design");
+        String resource = "/assets/bannerclaim/" + id + "/design.json";
+        try (InputStream in = LedgerWebBridge.class.getResourceAsStream(resource)) {
+            if (in == null) return null;
+            byte[] data = in.readNBytes(131073);
+            if (data.length > 131072)
+                throw new IOException("Calling design resource too large");
+            var parsed = JsonParser.parseString(new String(data, StandardCharsets.UTF_8));
+            return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (IOException | RuntimeException error) {
+            BannerClaim.LOGGER.warn("Unable to load bundled {} Calling design", id, error);
+            return null;
+        }
+    }
+
+    // Stable resources are read only once per JVM; never spend ticks reparsing
+    // the same authored game content on every Ledger refresh.
+    private static final JsonObject LICH_CALLING_DESIGN = readCallingDesign("lich");
+    private static final JsonObject LYCAN_CALLING_DESIGN = readCallingDesign("lycanthrope");
+
+    private static JsonObject callingCatalog(com.bannerclaim.ascendancy.progression.Progress p) {
+        JsonObject catalog = new JsonObject();
+        for (String id : java.util.List.of("lycanthrope", "lich")) {
+            JsonObject bundled = "lich".equals(id) ? LICH_CALLING_DESIGN : LYCAN_CALLING_DESIGN;
+            JsonObject definition = bundled == null ? new JsonObject() : bundled.deepCopy();
+            definition.addProperty("status", bundled == null ? "missing-source" : "authored-design");
+            definition.addProperty("source", bundled == null ? "unavailable" : "bundled-design-json");
+            catalog.add(id, definition);
+        }
+
+        JsonObject dragon = new JsonObject();
+        dragon.addProperty("status", "playable-foundation");
+        dragon.addProperty("source", "DragonbornGraph");
+        dragon.add("skills", GSON.toJsonTree(
+            com.bannerclaim.ascendancy.progression.DragonbornGraph.nodes()));
+        dragon.add("bloodlines", GSON.toJsonTree(
+            com.bannerclaim.ascendancy.progression.DragonbornGraph.bloodlines()));
+        dragon.add("unlocked", GSON.toJsonTree(p.unlocked));
+        dragon.add("discoveries", GSON.toJsonTree(p.dragonDiscoveries));
+        dragon.addProperty("points", p.points);
+        dragon.addProperty("active", "dragonborn".equals(p.primary));
+        catalog.add("dragonborn", dragon);
+        return catalog;
     }
 
     /** Browser actions are narrow, server-authoritative and never dispatch arbitrary commands. */
