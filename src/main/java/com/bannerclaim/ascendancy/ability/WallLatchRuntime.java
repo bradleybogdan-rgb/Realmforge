@@ -13,16 +13,15 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Server-authoritative Wall Latch, with matching local player prediction.
- * Pinning the Y position during the stationary hold is necessary: modifying
- * vertical velocity alone doesn't stop Minecraft applying gravity next tick.
+/** Server-authoritative indefinite wall grip. Recast Predator's Leap after its
+ * real cooldown ends; never grant an automatic jump when letting go.
  */
 public final class WallLatchRuntime {
-    private record Grip(long began, double anchorY, boolean exhausted) { }
+    private record Grip(double anchorY) { }
     private static final Map<UUID,Grip> GRIPS = new HashMap<>();
-    private static final Map<UUID,Long> REGRIP_AFTER = new HashMap<>();
+    private static final Map<UUID,Long> SUPPRESS_UNTIL = new HashMap<>();
     public static void clear(ServerPlayer player) {
-        GRIPS.remove(player.getUUID()); REGRIP_AFTER.remove(player.getUUID());
+        GRIPS.remove(player.getUUID()); SUPPRESS_UNTIL.remove(player.getUUID());
     }
     public static boolean nextToWall(Player player) {
         if (player.horizontalCollision) return true;
@@ -33,51 +32,38 @@ public final class WallLatchRuntime {
         }
         return false;
     }
+    /** A fresh leap releases the wall and prevents an immediate re-latch onto it. */
+    public static void onLeaped(ServerPlayer player) {
+        GRIPS.remove(player.getUUID());
+        SUPPRESS_UNTIL.put(player.getUUID(),player.serverLevel().getGameTime()+12);
+    }
     public static void tick(ServerPlayer player) {
         UUID id=player.getUUID();
         long now=player.serverLevel().getGameTime();
-        boolean candidate=WallLatchPhysics.eligible(player.isShiftKeyDown(),!player.onGround(),
+        Long suppressed=SUPPRESS_UNTIL.get(id);
+        if(suppressed!=null&&now>=suppressed)SUPPRESS_UNTIL.remove(id);
+        boolean valid=WallLatchPhysics.eligible(player.isShiftKeyDown(),!player.onGround(),
                 nextToWall(player),player.isPassenger(),player.isInWater(),
-                player.isAlive() && !player.isFallFlying());
-        if(!candidate) { release(player,now);return; }
+                player.isAlive()&&!player.isFallFlying())
+                &&now>=SUPPRESS_UNTIL.getOrDefault(id,0L);
+        if(!valid){GRIPS.remove(id);return;}
         Progress p=Progress.load(player);
-        if(!"vampire".equals(p.primary)||!p.unlocked.contains("mod_predators_leap__wall_latch")||p.blood<=0) {
-            release(player,now);return;
+        if(!"vampire".equals(p.primary)||!p.unlocked.contains("mod_predators_leap__wall_latch")){
+            GRIPS.remove(id);return;
         }
-        int ranks=VampireAugments.level(p.unlocked,"predators_leap","duration");
         Grip grip=GRIPS.get(id);
         if(grip==null) {
-            boolean tired=now<REGRIP_AFTER.getOrDefault(id,-1L);
-            grip=new Grip(tired?now-WallLatchPhysics.holdTicks(ranks):now,player.getY(),tired);
+            grip=new Grip(player.getY());
             GRIPS.put(id,grip);
-            if(!tired)player.serverLevel().playSound(null,player.blockPosition(),
+            player.serverLevel().playSound(null,player.blockPosition(),
                     SoundEvents.SPIDER_STEP,SoundSource.PLAYERS,.45f,.65f);
         }
-        boolean holding=now-grip.began()<WallLatchPhysics.holdTicks(ranks);
         Vec3 motion=player.getDeltaMovement();
-        if(holding) {
-            // Keep X/Z movement possible while gripping, but prevent any gravity drift.
-            player.setPos(player.getX(),grip.anchorY(),player.getZ());
-        }
-        double y=holding?0:WallLatchPhysics.verticalSpeed(now-grip.began(),ranks,motion.y);
-        player.setDeltaMovement(motion.x*.72,y,motion.z*.72);
+        player.setPos(player.getX(),grip.anchorY(),player.getZ());
+        player.setDeltaMovement(motion.x*.25,WallLatchPhysics.verticalSpeed(0,0,motion.y),motion.z*.25);
         player.fallDistance=0;
         player.hurtMarked=true;
-        if(player.tickCount%3==0) player.connection.send(new ClientboundSetEntityMotionPacket(player));
-    }
-    private static void release(ServerPlayer player,long now) {
-        UUID id=player.getUUID();Grip previous=GRIPS.remove(id);
-        if(previous!=null){
-            REGRIP_AFTER.put(id,now+40);
-            // An intentional Shift release kicks away from the wall; walking out of
-            // wall range while still crouched never grants free vertical movement.
-            if(!player.isShiftKeyDown()&&!player.onGround()){
-                Vec3 v=player.getDeltaMovement(),away=player.getLookAngle();
-                player.setDeltaMovement(v.x-away.x*.28,Math.max(v.y,.39),v.z-away.z*.28);
-                player.hurtMarked=true;player.connection.send(new ClientboundSetEntityMotionPacket(player));
-            }
-        }
-        if(now>=REGRIP_AFTER.getOrDefault(id,0L))REGRIP_AFTER.remove(id);
+        if(player.tickCount%3==0)player.connection.send(new ClientboundSetEntityMotionPacket(player));
     }
     private WallLatchRuntime() { }
 }

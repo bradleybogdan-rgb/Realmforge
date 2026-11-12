@@ -33,7 +33,7 @@ public final class WheelModel {
             Map.entry("crimson_dominion", "Crimson Dominion"), Map.entry("dominion_of_will", "Dominion of Will"),
             Map.entry("living_crucible", "Living Crucible"), Map.entry("echoes_of_tomorrow", "Echoes of Tomorrow"),
             Map.entry("royal_tribute", "Royal Tribute"),
-            Map.entry("bat_form", "Bat Form"), Map.entry("borrowed_face", "Borrowed Face"),
+            Map.entry("bat_form", "Bat Arts"), Map.entry("borrowed_face", "Borrowed Face"),
             Map.entry("body_possession", "Body Possession"), Map.entry("shadow_anchor", "Shadow Anchor"),
             Map.entry("uninvited", "Uninvited"), Map.entry("hemal_construct", "Hemal Construct"),
             Map.entry("bs_covenant_2", "Blood Covenant"),

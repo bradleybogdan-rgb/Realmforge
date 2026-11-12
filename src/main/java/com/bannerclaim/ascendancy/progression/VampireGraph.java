@@ -43,6 +43,22 @@ public final class VampireGraph {
     }
     public static Collection<Node> nodes(){return Collections.unmodifiableCollection(NODES.values());}
     public static Node get(String id){return NODES.get(id);}
+    /** Dynamic tooltip/title for the six Bat Arts tertiary diamonds. These
+     * are not additional skills: all ranks retain their original purchase IDs.
+     */
+    public static String displayTitle(Node node,Set<String> owned) {
+        VampireAugments.Key key=VampireAugments.parse(node.id());
+        if(key==null||!"bat_form".equals(key.owner()))return node.title();
+        var shown=VampireBatArtUpgrades.display(VampireBatArtUpgrades.selected(owned),key.family());
+        return shown.title()+" "+key.tier()+"/4";
+    }
+    public static String displayEffect(Node node,Set<String> owned) {
+        VampireAugments.Key key=VampireAugments.parse(node.id());
+        if(key==null||!"bat_form".equals(key.owner()))return node.effect();
+        var shown=VampireBatArtUpgrades.display(VampireBatArtUpgrades.selected(owned),key.family());
+        return "Bat Arts · "+shown.title()+" "+key.tier()+"/4: "+shown.effect()
+                +" Only two tertiary families may be trained to rank four.";
+    }
     public static long sharedPowerCount(Set<String> owned){
         return VampireWebDesign.SKILLS.stream().filter(s->s.archetype().isBlank()&&owned.contains(s.id())).count();
     }

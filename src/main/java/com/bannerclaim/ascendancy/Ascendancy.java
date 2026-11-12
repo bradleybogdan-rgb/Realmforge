@@ -30,6 +30,8 @@ public final class Ascendancy {
         NeoForge.EVENT_BUS.addListener(this::onLogout);
         NeoForge.EVENT_BUS.addListener(this::onClone);
         NeoForge.EVENT_BUS.addListener(this::onKill);
+        NeoForge.EVENT_BUS.addListener(this::onBeforeDamage);
+
         NeoForge.EVENT_BUS.addListener(this::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(this::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(this::onTick);
@@ -52,6 +54,8 @@ public final class Ascendancy {
         boolean wasDead = old.isDeadOrDying();
         if (wasDead) old.revive();
         Progress.load(old).save(e.getEntity());
+        com.bannerclaim.ascendancy.ability.VampireBatArtsRuntime.copySavedSwarm(
+                old,e.getEntity());
         if (wasDead) old.kill();
     }
     private void onKill(LivingDeathEvent e) {
@@ -86,7 +90,13 @@ public final class Ascendancy {
     private void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
         if(e.getLevel().isClientSide())return;
         var entity=e.getEntity();
+        com.bannerclaim.ascendancy.ability.VampireBatArtsRuntime.recoverOrphanedCaptive(entity);
         if(!VampireAdvanced.isKnownTemporary(entity)) e.setCanceled(true);
+    }
+    private void onBeforeDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre e) {
+        if(e.getEntity() instanceof ServerPlayer player)
+            e.setNewDamage(com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime
+                    .mitigateGuardDamage(player,e.getSource().getEntity(),e.getNewDamage()));
     }
     private void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) {
         if (e.getEntity() instanceof ServerPlayer player && player.isAlive()) {
@@ -108,6 +118,10 @@ public final class Ascendancy {
         VampireAbilities.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
+        // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted
+        // abilities without forcing a full progression sync on every frame.
+        if(player.tickCount%10==0)
+            com.bannerclaim.ascendancy.ability.VampireAbilityHudServer.tick(player);
         if (player.tickCount % 100 != 0) return;
         var p=Progress.load(player);
         if ("vampire".equals(p.primary)) {

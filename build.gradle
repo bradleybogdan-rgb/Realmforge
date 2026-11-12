@@ -596,3 +596,98 @@ tasks.register('auditVassalagePolicy', JavaExec) {
     mainClass = 'com.bannerclaim.VassalagePolicyAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditVassalagePolicy') }
+
+// Self-contained Vampire core gameplay-math regressions; run during ./gradlew build.
+def vampireCorePolishSources = files(
+        'src/main/java/com/bannerclaim/ascendancy/ability/BatFlightPhysics.java',
+        'src/main/java/com/bannerclaim/ascendancy/ability/VampireCorePolishRules.java',
+        'tools/BatFlightPhysicsTest.java',
+        'tools/VampireCorePolishTest.java'
+)
+tasks.register('compileVampireCorePolishAudit', JavaCompile) {
+    source = vampireCorePolishSources
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('vampire-core-polish-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+['BatFlightPhysicsTest', 'VampireCorePolishTest'].each { testClass ->
+    tasks.register("audit${testClass}", JavaExec) {
+        group = 'verification'
+        description = "Runs pure-Java Vampire core regression ${testClass}."
+        dependsOn tasks.named('compileVampireCorePolishAudit')
+        classpath = files(layout.buildDirectory.dir('vampire-core-polish-audit-classes'))
+        mainClass = testClass
+    }
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditBatFlightPhysicsTest'), tasks.named('auditVampireCorePolishTest')
+}
+
+
+// Vampire phase 2: asset, dispatch and lifetime regressions; JDK-only.
+tasks.register('compileVampireVisualAudit', JavaCompile) {
+    source = files('tools/VampireVisualAuditTest.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('vampire-visual-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditVampireVisualAuditTest', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileVampireVisualAudit')
+    classpath = files(layout.buildDirectory.dir('vampire-visual-audit-classes'))
+    mainClass = 'VampireVisualAuditTest'
+    workingDir = project.projectDir
+}
+tasks.named('check') { dependsOn tasks.named('auditVampireVisualAuditTest') }
+
+
+// Predator's Leap / Bat Form modifier regressions run with JDK only.
+// The integration audit guards NeoForge hooks and gameplay/UI descriptions.
+tasks.register('compileVampireMovementModifiersAudit', JavaCompile) {
+    source = files(
+            'src/main/java/com/bannerclaim/ascendancy/ability/WallLatchPhysics.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/VampireLeapBalance.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/BatDivePhysics.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/BatSlamPhysics.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/VampireHudMath.java',
+            'src/main/java/com/bannerclaim/ascendancy/ability/VampireVeilRules.java',
+            'src/main/java/com/bannerclaim/ascendancy/progression/VampireBatArtUpgrades.java',
+            'tools/VampireBatArtUpgradeTest.java',
+            'tools/VampireBatArtUpgradeIntegrationAudit.java',
+            'tools/VampireVeilToggleTest.java',
+            'tools/VampireVeilIntegrationAudit.java',
+            'tools/VampireHudMathTest.java',
+            'tools/VampireHudIntegrationAudit.java',
+            'tools/VampireMovementModifiersTest.java',
+            'tools/VampireModifierIntegrationAudit.java'
+    )
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('vampire-movement-modifier-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+['VampireMovementModifiersTest','VampireModifierIntegrationAudit',
+ 'VampireHudMathTest','VampireHudIntegrationAudit',
+ 'VampireVeilToggleTest','VampireVeilIntegrationAudit',
+ 'VampireBatArtUpgradeTest','VampireBatArtUpgradeIntegrationAudit'].each { testClass ->
+    tasks.register("audit${testClass}", JavaExec) {
+        group = 'verification'
+        description = "Runs Vampire movement regression ${testClass}."
+        dependsOn tasks.named('compileVampireMovementModifiersAudit')
+        classpath = files(layout.buildDirectory.dir('vampire-movement-modifier-classes'))
+        mainClass = testClass
+        workingDir = project.projectDir
+    }
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditVampireMovementModifiersTest'),
+              tasks.named('auditVampireModifierIntegrationAudit'),
+              tasks.named('auditVampireHudMathTest'),
+              tasks.named('auditVampireHudIntegrationAudit'),
+              tasks.named('auditVampireVeilToggleTest'),
+              tasks.named('auditVampireVeilIntegrationAudit'),
+              tasks.named('auditVampireBatArtUpgradeTest'),
+              tasks.named('auditVampireBatArtUpgradeIntegrationAudit')
+}

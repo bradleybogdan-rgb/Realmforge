@@ -35,9 +35,11 @@ public final class AscendancyClient {
     public static final class GameEvents {
         @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) { ClientProgress.clear(); return; }
+            if (mc.player == null) { ClientProgress.clear(); BatSwarmClient.tick(mc); BatArtsClient.tick(mc); return; }
             WallLatchClient.tick(mc);
             PossessionInputClient.tick(mc);
+            BatSwarmClient.tick(mc);
+            BatArtsClient.tick(mc);
             if (OPEN.consumeClick() && mc.screen == null) mc.setScreen(new VampireGraphScreen());
             if (mc.screen == null && !IRON_INSTALLED) {
                 if (WHEEL.consumeClick()) UnifiedWheelClient.fallbackOpenPressed();

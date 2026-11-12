@@ -11,7 +11,11 @@ public final class ClientProgress {
     private static Set<String> unlockedCache=Set.of();
     private ClientProgress() {}
     public static ProgressSync snapshot() { return snapshot; }
-    public static void clear() { snapshot = null; unlockedCache=Set.of(); }
+    public static void clear() {
+        snapshot = null;
+        unlockedCache=Set.of();
+        VampireAbilityHudClient.clear();
+    }
     public static void receive(ProgressSync packet) {
         snapshot = packet;
         unlockedCache=Set.copyOf(packet.unlocked());
