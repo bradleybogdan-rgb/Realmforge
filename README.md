@@ -4,7 +4,7 @@
 
 This repository's current **strategic development baseline is K3 (November 7, 2026)**, promoted from pinned gameplay source `b6ce325aba8cb4039ba0e3684b1fbc66627ae832`. Five isolated real NeoForge CI runs compiled the tested source and completed 360 strategic cycles apiece. This is a **tested development baseline, not a fully validated binary release**; player/client behavior, save migration and longer regression gates remain open. See [K3 strategic development baseline](docs/STRATEGIC_DEVELOPMENT_BASELINE_K3_2026-11-07.md).
 
-**Latest externally supplied compiled build:** `1.6.2-lich.5` (November 11, 2026). Its binary and matching source have **not yet been imported**; building `main` does not reproduce that build. See [binary provenance and import status](docs/builds/realmforge-1.6.2-lich.5_binary_reference.md).
+**Current source build:** `1.6.2-lich.5`, including Lycanthrope and Lich. See [build provenance and verification](docs/builds/realmforge-1.6.2-lich.5_binary_reference.md).
 
 ## Quick start
 
