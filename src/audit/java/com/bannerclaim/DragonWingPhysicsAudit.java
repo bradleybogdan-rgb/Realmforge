@@ -23,7 +23,25 @@ public final class DragonWingPhysicsAudit {
         var fully=DragonWingPhysics.advanceDeployed(true,true,false,8,.3,-.7,0,1,0,0);
         check(early.motion().y()<fully.motion().y(),"early wing deployment is weaker");
         check(!early.stabilized(),"one last-second tap cannot prevent fall damage");
-        check(fully.stabilized(),"fully deployed controlled descent stabilizes");
+        // A fully unfolded membrane is NOT a magical one-tick fall cancel.
+        // Even at deployment tick eight, a sudden initial -0.7 velocity
+        // takes multiple simulation steps to reach a controlled descent.
+        check(!fully.stabilized(),"instant full deployment cannot erase a fast fall");
+        double fallingVelocity=-.7;
+        boolean everStableEarly=false;
+        boolean stableAfterRecovery=false;
+        int controlledTicks=0;
+        for(int tick=1;tick<=18;tick++){
+            var frame=DragonWingPhysics.advanceDeployed(true,true,false,tick,
+                .3,fallingVelocity,0,1,0,0);
+            fallingVelocity=frame.motion().y();
+            if(tick<8 && frame.stabilized())everStableEarly=true;
+            if(frame.stabilized())controlledTicks++;
+            if(tick==18)stableAfterRecovery=frame.stabilized();
+        }
+        check(!everStableEarly,"deploying wings cannot confer premature landing safety");
+        check(stableAfterRecovery,"sustained deployment converges to controlled descent");
+        check(controlledTicks>=6,"controlled descent can satisfy six-tick landing gate");
         var invalid=DragonWingPhysics.advanceDeployed(true,true,false,8,Double.NaN,-.6,0,1,0,0);
         check(!invalid.stabilized(),"nonfinite motion rejected");
         var folded=DragonWingPhysics.advance(false,false,false,0.1,-0.5,0.2,1,0,0);
