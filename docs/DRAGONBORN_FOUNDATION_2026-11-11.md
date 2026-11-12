@@ -74,3 +74,10 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 - Descent remains negative, horizontal speed is capped, diving changes descent and momentum, and no free creative flight or hovering is granted.
 - Server physics changes no blocks or structures. Disables itself for spectators, creative flying, Elytra flight, swimming, lava and vehicle riding.
 - Collision, movement and server reconciliation remain **in-world QA requirements**. Custom model/animated wings and client-side movement prediction are not yet present.
+
+## Wing prototype validation checkpoint
+
+- Java 21 standalone compilation of the new `DragonWingPhysics` rule source succeeded.
+- An independent deterministic movement harness passed **908 checks** covering eligibility, mode transitions, no upward acceleration, stable finite vectors, bounded horizontal velocity and continuous descent.
+- These are **rule-level checks only**; they do **not** validate the actual NeoForge entity physics or client/server synchronization.
+- GitHub Actions validation jobs for this development branch currently report failure **without executing workflow steps or producing usable compiler diagnostics**. The complete `./gradlew build` remains unverified. Do not merge or publish a JAR until a real game build and in-world flight tests pass.
