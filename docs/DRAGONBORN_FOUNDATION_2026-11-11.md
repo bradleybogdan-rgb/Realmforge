@@ -45,6 +45,6 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 ## Suggested next implementation slices
 
 - Replace fall-effect scaffolding with finite-state wing deployment, animation curves and server/client predicted glide physics.
-- Add a dedicated input event and audiovisual feedback for breath inhale/hold/release.
+- Replace the remappable B-key two-tap inhale/exhale prototype with continuous hold/release input, a visible charge indicator and richer audiovisual feedback.
 - Prototype and iterate an original fully rigged dragon model, starting with the Aerie or Strata Wyrm.
 - Build the reversible structure framework before placing any sanctuaries or ancestral memory arenas.
