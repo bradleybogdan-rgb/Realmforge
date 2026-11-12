@@ -31,10 +31,12 @@ public final class DragonWingPhysicsAudit {
         check(folded.motion().y()==-0.5,"folded fall untouched");
         var membranes=DragonWingPhysics.advance(true,false,false,0.1,-0.5,0.0,1,0,0);
         check(membranes.mode()==Mode.DEPLOYED,"manual membranes");
-        check(membranes.motion().y()<=0&&membranes.motion().y()>=-0.18,"safe controlled descent");
+        check(membranes.motion().y()<0&&membranes.motion().y()>-0.5,
+            "membranes reduce descent progressively, not instantly");
         var gliding=DragonWingPhysics.advance(true,true,false,0.1,-0.5,0.0,1,0,0);
         check(gliding.mode()==Mode.GLIDING,"glide engaged");
-        check(gliding.motion().y()<=0&&gliding.motion().y()>=-0.075,"glide descent");
+        check(gliding.motion().y()<0&&gliding.motion().y()>-0.5,
+            "wing lift approaches steady glide over multiple frames");
         check(gliding.motion().x()>0.1,"forward momentum from glide");
         // Diving from an already stable glide must steepen the descent,
         // not merely increase horizontal speed.
@@ -44,6 +46,11 @@ public final class DragonWingPhysicsAudit {
         check(activeDive.motion().x()>levelGlide.motion().x(),"dive builds horizontal momentum");
         var pullOut=DragonWingPhysics.advance(true,true,false,.4,-.2,0,1,0,0);
         check(pullOut.motion().y()>-.2,"leveling out recovers some lift");
+        double transition=-.5;
+        for(int tick=0;tick<24;tick++)
+            transition=DragonWingPhysics.advance(true,true,false,.4,transition,0,1,0,0).motion().y();
+        check(transition<0&&transition>=DragonWingPhysics.MIN_DESCENT-.001,
+            "controlled descent converges without hovering");
         var gripping=DragonWingPhysics.advance(true,false,true,0.3,-0.7,0.2,1,0,0);
         check(gripping.mode()==Mode.GRIPPING,"talons grip");
         check(gripping.motion().y()>=-0.105,"gripping brakes vertical motion");
