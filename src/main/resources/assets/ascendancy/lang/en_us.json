@@ -2,5 +2,6 @@
   "key.categories.ascendancy": "Ascendancy",
   "key.ascendancy.open": "Open Ascendancy Tree",
   "key.ascendancy.wheel": "Open Unified Ability Wheel (standalone)",
-  "key.ascendancy.cast": "Activate Selected Ability (standalone)"
+  "key.ascendancy.cast": "Activate Selected Ability (standalone)",
+  "key.ascendancy.dragon_breath": "Dragonborn: Inhale / Exhale"
 }

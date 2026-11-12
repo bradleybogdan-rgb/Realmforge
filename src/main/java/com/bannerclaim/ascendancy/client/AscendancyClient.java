@@ -25,11 +25,15 @@ public final class AscendancyClient {
     private static final boolean IRON_INSTALLED = net.neoforged.fml.ModList.get().isLoaded("irons_spellbooks");
     public static final KeyMapping WHEEL = new KeyMapping("key.ascendancy.wheel", InputConstants.Type.KEYSYM,
             IRON_INSTALLED ? GLFW.GLFW_KEY_UNKNOWN : GLFW.GLFW_KEY_V, "key.categories.ascendancy");
+    // Independent of Iron's wheel integration; a dragon needs a remappable breath input.
+    private static final KeyMapping DRAGON_BREATH = new KeyMapping(
+        "key.ascendancy.dragon_breath", InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_B, "key.categories.ascendancy");
     public static final KeyMapping CAST = new KeyMapping("key.ascendancy.cast", InputConstants.Type.KEYSYM,
             IRON_INSTALLED ? GLFW.GLFW_KEY_UNKNOWN : GLFW.GLFW_KEY_R, "key.categories.ascendancy");
     @EventBusSubscriber(modid="bannerclaim", bus=EventBusSubscriber.Bus.MOD, value=Dist.CLIENT)
     public static final class ModEvents {
-        @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e) { e.register(OPEN); e.register(WHEEL); e.register(CAST); }
+        @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e) { e.register(OPEN); e.register(WHEEL); e.register(CAST); e.register(DRAGON_BREATH); }
     }
     @EventBusSubscriber(modid="bannerclaim", value=Dist.CLIENT)
     public static final class GameEvents {
@@ -42,6 +46,11 @@ public final class AscendancyClient {
                 var snapshot = ClientProgress.snapshot();
                 mc.setScreen(snapshot != null && "dragonborn".equals(snapshot.primary())
                     ? new DragonCodexScreen() : new VampireGraphScreen());
+            }
+            if (mc.screen == null && DRAGON_BREATH.consumeClick()) {
+                var snapshot = ClientProgress.snapshot();
+                if (snapshot != null && "dragonborn".equals(snapshot.primary()))
+                    mc.player.connection.sendCommand("ascendancy dragon breath");
             }
             if (mc.screen == null && !IRON_INSTALLED) {
                 if (WHEEL.consumeClick()) UnifiedWheelClient.fallbackOpenPressed();
