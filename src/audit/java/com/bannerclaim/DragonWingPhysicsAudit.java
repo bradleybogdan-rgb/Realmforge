@@ -25,6 +25,9 @@ public final class DragonWingPhysicsAudit {
         check(gliding.motion().y()<=0&&gliding.motion().y()>=-0.075,"glide descent");
         check(gliding.motion().x()>0.1,"forward momentum from glide");
         var gripping=DragonWingPhysics.advance(true,false,true,0.3,-0.7,0.2,1,0,0);
+        var gripWithoutWings=DragonWingPhysics.advance(false,false,true,0.3,-0.7,0.2,1,0,0);
+        check(gripWithoutWings.mode()==Mode.GRIPPING&&gripWithoutWings.stabilized(),
+            "talons do not depend on wing deployment");
         check(gripping.mode()==Mode.GRIPPING,"talons grip");
         check(gripping.motion().y()>=-0.105,"gripping brakes vertical motion");
         var rising=DragonWingPhysics.advance(true,true,false,0.2,0.2,0.0,1,-0.5,0);
