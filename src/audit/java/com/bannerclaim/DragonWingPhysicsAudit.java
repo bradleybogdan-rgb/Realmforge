@@ -36,6 +36,14 @@ public final class DragonWingPhysicsAudit {
         check(gliding.mode()==Mode.GLIDING,"glide engaged");
         check(gliding.motion().y()<=0&&gliding.motion().y()>=-0.075,"glide descent");
         check(gliding.motion().x()>0.1,"forward momentum from glide");
+        // Diving from an already stable glide must steepen the descent,
+        // not merely increase horizontal speed.
+        var levelGlide=DragonWingPhysics.advance(true,true,false,.4,-.09,0,1,0,0);
+        var activeDive=DragonWingPhysics.advance(true,true,false,.4,-.09,0,1,-.8,0);
+        check(activeDive.motion().y()<levelGlide.motion().y(),"dive increases descent from steady glide");
+        check(activeDive.motion().x()>levelGlide.motion().x(),"dive builds horizontal momentum");
+        var pullOut=DragonWingPhysics.advance(true,true,false,.4,-.2,0,1,0,0);
+        check(pullOut.motion().y()>-.2,"leveling out recovers some lift");
         var gripping=DragonWingPhysics.advance(true,false,true,0.3,-0.7,0.2,1,0,0);
         check(gripping.mode()==Mode.GRIPPING,"talons grip");
         check(gripping.motion().y()>=-0.105,"gripping brakes vertical motion");

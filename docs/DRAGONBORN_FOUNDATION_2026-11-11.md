@@ -90,3 +90,7 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 - A compact flight readout displays unfolding, speed-based momentum, and Stonegrip; a bounded wing flap sound and occasional wake particles provide first-stage feedback.
 - This is still **pre-model gameplay**. No reused Dragon Survival/Skywyrms art, no new world structures, and no worldgen modifications.
 - Test in actual Minecraft before claiming flight stability: high-latency multiplayer, takeoff/landing, jumping near walls, Elytra, spectator, water/lava, dismounts, shift release, large drops, and low TPS. Inspect jitter and speed divergence between server and client.
+
+### v0.3 dive response correction
+- Target descent now approaches pitch-dependent aerodynamic descent with a bounded 35% response per tick; pitching down from a stable glide steepens the descent and increases speed.
+- Audit includes stable-glide dive, momentum increase and level-flight recovery. There is still **no powered climbing**, full rig, or finished flight simulation.

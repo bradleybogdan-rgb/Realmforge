@@ -51,7 +51,10 @@ public final class DragonWingPhysics {
         // but never grants perpetual positive lift or creates motion from a standstill.
         double pitch=Math.max(-1,Math.min(1,lookY));
         double desiredY = gliding ? down - Math.max(0,-pitch)*0.12 : down;
-        double nextY = Math.max(vy, desiredY);
+        // Approach the aerodynamic target rather than using max(vy,target):
+        // max would prevent a level-flying player from actually diving.
+        // 35% response allows a controlled dive and smooth pull-out.
+        double nextY = vy + (desiredY - vy) * 0.35;
         if (!gliding) return new Result(new Motion(vx*0.985,nextY,vz*0.985),Mode.DEPLOYED,true);
 
         double lookHorizontal=Math.hypot(lookX,lookZ);
