@@ -596,3 +596,19 @@ tasks.register('auditVassalagePolicy', JavaExec) {
     mainClass = 'com.bannerclaim.VassalagePolicyAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditVassalagePolicy') }
+
+
+// Dragonborn v0.1 pure-rule audit: runs on Java 21 without Minecraft classes.
+tasks.register('compileDragonbornFoundationAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/progression/DragonbornGraph.java',
+                   'src/audit/java/com/bannerclaim/DragonbornFoundationAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonborn-foundation-audit-classes')
+    options.release = 21
+}
+tasks.register('auditDragonbornFoundation', JavaExec) {
+    dependsOn tasks.named('compileDragonbornFoundationAudit')
+    classpath = files(layout.buildDirectory.dir('dragonborn-foundation-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonbornFoundation') }

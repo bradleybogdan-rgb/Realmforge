@@ -7,6 +7,7 @@ import com.bannerclaim.ascendancy.ability.VampireAbilities;
 import com.bannerclaim.ascendancy.ability.VampireAdvanced;
 import com.bannerclaim.ascendancy.ability.VampireSurvival;
 import com.bannerclaim.ascendancy.ability.WallLatchRuntime;
+import com.bannerclaim.ascendancy.ability.DragonbornRuntime;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -38,13 +39,13 @@ public final class Ascendancy {
         if (e.getEntity() instanceof ServerPlayer player) ProgressSync.send(player);
     }
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); DragonbornRuntime.clear(player); ProgressSync.send(player); }
     }
     private void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); DragonbornRuntime.clear(player); ProgressSync.send(player); }
     }
     private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) VampireAbilities.clear(player);
+        if (e.getEntity() instanceof ServerPlayer player) { VampireAbilities.clear(player); DragonbornRuntime.clear(player); }
     }
     private void onClone(PlayerEvent.Clone e) {
         // Vanilla entity persistent data is not guaranteed to survive player recreation.
@@ -91,6 +92,7 @@ public final class Ascendancy {
     private void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) {
         if (e.getEntity() instanceof ServerPlayer player && player.isAlive()) {
             VampireAdvanced.onDamaged(player);
+            DragonbornRuntime.damaged(player);
             com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime.afterDamaged(player,e.getSource().getEntity());
             com.bannerclaim.ascendancy.ability.VampireMasteryRuntime.onDamaged(player,e.getSource().getEntity());
             com.bannerclaim.ascendancy.ability.VampireMasteryRuntime.onAllyDamaged(player);
@@ -108,6 +110,7 @@ public final class Ascendancy {
         VampireAbilities.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
+        DragonbornRuntime.tick(player);
         if (player.tickCount % 100 != 0) return;
         var p=Progress.load(player);
         if ("vampire".equals(p.primary)) {

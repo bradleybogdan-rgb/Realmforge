@@ -3,6 +3,8 @@ package com.bannerclaim.ascendancy.command;
 import com.bannerclaim.ascendancy.ClassCatalog;
 import com.bannerclaim.ascendancy.ability.VampireAbilities;
 import com.bannerclaim.ascendancy.ability.VampireForce;
+import com.bannerclaim.ascendancy.ability.DragonbornRuntime;
+import com.bannerclaim.ascendancy.progression.DragonbornGraph;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.progression.VampireGraph;
@@ -39,8 +41,35 @@ public final class AscendancyCommands {
             if (!p.selectArchetype(id)) { tell(ctx.getSource(),"Cannot select archetype. Requires mastery and an unchosen valid path."); return 0; }
             p.save(player); ProgressSync.send(player); tell(ctx.getSource(),"You ascended into " + id + ". This path is exclusive."); return 1;
         })));
+        root.then(Commands.literal("dragon")
+            .then(Commands.literal("breath").executes(ctx -> {
+                var player = ctx.getSource().getPlayerOrException();
+                tell(ctx.getSource(), DragonbornRuntime.breath(player));
+                return 1;
+            }))
+            .then(Commands.literal("codex").executes(ctx -> {
+                var p = Progress.load(ctx.getSource().getPlayerOrException());
+                if (!"dragonborn".equals(p.primary)) {
+                    tell(ctx.getSource(), "The Codex opens only for Dragonborn.");
+                    return 0;
+                }
+                tell(ctx.getSource(), "First Wyrm Codex / remembered clues: " + p.dragonDiscoveries);
+                for (var node : DragonbornGraph.nodes()) {
+                    String state = p.unlocked.contains(node.id()) ? "AWAKENED" :
+                        DragonbornGraph.check(p.primary, p.unlocked, p.dragonDiscoveries, p.points, node.id());
+                    tell(ctx.getSource(), node.name() + " [" + node.id() + "] / " +
+                        (state.isEmpty() ? "READY" : state));
+                }
+                tell(ctx.getSource(), "Five dragon bloodlines remain sealed pending playable Ascension Trials.");
+                return 1;
+            })));
         root.then(Commands.literal("tree").executes(ctx -> {
             var p = Progress.load(ctx.getSource().getPlayerOrException());
+            if ("dragonborn".equals(p.primary)) {
+                tell(ctx.getSource(), "First Wyrm Codex: " + DragonbornGraph.nodes().size() +
+                    " server-authored foundation nodes. Open with K.");
+                return 1;
+            }
             if (!"vampire".equals(p.primary)) { tell(ctx.getSource(), "The authored graph is currently available for Vampire only."); return 0; }
             tell(ctx.getSource(), "Vampire graph: " + VampireGraph.nodes().size() + " authored nodes. Use /ascendancy inspect <id> to view requirements.");
             return 1;
@@ -62,7 +91,10 @@ public final class AscendancyCommands {
             var player=ctx.getSource().getPlayerOrException(); var p=Progress.load(player);
             String id=StringArgumentType.getString(ctx,"node");
             if (!p.unlock(id)) {
-                String reason = "vampire".equals(p.primary) && VampireGraph.get(id)!=null ? VampireGraph.check(p,id) : "Node locked, unaffordable, already owned, or missing prerequisites.";
+                String reason = "vampire".equals(p.primary) && VampireGraph.get(id)!=null ? VampireGraph.check(p,id) :
+                    "dragonborn".equals(p.primary) ? DragonbornGraph.check(
+                        p.primary, p.unlocked, p.dragonDiscoveries, p.points, id) :
+                        "Node locked, unaffordable, already owned, or missing prerequisites.";
                 tell(ctx.getSource(),reason); return 0;
             }
             p.save(player); ProgressSync.send(player); tell(ctx.getSource(),"Unlocked " + id + ". Points remaining: " + p.points); return 1;
@@ -90,7 +122,7 @@ public final class AscendancyCommands {
                 ProgressSync.send(player); tell(ctx.getSource(),"Granted " + n + " points."); return 1;
             })))
             .then(Commands.literal("reset").executes(ctx -> {
-                var player=ctx.getSource().getPlayerOrException(); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
+                var player=ctx.getSource().getPlayerOrException(); VampireAbilities.clear(player); DragonbornRuntime.clear(player); new Progress().save(player); ProgressSync.send(player);
                 tell(ctx.getSource(),"Ascendancy progression reset."); return 1;
             })));
         event.getDispatcher().register(root);

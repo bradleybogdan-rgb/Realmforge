@@ -8,6 +8,7 @@ public final class ClassCatalog {
     private static final Map<String, ClassDef> CLASSES = new LinkedHashMap<>();
     private static final Map<String, List<Skill>> SKILLS = new LinkedHashMap<>();
     static {
+        register("dragonborn", "Dragonborn", "Draconic growth, breath and ancestral knowledge", "Strata Wyrm", "Aerie Wyrm", "Brood Wyrm", "Crucible Wyrm", "Parallax Wyrm");
         register("vampire", "Vampire", "Blood, predation and dominion", "Blood Sovereign", "Nightstalker", "Crimson Alchemist", "Dreadlord", "Sanguine Oracle");
         register("paladin", "Paladin", "Oaths, protection and judgment", "Dawnbringer", "Oathkeeper", "Inquisitor", "Martyr", "Templar Marshal");
         register("necromancer", "Necromancer", "Death, souls and forbidden rites", "Lich Aspirant", "Bone Architect", "Soul Shepherd", "Plaguebearer", "Grave Monarch");
