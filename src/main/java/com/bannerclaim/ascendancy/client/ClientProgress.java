@@ -17,6 +17,7 @@ public final class ClientProgress {
         unlockedCache=Set.copyOf(packet.unlocked());
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof VampireGraphScreen screen) screen.onProgressUpdated();
+        if (mc.screen instanceof DragonCodexScreen screen) screen.onProgressUpdated();
     }
     public static boolean owns(String id) { return snapshot != null && unlockedCache.contains(id); }
     public static Set<String> unlockedSet() { return unlockedCache; }

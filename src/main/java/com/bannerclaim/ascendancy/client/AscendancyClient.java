@@ -38,7 +38,11 @@ public final class AscendancyClient {
             if (mc.player == null) { ClientProgress.clear(); return; }
             WallLatchClient.tick(mc);
             PossessionInputClient.tick(mc);
-            if (OPEN.consumeClick() && mc.screen == null) mc.setScreen(new VampireGraphScreen());
+            if (OPEN.consumeClick() && mc.screen == null) {
+                var snapshot = ClientProgress.snapshot();
+                mc.setScreen(snapshot != null && "dragonborn".equals(snapshot.primary())
+                    ? new DragonCodexScreen() : new VampireGraphScreen());
+            }
             if (mc.screen == null && !IRON_INSTALLED) {
                 if (WHEEL.consumeClick()) UnifiedWheelClient.fallbackOpenPressed();
                 if (CAST.consumeClick()) UnifiedWheelClient.fallbackCastPressed();
