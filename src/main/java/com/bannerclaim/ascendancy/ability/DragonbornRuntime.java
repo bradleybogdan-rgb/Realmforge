@@ -19,9 +19,13 @@ import java.util.*;
 /** A bounded, server-authoritative first slice; never edits world blocks. */
 public final class DragonbornRuntime {
     private static final Map<UUID,Long> INHALES=new HashMap<>();
+    private static final Set<UUID> UNFURLED=new HashSet<>();
     private static final int MIN_INHALE=12,MAX_INHALE=65,COOLDOWN=100;
     private DragonbornRuntime(){}
-    public static void clear(ServerPlayer player){INHALES.remove(player.getUUID());}
+    public static void clear(ServerPlayer player){
+        INHALES.remove(player.getUUID());
+        UNFURLED.remove(player.getUUID());
+    }
     private static void discover(ServerPlayer player,Progress p,String key,String message){
         if(!p.discoverDragon(key))return;
         p.save(player);ProgressSync.send(player);
@@ -34,30 +38,53 @@ public final class DragonbornRuntime {
             discover(player,p,"survived_blow","You survived a blow; the scales remember.");
     }
     public static void tick(ServerPlayer player){
-        if(player.tickCount%20!=0)return;
         Progress p=Progress.load(player);
-        if(!"dragonborn".equals(p.primary)){clear(player);return;}
-        Long start=INHALES.get(player.getUUID());
-        if(start!=null&&player.serverLevel().getGameTime()-start>MAX_INHALE+20){
-            clear(player);player.sendSystemMessage(Component.literal("Your breath escapes unshaped."));
+        if(!"dragonborn".equals(p.primary)){
+            if(player.tickCount%20==0)clear(player);
+            return;
         }
-        if(player.level().dimension()==Level.OVERWORLD){
-            if(player.getY()<=-24)discover(player,p,"deep_echo","A heartbeat beneath the stone.");
-            if(player.getY()>=128)discover(player,p,"high_roost","The heights call to your blood.");
+        // The discovery pass remains bounded to once per second. Physics runs
+        // every tick, because a one-second movement correction is not playable.
+        if(player.tickCount%20==0){
+            Long start=INHALES.get(player.getUUID());
+            if(start!=null&&player.serverLevel().getGameTime()-start>MAX_INHALE+20){
+                INHALES.remove(player.getUUID());
+                player.sendSystemMessage(Component.literal("Your breath escapes unshaped."));
+            }
+            if(player.level().dimension()==Level.OVERWORLD){
+                if(player.getY()<=-24)discover(player,p,"deep_echo","A heartbeat beneath the stone.");
+                if(player.getY()>=128)discover(player,p,"high_roost","The heights call to your blood.");
+            }
+            if(player.isOnFire()||player.level().dimension()==Level.NETHER)
+                discover(player,p,"ember_witness","The old heat recognizes you.");
+            if(player.fallDistance>=6)discover(player,p,"freefall","Gravity teaches you the shape of wings.");
+            if(p.unlocked.contains("db_sight")&&player.isShiftKeyDown())
+                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION,80,0,true,false));
+            if(p.unlocked.contains("db_scales"))
+                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,100,0,true,false));
         }
-        if(player.isOnFire()||player.level().dimension()==Level.NETHER)
-            discover(player,p,"ember_witness","The old heat recognizes you.");
-        if(player.fallDistance>=6)discover(player,p,"freefall","Gravity teaches you the shape of wings.");
-        if(p.unlocked.contains("db_sight")&&player.isShiftKeyDown())
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION,80,0,true,false));
-        if(p.unlocked.contains("db_scales"))
-            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,100,0,true,false));
-        boolean falling=!player.onGround()&&player.getDeltaMovement().y< -0.08;
-        boolean wings=p.unlocked.contains("db_wings")&&player.isShiftKeyDown();
-        boolean glide=p.unlocked.contains("db_glide")&&player.getDeltaMovement().horizontalDistanceSqr()>0.03;
-        boolean talons=p.unlocked.contains("db_talons")&&player.isShiftKeyDown()&&player.horizontalCollision;
-        if(falling&&(wings||glide||talons))
-            player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,35,0,true,false));
+        Vec3 velocity=player.getDeltaMovement();
+        boolean deploy=DragonGlidePhysics.eligible(
+            true,p.unlocked.contains("db_wings"),player.isShiftKeyDown(),
+            !player.onGround() && velocity.y < -0.05,
+            player.isPassenger(),player.isInWater()||player.isInLava(),
+            player.isFallFlying(),player.getAbilities().flying||player.isSpectator());
+        if(!deploy){
+            UNFURLED.remove(player.getUUID());
+            return;
+        }
+        if(UNFURLED.add(player.getUUID()))
+            player.serverLevel().playSound(null,player.blockPosition(),
+                SoundEvents.ENDER_DRAGON_FLAP,SoundSource.PLAYERS,0.65f,1.35f);
+        Vec3 look=player.getLookAngle();
+        boolean gripping=p.unlocked.contains("db_talons")&&player.horizontalCollision;
+        var motion=DragonGlidePhysics.step(velocity.x,velocity.y,velocity.z,
+            look.x,look.y,look.z,p.unlocked.contains("db_glide"),gripping);
+        if(motion.active()){
+            player.setDeltaMovement(motion.x(),motion.y(),motion.z());
+            player.hasImpulse=true;
+            if(DragonGlidePhysics.safeLanding(motion.y()))player.fallDistance=0;
+        }
     }
     /** First invocation inhales; second invocation after >=12 ticks releases. */
     public static String breath(ServerPlayer player){
@@ -73,7 +100,10 @@ public final class DragonbornRuntime {
             return "Inhaling... repeat /ascendancy dragon breath to exhale.";
         }
         long elapsed=now-start;
-        if(elapsed<MIN_INHALE)return "Keep inhaling a moment longer.";
+        if(elapsed<MIN_INHALE){
+            INHALES.remove(id);
+            return "Breath interrupted before enough pressure built.";
+        }
         INHALES.remove(id);
         if(elapsed>MAX_INHALE)return "The breath escaped before release.";
         int charge=(int)elapsed;

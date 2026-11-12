@@ -37,20 +37,36 @@ public final class AscendancyClient {
     }
     @EventBusSubscriber(modid="bannerclaim", value=Dist.CLIENT)
     public static final class GameEvents {
+        private static boolean breathHeld;
+        private static int breathChargeTicks;
         @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) { ClientProgress.clear(); return; }
             WallLatchClient.tick(mc);
             PossessionInputClient.tick(mc);
+            DragonGlideClient.tick(mc);
             if (OPEN.consumeClick() && mc.screen == null) {
                 var snapshot = ClientProgress.snapshot();
                 mc.setScreen(snapshot != null && "dragonborn".equals(snapshot.primary())
                     ? new DragonCodexScreen() : new VampireGraphScreen());
             }
-            if (mc.screen == null && DRAGON_BREATH.consumeClick()) {
-                var snapshot = ClientProgress.snapshot();
-                if (snapshot != null && "dragonborn".equals(snapshot.primary()))
-                    mc.player.connection.sendCommand("ascendancy dragon breath");
+            // Hold B to inhale, release to exhale. Only state transitions
+            // create network commands; charge feedback is local and lightweight.
+            var snapshot=ClientProgress.snapshot();
+            boolean dragonborn=snapshot!=null && "dragonborn".equals(snapshot.primary());
+            boolean down=dragonborn && mc.screen==null && mc.player.isAlive()
+                && DRAGON_BREATH.isDown();
+            if (down && !breathHeld) {
+                mc.player.connection.sendCommand("ascendancy dragon breath");
+                breathChargeTicks=0;
+            } else if (!down && breathHeld && dragonborn) {
+                mc.player.connection.sendCommand("ascendancy dragon breath");
+            }
+            breathHeld=down;
+            if (down && ++breathChargeTicks%5==0) {
+                int segments=Math.min(10,Math.max(0,breathChargeTicks)/6);
+                String meter="BREATHCRAFT  ["+"|".repeat(segments)+".".repeat(10-segments)+"]";
+                mc.player.displayClientMessage(Component.literal(meter),true);
             }
             if (mc.screen == null && !IRON_INSTALLED) {
                 if (WHEEL.consumeClick()) UnifiedWheelClient.fallbackOpenPressed();

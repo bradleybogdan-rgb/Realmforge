@@ -48,3 +48,19 @@ The v0.1 Codex uses procedural GUI ornamentation; original art/texture assets an
 - Replace the remappable B-key two-tap inhale/exhale prototype with continuous hold/release input, a visible charge indicator and richer audiovisual feedback.
 - Prototype and iterate an original fully rigged dragon model, starting with the Aerie or Strata Wyrm.
 - Build the reversible structure framework before placing any sanctuaries or ancestral memory arenas.
+
+
+## Flightcraft v0.2 — isolated successor branch
+
+**Branch:** `feature/dragonborn-flightcraft-v02` built on v0.1 without changing the user's review branch.
+
+- Wing Membranes now require airborne crouch to unfold, rather than applying Slow Falling every second.
+- A shared pure-Java motion model handles bounded lift, gravity, acceleration, aerodynamic drag, dive speed, momentum-conserving climbs and independent Stonegrip wall control.
+- Server movement and client prediction use the same model each tick; no block changes, teleports or fake chunks are involved.
+- Gliding is disabled for unawakened wings, non-Dragonborn players, passengers, grounded players, submerged players, Elytra flight, creative flight and spectators.
+- Instinctive Glide teaches look-to-steer and diving to earn speed. The wing system is not powered ascent and cannot hover indefinitely.
+- The B hotkey is now a hold/release breath gesture with a small action-bar pressure indicator. The server continues to enforce charge time, cooldown and hostile-only targeting.
+- Wing deployment has an audio cue. Professional wing animations, original creatures, genuine pressure curves, breath effects and smooth camera feedback remain open work.
+- `DragonGlidePhysicsAudit` is a separate Java 21 rule gate, with 2,022 deterministic assertions run locally.
+
+**Validation limitation:** Real Minecraft/NeoForge compilation and in-world multiplayer prediction testing are not yet verified. Do not merge v0.2 until full compilation and live flight tests, especially wall contact and fall-damage behavior. No permanent worldgen structures were added.

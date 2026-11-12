@@ -612,3 +612,19 @@ tasks.register('auditDragonbornFoundation', JavaExec) {
     mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonbornFoundation') }
+
+
+// Dragonborn Flightcraft: deterministic movement audit, independent of Minecraft.
+tasks.register('compileDragonGlidePhysicsAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonGlidePhysics.java',
+                   'src/audit/java/com/bannerclaim/DragonGlidePhysicsAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragon-glide-audit-classes')
+    options.release = 21
+}
+tasks.register('auditDragonGlidePhysics', JavaExec) {
+    dependsOn tasks.named('compileDragonGlidePhysicsAudit')
+    classpath = files(layout.buildDirectory.dir('dragon-glide-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonGlidePhysicsAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonGlidePhysics') }

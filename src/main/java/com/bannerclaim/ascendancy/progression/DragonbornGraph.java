@@ -17,8 +17,8 @@ public final class DragonbornGraph {
         add("db_talons","Stonegrip","BODY","Grip vertical stone while crouching to arrest a fall.","db_wyrmheart","high_roost",1);
         add("db_scales","Scale Mantle","BODY","Growing scales provide a persistent layer of protection.","db_wyrmheart","survived_blow",1);
         add("db_breathcraft","First Exhalation","BREATH","Inhale, build pressure and release a directed cone of dragonfire.","db_wyrmheart","ember_witness",1);
-        add("db_wings","Wing Membranes","WINGS","Crouch during a fall to control your descent.","db_wyrmheart","high_roost",1);
-        add("db_glide","Instinctive Glide","WINGS","Forward motion automatically stabilizes your descent.","db_wings","freefall",1);
+        add("db_wings","Wing Membranes","WINGS","Hold crouch while airborne to unfurl your wings and slow your descent.","db_wyrmheart","high_roost",1);
+        add("db_glide","Instinctive Glide","WINGS","With wings deployed, steer by looking: dives build speed, and pulling up spends momentum for lift.","db_wings","freefall",1);
         validate();
     }
     private static void add(String id,String name,String chapter,String description,String parent,String clue,int cost){
