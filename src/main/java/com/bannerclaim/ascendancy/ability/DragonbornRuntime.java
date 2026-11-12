@@ -25,20 +25,18 @@ public final class DragonbornRuntime {
     /** Per-tick wing controller; physics must not be applied every 20 ticks. */
     private static void wings(ServerPlayer player, Progress p) {
         boolean membranes=p.unlocked.contains("db_wings");
-        boolean eligible=DragonWingPhysics.canDeploy(
-            "dragonborn".equals(p.primary),membranes,player.onGround(),
-            player.isInWaterOrBubble()||player.isInLava(),player.isFallFlying()||player.getAbilities().flying,
-            player.isPassenger(),player.isSpectator());
+        boolean airborne=!player.onGround() && !player.isInWaterOrBubble() &&
+            !player.isInLava() && !player.isFallFlying() && !player.getAbilities().flying &&
+            !player.isPassenger() && !player.isSpectator();
+        if(!airborne)return;
         var movement=player.getDeltaMovement();
-        boolean gripping=p.unlocked.contains("db_talons")&&player.isShiftKeyDown()
-            &&player.horizontalCollision&&movement.y<0&&!player.onGround()
-            &&!player.isInWaterOrBubble()&&!player.isInLava()
-            &&!player.isFallFlying()&&!player.getAbilities().flying
-            &&!player.isPassenger()&&!player.isSpectator();
-        if(!eligible&&!gripping)return;
         boolean falling=movement.y< -0.075;
-        boolean manual=eligible&&player.isShiftKeyDown();
-        boolean glide=eligible&&p.unlocked.contains("db_glide")&&movement.horizontalDistanceSqr()>0.03;
+        // Stonegrip is a distinct earlier body evolution: it must not require wings.
+        boolean gripping=p.unlocked.contains("db_talons")&&player.isShiftKeyDown()
+            &&player.horizontalCollision&&movement.y<0;
+        boolean manual=membranes&&player.isShiftKeyDown();
+        boolean glide=membranes&&p.unlocked.contains("db_glide")&&
+            movement.horizontalDistanceSqr()>0.03;
         if(!gripping&&!falling)return;
         if(!gripping&&!manual&&!glide)return;
         var look=player.getLookAngle();
@@ -46,7 +44,7 @@ public final class DragonbornRuntime {
             movement.x,movement.y,movement.z,look.x,look.y,look.z);
         if(!next.stabilized())return;
         player.setDeltaMovement(next.motion().x(),next.motion().y(),next.motion().z());
-        player.hasImpulse=true; // notify the server movement system about the correction
+        player.hasImpulse=true;
         player.fallDistance=0;
     }
     private static void discover(ServerPlayer player,Progress p,String key,String message){
