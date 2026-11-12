@@ -17,34 +17,12 @@ const callings = [
     looks:[['Bloodline Red','A dark mantle with garnet thread.','#a62a48','♰'],['Crimson Veil','A veil and a sharper crimson accent.','#ed4662','☾'],['Ivory Nocturne','Pale embroidery and a silver mourning clasp.','#ead1b6','◇']]
   },
   {
-    id:'lycanthrope', name:'Lycanthrope', mark:'☾', role:'Pack hunter', mechanic:'Scent and frenzy',
-    premise:'Follow trails other hunters can’t see. Give in to the beast for speed and power, then fight for control before frenzy scatters the pack.',
-    build:[
-      ['Moonrunner','Pursuit','Hold a scent through rain or across water. Trade raw fury for a transformation you can sustain while moving.'],
-      ['Packwarden','Protection','Mark prey for allied wolves and pull the pack back to defend an injured ally.'],
-      ['Redmaw','Frenzy','Chain takedowns to extend a feral burst. The longer it lasts, the harder it is to retreat on command.']
-    ],
-    quests:[
-      ['Tracks at Dusk','Follow a broken scent trail to the pack that survived the last full moon.','Scent journal'],
-      ['Run With the Pack','Bring the whole pack home after a hunt through contested territory.','Frostfang'],
-      ['The Red Moon','Hold your ground through a blood moon without turning on your own pack.','Redmoon Pelt']
-    ],
-    looks:[['Pine Wolf','A dark woodland pelt.','#93bcae','☾'],['Frostfang','Silver fur and white frost along the muzzle.','#bde6fa','❄'],['Redmoon Pelt','Ruddy guard hairs and a scarlet moon mark.','#da6672','◐']]
+    id:'lycanthrope', name:'Lycanthrope', mark:'☾', role:'Beast lineage',
+    premise:'Follow the old trails, master the three beast bodies and discover the five paths of the hunt.'
   },
   {
-    id:'lich', name:'Lich', mark:'◇', role:'Soul architect', mechanic:'Phylactery tether',
-    premise:'Your body is a temporary vessel. Anchor your soul in a phylactery and choose how much power to draw through the tether.',
-    build:[
-      ['Bone Regent','Minions','Bind a few durable bone servants to the phylactery. A longer leash leaves the vessel exposed.'],
-      ['Soul Scribe','Rituals','Inscribed tombs store a ritual you can trigger from inside the tether’s range.'],
-      ['Grave Lantern','Recovery','Spend a stored soul to recover at your vessel. Each return reveals a clue to its location.']
-    ],
-    quests:[
-      ['Name the Vessel','Recover an empty reliquary and inscribe a name it will remember.','Phylactery journal'],
-      ['The Tomb That Answers','Retrieve the fragments of a ritual from three sealed chambers.','Graveglass'],
-      ['What Death Keeps','Defend the vessel while your old body crumbles and the new one takes shape.','Ossuary Crown']
-    ],
-    looks:[['Tomb Robes','Weathered burial cloth and a tarnished clasp.','#79dedb','◇'],['Graveglass','A glassy blue light within exposed bone.','#5cbfff','✧'],['Ossuary Crown','An ivory crown woven through the ribs of a veil.','#e5ce9e','♜']]
+    id:'lich', name:'Lich', mark:'◇', role:'Soul architect',
+    premise:'Bind a phylactery and master constructs, soul inscription and the five disciplines of the Ossuary.'
   },
   {
     id:'simbiote', name:'Simbiote', mark:'✣', role:'Parasitic infection', mechanic:'Biomass and host control',
@@ -62,19 +40,8 @@ const callings = [
     looks:[['Night Chitin','Dark plates around the shoulder and forearm.','#ca8ce9','✣'],['Rose Chitin','Translucent burgundy armor with bright veins.','#f46e9d','✿'],['Starless Membrane','Glossy black folds with a violet edge.','#8f85ff','✦']]
   },
   {
-    id:'dragonborn', name:'Dragonborn', mark:'▲', role:'Draconic vanguard', mechanic:'Breath pressure',
-    premise:'Build pressure in a draconic lung. Release it as breath, or spend it in short bursts to control your descent and position.',
-    build:[
-      ['Furnace Lung','Siege','Hold pressure for a focused breath attack. An interrupted charge vents it early.'],
-      ['Ridgewing','Movement','Spend short bursts to catch an updraft or brake a steep dive.'],
-      ['Scaleguard','Defense','Set your scales against incoming force. Unbrace at the right moment to release the pressure you absorbed.']
-    ],
-    quests:[
-      ['The Eggshell Trail','Track a scorched fragment back to a high mountain eyrie.','Eyrie journal'],
-      ['A Lesson in Wind','Cross the ridge without losing the clutch you’re escorting.','Storm Bronze'],
-      ['The Old Brood','Defend the eyrie while an ancient drake decides whether to acknowledge you.','Obsidian Scale']
-    ],
-    looks:[['Copper Brood','Copper scales and swept horns.','#f1aa63','▲'],['Storm Bronze','Dark bronze scales with pale lightning seams.','#ded5a6','ϟ'],['Obsidian Scale','Black scales lit orange along the edges.','#f46b42','◈']]
+    id:'dragonborn', name:'Dragonborn', mark:'▲', role:'Awakening wyrmheart',
+    premise:'Grow into draconic power and recover the five lost true-dragon bloodlines.'
   },
   {
     id:'dreamwalker', name:'Dreamwalker', mark:'✧', role:'Oneiric scout', mechanic:'Waking anchor',
