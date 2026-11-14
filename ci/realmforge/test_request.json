@@ -5,7 +5,7 @@
   "scenario": "eight_kingdom_quickstart_flat_world_custom",
   "scenario_file": "ci/realmforge/scenarios/feudal_sibling_war_no_liege_intervention.json",
   "deterministic_start": true,
-  "purpose": "On live NeoForge, two direct subjects of Khazrad wage an internal war. The shared overlord must not attempt to declare war on its subject or drag a sibling into another sibling's conflict. Require zero feudal protection calls, valid saved UUID graph and no ledger discrepancies.",
+  "purpose": "On live NeoForge, two direct subjects of Khazrad wage an internal war. The shared overlord must not attempt to declare war on its subject or drag a sibling into another sibling's conflict. Require zero feudal protection calls, valid saved UUID graph and no ledger discrepancies. Recheck with executable max_phases assertions (previous workflow ignored this key).",
   "assertions": {
     "min_initial_holdings": 8,
     "min_initial_companies": 6,
@@ -16,5 +16,6 @@
     "max_metrics": {
       "feudal_integrity_warnings": 0
     }
-  }
+  },
+  "verification_revision": "enforce-max-phases-2026-11-14"
 }
