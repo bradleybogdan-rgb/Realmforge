@@ -201,6 +201,11 @@ jobs:
               print('CHECK phase',phase,'actual',seen,'required',minimum)
               if seen<minimum:
                   raise SystemExit(f'Phase {phase} expected >= {minimum}, got {seen}')
+          for phase,maximum in expected.get('max_phases',{}).items():
+              seen=len(phases.get(phase,[]))
+              print('CHECK maximum phase',phase,'actual',seen,'maximum',maximum)
+              if seen>maximum:
+                  raise SystemExit(f'Phase {phase} expected <= {maximum}, got {seen}')
           for phase,minimum in expected.get('min_joined_wars',{}).items():
               seen=sum(event.get('joinedWar') is True for event in phases.get(phase,[]))
               print('CHECK joined-war phase',phase,'actual',seen,'required',minimum)
