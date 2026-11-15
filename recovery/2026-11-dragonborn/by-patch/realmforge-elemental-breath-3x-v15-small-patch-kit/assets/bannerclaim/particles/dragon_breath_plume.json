@@ -1,0 +1,23 @@
+{
+  "textures": [
+    "bannerclaim:dragon_breath_plume_0",
+    "bannerclaim:dragon_breath_plume_1",
+    "bannerclaim:dragon_breath_plume_2",
+    "bannerclaim:dragon_breath_fire_0",
+    "bannerclaim:dragon_breath_fire_1",
+    "bannerclaim:dragon_breath_fire_2",
+    "bannerclaim:rf_fire_core_lance",
+    "bannerclaim:rf_fire_outer_lance",
+    "bannerclaim:rf_fire_transition",
+    "bannerclaim:rf_fire_impact_bloom",
+    "bannerclaim:rf_fire_ground_roll",
+    "bannerclaim:rf_fire_ember",
+    "bannerclaim:rf_fire_smoke",
+    "bannerclaim:rf_water_jet",
+    "bannerclaim:rf_water_spray",
+    "bannerclaim:rf_water_splash",
+    "bannerclaim:rf_poison_jet",
+    "bannerclaim:rf_poison_cloud",
+    "bannerclaim:rf_poison_ground"
+  ]
+}
