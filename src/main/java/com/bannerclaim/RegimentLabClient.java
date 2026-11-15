@@ -690,6 +690,10 @@ public final class RegimentLabClient {
                     PoseStack route=e.getPoseStack();route.pushPose();
                     route.translate(-eye.x,-eye.y,-eye.z);
                     VertexConsumer routeOut=buffers.getBuffer(RenderType.lines());
+                    // The v25.4 patrol origin ring is visible only for a selected
+                    // regiment with a nonempty preview route and a known origin.
+                    BlockPos patrolOrigin=patrolStartPoints.get(c.id());
+                    if(patrolOrigin!=null)V254PatrolMarker.draw(patrolOrigin,route,routeOut);
                     // Connect from the *selection perimeter*, in the direction
                     // of the first waypoint, not from the banner in the middle.
                     BlockPos first=previewRoutes.get(c.id()).get(0);
@@ -1051,7 +1055,7 @@ public final class RegimentLabClient {
         int y=RegimentGroundHeight.near(level,bx,bz,c.y()+previousRelativeY);
         return y==Integer.MIN_VALUE?previousRelativeY:(float)(y-c.y()+.21);
     }
-    private static void line(PoseStack pose,VertexConsumer out,float ax,float ay,float az,float bx,float by,float bz){
+    static void line(PoseStack pose,VertexConsumer out,float ax,float ay,float az,float bx,float by,float bz){
         var mat=pose.last();
         float dx=bx-ax,dy=by-ay,dz=bz-az;
         float inv=(float)(1.0/Math.max(0.00001,Math.sqrt(dx*dx+dy*dy+dz*dz)));

@@ -700,3 +700,22 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+// Recovery milestone: pure-Java regression for the original v25.4 five-slice wheel layout.
+// The unified wheel itself remains unported and is intentionally not activated here.
+tasks.register('compileV254WheelLayoutAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/V251WheelLayout.java',
+        'src/audit/java/com/bannerclaim/V251WheelLayoutAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-wheel-layout-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254WheelLayout', JavaExec) {
+    group = 'verification'
+    description = 'Checks recovered v25.4 five-command layout without a NeoForge runtime.'
+    dependsOn tasks.named('compileV254WheelLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('v254-wheel-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.V251WheelLayoutAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254WheelLayout') }
