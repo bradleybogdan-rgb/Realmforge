@@ -6,6 +6,9 @@ This repository's current **strategic development baseline is K3 (November 7, 20
 
 **Current source build:** `1.6.2-lich.5`, including Lycanthrope and Lich. See [build provenance and verification](docs/builds/realmforge-1.6.2-lich.5_binary_reference.md).
 
+> **November 15, 2026 — v25.4 compiled JAR is newer than this source.** A user-provided `1.6.2-dragonborn.18` / v25.4 test JAR contains additional Dragonborn, command-wheel, map and mixin Java classes **not yet recovered into GitHub**. The four Riverstone hold NBT assets on `main` match that JAR exactly, but **building this repository does not reproduce the v25.4 JAR**. Do not rename the resulting source build as v25.4 or replace a tested binary with it without feature and save-migration checks. See [verified v25.4 reconciliation inventory](docs/V254_BINARY_SOURCE_RECONCILIATION_2026-11-15.md) and the [read-only parity gate](tools/audit_v254_source_reconciliation.py).
+
+
 ## Quick start
 
 Install **Java 21** and build from this directory:
