@@ -1,0 +1,993 @@
+{
+  "skills": [
+    {
+      "id": "ossuary",
+      "title": "Ossuary",
+      "description": "Sculpt a servitor from the bones at your feet. Aim at ground to set its post. It fires at visible hostiles near that post. Recast to send it to a new position.",
+      "path": "",
+      "modulations": [
+        {
+          "title": "Carapace",
+          "description": "Keep the servitor at your shoulder to intercept frontal hits."
+        },
+        {
+          "title": "Bell Frame",
+          "description": "Send a servitor whose bolts chain through a second target near the first."
+        },
+        {
+          "title": "Pallbearer",
+          "description": "Dispatch a quiet servitor to collect a loose echo at a distance."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Signal Reach",
+          "description": "Send the construct farther"
+        },
+        {
+          "title": "Bone Joinery",
+          "description": "Extend construct life"
+        },
+        {
+          "title": "Barbed Teeth",
+          "description": "Strengthen each discharge or interception"
+        },
+        {
+          "title": "Spare Ivory",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Quick Assembly",
+          "description": "Rebuild the construct sooner"
+        },
+        {
+          "title": "Long Arm",
+          "description": "Extend attack or retrieval reach"
+        }
+      ]
+    },
+    {
+      "id": "epitaph",
+      "title": "Epitaph",
+      "description": "Write a sentence on a visible hostile. Strike it once in melee and finish with a projectile to release the verdict.",
+      "path": "",
+      "modulations": [
+        {
+          "title": "Refrain",
+          "description": "Repeat the same attack type after a deliberate pause."
+        },
+        {
+          "title": "Blood Witness",
+          "description": "Let the marked creature hit you, then answer with a strike."
+        },
+        {
+          "title": "Death Clause",
+          "description": "Kill the marked foe to scatter an echo wave into nearby enemies."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Long Quill",
+          "description": "Inscribe more distant enemies"
+        },
+        {
+          "title": "Dry Ink",
+          "description": "Keep a sentence legible longer"
+        },
+        {
+          "title": "Final Word",
+          "description": "Increase verdict damage"
+        },
+        {
+          "title": "Thin Ink",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Steady Hand",
+          "description": "Inscribe again sooner"
+        },
+        {
+          "title": "Marginalia",
+          "description": "Widen the death-clause burst and grace period"
+        }
+      ]
+    },
+    {
+      "id": "seal",
+      "title": "Sepulchral Seal",
+      "description": "Place a floor sigil. A hostile stepping on the seal is slowed as the inscription grips its feet.",
+      "path": "",
+      "modulations": [
+        {
+          "title": "Threshold",
+          "description": "The seal thrusts intruders away from its center."
+        },
+        {
+          "title": "Gyre",
+          "description": "Turn approaching mobs sideways across the face of the sigil."
+        },
+        {
+          "title": "Keystone",
+          "description": "A small, stronger seal suppresses fast-moving hostiles that cross it."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Survey",
+          "description": "Reach a more distant floor"
+        },
+        {
+          "title": "Burial Depth",
+          "description": "Keep the seal active longer"
+        },
+        {
+          "title": "Grave Weight",
+          "description": "Strengthen the seal's control"
+        },
+        {
+          "title": "Wax Saving",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Drying Time",
+          "description": "Lay the next seal sooner"
+        },
+        {
+          "title": "Wide Cut",
+          "description": "Widen the active surface"
+        }
+      ]
+    },
+    {
+      "id": "exchange",
+      "title": "Grave Exchange",
+      "description": "Put up a bone surety. The next hostile hit is partially absorbed. Absorbed damage is held as debt. Return near the vessel before the debt comes due.",
+      "path": "",
+      "modulations": [
+        {
+          "title": "Compound Interest",
+          "description": "Absorb a larger hit. Your debt must be settled sooner."
+        },
+        {
+          "title": "Surety",
+          "description": "Settle debt by landing melee hits before the deadline."
+        },
+        {
+          "title": "Cold Dividend",
+          "description": "Accept a smaller shield and collect a coherence refund when you settle it."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Teller's Reach",
+          "description": "Settle from farther away"
+        },
+        {
+          "title": "Grace Period",
+          "description": "Keep the surety open longer"
+        },
+        {
+          "title": "Premium",
+          "description": "Increase the amount of damage absorbed"
+        },
+        {
+          "title": "Discount",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Renewal",
+          "description": "Post a new surety sooner"
+        },
+        {
+          "title": "Reserve",
+          "description": "Extend the settlement deadline"
+        }
+      ]
+    },
+    {
+      "id": "unmoor",
+      "title": "Unmoor",
+      "description": "Plant a tether at your feet. Recast from within reach to return to that point if the route is clear.",
+      "path": "",
+      "modulations": [
+        {
+          "title": "Pilgrim",
+          "description": "Cast toward a clear ledge to go there. Recast to retrace the same tether."
+        },
+        {
+          "title": "Intercession",
+          "description": "Aim at a nearby allied player and blink beside them."
+        },
+        {
+          "title": "Last Exit",
+          "description": "Return to the tether automatically after a hostile hit. The hit still lands."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Lead Line",
+          "description": "Extend the tether's reach"
+        },
+        {
+          "title": "Knot Memory",
+          "description": "Keep the tether longer"
+        },
+        {
+          "title": "Landing Care",
+          "description": "Reduce fall distance after a return"
+        },
+        {
+          "title": "Cheap Wax",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Rewind",
+          "description": "Set another tether sooner"
+        },
+        {
+          "title": "Wayfarer's Step",
+          "description": "Extend the first leg of Pilgrim and Intercession"
+        }
+      ]
+    },
+    {
+      "id": "relay",
+      "title": "Marrow Relay",
+      "description": "Place two relay posts with separate casts. Their link pulses when a hostile crosses the line.",
+      "path": "ossuary_marshal",
+      "modulations": [
+        {
+          "title": "Trip Wire",
+          "description": "Trigger at a narrower line with a harder pulse."
+        },
+        {
+          "title": "Way Station",
+          "description": "The endpoints pulse as well as the line."
+        },
+        {
+          "title": "Late Bell",
+          "description": "The relay counts two contacts before releasing a stronger discharge."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Post Survey",
+          "description": "Place a post farther away"
+        },
+        {
+          "title": "Unbroken Link",
+          "description": "Keep the paired posts active longer"
+        },
+        {
+          "title": "Crossing Shock",
+          "description": "Increase the discharge damage"
+        },
+        {
+          "title": "Reused Bone",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Recast Interval",
+          "description": "Build a new relay sooner"
+        },
+        {
+          "title": "Wire Gauge",
+          "description": "Extend the link and widen its trip zone"
+        }
+      ]
+    },
+    {
+      "id": "salvo",
+      "title": "Ivory Salvo",
+      "description": "Aim and hold your stance while shards assemble. Recast to release them through a narrow cone.",
+      "path": "ossuary_marshal",
+      "modulations": [
+        {
+          "title": "Needle",
+          "description": "Use a tighter longer cone."
+        },
+        {
+          "title": "Fan",
+          "description": "Cover a wider angle with lighter shards."
+        },
+        {
+          "title": "Siege",
+          "description": "Take longer to assemble and strike harder."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Bore",
+          "description": "Extend the firing cone"
+        },
+        {
+          "title": "Assembly Window",
+          "description": "Keep the formed salvo ready longer"
+        },
+        {
+          "title": "Ivory Mass",
+          "description": "Strike harder per target"
+        },
+        {
+          "title": "Light Frame",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Reload",
+          "description": "Form the next salvo sooner"
+        },
+        {
+          "title": "Additional Teeth",
+          "description": "Extend the cone and add targets at ranks two and four"
+        }
+      ]
+    },
+    {
+      "id": "escort",
+      "title": "Quiet Escort",
+      "description": "Send a servitor alongside your current line of movement. Keep moving to maintain its protective pace.",
+      "path": "ossuary_marshal",
+      "modulations": [
+        {
+          "title": "March",
+          "description": "Sprint to extend the protection."
+        },
+        {
+          "title": "Watch",
+          "description": "Crouch to redirect it to the nearest ally."
+        },
+        {
+          "title": "Rearguard",
+          "description": "Turn it against hostiles that approach from behind."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Watch Radius",
+          "description": "Direct Watch toward an ally from farther away"
+        },
+        {
+          "title": "March Term",
+          "description": "Extend the escort window"
+        },
+        {
+          "title": "Steady Guard",
+          "description": "Improve personal escort protection"
+        },
+        {
+          "title": "Hollow Frame",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Muster Time",
+          "description": "Call a new escort sooner"
+        },
+        {
+          "title": "Watch Relief",
+          "description": "Extend Watch range and ally protection"
+        }
+      ]
+    },
+    {
+      "id": "appeal",
+      "title": "Last Appeal",
+      "description": "Place an appeal on a foe. Break sight and return to strike within the appeal window.",
+      "path": "grave_jurist",
+      "modulations": [
+        {
+          "title": "Redaction",
+          "description": "Break sight twice before answering."
+        },
+        {
+          "title": "Open Record",
+          "description": "Use a projectile to answer from farther away."
+        },
+        {
+          "title": "Closing Argument",
+          "description": "Take a shorter window for a harsher verdict."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Filing Reach",
+          "description": "Inscribe more distant hostiles"
+        },
+        {
+          "title": "Appeal Window",
+          "description": "Keep the appeal alive longer"
+        },
+        {
+          "title": "Harsh Verdict",
+          "description": "Add damage to the answer"
+        },
+        {
+          "title": "Scrap Ink",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Refile",
+          "description": "File another appeal sooner"
+        },
+        {
+          "title": "Extended Hearing",
+          "description": "Add time after each break in sight"
+        }
+      ]
+    },
+    {
+      "id": "witness",
+      "title": "Witness Mark",
+      "description": "Name a hostile witness. Damage another hostile beside it to make the witness take a sentence.",
+      "path": "grave_jurist",
+      "modulations": [
+        {
+          "title": "Close Witness",
+          "description": "Require a closer encounter for a stronger sentence."
+        },
+        {
+          "title": "Corroboration",
+          "description": "Require two qualifying strikes."
+        },
+        {
+          "title": "Public Record",
+          "description": "Allow the other hostile to be farther from the witness."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Naming Range",
+          "description": "Name the witness from farther away"
+        },
+        {
+          "title": "Testimony Term",
+          "description": "Keep the witness inscription active longer"
+        },
+        {
+          "title": "Weight of Record",
+          "description": "Increase the witness sentence damage"
+        },
+        {
+          "title": "Thin Parchment",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "New Docket",
+          "description": "Name another witness sooner"
+        },
+        {
+          "title": "Witness Circle",
+          "description": "Increase the required proximity between the two foes"
+        }
+      ]
+    },
+    {
+      "id": "stay",
+      "title": "Stay of Execution",
+      "description": "Name a hostile who has you in its sights. Hold its attention without attacking to wind down its approach.",
+      "path": "grave_jurist",
+      "modulations": [
+        {
+          "title": "Censure",
+          "description": "Crouch to shorten the wind-down."
+        },
+        {
+          "title": "Summons",
+          "description": "Bring the hostile closer before the stay resolves."
+        },
+        {
+          "title": "Injunction",
+          "description": "Hold the longer stay for stronger control."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Summons Reach",
+          "description": "Inscribe farther away"
+        },
+        {
+          "title": "Court Session",
+          "description": "Keep the stay available longer"
+        },
+        {
+          "title": "Contempt",
+          "description": "Hold the resolved slow longer"
+        },
+        {
+          "title": "Small Seal",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Rehearing",
+          "description": "Issue a new stay sooner"
+        },
+        {
+          "title": "Injunction Term",
+          "description": "Add time to the resolved slow"
+        }
+      ]
+    },
+    {
+      "id": "hinge",
+      "title": "Tomb Hinge",
+      "description": "Set a pivot and face a direction. A passing hostile is turned across the pivot.",
+      "path": "tombwright",
+      "modulations": [
+        {
+          "title": "Inward Door",
+          "description": "Pull the trespasser toward the pivot."
+        },
+        {
+          "title": "Outward Door",
+          "description": "Throw the trespasser away from the pivot."
+        },
+        {
+          "title": "Dead Bolt",
+          "description": "Hold them near the pivot for a short time."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Hinge Reach",
+          "description": "Set the pivot farther away"
+        },
+        {
+          "title": "Iron Pin",
+          "description": "Extend the hinge's duration"
+        },
+        {
+          "title": "Door Weight",
+          "description": "Strengthen movement or extend the Dead Bolt slow"
+        },
+        {
+          "title": "Economical Cut",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Reset Pivot",
+          "description": "Set a new hinge sooner"
+        },
+        {
+          "title": "Wider Door",
+          "description": "Increase the active pivot radius"
+        }
+      ]
+    },
+    {
+      "id": "junction",
+      "title": "Crypt Junction",
+      "description": "Tune the tether at your phylactery. Nearby allies can use its coherence wake as you stand guard.",
+      "path": "tombwright",
+      "modulations": [
+        {
+          "title": "Long Reach",
+          "description": "Extend the tuned zone at greater cost."
+        },
+        {
+          "title": "Hearth",
+          "description": "Periodically clear Slowness from allied players in range."
+        },
+        {
+          "title": "Quarantine",
+          "description": "Hostiles in the tuned zone are slowed."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Tether Margin",
+          "description": "Tune the vessel from farther away and enlarge the wake"
+        },
+        {
+          "title": "Conduit Life",
+          "description": "Extend junction duration"
+        },
+        {
+          "title": "Steady Flow",
+          "description": "Restore more allied coherence or extend their regeneration"
+        },
+        {
+          "title": "Efficient Channel",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Retune",
+          "description": "Tune the vessel again sooner"
+        },
+        {
+          "title": "Wake Pattern",
+          "description": "Increase the junction radius"
+        }
+      ]
+    },
+    {
+      "id": "colonnade",
+      "title": "Bone Colonnade",
+      "description": "Carve two parallel lines along your aim. Hostiles between the lines are drawn toward a chosen exit.",
+      "path": "tombwright",
+      "modulations": [
+        {
+          "title": "Processional",
+          "description": "Guide them away from the caster."
+        },
+        {
+          "title": "Intake",
+          "description": "Draw them toward the caster."
+        },
+        {
+          "title": "Narrow Aisle",
+          "description": "Restrict the lane for stronger control."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Mason's Sight",
+          "description": "Place the lane farther away"
+        },
+        {
+          "title": "Mortar",
+          "description": "Extend the working lane"
+        },
+        {
+          "title": "Channel Weight",
+          "description": "Increase the lane's force"
+        },
+        {
+          "title": "Hollow Pillars",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Reset Aisle",
+          "description": "Build a new lane sooner"
+        },
+        {
+          "title": "Long Aisle",
+          "description": "Extend the colonnade"
+        }
+      ]
+    },
+    {
+      "id": "bond",
+      "title": "Soul Bond",
+      "description": "Lock coherence in a bond. Wait out the term without taking hostile damage to receive a return.",
+      "path": "mortuary_broker",
+      "modulations": [
+        {
+          "title": "Short Term",
+          "description": "Settle sooner for a smaller return."
+        },
+        {
+          "title": "Compound",
+          "description": "Wait longer for a bigger return."
+        },
+        {
+          "title": "Insured",
+          "description": "On damage, recover part of the locked coherence."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Minor Claims",
+          "description": "Allow progressively smaller hits without breaking the bond"
+        },
+        {
+          "title": "Maturity",
+          "description": "Extend the bond term"
+        },
+        {
+          "title": "Interest",
+          "description": "Increase the settled coherence return"
+        },
+        {
+          "title": "Reduced Principal",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "New Contract",
+          "description": "Open another bond sooner"
+        },
+        {
+          "title": "Reserve Account",
+          "description": "Increase settlement and insured recovery"
+        }
+      ]
+    },
+    {
+      "id": "redemption",
+      "title": "Redemption",
+      "description": "Spend a fierce echo to restore health while within the vessel's reach.",
+      "path": "mortuary_broker",
+      "modulations": [
+        {
+          "title": "Amnesty",
+          "description": "Cleanse a detrimental effect instead of gaining full health."
+        },
+        {
+          "title": "Endowment",
+          "description": "Aim at an ally to redeem their health."
+        },
+        {
+          "title": "Deferred",
+          "description": "Restore health in stages while remaining near the vessel."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Redeemer's Reach",
+          "description": "Spend an echo from farther from the vessel"
+        },
+        {
+          "title": "Payment Window",
+          "description": "Extend the Deferred treatment"
+        },
+        {
+          "title": "Soul Yield",
+          "description": "Increase the healing"
+        },
+        {
+          "title": "Casting Relief",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Next Payment",
+          "description": "Cast another redemption sooner"
+        },
+        {
+          "title": "Distribution",
+          "description": "Increase Endowment reach and Deferred healing"
+        }
+      ]
+    },
+    {
+      "id": "foreclose",
+      "title": "Foreclosure",
+      "description": "Call in the current Grave Exchange debt to discharge a pulse. The debt determines the pulse strength.",
+      "path": "mortuary_broker",
+      "modulations": [
+        {
+          "title": "Auction",
+          "description": "Collect a coherence rebate when the pulse hits several hostiles."
+        },
+        {
+          "title": "Lien",
+          "description": "Move the center of the pulse to a visible surface."
+        },
+        {
+          "title": "Write-off",
+          "description": "Release the debt as brief protection rather than a damage pulse."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Claim Radius",
+          "description": "Expand the discharge or aim Lien farther away"
+        },
+        {
+          "title": "Forgiveness Term",
+          "description": "Extend Write-off protection"
+        },
+        {
+          "title": "Surcharge",
+          "description": "Increase damage per discharge"
+        },
+        {
+          "title": "Paperwork",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Requisition",
+          "description": "Foreclose again sooner"
+        },
+        {
+          "title": "Fine Lien",
+          "description": "Widen the damage pulse"
+        }
+      ]
+    },
+    {
+      "id": "threshold",
+      "title": "Threshold Walk",
+      "description": "Cast from one side of a clear crossing, then land at the aimed surface with a deliberate crouch-cast.",
+      "path": "hollow_pilgrim",
+      "modulations": [
+        {
+          "title": "Switchback",
+          "description": "The second cast returns to departure after crossing."
+        },
+        {
+          "title": "Long Step",
+          "description": "Extend the crossing at greater cost."
+        },
+        {
+          "title": "Soft Step",
+          "description": "Finish the crossing with safe landing."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Span",
+          "description": "Cross a wider opening"
+        },
+        {
+          "title": "Gate Time",
+          "description": "Extend the time to make the second cast"
+        },
+        {
+          "title": "Careful Landing",
+          "description": "Shed more fall distance after a crossing"
+        },
+        {
+          "title": "Thinner Threshold",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Open Again",
+          "description": "Begin another crossing sooner"
+        },
+        {
+          "title": "Further Bank",
+          "description": "Reach farther on the outward crossing"
+        }
+      ]
+    },
+    {
+      "id": "suspend",
+      "title": "Suspended Sentence",
+      "description": "While falling, spend coherence to arrest your descent for a short moment.",
+      "path": "hollow_pilgrim",
+      "modulations": [
+        {
+          "title": "Feather",
+          "description": "Drift farther forward while suspended."
+        },
+        {
+          "title": "Ballast",
+          "description": "Release early by crouching to resume descent."
+        },
+        {
+          "title": "Afterimage",
+          "description": "Leave a pulse of slowing mist at the point you suspended."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Arrest",
+          "description": "Slow your descent more while suspended"
+        },
+        {
+          "title": "Hang Time",
+          "description": "Remain suspended longer"
+        },
+        {
+          "title": "Fall Recovery",
+          "description": "Shed fall distance faster"
+        },
+        {
+          "title": "Unburden",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Second Breath",
+          "description": "Suspend another descent sooner"
+        },
+        {
+          "title": "Feather Drift",
+          "description": "Increase forward movement in Feather"
+        }
+      ]
+    },
+    {
+      "id": "vacate",
+      "title": "Vacate",
+      "description": "Set an exit behind you. Dash away from the next nearby threat by recasting within the window.",
+      "path": "hollow_pilgrim",
+      "modulations": [
+        {
+          "title": "Side Door",
+          "description": "Set the exit across your facing instead of behind you."
+        },
+        {
+          "title": "Decoy",
+          "description": "Leave a slowing afterimage at departure."
+        },
+        {
+          "title": "Emergency Exit",
+          "description": "Trigger the exit on the next hostile hit."
+        }
+      ],
+      "tertiaries": [
+        {
+          "title": "Escape Line",
+          "description": "Set an exit farther away"
+        },
+        {
+          "title": "Exit Window",
+          "description": "Keep the escape point open longer"
+        },
+        {
+          "title": "Settle Footing",
+          "description": "Shed more fall distance after blinking"
+        },
+        {
+          "title": "Cheap Departure",
+          "description": "Spend less coherence"
+        },
+        {
+          "title": "Reopen Exit",
+          "description": "Set a new exit sooner"
+        },
+        {
+          "title": "False Footprint",
+          "description": "Extend exit placement or widen the Decoy's slowing pulse"
+        }
+      ]
+    }
+  ],
+  "paths": [
+    {
+      "id": "ossuary_marshal",
+      "title": "Ossuary Marshal",
+      "description": "Direct mobile constructs, moving attack lanes and formation timing.",
+      "skills": [
+        "relay",
+        "salvo",
+        "escort"
+      ]
+    },
+    {
+      "id": "grave_jurist",
+      "title": "Grave Jurist",
+      "description": "Fight with conditional sentences that respond to how you and your foes act.",
+      "skills": [
+        "appeal",
+        "witness",
+        "stay"
+      ]
+    },
+    {
+      "id": "tombwright",
+      "title": "Tombwright",
+      "description": "Turn floor geometry and the phylactery's reach into a territorial defense.",
+      "skills": [
+        "hinge",
+        "junction",
+        "colonnade"
+      ]
+    },
+    {
+      "id": "mortuary_broker",
+      "title": "Mortuary Broker",
+      "description": "Trade protection, time, and stored souls while deciding which debts to carry.",
+      "skills": [
+        "bond",
+        "redemption",
+        "foreclose"
+      ]
+    },
+    {
+      "id": "hollow_pilgrim",
+      "title": "Hollow Pilgrim",
+      "description": "Specialize in crossings, suspended movement and emergency exits.",
+      "skills": [
+        "threshold",
+        "suspend",
+        "vacate"
+      ]
+    }
+  ],
+  "finishes": [
+    {
+      "id": "verdigris",
+      "title": "Verdigris",
+      "color": "#77f9df"
+    },
+    {
+      "id": "ivory",
+      "title": "Ivory",
+      "color": "#ecd59f"
+    },
+    {
+      "id": "amethyst",
+      "title": "Amethyst",
+      "color": "#be9bff"
+    }
+  ]
+}

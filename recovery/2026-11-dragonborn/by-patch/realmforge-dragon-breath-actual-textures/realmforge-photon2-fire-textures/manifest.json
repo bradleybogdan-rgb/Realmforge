@@ -1,0 +1,59 @@
+{
+  "pack": "Realmforge Two-Phase Dragon Breath Textures \u2014 VFX Texture Candidate 01",
+  "game": "Minecraft NeoForge 1.21.1",
+  "status": "Asset-only proposal. Not yet installed in a mod; velocity alignment and phase switching require code.",
+  "runtime": "256x256 RGBA, transparent PNG (standalone sprites)",
+  "masters": "512x512 RGBA, transparent PNG",
+  "texture_names": [
+    {
+      "file": "rf_fire_core_lance.png",
+      "phase": "airborne",
+      "role": "White-hot directional core",
+      "render": "velocity-aligned stretched quad / connected ribbon",
+      "blend": "alpha; optional additive accent"
+    },
+    {
+      "file": "rf_fire_outer_lance.png",
+      "phase": "airborne",
+      "role": "Orange-red tearing sheath",
+      "render": "velocity-aligned stretched quad",
+      "blend": "alpha"
+    },
+    {
+      "file": "rf_fire_transition.png",
+      "phase": "near impact",
+      "role": "Rolling transition shape",
+      "render": "camera-facing quad",
+      "blend": "alpha"
+    },
+    {
+      "file": "rf_fire_impact_bloom.png",
+      "phase": "impact",
+      "role": "Mushrooming collision burst",
+      "render": "camera-facing quad",
+      "blend": "alpha"
+    },
+    {
+      "file": "rf_fire_ground_roll.png",
+      "phase": "ground",
+      "role": "Surface-hugging lateral fire",
+      "render": "surface-aligned / upward-facing quad",
+      "blend": "alpha"
+    },
+    {
+      "file": "rf_fire_ember.png",
+      "phase": "residual",
+      "role": "Falling hot cinder",
+      "render": "velocity-aligned billboard",
+      "blend": "alpha; optional additive"
+    },
+    {
+      "file": "rf_fire_smoke.png",
+      "phase": "residual",
+      "role": "Smoke and dissipating heat",
+      "render": "camera-facing billboard",
+      "blend": "alpha"
+    }
+  ],
+  "v5_preservation": "original_v5_round_fire_preserved/ contains the three original V5 64x64 RGBA fire sprites byte-for-byte unchanged. Use alongside new impact and ground textures."
+}

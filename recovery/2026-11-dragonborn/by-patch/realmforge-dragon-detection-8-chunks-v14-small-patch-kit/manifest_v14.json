@@ -1,0 +1,13 @@
+{
+  "base_file": "realmforge-1.6.2-dragonborn.18-two-form-breath-v13.jar",
+  "base_sha256": "785824EEEAA8E273C8CF3BA5CE3D12394C18DBDCF5B38CDAF0AF2C4CF7004687",
+  "output_file": "realmforge-1.6.2-dragonborn.18-eight-chunk-target-detection-v14.jar",
+  "output_sha256": "BF1177318D6ED3BCCA02E23AA3EB9DF4EE47F17C707202B6F8DDF54895945AF7",
+  "patched_path": "com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.class",
+  "patched_sha256": "09E8F16C53843C24686E4D4B53562A4893FCA3727DCC8BCC1BB69A759E7A0455",
+  "changes": [
+    "com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.class"
+  ],
+  "runtime": "NeoForge 1.21.1",
+  "detection_blocks": 128
+}

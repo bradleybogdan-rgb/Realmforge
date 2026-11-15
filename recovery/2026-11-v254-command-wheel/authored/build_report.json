@@ -1,0 +1,37 @@
+{
+  "base": "realmforge-1.6.2-dragonborn.18-command-wheel-v25.3-RENDER-FIX-TEST.jar",
+  "output": "realmforge-1.6.2-dragonborn.18-command-wheel-targets-v25.4-TEST.jar",
+  "bytes": 134828399,
+  "entries": 2263,
+  "changed": [
+    "assets/bannerclaim/textures/gui/rf_unified_main_0.png",
+    "assets/bannerclaim/textures/gui/rf_unified_main_1.png",
+    "assets/bannerclaim/textures/gui/rf_unified_main_2.png",
+    "assets/bannerclaim/textures/gui/rf_unified_main_3.png",
+    "assets/bannerclaim/textures/gui/rf_unified_main_4.png",
+    "com/bannerclaim/MobUnitBridge.class",
+    "com/bannerclaim/PatrolManager$Patrol.class",
+    "com/bannerclaim/PatrolManager$State.class",
+    "com/bannerclaim/PatrolManager.class",
+    "com/bannerclaim/RegimentCommandPayload.class",
+    "com/bannerclaim/RegimentLabClient.class",
+    "com/bannerclaim/UnifiedWheelScreen.class",
+    "com/bannerclaim/UnifiedWheelServer.class",
+    "com/bannerclaim/V251WheelLayout.class",
+    "com/bannerclaim/V25WheelText.class",
+    "com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.class"
+  ],
+  "added": [
+    "assets/bannerclaim/textures/gui/rf_unified_base_5.png",
+    "com/bannerclaim/V254PatrolMarker.class",
+    "com/bannerclaim/V254TargetRules.class",
+    "com/bannerclaim/V254TargetsClient$Profile.class",
+    "com/bannerclaim/V254TargetsClient.class",
+    "com/bannerclaim/V254TargetsScreen.class"
+  ],
+  "sha256": "3b66c30bc42a1eb214756c2befeea829b2ac0730358f7b7e7fcd833ab51ac243",
+  "zip_integrity": "passed",
+  "minecraft_launch": "not tested",
+  "server_rules": "unit-owner-authorized; per-regiment save data; per-companion persistent data",
+  "target_editor": "mob registry grouping, custom presets, rename/copy/delete; local saved profiles"
+}
