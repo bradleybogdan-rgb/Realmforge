@@ -9,6 +9,8 @@ This repository's current **strategic development baseline is K3 (November 7, 20
 > **November 15, 2026 — v25.4 compiled JAR is newer than this source.** A user-provided `1.6.2-dragonborn.18` / v25.4 test JAR contains additional Dragonborn, command-wheel, map and mixin Java classes **not yet recovered into GitHub**. The four Riverstone hold NBT assets on `main` match that JAR exactly, but **building this repository does not reproduce the v25.4 JAR**. Do not rename the resulting source build as v25.4 or replace a tested binary with it without feature and save-migration checks. See [verified v25.4 reconciliation inventory](docs/V254_BINARY_SOURCE_RECONCILIATION_2026-11-15.md) and the [read-only parity gate](tools/audit_v254_source_reconciliation.py).
 
 
+**Permanent source and reversible update policy:** An update to the "main mod" must include authored Java/assets/tests in GitHub `main`, a dated [change record](docs/change-records/TEMPLATE.md), and a source-backed build; a patched test JAR alone does not satisfy this requirement. See [source-of-truth rules](docs/REALMFORGE_SOURCE_OF_TRUTH.md) and the [v25.4 recovery archive](docs/RECOVERY_ARCHIVES_2026-11-15.md). The recovery archives are historical evidence and are **not yet fully integrated into playable source**.
+
 ## Quick start
 
 Install **Java 21** and build from this directory:
