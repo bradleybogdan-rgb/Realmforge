@@ -6,7 +6,7 @@ Usage:
   python tools/audit_v254_source_reconciliation.py path/to/Realmforge-v25.4.jar . --json report.json
 
 Matching file names and resources is necessary, NOT proof of binary equivalence.
-Requires only Python 3.10+ standard library. Does not modify world saves or code.
+Requires only Python 3.11+ standard library. Does not modify world saves or code.
 """
 import argparse
 import hashlib
