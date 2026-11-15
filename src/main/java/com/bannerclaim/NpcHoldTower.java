@@ -70,8 +70,20 @@ final class NpcHoldTower {
     static String desiredTemplate(NpcKingdomManager.Kingdom k,NpcKingdomManager.Territory t){
         if(!NpcKingdomManager.validCulture(k.culture))return "";
         int tier=t.sizeChunks<6?1:t.sizeChunks<9?2:t.sizeChunks<12?3:4;
-        String suffix=switch(tier){case 1->"outpost";case 2->"fort";case 3->"castle";default->"citadel";};
-        return "bannerclaim_"+k.culture+"_keep72_tier"+tier+"_"+suffix;
+        // All eight cultures share the standalone Riverstone hold catalog.
+        // Existing saved towerTemplate IDs still load their original structures
+        // for safe old-snapshot restoration before tier replacement.
+        return switch(tier){
+            case 1 -> "bannerclaim_riverstone_tier1_outpost";
+            case 2 -> "bannerclaim_riverstone_tier2_fort";
+            case 3 -> "bannerclaim_riverstone_tier3_keep";
+            default -> "bannerclaim_riverstone_tier4_castle";
+        };
+    }
+    /** Depth below surveyed ground for a schematic with basement layers.
+     *  The separate Level 4 Castle has no basement and needs zero offset. */
+    private static int riverstoneBasementDepth(String name){
+        return "bannerclaim_riverstone_tier3_keep".equals(name) ? 24 : 0;
     }
     private static Template template(ServerLevel level,NpcKingdomManager.Territory t){
         String name=t.towerTemplate.isEmpty()?LEGACY:t.towerTemplate;
@@ -83,7 +95,7 @@ final class NpcHoldTower {
             CompoundTag nbt=NbtIo.readCompressed(stream,NbtAccounter.unlimitedHeap());
             int[] size=coordinates(nbt,"size");
             if(size.length!=3||size[0]<1||size[1]<1||size[2]<1||
-                (long)size[0]*size[1]*size[2]>500000)throw new IOException("Invalid outpost dimensions");
+                (long)size[0]*size[1]*size[2]>6000000)throw new IOException("Invalid outpost dimensions");
             int w=size[0],h=size[1],d=size[2];
             List<BlockState> palette=new ArrayList<>();
             ListTag states=nbt.getList("palette",Tag.TAG_COMPOUND);
@@ -217,8 +229,9 @@ final class NpcHoldTower {
             heights.sort(Integer::compareTo);
             site.baseY=heights.get(heights.size()/2);
         }
-        if(site.baseY<level.getMinBuildHeight()+3 || site.baseY+m.h>=level.getMaxBuildHeight()-1)return false;
-        probe.towerBaseY=site.baseY;
+        int templateBaseY=site.baseY-riverstoneBasementDepth(site.template);
+        if(templateBaseY<level.getMinBuildHeight()+3 || templateBaseY+m.h>=level.getMaxBuildHeight()-1)return false;
+        probe.towerBaseY=templateBaseY;
         if(site.scanStage!=targetStage){site.scanStage=targetStage;site.scanCursor=0;}
         int writes=0;
         boolean changed=false;
@@ -309,7 +322,8 @@ final class NpcHoldTower {
             ground.add(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,xx,zz)-1);
         }
         ground.sort(Integer::compareTo);
-        t.towerBaseY=staged!=null&&staged.baseY!=0?staged.baseY:ground.get(ground.size()/2);
+        int surfaceY=staged!=null&&staged.baseY!=0?staged.baseY:ground.get(ground.size()/2);
+        t.towerBaseY=surfaceY-riverstoneBasementDepth(t.towerTemplate);
         if(t.towerBaseY<level.getMinBuildHeight()+3||t.towerBaseY+m.h>=level.getMaxBuildHeight()-1){
             BannerClaim.LOGGER.warn("NPC hold {} cannot build {}: height {} outside build limits",t.name,t.towerTemplate,t.towerBaseY);
             return false;
@@ -562,7 +576,8 @@ final class NpcHoldTower {
         int[] bounds=chunkBounds(level,t);
         int estimatedBase=t.towerBaseY;
         if(estimatedBase==0){
-            estimatedBase=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,t.x,t.z)-1;
+            estimatedBase=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,t.x,t.z)-1
+                -riverstoneBasementDepth(t.towerTemplate);
         }
         for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
             if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
