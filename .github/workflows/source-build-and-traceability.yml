@@ -24,6 +24,9 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: python3 tools/verify_source_change_record.py --base origin/main
+      - name: Verify Simbiote source and Ledger integration
+        shell: bash
+        run: python3 tools/verify_simbiote_foundation.py
       - name: Fetch and verify pinned compile dependencies
         run: python3 tools/fetch_build_dependencies.py
       - name: Build mod and run configured Gradle audits

@@ -150,7 +150,7 @@ public final class AscendancyCommands {
             if ("simbiote".equals(p.primary)) {
                 var v=Simbiote.view(ctx.getSource().getPlayerOrException());
                 tell(ctx.getSource(),"Simbiote · "+v.form()+" · biomass "+v.biomass()+"/100 · strain "+v.strain()+"/100.");
-                tell(ctx.getSource(),"Use /ascendancy simbiote carapace, talons, tendon, creep, retract, or recover. Open Pacts for the Living Laboratory.");
+                tell(ctx.getSource(),"Use /ascendancy simbiote carapace, talons, tendril, creep, retract, or recover. Open Pacts for the Living Laboratory.");
                 return 1;
             }
             if (Dragonborn.CLASS.equals(p.primary)) {
