@@ -171,6 +171,8 @@ public final class RegimentLabClient {
         return names;
     }
     static int selectedRegimentCount(){return selection.size();}
+    /** Snapshot of commandable company IDs for client-side target-profile application. */
+    static List<UUID> selectedIds(){return List.copyOf(selection);}
     static void order(String command){
         if(selection.isEmpty())return;
         Minecraft mc=Minecraft.getInstance();
