@@ -2,6 +2,10 @@
 
 const callings = [
   {
+    id:'planeswalker', name:'Planeswalker', mark:'◈', role:'Cartographer of the impossible', mechanic:'Planar Charge and Instability',
+    premise:'Study the planes, trace five Ascendancy paths, and turn the rings of the astrolabe.'
+  },
+  {
     id:'vampire', name:'Vampire', mark:'♰', role:'Blood hunter', mechanic:'Blood reserve',
     premise:'The ancient bloodline turns hunger into a weapon. Hunt for blood and decide what kind of predator you become.',
     build:[

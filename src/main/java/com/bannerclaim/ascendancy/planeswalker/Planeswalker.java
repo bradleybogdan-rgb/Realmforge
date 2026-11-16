@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
 public final class Planeswalker {
+    public static final String FIRST_ALIGNMENT = "planeswalker_first_alignment";
     private static final int STEP_SAMPLES = 24;
     private static final double SAMPLE_DISTANCE = .25;
     private static final int RECOVERY_INTERVAL = 20;
@@ -32,11 +33,21 @@ public final class Planeswalker {
         PlaneswalkerCatalog.bundled();
         progress.primary = PlaneswalkerCatalog.CLASS_ID;
         progress.archetype = PlaneswalkerCatalog.FARSTRIDER;
-        progress.unlocked.add(PlaneswalkerCatalog.RIFT_STEP);
         progress.planar = PlanarState.INITIAL;
         progress.save(player);
         ProgressSync.send(player);
         display(player, progress, "Farstrider trial started");
+        return true;
+    }
+
+    public static boolean unlockRiftStep(ServerPlayer player) {
+        Progress progress = Progress.load(player);
+        if (!player.isAlive() || player.isSpectator() || !PlaneswalkerCatalog.CLASS_ID.equals(progress.primary)
+                || !PlaneswalkerCatalog.FARSTRIDER.equals(progress.archetype)
+                || !progress.achievements.contains(FIRST_ALIGNMENT)
+                || !progress.unlocked.add(PlaneswalkerCatalog.RIFT_STEP)) return false;
+        progress.save(player);
+        ProgressSync.send(player);
         return true;
     }
 

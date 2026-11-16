@@ -793,6 +793,10 @@ public class ClaimEvents {
         return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "dragonborn");
     }
 
+    public static boolean openPlaneswalkerCodex(ServerPlayer player) {
+        return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "planeswalker");
+    }
+
     /** Shared server-authoritative snapshot for both native and embedded Ledger views. */
     static LedgerPayload ledgerSnapshotForWeb(ServerLevel level, ServerPlayer player) {
         ClaimData saved = data(level);

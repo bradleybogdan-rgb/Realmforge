@@ -80,6 +80,11 @@ public final class AscendancyCommands {
                                 .then(Commands.literal("tamed").executes(ctx->companionCommand(ctx.getSource(),net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx,"species").toString(),IntegerArgumentType.getInteger(ctx,"stage"),true)))))));
         var root = Commands.literal("ascendancy");
         root.then(Commands.literal("planeswalker")
+            .then(Commands.literal("codex").executes(ctx -> {
+                if (com.bannerclaim.ClaimEvents.openPlaneswalkerCodex(ctx.getSource().getPlayerOrException())) return 1;
+                ctx.getSource().sendFailure(Component.literal("The Planar Atlas uses the embedded Web Ledger in singleplayer."));
+                return 0;
+            }))
             .then(Commands.literal("trial")
                 .requires(source -> source.hasPermission(2))
                 .executes(ctx -> {
@@ -87,6 +92,14 @@ public final class AscendancyCommands {
                     ctx.getSource().sendFailure(Component.literal("Use a character with no existing Calling for the Farstrider trial."));
                     return 0;
                 }))
+            .then(Commands.literal("unlock_rift_step").executes(ctx -> {
+                if (Planeswalker.unlockRiftStep(ctx.getSource().getPlayerOrException())) {
+                    tell(ctx.getSource(), "Rift Step unlocked.");
+                    return 1;
+                }
+                ctx.getSource().sendFailure(Component.literal("Complete a Farstrider Alignment first. Rift Step can be unlocked once."));
+                return 0;
+            }))
             .then(Commands.literal("align")
                 .then(Commands.literal("start").executes(ctx -> PlanarAlignment.start(ctx.getSource().getPlayerOrException())))
                 .then(Commands.literal("turn").then(Commands.argument("ring", IntegerArgumentType.integer(0, 2))

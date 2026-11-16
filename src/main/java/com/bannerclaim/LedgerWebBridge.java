@@ -1,5 +1,10 @@
 package com.bannerclaim;
 
+import com.bannerclaim.ascendancy.planeswalker.PlanarAlignment;
+import com.bannerclaim.ascendancy.planeswalker.Planeswalker;
+import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
+import com.bannerclaim.ascendancy.progression.Progress;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -165,7 +170,8 @@ public final class LedgerWebBridge {
                     "/heraldry-studio.css", "/bloodweb-v2.js", "/bloodweb-v2.css", "/atlas-flow-data.js",
                     "/atlas-effects.js", "/faith.js", "/faith.css", "/callings.js", "/callings.css",
                     "/ledger-experience.js", "/ledger-experience.css", "/moon-ledger.js", "/moon-ledger.css",
-                    "/lich-ledger.js", "/lich-ledger.css", "/dragon-codex.js", "/dragon-codex.css").contains(path)) {
+                    "/lich-ledger.js", "/lich-ledger.css", "/dragon-codex.js", "/dragon-codex.css",
+                    "/planeswalker-codex.js", "/planeswalker-codex.css").contains(path)) {
                 Session current;
                 synchronized (lock) { current = session; }
                 if (current != null) current.pageRequested().set(true);
@@ -255,6 +261,14 @@ public final class LedgerWebBridge {
                 authenticated.ready().set(true);
                 BannerClaim.LOGGER.info("WebGUI 2 Ledger rendered and acknowledged browser readiness");
                 respond(exchange, 200, "application/json", "{\"ready\":true}");
+                return;
+            }
+            if (path.equals("/api/planeswalker/catalog") && method.equals("GET")) {
+                com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog.bundled();
+                try (InputStream stream = LedgerWebBridge.class.getResourceAsStream("/data/bannerclaim/planeswalker/progression.json")) {
+                    if (stream == null) { respond(exchange, 404, "application/json", "{\"error\":\"Planeswalker catalog unavailable\"}"); return; }
+                    respondBytes(exchange, 200, "application/json", stream.readAllBytes());
+                }
                 return;
             }
             if (path.equals("/api/state") && method.equals("GET")) {
@@ -644,6 +658,56 @@ public final class LedgerWebBridge {
         JsonObject response = new JsonObject();response.addProperty("message",message);
         return GSON.toJson(response);
     }
+    private String planeswalkerAction(ServerPlayer player, JsonObject data) {
+        String operation = string(data, "operation", 16);
+        PlanarAlignment.Result result = switch (operation) {
+            case "view" -> new PlanarAlignment.Result(true, "");
+            case "trial" -> {
+                if (!player.hasPermissions(2)) throw new IllegalArgumentException("The Farstrider trial requires operator permission.");
+                boolean started = Planeswalker.beginTrial(player);
+                yield new PlanarAlignment.Result(started, started ? "Farstrider trial started. Complete a live Alignment to study Rift Step."
+                        : "The Farstrider trial needs a living character with no existing Calling.");
+            }
+            case "unlock_rift_step" -> {
+                boolean unlocked = Planeswalker.unlockRiftStep(player);
+                yield new PlanarAlignment.Result(unlocked, unlocked ? "Rift Step unlocked. Equip it on the unified ability wheel."
+                        : "Rift Step requires a completed Farstrider Alignment and can be unlocked once.");
+            }
+            case "start" -> PlanarAlignment.interact(player, operation, 0, "", 0);
+            case "turn", "seal", "cancel" -> {
+                int ring = operation.equals("turn") ? number(data, "ring") : 0;
+                int revision = number(data, "revision");
+                if (ring < 0 || ring > 2 || revision < 0 || revision > 10)
+                    throw new IllegalArgumentException("Invalid Alignment input.");
+                yield PlanarAlignment.interact(player, operation, ring, string(data, "id", 36), revision);
+            }
+            default -> throw new IllegalArgumentException("Unknown Planeswalker operation.");
+        };
+
+        Progress progress = Progress.load(player);
+        boolean active = PlaneswalkerCatalog.CLASS_ID.equals(progress.primary);
+        long now = player.getServer().overworld().getGameTime();
+        JsonObject response = GSON.toJsonTree(result).getAsJsonObject();
+        JsonObject view = new JsonObject();
+        view.addProperty("active", active);
+        view.addProperty("canStartTrial", player.hasPermissions(2) && progress.primary.isEmpty()
+                && progress.secondary.isEmpty() && progress.archetype.isEmpty());
+        if (active) {
+            var planar = progress.planar;
+            view.addProperty("specialization", progress.archetype);
+            view.addProperty("riftStep", progress.unlocked.contains(PlaneswalkerCatalog.RIFT_STEP));
+            view.addProperty("firstAlignment", progress.achievements.contains(Planeswalker.FIRST_ALIGNMENT));
+            view.addProperty("charge", planar.resources().charge());
+            view.addProperty("instability", planar.resources().instability());
+            view.addProperty("band", planar.resources().band().name());
+            view.addProperty("riftStepTicks", Math.max(0, Math.max(planar.stepReadyAt(), planar.resources().lockUntil()) - now));
+            view.addProperty("alignmentTicks", Math.max(0, Math.max(planar.alignmentReadyAt(), planar.resources().lockUntil()) - now));
+            view.add("puzzle", GSON.toJsonTree(PlanarAlignment.view(player)));
+        }
+        response.add("view", view);
+        return GSON.toJson(response);
+    }
+
     private String action(Session expected, JsonObject data) {
         ServerPlayer player = requirePlayer(expected);
         String operation = string(data, "type", 32);
@@ -658,6 +722,7 @@ public final class LedgerWebBridge {
             String message=com.bannerclaim.ascendancy.dragonborn.Dragonborn.manage(player,string(data,"operation",24),optional(data,"value",48),number(data,"choice"));
             JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
         }
+        if (operation.equals("planeswalker")) return planeswalkerAction(player, data);
         if(operation.equals("lich")){
             String message=com.bannerclaim.ascendancy.lich.Lich.manage(player,string(data,"operation",24),optional(data,"value",48),number(data,"choice"));
             JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);

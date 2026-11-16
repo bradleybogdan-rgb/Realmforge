@@ -15,7 +15,7 @@ let mySub = 'kingdom', adminSub = 'overview', adminKingdom = '', adminIntel = 'e
 let selectedWarHolding = '';
 let pactCategory = 'callings', vampireAtlasOpen = false;
 const linkedCalling=new URLSearchParams(location.search).get('calling');
-if(['lycanthrope','lich','dragonborn'].includes(linkedCalling)){
+if(['lycanthrope','lich','dragonborn','planeswalker'].includes(linkedCalling)){
   activeTab='ascendancy';
   openCalling=linkedCalling;
 }
@@ -176,18 +176,20 @@ function render(){
   const showingMoon=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='lycanthrope'&&!showingAtlas;
   const showingLich=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='lich'&&!showingAtlas;
   const showingDragon=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='dragonborn'&&!showingAtlas;
+  const showingPlaneswalker=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='planeswalker'&&!showingAtlas;
   document.body.classList.toggle('ascendancy-active',showingAtlas);
   document.body.classList.toggle('moon-ledger-active',showingMoon);
   document.body.classList.toggle('lich-ledger-active',showingLich);
   document.body.classList.toggle('dragon-codex-active',showingDragon);
+  document.body.classList.toggle('planeswalker-active',showingPlaneswalker);
   cryptAudio.sync(showingLich);
   // The Bloodline Web uses a Realmforge identity without renaming unrelated tabs.
   const brandName=document.querySelector('.brand h1');
   const brandSubtitle=document.querySelector('.brand .overline');
   const brandMark=document.querySelector('.brand-mark');
   if(brandName)brandName.textContent=showingAtlas?'Realmforge':'Kingdom Ledger';
-  if(brandSubtitle)brandSubtitle.textContent=showingDragon?'THE DRAGON CODEX':showingLich?'THE OSSUARY':showingMoon?'THE MOON LEDGER':showingAtlas?'THE BLOODLINE LEDGER':'BANNER CLAIMS · THE ROYAL ARCHIVES';
-  if(brandMark)brandMark.textContent=showingDragon?'▲':showingLich?'◇':showingMoon?'☾':showingAtlas?'✥':ledgerChapters[activeTab].mark;
+  if(brandSubtitle)brandSubtitle.textContent=showingPlaneswalker?'THE PLANAR ATLAS':showingDragon?'THE DRAGON CODEX':showingLich?'THE OSSUARY':showingMoon?'THE MOON LEDGER':showingAtlas?'THE BLOODLINE LEDGER':'BANNER CLAIMS · THE ROYAL ARCHIVES';
+  if(brandMark)brandMark.textContent=showingPlaneswalker?'◈':showingDragon?'▲':showingLich?'◇':showingMoon?'☾':showingAtlas?'✥':ledgerChapters[activeTab].mark;
   if(!showingAtlas&&typeof window.bw2Cleanup==='function'){window.bw2Cleanup();window.bw2Cleanup=null;}
   content.replaceChildren();
   if(!world){content.append(E('div','empty','Waiting for Minecraft world data…'));return;}
@@ -1373,6 +1375,10 @@ const pactCategories = {
 };
 
 function renderPacts(){
+  if(pactCategory==='callings'&&openCalling==='planeswalker'&&!vampireAtlasOpen){
+    content.append(renderPlaneswalkerCodex());
+    return;
+  }
   if(pactCategory==='callings'&&openCalling==='dragonborn'&&!vampireAtlasOpen){
     content.append(renderDragonCodex());
     return;

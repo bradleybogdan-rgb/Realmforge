@@ -22,6 +22,8 @@ public final class PlaneswalkerGameTests {
         Vec3 start = player.position();
         test.assertTrue(!Planeswalker.castRiftStep(player), "Unawakened player cast Rift Step");
         test.assertTrue(Planeswalker.beginTrial(player), "Trial rejected a fresh player");
+        test.assertTrue(!Planeswalker.unlockRiftStep(player), "Rift Step unlocked without Alignment");
+        prepareRiftStep(test, player);
         test.assertTrue(Planeswalker.castRiftStep(player), "Safe wilderness path was denied");
         test.assertTrue(start.distanceToSqr(player.position()) >= 16, "Player did not traverse the safe path");
         PlanarState saved = Progress.load(player).planar;
@@ -38,6 +40,7 @@ public final class PlaneswalkerGameTests {
         test.setBlock(new BlockPos(2, 2, 2), Blocks.STONE);
         test.setBlock(new BlockPos(2, 3, 2), Blocks.STONE);
         test.assertTrue(Planeswalker.beginTrial(player), "Trial rejected a fresh player");
+        prepareRiftStep(test, player);
         test.assertTrue(!Planeswalker.castRiftStep(player), "Phase bypassed a wall");
         test.assertTrue(player.position().equals(start) && Progress.load(player).planar.resources().charge() == 100,
                 "Failed cast moved the player or spent charge");
@@ -57,7 +60,9 @@ public final class PlaneswalkerGameTests {
             PlanarState started = Progress.load(player).planar;
             test.assertTrue(started.resources().charge() == 90, "Alignment start spent the wrong charge");
             test.assertTrue(PlanarAlignment.start(player) == 0, "Alignment start ignored its cooldown");
-            test.assertTrue(PlanarAlignment.turn(player, 0) == 1, "An eligible rotation failed");
+            var view = PlanarAlignment.view(player);
+            test.assertTrue(PlanarAlignment.interact(player, "turn", 0, view.id(), view.revision()).success(), "An eligible rotation failed");
+            test.assertTrue(!PlanarAlignment.interact(player, "turn", 0, view.id(), view.revision()).success(), "A stale rotation was replayed");
             test.setBlock(anchor, Blocks.AIR);
             test.assertTrue(PlanarAlignment.seal(player) == 0, "Alignment sealed after its site disappeared");
             test.assertTrue(Progress.load(player).planar.equals(started), "A stale puzzle changed stored resources");
@@ -65,6 +70,54 @@ public final class PlaneswalkerGameTests {
         } finally {
             PlanarAlignment.clear(player);
         }
+    }
+
+    @GameTest(template = "lycanthrope_trail_test")
+    public static void alignmentEarnsRiftStepThroughProgression(GameTestHelper test) {
+        FakePlayer player = placePlayer(test);
+        BlockPos anchor = new BlockPos(2, 2, 3);
+        test.setBlock(anchor, Blocks.LODESTONE);
+        Vec3 aim = test.absolutePos(anchor).getCenter().subtract(player.getEyePosition());
+        player.setXRot((float)Math.toDegrees(Math.atan2(-aim.y, aim.horizontalDistance())));
+        test.assertTrue(Planeswalker.beginTrial(player), "Trial rejected a fresh player");
+        try {
+            test.assertTrue(PlanarAlignment.interact(player, "start", 0, "", 0).success(), "Could not start Alignment");
+            var view = PlanarAlignment.view(player);
+            int[] turns = solve(view);
+            for (int ring = 0; ring < turns.length; ring++) {
+                for (int i = 0; i < turns[ring]; i++) {
+                    test.assertTrue(PlanarAlignment.interact(player, "turn", ring, view.id(), view.revision()).success(), "Valid turn lost");
+                    view = PlanarAlignment.view(player);
+                }
+            }
+            test.assertTrue(PlanarAlignment.interact(player, "seal", 0, view.id(), view.revision()).success(), "Correct puzzle rejected");
+            test.assertTrue(!PlanarAlignment.interact(player, "seal", 0, view.id(), view.revision()).success(), "Puzzle replay succeeded");
+            test.assertTrue(Planeswalker.unlockRiftStep(player), "Alignment did not make Rift Step available");
+            test.assertTrue(Progress.load(player).unlocked.contains(PlaneswalkerCatalog.RIFT_STEP), "Unlock did not persist");
+            test.assertTrue(!Planeswalker.unlockRiftStep(player), "Rift Step could be unlocked twice");
+            test.succeed();
+        } finally {
+            PlanarAlignment.clear(player);
+        }
+    }
+
+    private static int[] solve(PlanarAlignment.View view) {
+        var initial = new AlignmentPuzzle(view.inner(), view.middle(), view.outer(), view.turnsLeft());
+        for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) for (int c = 0; c < 4; c++) {
+            var candidate = initial;
+            for (int i = 0; i < a; i++) candidate = candidate.turn(0);
+            for (int i = 0; i < b; i++) candidate = candidate.turn(1);
+            for (int i = 0; i < c; i++) candidate = candidate.turn(2);
+            if (candidate.aligned()) return new int[]{a, b, c};
+        }
+        throw new AssertionError("No solution for the issued puzzle");
+    }
+
+    private static void prepareRiftStep(GameTestHelper test, FakePlayer player) {
+        Progress progress = Progress.load(player);
+        progress.achievements.add(Planeswalker.FIRST_ALIGNMENT);
+        progress.save(player);
+        test.assertTrue(Planeswalker.unlockRiftStep(player), "Attested trial did not grant Rift Step");
     }
 
     private static FakePlayer placePlayer(GameTestHelper test) {
