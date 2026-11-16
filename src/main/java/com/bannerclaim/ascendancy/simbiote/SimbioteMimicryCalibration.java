@@ -80,9 +80,12 @@ public final class SimbioteMimicryCalibration {
         save(p,state);return "Mimicry challenge aborted without a progression reward.";
     }
     public static void tick(ServerPlayer p){
-        if(!"simbiote".equals(Progress.load(p).primary))return;
+        // Avoid deserializing any Calling progress on idle players every game tick.
+        if(!p.getPersistentData().contains(KEY))return;
         CompoundTag state=read(p);
         String sample=state.getString("mimicSample");
+        if(!TYPES.contains(sample))return;
+        if(!"simbiote".equals(Progress.load(p).primary))return;
         if(!TYPES.contains(sample)||!p.isAlive()||p.isSpectator())return;
         int stage=Math.max(0,Math.min(3,state.getInt("mimicStage")));
         String target=action(sample,stage);

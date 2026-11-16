@@ -2,7 +2,7 @@ package com.bannerclaim.ascendancy.simbiote;
 
 import java.util.*;
 
-/** Specific, individually authored proposed tertiaries for milestone-II first skills.
+/** Specific, individually authored proposed tertiaries for every Simbiote skill mode.
  * Not purchasable or active until unique server-side mechanics and audits exist.
  * Never confuse a proposed genomic design with a registered runtime ability. */
 public final class SimbioteTertiaryDesign {

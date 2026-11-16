@@ -4,7 +4,7 @@ import com.bannerclaim.ascendancy.progression.Progress;
 import java.util.*;
 
 /**
- * Simbiote milestones II-III: four implemented skills in each exclusive path,
+ * Simbiote milestones II–VI: five implemented skills in each exclusive path,
  * each with three mutually exclusive and mechanically different behavioral modes.
  * All 25 signature skills and 75 behavior modes are now authored; tertiary upgrades remain locked until implemented.
  */

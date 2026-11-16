@@ -65,7 +65,8 @@ assert 'SimbioteUltimateSkills.strike(attacker,' in events
 assert 'player.teleportTo(' not in ultimate
 for forbidden in ('.setBlock(','.destroyBlock(','TicketType.'):
     assert forbidden not in ultimate
-assert 'sim_ultimate' not in wheel or True   # wheel has no phantom purchase bypass
+# Purchasing is handled only through the server-owned skill/mode whitelist.
+assert 'ULTIMATE_SKILLS.contains(skill)' in caller
 for key in ('simbioteMimicry','simbioteInvasion','simbioteReconstruction'):
     assert f'state.add("{key}"' in bridge
 assert '"simbiote-advanced-labs.js"' in index
