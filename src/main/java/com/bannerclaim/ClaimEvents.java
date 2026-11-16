@@ -403,6 +403,13 @@ public class ClaimEvents {
 
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("realmforgeledger")
+                .then(Commands.literal("browser").executes(context -> {
+                    ServerPlayer player = context.getSource().getPlayerOrException();
+                    if (LedgerWebBridge.offerDesktopLedger(player, ledgerSnapshotForWeb(player.serverLevel(), player))) return 1;
+                    context.getSource().sendFailure(Component.literal("The desktop Ledger requires a local singleplayer world."));
+                    return 0;
+                })));
         // Player-facing fallback when the optional embedded Web Ledger is absent.
         event.getDispatcher().register(Commands.literal("realmforgeconquest")
             .requires(source->source.getEntity() instanceof ServerPlayer)

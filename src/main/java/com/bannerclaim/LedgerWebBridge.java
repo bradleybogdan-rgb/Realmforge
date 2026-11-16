@@ -79,6 +79,20 @@ public final class LedgerWebBridge {
         return tryOpen(player, initial, "");
     }
 
+    static boolean offerDesktopLedger(ServerPlayer player, LedgerPayload initial) {
+        if (FMLEnvironment.dist != Dist.CLIENT || !player.server.isSingleplayer() || instance == null) return false;
+        try {
+            String url = instance.start(player, initial, "");
+            player.sendSystemMessage(Component.literal("Open Kingdom Ledger in your browser").withStyle(style -> style
+                    .withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true)
+                    .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, url))));
+            return true;
+        } catch (IOException | RuntimeException error) {
+            BannerClaim.LOGGER.warn("Unable to prepare the desktop Ledger", error);
+            return false;
+        }
+    }
+
     static boolean tryOpen(ServerPlayer player, LedgerPayload initial, String calling) {
         if (FMLEnvironment.dist != Dist.CLIENT || !player.server.isSingleplayer()
                 || !ModList.get().isLoaded("webgui")) return false;
