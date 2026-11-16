@@ -3,6 +3,8 @@ package com.bannerclaim.ascendancy;
 import com.bannerclaim.ascendancy.command.AscendancyCommands;
 import com.bannerclaim.ascendancy.lycanthrope.Lycanthrope;
 import com.bannerclaim.ascendancy.lich.Lich;
+import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
+import com.bannerclaim.ascendancy.dragonborn.DragonEntities;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.ability.VampireAbilities;
@@ -24,6 +26,11 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class Ascendancy {
     public static final String MODID = "bannerclaim";
     public Ascendancy(IEventBus modBus) {
+        DragonEntities.register(modBus);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent event)->{
+            if (com.bannerclaim.ascendancy.dragonborn.DragonSurvivalBridge.enabled())
+                com.bannerclaim.ascendancy.dragonborn.DragonSurvivalBridge.disablePlayerMode();
+        });
         modBus.addListener(ProgressSync::register);
         NeoForge.EVENT_BUS.addListener(AscendancyCommands::register);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
@@ -40,29 +47,37 @@ public final class Ascendancy {
         NeoForge.EVENT_BUS.addListener(this::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onShelfInteraction);
+        NeoForge.EVENT_BUS.addListener(Dragonborn::resize);
     }
     private void onShelfInteraction(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
         if(event.getEntity() instanceof ServerPlayer player&&event.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND
-                &&Lich.interactWithShelf(player,event.getPos())){
+                &&(Lich.interactWithShelf(player,event.getPos())||Dragonborn.interactBlock(player,event.getPos()))){
             event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
             event.setCanceled(true);
         }
     }
     private void onStartTracking(PlayerEvent.StartTracking e){
-        if(e.getEntity() instanceof ServerPlayer observer&&e.getTarget() instanceof ServerPlayer subject)
+        if(e.getEntity() instanceof ServerPlayer observer&&e.getTarget() instanceof ServerPlayer subject) {
             Lycanthrope.track(observer,subject);
+            Dragonborn.track(observer,subject);
+        }
     }
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) ProgressSync.send(player);
+        if (e.getEntity() instanceof ServerPlayer player) {
+            Dragonborn.login(player);
+            if (com.bannerclaim.ascendancy.dragonborn.DragonSurvivalBridge.enabled())
+                com.bannerclaim.ascendancy.dragonborn.DragonSurvivalBridge.clearPlayerForm(player);
+            ProgressSync.send(player);
+        }
     }
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { Lycanthrope.clear(player); Lich.respawn(player); VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.respawn(player); VampireAbilities.clear(player); ProgressSync.send(player); }
     }
     private void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); ProgressSync.send(player); }
     }
     private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); }
     }
     private void onClone(PlayerEvent.Clone e) {
         // Vanilla entity persistent data is not guaranteed to survive player recreation.
@@ -72,11 +87,14 @@ public final class Ascendancy {
         Progress.load(old).save(e.getEntity());
         Lycanthrope.copy(new Lycanthrope.PlayerPair(old,e.getEntity()));
         Lich.copy(old,e.getEntity());
+        Dragonborn.copy(old,e.getEntity());
         com.bannerclaim.ascendancy.ability.VampireBatArtsRuntime.copySavedSwarm(
                 old,e.getEntity());
         if (wasDead) old.kill();
     }
     private void onKill(LivingDeathEvent e) {
+        if (e.getSource().getEntity() instanceof com.bannerclaim.ascendancy.dragonborn.DragonCompanion dragon
+                && dragon.getOwnerUUID()!=null) dragon.awardCombatXp(e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy?25:10);
         if(e.getEntity() instanceof ServerPlayer deceased)Lich.death(deceased);
         if (!(e.getSource().getEntity() instanceof ServerPlayer player)) return;
         Lich.fallen(player,e.getEntity());
@@ -125,6 +143,7 @@ public final class Ascendancy {
             return;
         }
         if(e.getEntity() instanceof ServerPlayer player){
+            e.setNewDamage(Dragonborn.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
             e.setNewDamage(Lycanthrope.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
             e.setNewDamage(Lich.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
             e.setNewDamage(com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime
@@ -155,6 +174,7 @@ public final class Ascendancy {
         VampireAbilities.tick(player);
         Lycanthrope.tick(player);
         Lich.tick(player);
+        Dragonborn.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
         // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted

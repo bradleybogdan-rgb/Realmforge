@@ -1,10 +1,82 @@
 {
-  "lich.bind": {"subtitle":"subtitles.bannerclaim.lich.bind","sounds":["bannerclaim:lich/bind"]},
-  "lich.bone": {"subtitle":"subtitles.bannerclaim.lich.bone","sounds":["bannerclaim:lich/bone"]},
-  "lich.echo": {"subtitle":"subtitles.bannerclaim.lich.echo","sounds":["bannerclaim:lich/echo"]},
-  "lich.ink": {"subtitle":"subtitles.bannerclaim.lich.ink","sounds":["bannerclaim:lich/ink"]},
-  "lich.return": {"subtitle":"subtitles.bannerclaim.lich.return","sounds":["bannerclaim:lich/return"]},
-  "lich.seal": {"subtitle":"subtitles.bannerclaim.lich.seal","sounds":["bannerclaim:lich/seal"]},
+  "dragonborn.plate": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.plate",
+    "sounds": [
+      "bannerclaim:dragonborn/plate"
+    ]
+  },
+  "dragonborn.bond": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.bond",
+    "sounds": [
+      "bannerclaim:dragonborn/bond"
+    ]
+  },
+  "dragonborn.breath": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.breath",
+    "sounds": [
+      "bannerclaim:dragonborn/breath"
+    ]
+  },
+  "dragonborn.wing": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.wing",
+    "sounds": [
+      "bannerclaim:dragonborn/wing"
+    ]
+  },
+  "dragonborn.scales": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.scales",
+    "sounds": [
+      "bannerclaim:dragonborn/scales"
+    ]
+  },
+  "dragonborn.claw": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.claw",
+    "sounds": [
+      "bannerclaim:dragonborn/claw"
+    ]
+  },
+  "dragonborn.call": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.call",
+    "sounds": [
+      "bannerclaim:dragonborn/call"
+    ]
+  },
+  "lich.bind": {
+    "subtitle": "subtitles.bannerclaim.lich.bind",
+    "sounds": [
+      "bannerclaim:lich/bind"
+    ]
+  },
+  "lich.bone": {
+    "subtitle": "subtitles.bannerclaim.lich.bone",
+    "sounds": [
+      "bannerclaim:lich/bone"
+    ]
+  },
+  "lich.echo": {
+    "subtitle": "subtitles.bannerclaim.lich.echo",
+    "sounds": [
+      "bannerclaim:lich/echo"
+    ]
+  },
+  "lich.ink": {
+    "subtitle": "subtitles.bannerclaim.lich.ink",
+    "sounds": [
+      "bannerclaim:lich/ink"
+    ]
+  },
+  "lich.return": {
+    "subtitle": "subtitles.bannerclaim.lich.return",
+    "sounds": [
+      "bannerclaim:lich/return"
+    ]
+  },
+  "lich.seal": {
+    "subtitle": "subtitles.bannerclaim.lich.seal",
+    "sounds": [
+      "bannerclaim:lich/seal"
+    ]
+  },
   "lycanthrope.rite": {
     "sounds": [
       "bannerclaim:lycanthrope/rite"
@@ -40,5 +112,98 @@
       "bannerclaim:lycanthrope/marker"
     ],
     "subtitle": "subtitles.bannerclaim.lycanthrope.marker"
+  },
+  "dragonborn.poison_exhale": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.poison_exhale",
+    "sounds": [
+      "bannerclaim:dragonborn/poison_exhale"
+    ]
+  },
+  "dragonborn.storm_thunder": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.storm_thunder",
+    "sounds": [
+      "bannerclaim:dragonborn/storm_thunder"
+    ]
+  },
+  "dragonborn.ground_electrocute": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.ground_electrocute",
+    "sounds": [
+      "bannerclaim:dragonborn/ground_electrocute"
+    ]
+  },
+  "dragonborn.forest_breath": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.forest_breath",
+    "sounds": [
+      {
+        "name": "bannerclaim:dragonborn/forest_breath_0"
+      },
+      {
+        "name": "bannerclaim:dragonborn/forest_breath_1"
+      }
+    ]
+  },
+  "dragonborn.cave_breath": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.cave_breath",
+    "sounds": [
+      {
+        "name": "bannerclaim:dragonborn/cave_breath_0"
+      },
+      {
+        "name": "bannerclaim:dragonborn/cave_breath_1"
+      }
+    ]
+  },
+  "dragonborn.sea_breath": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.sea_breath",
+    "sounds": [
+      {
+        "name": "bannerclaim:dragonborn/sea_breath_0"
+      }
+    ]
+  },
+  "dragonborn.idle_growl": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.idle_growl",
+    "sounds": [
+      {
+        "name": "bannerclaim:dragonborn/idle_growl_0"
+      },
+      {
+        "name": "bannerclaim:dragonborn/idle_growl_1"
+      },
+      {
+        "name": "bannerclaim:dragonborn/idle_growl_2"
+      }
+    ]
+  },
+  "dragonborn.idle_roar": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.idle_roar",
+    "sounds": [
+      {
+        "name": "bannerclaim:dragonborn/idle_roar_0"
+      }
+    ]
+  },
+  "dragonborn.wing_flap": {
+    "subtitle": "subtitles.bannerclaim.dragonborn.wing_flap",
+    "sounds": [
+      {
+        "name": "bannerclaim:dragonborn/wing_flap_0"
+      },
+      {
+        "name": "bannerclaim:dragonborn/wing_flap_1"
+      },
+      {
+        "name": "bannerclaim:dragonborn/wing_flap_2"
+      },
+      {
+        "name": "bannerclaim:dragonborn/wing_flap_3"
+      },
+      {
+        "name": "bannerclaim:dragonborn/wing_flap_4"
+      },
+      {
+        "name": "bannerclaim:dragonborn/wing_flap_5"
+      }
+    ]
   }
 }

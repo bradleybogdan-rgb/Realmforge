@@ -1,0 +1,3 @@
+# The active resource tree is archived byte for byte from the mod JAR.
+src/main/resources/** -text
+gradlew text eol=lf

@@ -1,8 +1,6 @@
 package com.bannerclaim;
 
 import java.util.ArrayList;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.HashSet;
 import java.util.Collections;
 import java.util.WeakHashMap;
@@ -11,14 +9,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.network.chat.Component;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.animal.Animal;
 import com.bannerclaim.mixin.MobGoalSelectorAccessor;
-import net.minecraft.world.InteractionHand;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.MoverType;
@@ -43,17 +35,12 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 /**
  * Real vanilla entity companions, not HYW BaseCombatEntity impostors.
- * The read-only HYW order adapter mirrors F4 commands issued to their company's
- * HYW soldiers (move, attack-move, hold, follow, attack, patrol, formation rally).
+ * The read-only HYW adapter follows the behavior of the company's deployed soldiers.
  * All-mob companies obey their existing Xaero/War Council strategic route.
  */
 public final class MobUnitBridge {
     private static final String OWNER="BannerClaimMobOwner";
     private static final String PATROL=PatrolManager.ENTITY_PATROL;
-    /** Only one small order/selection per player/company; never world-wide tracking. */
-    private static final Map<UUID,UUID> SELECTED=new HashMap<>();
-    private static final Map<UUID,Long> LAST_ACK=new HashMap<>();
-    private static final Map<UUID,DirectOrder> ORDERS=new HashMap<>();
     private static final Map<UUID,BlockPos> MOVEMENT=new HashMap<>();
     /** Avoid per-tick iteration over walking troops that use native navigation. */
     private static final Set<UUID> FLYING_ORDERS=new HashSet<>();
@@ -62,35 +49,18 @@ public final class MobUnitBridge {
     private static final Map<UUID,Long> DRAGON_STRIKE_TICK=new HashMap<>();
     private static final Map<UUID,HywMobOrders.Kind> MOVEMENT_MODE=new HashMap<>();
     private static final Map<UUID,UUID> TARGETS=new HashMap<>();
-    /** Per-soldier F4 commands work for all-mob squads and mixed companies alike. */
-    private static final Map<UUID,Deque<DirectOrder>> UNIT_ORDERS=new HashMap<>();
-    /** Individual F4 formation preferences, never applied to unrelated wild mobs. */
-    private static final Map<UUID,FormationPrefs> FORMATIONS=new HashMap<>();
-    /** Offsets remain relative to a moving FOLLOW target. */
-    private static final Map<UUID,BlockPos> FOLLOW_OFFSETS=new HashMap<>();
-    private record FormationPrefs(String shape,int spacing,float facing,boolean lockedFacing) {
-        FormationPrefs withShape(String value){return new FormationPrefs(MobFormationLayout.normalize(value),spacing,facing,lockedFacing);}
-        FormationPrefs withSpacing(int value){return new FormationPrefs(shape,Math.clamp(value,2,32),facing,lockedFacing);}
-        FormationPrefs withFacing(float value){return new FormationPrefs(shape,spacing,value,true);}
-    }
-    private static FormationPrefs formation(UUID id){return FORMATIONS.getOrDefault(id,new FormationPrefs("tight",3,0,false));}
-
     private static final Set<Mob> GOAL_INSTALLED=Collections.newSetFromMap(new WeakHashMap<>());
     static BlockPos movementGoal(Mob mob){return MOVEMENT.get(mob.getUUID());}
     static HywMobOrders.Kind movementMode(Mob mob){return MOVEMENT_MODE.get(mob.getUUID());}
     static LivingEntity commandedTarget(Mob mob){return commandedLiving(mob,false);}
     static LivingEntity commandedFollow(Mob mob){return commandedLiving(mob,true);}
-    static BlockPos followPosition(Mob mob,LivingEntity followed) {
-        BlockPos offset=FOLLOW_OFFSETS.getOrDefault(mob.getUUID(),BlockPos.ZERO);
-        return followed.blockPosition().offset(offset);
-    }
     private static LivingEntity commandedLiving(Mob mob,boolean allowAllies){
         UUID id=TARGETS.get(mob.getUUID());
         if(id==null || !(mob.level() instanceof ServerLevel level))return null;
         Entity entity=level.getEntity(id);
         if(!(entity instanceof LivingEntity living)||!living.isAlive())return null;
         if(allowAllies)return living;
-        // A stale F4 order must not override a newly negotiated peace or a
+        // A stale order must not override a newly negotiated peace or a
         // newly shared liege. Neutral kingdom members are not enemies either.
         return !KingdomMobAllegiance.affiliated(level.getServer(),entity)
             ||KingdomMobAllegiance.hostile(level.getServer(),mob,entity)
@@ -107,9 +77,9 @@ public final class MobUnitBridge {
             // Species and mod namespace do not determine kingdom allegiance.
             // An owned/tagged zombie, HYW soldier or custom hostile mob is
             // only a valid automatic target when its kingdom is an enemy.
-            boolean enemy=KingdomMobAllegiance.affiliated(level.getServer(),candidate)
+            boolean enemy = V254TargetRules.regimentGate(KingdomMobAllegiance.affiliated(level.getServer(),candidate)
                 ?KingdomMobAllegiance.hostile(level.getServer(),mob,candidate)
-                : candidate instanceof Monster;
+                : candidate instanceof Monster, mob, candidate);
             if(!enemy)continue;
             double d=mob.distanceToSqr(candidate);
             if(d<nearest){nearest=d;best=candidate;}
@@ -137,7 +107,6 @@ public final class MobUnitBridge {
         else FLYING_ORDERS.remove(id);
         if(targetId==null)TARGETS.remove(id);else TARGETS.put(id,targetId);
     }
-    private record DirectOrder(HywMobOrders.Kind kind, BlockPos point, UUID targetId) {}
 
     /** Larger flyers are commanded to hold station *above* the map marker. */
     static double flightTargetY(Mob mob,BlockPos destination) {
@@ -156,7 +125,7 @@ public final class MobUnitBridge {
 
     /**
      * Flight orders use a server-authoritative displacement rather than vanilla
-     * GhastMoveControl/DragonPhase navigation, which can ignore distant F4 orders.
+     * GhastMoveControl and DragonPhase navigation can ignore distant orders.
      * Only currently ordered, loaded, recruited mob IDs are visited; no entity scan.
      * Called after the world's entity ticks to override native random flight.
      */
@@ -197,7 +166,7 @@ public final class MobUnitBridge {
                 }
                 if(kind==HywMobOrders.Kind.FOLLOW) {
                     LivingEntity follow=commandedFollow(mob);
-                    if(follow!=null)point=followPosition(mob,follow);
+                    if(follow!=null)point=follow.blockPosition();
                 }
                 steerFlight(level,mob,point,kind);
                 break;
@@ -207,7 +176,7 @@ public final class MobUnitBridge {
     /**
      * Vanilla EnderDragon does not have an ordinary Mob melee Goal. Its native
      * combat is phase-driven and its contact hitboxes are not a dependable
-     * commanded attack, especially while we force the HOVERING phase for F4.
+     * commanded attack, especially while steering in the HOVERING phase.
      * Give recruited dragons a bounded, server-side dive and contact strike.
      * Other mobs retain their normal attack goals and damage implementations.
      */
@@ -223,7 +192,7 @@ public final class MobUnitBridge {
         UUID id=dragon.getUUID();
         if(now-DRAGON_STRIKE_TICK.getOrDefault(id,-1000L)<20L)return;
         // Never damage a protected ally, including when target ownership
-        // changed during approach. This is a deliberate F4 strike, not AOE.
+        // changed during approach. Only the chosen target is hit.
         if(!enemy.hurt(dragon.damageSources().mobAttack(dragon),12.0f))return;
         DRAGON_STRIKE_TICK.put(id,now);
     }
@@ -280,7 +249,7 @@ public final class MobUnitBridge {
                 double safeY=Math.max(cruiseY,surface+clearance);
                 // Climb above the tree line before committing to a long
                 // horizontal run. A ghast hitting spruce leaves otherwise
-                // stays stationary even though its F4 order was accepted.
+                // stays stationary even though its order was accepted.
                 if(mob.getY()<safeY-1.5)
                     target=new Vec3(mob.getX(),safeY,mob.getZ());
                 else target=new Vec3(x,safeY,z);
@@ -300,7 +269,7 @@ public final class MobUnitBridge {
         if(mob.position().distanceToSqr(before)<0.0004){
             int blocked=BLOCKED_FLIGHT_TICKS.merge(mob.getUUID(),1,Integer::sum);
             if(blocked==100 || blocked%200==0)
-                BannerClaim.LOGGER.warn("Recruited F4 flyer {} ({}) cannot advance toward {} in {}; check terrain/collision and loaded chunks",
+                BannerClaim.LOGGER.warn("Recruited flyer {} ({}) cannot advance toward {} in {}; check terrain/collision and loaded chunks",
                     mob.getUUID(),mob.getType(),point,level.dimension().location());
         } else BLOCKED_FLIGHT_TICKS.remove(mob.getUUID());
         if(horizontal.lengthSqr()>1.0){
@@ -314,249 +283,9 @@ public final class MobUnitBridge {
         }
         mob.hasImpulse=true;
     }
-    static void clearSession(){SELECTED.clear();LAST_ACK.clear();ORDERS.clear();MOVEMENT.clear();FLYING_ORDERS.clear();BLOCKED_FLIGHT_TICKS.clear();DRAGON_STRIKE_TICK.clear();MOVEMENT_MODE.clear();TARGETS.clear();UNIT_ORDERS.clear();FORMATIONS.clear();FOLLOW_OFFSETS.clear();GOAL_INSTALLED.clear();}
-    static void clearCompanyOrder(UUID company){
-        ORDERS.remove(company);
-        SELECTED.values().removeIf(company::equals);
-    }
-    private static boolean hasStaff(ServerPlayer player,InteractionHand hand) {
-        ResourceLocation id=BuiltInRegistries.ITEM.getKey(player.getItemInHand(hand).getItem());
-        return id!=null && id.toString().equals("hundred_years_war:command_staff");
-    }
-    private static UUID patrolId(Entity entity) {
-        return entity.getPersistentData().hasUUID(PATROL)
-            ? entity.getPersistentData().getUUID(PATROL):null;
-    }
-    @SubscribeEvent public static void selectWithStaff(PlayerInteractEvent.EntityInteract event) {
-        if(!(event.getEntity() instanceof ServerPlayer player)||!hasStaff(player,event.getHand()))return;
-        Entity target=event.getTarget();
-        UUID selected=SELECTED.get(player.getUUID());
-        UUID company=patrolId(target);
-        if(target instanceof Mob && player.getUUID().equals(owner(target)) && company!=null) {
-            if(player.isShiftKeyDown() && company.equals(selected)) {
-                SELECTED.remove(player.getUUID());
-                ORDERS.remove(company);
-                player.sendSystemMessage(Component.literal("HYW staff: mob regiment deselected; direct orders cleared. Mixed mobs resume mirroring their HYW squad."));
-            } else {
-                SELECTED.put(player.getUUID(),company);
-                player.sendSystemMessage(Component.literal("HYW staff: selected mob regiment. Right-click ground to move, sneak-right-click ground to hold, or right-click a target to attack/follow. Sneak-click a selected mob to deselect."));
-            }
-            event.setCanceled(true);
-        } else if(selected!=null && target instanceof LivingEntity living && !HywMobOrders.isHyw(target)) {
-            if(!isActiveSelection(player,selected)) {SELECTED.remove(player.getUUID());return;}
-            boolean friendly=player.getUUID().equals(affiliation(living)) ||
-                (affiliation(living)!=null && DiplomacyManager.alliedOwners(player.server,player.getUUID(),affiliation(living)));
-            ORDERS.put(selected,new DirectOrder(friendly?HywMobOrders.Kind.FOLLOW:HywMobOrders.Kind.ATTACK,
-                living.blockPosition(),living.getUUID()));
-            player.sendSystemMessage(Component.literal("Mob regiment: "+(friendly?"follow":"attack")+" order issued."));
-            event.setCanceled(true);
-        }
-    }
-    @SubscribeEvent public static void commandWithStaff(PlayerInteractEvent.RightClickBlock event) {
-        if(!(event.getEntity() instanceof ServerPlayer player)||!hasStaff(player,event.getHand()))return;
-        UUID company=SELECTED.get(player.getUUID());
-        if(company==null)return;
-        if(!isActiveSelection(player,company)){SELECTED.remove(player.getUUID());ORDERS.remove(company);return;}
-        boolean hold=player.isShiftKeyDown();
-        ORDERS.put(company,new DirectOrder(hold?HywMobOrders.Kind.HOLD:HywMobOrders.Kind.MOVE,
-            event.getPos().relative(event.getFace()==null?net.minecraft.core.Direction.UP:event.getFace()),null));
-        player.sendSystemMessage(Component.literal("Mob regiment: "+(hold?"hold":"move")+" order issued."));
-        // Do not cancel the block click: HYW must still process orders for
-        // its own selected soldiers when a mixed company is commanded.
-    }
-    /** Called only from a validated NeoForge server packet, never from client-owned AI state. */
-    static void applyF4(ServerPlayer player,MobF4OrderPayload payload) {
-        if(payload.ids().size()>40)return;
-        String verb=payload.command().toLowerCase(java.util.Locale.ROOT);
-        boolean formChange=verb.startsWith("form_");
-        if(!formChange && !Set.of("hold","guard","cancel","move","attack_move","patrol","attack","follow","spacing","facing").contains(verb))return;
-        if(formChange && !(Set.of("none","tight","loose","line","line_loose","circle","wedge","dragged")
-            .contains(verb.substring(5))))return;
-        if(verb.equals("spacing") && (payload.targetId()<1 || payload.targetId()>32))return;
-        if(verb.equals("facing") && !Float.isFinite(Float.intBitsToFloat(payload.targetId())))return;
-        ServerLevel level=player.serverLevel();
-        Entity target=payload.targetId()<0?null:level.getEntity(payload.targetId());
-        Set<UUID> seen=new HashSet<>();
-        // Stable selected-unit ordering ensures every command produces the same
-        // shape without trusting client-supplied individual formation positions.
-        List<UUID> roster=payload.ids().stream().distinct().sorted().toList();
-        double avgX=0,avgZ=0,maxWidth=2;
-        int count=0;
-        for(UUID id:roster){
-            Entity member=level.getEntity(id);
-            if(member instanceof Mob mob && member.isAlive() && player.getUUID().equals(owner(member))
-                && patrolId(member)!=null && PatrolManager.isActiveRecruitedUnit(player.server,id,player.getUUID())){
-                avgX+=mob.getX();avgZ+=mob.getZ();count++;
-                maxWidth=Math.max(maxWidth,Math.min(24.0,mob.getBbWidth()+2.0));
-            }
-        }
-        if(count>0){avgX/=count;avgZ/=count;}
-        int accepted=0;
-        int unavailable=0, unowned=0, unregistered=0, invalidOrder=0;
-        for(UUID id:payload.ids()) {
-            if(!seen.add(id))continue;
-            Entity entity=level.getEntity(id);
-            if(!(entity instanceof Mob mob)||!entity.isAlive()){unavailable++;continue;}
-            if(!player.getUUID().equals(owner(entity))){unowned++;continue;}
-            if(patrolId(entity)==null || !PatrolManager.isActiveRecruitedUnit(player.server,id,player.getUUID())){
-                unregistered++;continue;
-            }
-            if(formChange){
-                FORMATIONS.put(id,formation(id).withShape(verb.substring(5)));
-                accepted++;continue;
-            }
-            if(verb.equals("spacing")){
-                FORMATIONS.put(id,formation(id).withSpacing(payload.targetId()));
-                accepted++;continue;
-            }
-            if(verb.equals("facing")){
-                FORMATIONS.put(id,formation(id).withFacing(Float.intBitsToFloat(payload.targetId())));
-                accepted++;continue;
-            }
-            if(verb.equals("cancel")) {UNIT_ORDERS.remove(id);FOLLOW_OFFSETS.remove(id);setMovement(mob,null,null,null);accepted++;continue;}
-            HywMobOrders.Kind kind=switch(verb) {
-                case "hold","guard"->HywMobOrders.Kind.HOLD;
-                case "attack_move"->HywMobOrders.Kind.ATTACK_MOVE;
-                case "patrol"->HywMobOrders.Kind.PATROL;
-                case "attack"->HywMobOrders.Kind.ATTACK;
-                case "follow"->HywMobOrders.Kind.FOLLOW;
-                default->HywMobOrders.Kind.MOVE;
-            };
-            if((kind==HywMobOrders.Kind.ATTACK || kind==HywMobOrders.Kind.FOLLOW)
-                && (!(target instanceof LivingEntity living)||!living.isAlive())){invalidOrder++;continue;}
-            if(kind==HywMobOrders.Kind.ATTACK && (target==mob||allies(player.server,mob,target))){invalidOrder++;continue;}
-            if(kind==HywMobOrders.Kind.FOLLOW && target==mob){invalidOrder++;continue;}
-            BlockPos destination=kind==HywMobOrders.Kind.HOLD?mob.blockPosition():payload.pos();
-            if((kind==HywMobOrders.Kind.MOVE || kind==HywMobOrders.Kind.ATTACK_MOVE
-                || kind==HywMobOrders.Kind.FOLLOW) && count>1){
-                FormationPrefs prefs=formation(id);
-                String shape=prefs.shape();
-                double step=Math.max(maxWidth,prefs.spacing());
-                if(shape.equals("loose") || shape.equals("line_loose"))step*=1.7;
-                int index=roster.indexOf(id);
-                MobFormationLayout.Slot slot=MobFormationLayout.slot(shape,index,roster.size(),step);
-                double direction=prefs.lockedFacing()?prefs.facing():
-                    Math.toDegrees(Math.atan2(-(payload.pos().getX()-avgX),payload.pos().getZ()-avgZ));
-                double[] delta=MobFormationLayout.rotate(slot,direction);
-                if(kind==HywMobOrders.Kind.FOLLOW)
-                    FOLLOW_OFFSETS.put(id,BlockPos.containing(delta[0],0,delta[1]));
-                else destination=BlockPos.containing(payload.pos().getX()+delta[0],payload.pos().getY(),payload.pos().getZ()+delta[1]);
-            } else if(kind!=HywMobOrders.Kind.FOLLOW)FOLLOW_OFFSETS.remove(id);
-            // HYW accepts distant move targets, even if their chunks are not
-            // currently loaded. The mob pathing goal uses loaded waypoints.
-            if(kind!=HywMobOrders.Kind.FOLLOW && kind!=HywMobOrders.Kind.ATTACK
-                && mob.distanceToSqr(destination.getX()+0.5,destination.getY(),destination.getZ()+0.5)>256.0*256.0){invalidOrder++;continue;}
-            DirectOrder command=new DirectOrder(kind,destination,
-                kind==HywMobOrders.Kind.ATTACK||kind==HywMobOrders.Kind.FOLLOW?target.getUUID():null);
-            Deque<DirectOrder> queue=UNIT_ORDERS.computeIfAbsent(id,ignored->new ArrayDeque<>());
-            if(!payload.queue())queue.clear();
-            if(queue.size()<8){
-                queue.addLast(command);
-                accepted++;
-                // Apply immediately, not at the next 40-tick strategic update.
-                if(!payload.queue() || queue.size()==1){
-                    if(kind==HywMobOrders.Kind.MOVE)mob.setTarget(null);
-                    BlockPos initial=(kind==HywMobOrders.Kind.ATTACK || kind==HywMobOrders.Kind.FOLLOW)
-                        ?(kind==HywMobOrders.Kind.FOLLOW
-                            ?target.blockPosition().offset(FOLLOW_OFFSETS.getOrDefault(id,BlockPos.ZERO))
-                            :target.blockPosition()):destination;
-                    setMovement(mob,kind,initial,command.targetId());
-                    installGoal(mob);
-                }
-            }
-        }
-        // The acknowledgement distinguishes a missing HYW client hook from a mob AI problem.
-        if(!payload.ids().isEmpty()) {
-            String acknowledgement="Mob F4: "+accepted+"/"+seen.size()+" units accepted "+verb.replace('_',' ');
-            if(accepted==0 && !seen.isEmpty())
-                acknowledgement+=" (not loaded "+unavailable+", not owned "+unowned+
-                    ", not deployed "+unregistered+", invalid order "+invalidOrder+")";
-            player.displayClientMessage(Component.literal(acknowledgement),true);
-            long now=level.getGameTime();
-            if(now-LAST_ACK.getOrDefault(player.getUUID(),-1000L)>=100L){
-                LAST_ACK.put(player.getUUID(),now);
-                player.sendSystemMessage(Component.literal(acknowledgement));
-            }
-        }
-    }
-    private static HywMobOrders.Order f4Order(ServerLevel level,Mob mob) {
-        Deque<DirectOrder> queue=UNIT_ORDERS.get(mob.getUUID());
-        if(queue==null)return null;
-        int patrolRotations=0;
-        while(!queue.isEmpty()) {
-            DirectOrder direct=queue.peekFirst();
-            HywMobOrders.Order order=directOrder(level,direct);
-            boolean arrived=(direct.kind()==HywMobOrders.Kind.MOVE || direct.kind()==HywMobOrders.Kind.ATTACK_MOVE
-                    || direct.kind()==HywMobOrders.Kind.PATROL)
-                && (hasFlightController(mob)
-                    ? mob.distanceToSqr(direct.point().getX()+0.5,flightTargetY(mob,direct.point()),direct.point().getZ()+0.5)<9.0
-                    : mob.distanceToSqr(direct.point().getCenter())<5.0);
-            if(direct.kind()==HywMobOrders.Kind.ATTACK_MOVE && mob.getTarget()!=null && mob.getTarget().isAlive())
-                arrived=false;
-            if(direct.kind()==HywMobOrders.Kind.PATROL && arrived) {
-                if(queue.size()>1 && ++patrolRotations<queue.size()){
-                    queue.addLast(queue.removeFirst());continue;
-                }
-                return order; // One patrol point behaves like a guard post.
-            }
-            if(order==null) {queue.removeFirst();continue;}
-            if(arrived) {
-                queue.removeFirst();
-                if(queue.isEmpty()) {
-                    // A completed move becomes a guard order; do not let vanilla
-                    // wandering immediately reclaim the soldier.
-                    queue.addLast(new DirectOrder(HywMobOrders.Kind.HOLD,direct.point(),null));
-                    return new HywMobOrders.Order(HywMobOrders.Kind.HOLD,direct.point(),null,null);
-                }
-                continue;
-            }
-            return order;
-        }
-        UNIT_ORDERS.remove(mob.getUUID());
-        return null;
-    }
-    /** A HYW dragged line is a separate server-authoritative F4 formation order. */
-    static void applyDraggedFormation(ServerPlayer player,MobF4DragPayload request){
-        if(request.ids().size()>40 || request.start()==null || request.end()==null)return;
-        if(!Float.isFinite(request.facing()))return;
-        if(request.start().distSqr(request.end())>256.0*256.0)return;
-        ServerLevel level=player.serverLevel();
-        List<UUID> ids=request.ids().stream().distinct().sorted().toList();
-        int accepted=0;
-        for(int index=0;index<ids.size();index++){
-            UUID id=ids.get(index);
-            Entity entity=level.getEntity(id);
-            if(!(entity instanceof Mob mob) || !entity.isAlive() ||
-                !player.getUUID().equals(owner(entity)) || patrolId(entity)==null ||
-                !PatrolManager.isActiveRecruitedUnit(player.server,id,player.getUUID()))continue;
-            double portion=ids.size()==1?0.5:(double)index/(ids.size()-1);
-            BlockPos target=BlockPos.containing(
-                request.start().getX()*(1-portion)+request.end().getX()*portion,
-                request.start().getY()*(1-portion)+request.end().getY()*portion,
-                request.start().getZ()*(1-portion)+request.end().getZ()*portion);
-            if(mob.distanceToSqr(target.getCenter())>256.0*256.0)continue;
-            FORMATIONS.put(id,formation(id).withShape("dragged").withFacing(request.facing()));
-            Deque<DirectOrder> orders=UNIT_ORDERS.computeIfAbsent(id,ignored->new ArrayDeque<>());
-            if(!request.queue())orders.clear();
-            if(orders.size()>=8)continue;
-            orders.addLast(new DirectOrder(HywMobOrders.Kind.MOVE,target,null));
-            if(!request.queue()||orders.size()==1){
-                mob.setTarget(null);
-                setMovement(mob,HywMobOrders.Kind.MOVE,target,null);
-                installGoal(mob);
-            }
-            accepted++;
-        }
-        if(!ids.isEmpty())player.displayClientMessage(
-            Component.literal("Mob F4: "+accepted+"/"+ids.size()+" units accepted dragged formation"),true);
-    }
-
-    private static boolean isActiveSelection(ServerPlayer player,UUID company) {
-        // Validate against live, server-owned company soldiers before accepting any command.
-        for(Entity entity:player.serverLevel().getAllEntities()) {
-            if(company.equals(patrolId(entity)) && player.getUUID().equals(owner(entity)) && entity.isAlive())return true;
-        }
-        return false;
+    static void clearSession(){
+        MOVEMENT.clear();FLYING_ORDERS.clear();BLOCKED_FLIGHT_TICKS.clear();
+        DRAGON_STRIKE_TICK.clear();MOVEMENT_MODE.clear();TARGETS.clear();GOAL_INSTALLED.clear();
     }
     private MobUnitBridge() { }
 
@@ -587,9 +316,6 @@ public final class MobUnitBridge {
         DRAGON_STRIKE_TICK.remove(entity.getUUID());
         MOVEMENT_MODE.remove(entity.getUUID());
         TARGETS.remove(entity.getUUID());
-        UNIT_ORDERS.remove(entity.getUUID());
-        FORMATIONS.remove(entity.getUUID());
-        FOLLOW_OFFSETS.remove(entity.getUUID());
         if(entity instanceof Mob mob)GOAL_INSTALLED.remove(mob);
         if(entity.getPersistentData().hasUUID(OWNER)) {
             entity.level().getScoreboard().removePlayerFromTeam(entity.getScoreboardName());
@@ -599,10 +325,13 @@ public final class MobUnitBridge {
         return entity!=null&&entity.getPersistentData().hasUUID(OWNER)
             ? entity.getPersistentData().getUUID(OWNER):null;
     }
+    private static UUID patrolId(Entity entity){
+        return entity.getPersistentData().hasUUID(PATROL)?entity.getPersistentData().getUUID(PATROL):null;
+    }
     static boolean allies(MinecraftServer server,Entity first,Entity second){
         return KingdomMobAllegiance.allied(server,first,second);
     }
-    /** Compatibility API for existing F4 and staff commands. ALL combat
+    /** Compatibility API for recruited mobs. All combat
      * decisions themselves use kingdom-level KingdomMobAllegiance. */
     static UUID affiliation(Entity entity){
         return KingdomMobAllegiance.owner(entity);
@@ -643,61 +372,49 @@ public final class MobUnitBridge {
             if(leader==null && HywMobOrders.isHyw(entity))leader=entity;
             if(entity instanceof Mob mob && owner.equals(owner(entity)))troops.add(mob);
         }
-        // The command staff can also command an all-mob company with no HYW lead.
-        // In a mixed company a direct staff order for mobs takes precedence; F4
-        // commands on HYW soldiers still control their native AI independently.
-        DirectOrder direct=null;
-        if(!troops.isEmpty()) {
-            UUID company=patrolId(troops.get(0));
-            if(company!=null)direct=ORDERS.get(company);
-        }
-        HywMobOrders.Order command=direct==null ? bestHywOrder(level,ids) : directOrder(level,direct);
+        HywMobOrders.Order command=bestHywOrder(level,ids);
         if(command==null && leader!=null)command=HywMobOrders.order(leader);
         int index=0;
         for(Mob mob:troops){
-            // F4 individual selection overrides company/staff orders for this mob only.
-            HywMobOrders.Order unitCommand=f4Order(level,mob);
-            HywMobOrders.Order activeCommand=unitCommand!=null?unitCommand:command;
             LivingEntity current=mob.getTarget();
             if(current!=null&&KingdomMobAllegiance.affiliated(level.getServer(),current)
                 &&!KingdomMobAllegiance.hostile(level.getServer(),mob,current))
                 mob.setTarget(null);
-            if(activeCommand!=null){
-                switch(activeCommand.kind()){
+            if(command!=null){
+                switch(command.kind()){
                     case HOLD -> {
                         // Hold the ground but retain defensive combat targeting.
-                        if(activeCommand.position()!=null)
-                            setMovement(mob,HywMobOrders.Kind.HOLD,activeCommand.position(),null);
+                        if(command.position()!=null)
+                            setMovement(mob,HywMobOrders.Kind.HOLD,command.position(),null);
                     }
                     case ATTACK -> {
-                        attack(level,mob,activeCommand.enemy());
-                        if(activeCommand.enemy()!=null)setMovement(mob,HywMobOrders.Kind.ATTACK,
-                            activeCommand.enemy().blockPosition(),activeCommand.enemy().getUUID());
+                        attack(level,mob,command.enemy());
+                        if(command.enemy()!=null)setMovement(mob,HywMobOrders.Kind.ATTACK,
+                            command.enemy().blockPosition(),command.enemy().getUUID());
                     }
                     case FOLLOW -> {
-                        if(activeCommand.follow()!=null && activeCommand.follow().isAlive()){
-                            BlockPos followPoint=activeCommand.follow() instanceof LivingEntity living
-                                ?followPosition(mob,living):activeCommand.follow().blockPosition();
-                            setMovement(mob,HywMobOrders.Kind.FOLLOW,followPoint,activeCommand.follow().getUUID());
-                            moveNear(level,mob,followPoint.getX(),followPoint.getY(),followPoint.getZ(),unitCommand!=null?-1:index);
+                        if(command.follow()!=null && command.follow().isAlive()){
+                            BlockPos followPoint=command.follow().blockPosition();
+                            setMovement(mob,HywMobOrders.Kind.FOLLOW,followPoint,command.follow().getUUID());
+                            moveNear(level,mob,followPoint.getX(),followPoint.getY(),followPoint.getZ(),index);
                         }
                     }
                     case MOVE, ATTACK_MOVE, PATROL -> {
-                        if(activeCommand.enemy()!=null && !allies(level.getServer(),mob,activeCommand.enemy()))
-                            attack(level,mob,activeCommand.enemy());
-                        else if(activeCommand.kind()==HywMobOrders.Kind.MOVE)mob.setTarget(null);
+                        if(command.enemy()!=null && !allies(level.getServer(),mob,command.enemy()))
+                            attack(level,mob,command.enemy());
+                        else if(command.kind()==HywMobOrders.Kind.MOVE)mob.setTarget(null);
                         if(mob.getTarget()==null || !mob.getTarget().isAlive()){
-                            BlockPos p=activeCommand.position();
+                            BlockPos p=command.position();
                             if(p!=null){
                                 // Stay close to the HYW group; do not run dozens of
                                 // blocks ahead of their formation target.
                                 double x=p.getX(),y=p.getY(),z=p.getZ();
-                                if(unitCommand==null && leader!=null && leader.distanceToSqr(x,y,z)>144){
+                                if(leader!=null && leader.distanceToSqr(x,y,z)>144){
                                     x=leader.getX();y=leader.getY();z=leader.getZ();
                                 }
-                                moveNear(level,mob,x,y,z,unitCommand!=null?-1:index);
-                                setMovement(mob,activeCommand.kind(),BlockPos.containing(x,y,z),
-                                    activeCommand.kind()==HywMobOrders.Kind.ATTACK_MOVE && mob.getTarget()!=null
+                                moveNear(level,mob,x,y,z,index);
+                                setMovement(mob,command.kind(),BlockPos.containing(x,y,z),
+                                    command.kind()==HywMobOrders.Kind.ATTACK_MOVE && mob.getTarget()!=null
                                         ? mob.getTarget().getUUID():null);
                             }
                         }
@@ -718,7 +435,7 @@ public final class MobUnitBridge {
                     mob instanceof net.minecraft.world.entity.ambient.Bat?5.0:0.0);
                 moveNear(level,mob,destinationX,cruiseY,destinationZ,index);
             }
-            if(activeCommand==null && leader==null && !marching)
+            if(command==null && leader==null && !marching)
                 setMovement(mob,null,null,null);
             index++;
         }
@@ -743,13 +460,6 @@ public final class MobUnitBridge {
             if(rank>bestRank) {bestRank=rank;best=order;}
         }
         return best;
-    }
-    private static HywMobOrders.Order directOrder(ServerLevel level,DirectOrder order) {
-        Entity target=order.targetId()==null?null:level.getEntity(order.targetId());
-        LivingEntity enemy=order.kind()==HywMobOrders.Kind.ATTACK && target instanceof LivingEntity living ? living:null;
-        if(order.kind()==HywMobOrders.Kind.ATTACK && (enemy==null || !enemy.isAlive()))return null;
-        if(order.kind()==HywMobOrders.Kind.FOLLOW && (target==null||!target.isAlive()))return null;
-        return new HywMobOrders.Order(order.kind(),order.point(),enemy,target);
     }
     private static void attack(ServerLevel level,Mob mob,LivingEntity enemy){
         if(enemy==null||!enemy.isAlive()||allies(level.getServer(),mob,enemy)

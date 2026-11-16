@@ -9,7 +9,7 @@ public final class VampireVeilIntegrationAudit {
         if(!test)throw new AssertionError(reason);
     }
     private static String code(String file)throws Exception{
-        return Files.readString(Path.of("src/main/java/com/bannerclaim/ascendancy/"+file));
+        return Files.readString(Path.of("src/main/java/com/bannerclaim/ascendancy/"+file)).replace("\r\n","\n");
     }
     public static void main(String[] args)throws Exception{
         var advanced=code("ability/VampireAdvanced.java");

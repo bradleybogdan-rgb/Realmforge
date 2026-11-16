@@ -758,7 +758,7 @@ public class ClaimEvents {
         return result.toString();
     }
 
-    private static void openLedger(ServerLevel level, ServerPlayer player) {
+    public static void openLedger(ServerLevel level, ServerPlayer player) {
         DiplomacyManager.send(player);
         LedgerPayload payload = ledgerSnapshotForWeb(level, player);
         // The Web Ledger is the sole supported Ledger interface.
@@ -772,6 +772,10 @@ public class ClaimEvents {
 
     public static boolean openOssuary(ServerPlayer player) {
         return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "lich");
+    }
+
+    public static boolean openDragonCodex(ServerPlayer player) {
+        return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "dragonborn");
     }
 
     /** Shared server-authoritative snapshot for both native and embedded Ledger views. */

@@ -18,18 +18,26 @@
     "EnvironmentalLightningMixin",
     "HeroAttributeRangeMixin",
     "MobGoalSelectorAccessor",
-    "RegimentFriendlyPushMixin"
+    "RegimentFriendlyPushMixin",
+    "DragonSurvivalPlayerMixin",
+    "DragonSurvivalWorldgenMixin",
+    "HywCommandPacketsMixin",
+    "HywCommandStaffMixin"
   ],
   "client": [
     "WorldMapNoPauseMixin",
     "EmbeddedLedgerNoPauseMixin",
-    "HywSelectionBoxInvoker",
-    "HywMobF4SelectionMixin",
-    "HywMobF4CommandsMixin",
-    "HywMobF4KeyboardMixin",
-    "HywMobF4ActionListMixin",
+    "HywFreecamMixin",
+    "HywFreecamKeysMixin",
+    "HywFreecamBindingsMixin",
+    "HywCommandKeysMixin",
+    "HywCommandInputMixin",
     "IronSpellWheelMixin",
-    "IronSpellCastMixin"
+    "IronSpellCastMixin",
+    "DragonSurvivalEditorMixin",
+    "DragonSurvivalTrainingMixin",
+    "DragonSurvivalTrainingRankMixin",
+    "DragonSurvivalCompanionAbilityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

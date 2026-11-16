@@ -20,7 +20,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ClaimMapNetwork {
     private ClaimMapNetwork() { }
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("11");
+        PayloadRegistrar registrar = event.registrar("12");
+        UnifiedWheelNet.register(registrar);
         registrar.playToClient(HoldSelectionPayload.TYPE,HoldSelectionPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(()->PatrolMapClick.beginHolding(payload.name(),payload.dimension())));
         registrar.playToServer(RegimentLODInterestPayload.TYPE,RegimentLODInterestPayload.STREAM_CODEC,
@@ -49,12 +50,6 @@ public final class ClaimMapNetwork {
             (payload,context)->context.enqueueWork(()->BattalionClientData.receive(payload)));
         registrar.playToServer(RegimentCommandPayload.TYPE,RegimentCommandPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)RegimentCommandPayload.handle(player,payload);}));
-        registrar.playToClient(MobF4SyncPayload.TYPE,MobF4SyncPayload.STREAM_CODEC,
-            (payload,context)->context.enqueueWork(()->MobF4Client.receive(payload)));
-        registrar.playToServer(MobF4OrderPayload.TYPE,MobF4OrderPayload.STREAM_CODEC,
-            (payload,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)MobF4OrderPayload.handle(player,payload);}));
-        registrar.playToServer(MobF4DragPayload.TYPE,MobF4DragPayload.STREAM_CODEC,
-            (payload,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)MobF4DragPayload.handle(player,payload);}));
         registrar.playToServer(MobContractPayload.TYPE,MobContractPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)MobContractPayload.handle(player,payload);}));
         registrar.playToServer(LocalReputationActionPayload.TYPE,LocalReputationActionPayload.STREAM_CODEC,

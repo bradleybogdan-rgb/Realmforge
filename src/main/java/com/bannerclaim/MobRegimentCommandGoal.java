@@ -60,7 +60,7 @@ final class MobRegimentCommandGoal extends Goal {
         if(kind==HywMobOrders.Kind.MOVE && mob.getTarget()!=null)
             mob.setTarget(null); // no vanilla aggro may override a strict order
         LivingEntity following=kind==HywMobOrders.Kind.FOLLOW?MobUnitBridge.commandedFollow(mob):null;
-        if(following!=null)destination=MobUnitBridge.followPosition(mob,following);
+        if(following!=null)destination=following.blockPosition();
         LivingEntity enemy=MobUnitBridge.commandedTarget(mob);
         if(kind==HywMobOrders.Kind.ATTACK_MOVE && --acquireCooldown<=0){
             acquireCooldown=20;

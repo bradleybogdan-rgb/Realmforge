@@ -40,19 +40,19 @@ const callings = [
     looks:[['Night Chitin','Dark plates around the shoulder and forearm.','#ca8ce9','✣'],['Rose Chitin','Translucent burgundy armor with bright veins.','#f46e9d','✿'],['Starless Membrane','Glossy black folds with a violet edge.','#8f85ff','✦']]
   },
   {
-    id:'dragonborn', name:'Dragonborn', mark:'▲', role:'Draconic vanguard', mechanic:'Breath pressure',
-    premise:'Build pressure in a draconic lung. Release it as breath, or spend it in short bursts to control your descent and position.',
+    id:'dragonborn', name:'Dragonborn', mark:'▲', role:'Draconic archaeologist', mechanic:'Expeditions and soul bonding',
+    premise:'Read the traces of extinct dragons, reconstruct their anatomy at your research desk, and raise a dragon of your own.',
     build:[
-      ['Furnace Lung','Siege','Hold pressure for a focused breath attack. An interrupted charge vents it early.'],
-      ['Ridgewing','Movement','Spend short bursts to catch an updraft or brake a steep dive.'],
-      ['Scaleguard','Defense','Set your scales against incoming force. Unbrace at the right moment to release the pressure you absorbed.']
+      ['Furnace Breath','Pressure','Vent pressure as a narrow jet, cloud of steam, or pulling backdraft.'],
+      ['Wingbeat','Movement','Steer a descent, vault from solid ground, or dash across the wind.'],
+      ['Scalebrace','Defense','Set scales against a blow and study how they redirect the force.']
     ],
     quests:[
-      ['The Eggshell Trail','Track a scorched fragment back to a high mountain eyrie.','Eyrie journal'],
-      ['A Lesson in Wind','Cross the ridge without losing the clutch you’re escorting.','Storm Bronze'],
-      ['The Old Brood','Defend the eyrie while an ancient drake decides whether to acknowledge you.','Obsidian Scale']
+      ['The Empty Nest','Find bone, a clay vessel, and open flame.','Dragonkeeping'],
+      ['The Loaded Spar','Measure a high ridge, a waterfall, and a sheer drop.','Wingbeat'],
+      ['The Soul Bond','Raise your dragon and bind one of five greater bloodlines.','Greater Shape']
     ],
-    looks:[['Copper Brood','Copper scales and swept horns.','#f1aa63','▲'],['Storm Bronze','Dark bronze scales with pale lightning seams.','#ded5a6','ϟ'],['Obsidian Scale','Black scales lit orange along the edges.','#f46b42','◈']]
+    looks:[['Strata','Heavy slate plates.','#898985','▲'],['Aerie','Long wings and a narrow build.','#b3d0da','ϟ'],['Parallax','Violet scales and a long silhouette.','#c5b8ff','◈']]
   },
   {
     id:'dreamwalker', name:'Dreamwalker', mark:'✧', role:'Oneiric scout', mechanic:'Waking anchor',

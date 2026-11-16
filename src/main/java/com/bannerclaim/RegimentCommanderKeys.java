@@ -27,7 +27,7 @@ public final class RegimentCommanderKeys {
 
     @SubscribeEvent public static void register(RegisterKeyMappingsEvent event){
         toggle=new KeyMapping("key.bannerclaim.commander_toggle",
-            KeyConflictContext.IN_GAME,InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_TAB,CATEGORY);
+            KeyConflictContext.IN_GAME,InputConstants.Type.MOUSE,GLFW.GLFW_MOUSE_BUTTON_MIDDLE,CATEGORY);
         browse=new KeyMapping("key.bannerclaim.commander_browse",
             KeyConflictContext.IN_GAME,InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_TAB,CATEGORY);
         event.register(toggle);
@@ -50,7 +50,9 @@ public final class RegimentCommanderKeys {
     }
 
     static boolean toggleDown(long window){return down(toggle,window);}
-    static boolean browseDown(long window){return down(browse,window);}
+    static boolean browseDown(long window) {
+        return down(browse, window) | (GLFW.glfwGetKey(window, GLFW.GLFW_KEY_TAB) == GLFW.GLFW_PRESS);
+    }
     static String toggleName(){
         return toggle==null?"Tab":toggle.getTranslatedKeyMessage().getString();
     }

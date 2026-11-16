@@ -44,6 +44,7 @@ public final class AscendancyClient {
                 var progress = ClientProgress.snapshot();
                 if (progress != null && "lycanthrope".equals(progress.primary())) mc.player.connection.sendCommand("ascendancy moonledger");
                 else if (progress != null && "lich".equals(progress.primary())) mc.player.connection.sendCommand("ascendancy ossuary");
+                else if (progress != null && "dragonborn".equals(progress.primary())) mc.player.connection.sendCommand("ascendancy codex");
                 else mc.setScreen(new VampireGraphScreen());
             }
             if (mc.screen == null && !IRON_INSTALLED) {

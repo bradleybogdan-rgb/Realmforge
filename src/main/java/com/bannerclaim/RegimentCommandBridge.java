@@ -1,6 +1,7 @@
 package com.bannerclaim;
 
 import java.util.*;
+import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -23,6 +24,7 @@ public final class RegimentCommandBridge {
     static void detach(UUID id,ServerLevel level){BannerAI.unregister("player:"+id);}
     static void command(ServerPlayer player,RegimentCommandPayload order){
         if(RegimentLab.tryCommand(player,order))return;
+        if(Dragonborn.commandRegiment(player,order.company(),order.action(),order.destination()))return;
         String action=order.action();
         boolean movement=action.equals("move")||action.startsWith("move@")
             ||action.equals("queue")||action.startsWith("queue@")
@@ -93,7 +95,20 @@ public final class RegimentCommandBridge {
                 "pike_hedge","loose_order","schiltron","volley_line").contains(action))
                 PatrolManager.saveRegimentGeometry(player.server,order.company(),BannerAI.formation(key),0);
         }
-        player.displayClientMessage(Component.literal("Regiment "+action+" — "+members.size()+" soldiers"),true);
+        V24Quiet.suppressOrderToast(player, Component.literal("Regiment "+action+" — "+members.size()+" soldiers"),true);
+    }
+    static List<RegimentSyncPayload.Entry> roster(ServerPlayer player){
+        List<RegimentSyncPayload.Entry> entries=new ArrayList<>(PatrolManager.regimentEntries(player));
+        var dragon=Dragonborn.loadedCompanion(player);
+        if(dragon!=null && dragon.distanceToSqr(player)<=256*256){
+            if(entries.size()==128)entries.removeLast();
+            String name=Dragonborn.regimentName(dragon);
+            entries.addFirst(new RegimentSyncPayload.Entry(dragon.getUUID(),name,dragon.getX(),dragon.getY(),dragon.getZ(),1,
+                false,Math.toRadians(dragon.getYRot()),1,1,"SPECIAL",dragon.followingOwner()?"dragon_follow":"dragon",
+                DiplomacyManager.identity(player.server,player.getUUID(),"heraldry")));
+        }
+        RegimentLab.addLabEntries(player,entries);
+        return entries;
     }
     static void restoreLegacyControl(Mob mob){
         if(mob.getPersistentData().getBoolean(OLD_NO_AI)){
@@ -119,8 +134,7 @@ public final class RegimentCommandBridge {
             LAST_ROSTER_SEND.keySet().retainAll(connected);
         }
         for(ServerPlayer player:event.getServer().getPlayerList().getPlayers()){
-            List<RegimentSyncPayload.Entry> entries=new ArrayList<>(PatrolManager.regimentEntries(player));
-            RegimentLab.addLabEntries(player,entries);
+            List<RegimentSyncPayload.Entry> entries=roster(player);
             UUID id=player.getUUID();
             long now=player.serverLevel().getGameTime();
             if(!COALESCE_SAME_ROSTER || !entries.equals(LAST_SENT_ROSTERS.get(id))

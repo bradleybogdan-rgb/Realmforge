@@ -46,5 +46,6 @@ public class BannerClaim {
         NeoForge.EVENT_BUS.register(RegimentBenchmarkServer.class);
         NeoForge.EVENT_BUS.register(RegimentChunkloadTest.class);
         LOGGER.info("Realmforge loaded (mod ID: bannerclaim)");
+        NeoForge.EVENT_BUS.register(UnifiedWheelServer.class);
     }
 }

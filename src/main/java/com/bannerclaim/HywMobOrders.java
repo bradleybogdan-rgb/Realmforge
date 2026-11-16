@@ -67,7 +67,7 @@ final class HywMobOrders {
             BlockPos point=goal==null?null:(BlockPos)field(goal,"targetPos");
             boolean strictMove=Boolean.TRUE.equals(moveOnly.invoke(entity));
             boolean aggressive=Boolean.TRUE.equals(attackMove.invoke(entity));
-            // An explicit F4 attack order takes precedence over local wandering.
+            // An explicit attack order takes precedence over local wandering.
             if (name.contains("Attack") && enemy!=null && !strictMove)
                 return new Order(Kind.ATTACK,null,enemy,null);
             if (followEntity!=null && followEntity.isAlive())

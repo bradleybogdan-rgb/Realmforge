@@ -160,11 +160,12 @@ final class MapRegimentOrdersScreen {
                 add("Form Up Battalions",()->battalion("form_up_all"));
                 add("Regroup Battalions",()->battalion("regroup_all"));
                 add("Battalions",()->next("battalions"));
-                add("Behavior",()->next("behavior"));
+                add("Stance",()->next("behavior"));
                 add("Clear Selection",()->{MapRegimentCommands.clearSelection();close();});
                 add("Return to Map",this::close);
             }
         }
+        if (page.equals("root")) V24MapMenu.trimRoot(actions);
         h=HEADER+actions.size()*ROW+5;
         x=Math.max(4,Math.min(anchorX,Math.max(4,map.width-w-4)));
         y=Math.max(4,Math.min(anchorY,Math.max(4,map.height-h-4)));

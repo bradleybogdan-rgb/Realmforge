@@ -1,6 +1,8 @@
 package com.bannerclaim.ascendancy.command;
 
 import com.bannerclaim.ascendancy.ClassCatalog;
+import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
+import com.bannerclaim.ascendancy.dragonborn.DragonCodex;
 import com.bannerclaim.ascendancy.lycanthrope.Lycanthrope;
 import com.bannerclaim.ascendancy.lycanthrope.LycanthropeDesign;
 import com.bannerclaim.ascendancy.lich.Lich;
@@ -28,6 +30,17 @@ public final class AscendancyCommands {
         }
     }
     private static void tell(net.minecraft.commands.CommandSourceStack s, String message) { s.sendSuccess(() -> Component.literal(message), false); }
+    private static int dragon(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, String value, int choice)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        try {
+            tell(ctx.getSource(), Dragonborn.manage(ctx.getSource().getPlayerOrException(),
+                    StringArgumentType.getString(ctx, "action"), value, choice));
+            return 1;
+        } catch (IllegalArgumentException error) {
+            ctx.getSource().sendFailure(Component.literal(error.getMessage()));
+            return 0;
+        }
+    }
     private static int lich(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx,String value,int index)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player=ctx.getSource().getPlayerOrException();
@@ -46,7 +59,36 @@ public final class AscendancyCommands {
                 " → "+java.util.Arrays.toString(view.circuit().target())+" · /ascendancy lich turn cw <0..2> · /ascendancy lich seal");
     }
     public static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("dragoncompanion").requires(source->source.hasPermission(2))
+                .then(Commands.literal("levelup").then(Commands.argument("dragon",net.minecraft.commands.arguments.EntityArgument.entity())
+                        .then(Commands.argument("levels",IntegerArgumentType.integer(1,99)).executes(ctx->{
+                            if(!(net.minecraft.commands.arguments.EntityArgument.getEntity(ctx,"dragon") instanceof com.bannerclaim.ascendancy.dragonborn.DragonCompanion dragon)) {
+                                ctx.getSource().sendFailure(Component.literal("Select a dragon companion."));
+                                return 0;
+                            }
+                            dragon.awardCombatXp(100*IntegerArgumentType.getInteger(ctx,"levels"));
+                            tell(ctx.getSource(),"Companion experience granted.");
+                            return 1;
+                        }))))
+                .then(Commands.literal("tame").executes(ctx->companionCommand(ctx.getSource(),null,0,true)))
+                .then(Commands.literal("spawn").then(Commands.argument("species",net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                        .then(Commands.argument("stage",IntegerArgumentType.integer(1,3))
+                                .executes(ctx->companionCommand(ctx.getSource(),net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx,"species").toString(),IntegerArgumentType.getInteger(ctx,"stage"),false))
+                                .then(Commands.literal("tamed").executes(ctx->companionCommand(ctx.getSource(),net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx,"species").toString(),IntegerArgumentType.getInteger(ctx,"stage"),true)))))));
         var root = Commands.literal("ascendancy");
+        root.then(Commands.literal("codex").executes(ctx -> {
+            var p = ctx.getSource().getPlayerOrException();
+            if (Dragonborn.CLASS.equals(Progress.load(p).primary) && com.bannerclaim.ClaimEvents.openDragonCodex(p)) return 1;
+            ctx.getSource().sendFailure(Component.literal("Open Dragonborn through Pacts in the Ledger, or use /ascendancy tree and /ascendancy dragon."));
+            return 0;
+        }));
+        root.then(Commands.literal("dragon").then(Commands.argument("action", StringArgumentType.word())
+                .suggests((ctx,b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                        java.util.List.of("anchor","chapter","survey","memory","seal","trial","refine","egg","care","call","stay","bond","fly","land","hold","follow","hunt"),b))
+                .executes(ctx -> dragon(ctx, "", 0))
+                .then(Commands.argument("value", StringArgumentType.word()).executes(ctx -> dragon(ctx, StringArgumentType.getString(ctx,"value"),0))
+                        .then(Commands.argument("index", IntegerArgumentType.integer(0,5))
+                                .executes(ctx -> dragon(ctx,StringArgumentType.getString(ctx,"value"),IntegerArgumentType.getInteger(ctx,"index")))))));
         root.then(Commands.literal("ossuary").executes(ctx->{
             var player=ctx.getSource().getPlayerOrException();
             if(!"lich".equals(Progress.load(player).primary)||!com.bannerclaim.ClaimEvents.openOssuary(player)){
@@ -75,6 +117,9 @@ public final class AscendancyCommands {
         root.then(Commands.literal("choose").then(Commands.argument("class", StringArgumentType.word()).suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(ClassCatalog.classes().keySet(), b)).executes(ctx -> {
             var player=ctx.getSource().getPlayerOrException(); var p=Progress.load(player);
             String id=StringArgumentType.getString(ctx,"class");
+            if(id.equals(Dragonborn.CLASS)&&p.primary.isBlank()){
+                tell(ctx.getSource(), Dragonborn.manage(player,"choose","",0));return 1;
+            }
             if(id.equals("lycanthrope")&&p.primary.isBlank()){
                 tell(ctx.getSource(),Lycanthrope.manage(player,"choose","",0));return 1;
             }
@@ -98,6 +143,17 @@ public final class AscendancyCommands {
         })));
         root.then(Commands.literal("tree").executes(ctx -> {
             var p = Progress.load(ctx.getSource().getPlayerOrException());
+            if (Dragonborn.CLASS.equals(p.primary)) {
+                var view = Dragonborn.view(ctx.getSource().getPlayerOrException(), p);
+                var plate = DragonCodex.CHAPTERS.get(view.chapter());
+                tell(ctx.getSource(), plate.title() + " · " + Integer.bitCount(view.evidence()[view.chapter()]) + "/3 field impressions.");
+                for (int i=0;i<3;i++) {
+                    if ((view.evidence()[view.chapter()] & 1 << i) == 0) tell(ctx.getSource(), plate.surveys().get(i));
+                    else tell(ctx.getSource(), i + " · " + plate.fragments().get(i).name() + " · " + plate.fragments().get(i).clue());
+                }
+                tell(ctx.getSource(), "Use /ascendancy dragon memory " + plate.id() + " at the desk, then /ascendancy dragon seal <three fragment indices>.");
+                return 1;
+            }
             if("lich".equals(p.primary)){
                 var view=Lich.view(ctx.getSource().getPlayerOrException(),p);
                 tell(ctx.getSource(),"Coherence "+view.coherence()+" · echoes Fierce / Still / Hollow "+java.util.Arrays.toString(view.echoes())+
@@ -155,13 +211,18 @@ public final class AscendancyCommands {
         root.then(Commands.literal("cast")
             .then(Commands.argument("ability", StringArgumentType.word())
                 .suggests((ctx,b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
-                    java.util.stream.Stream.concat(java.util.stream.Stream.concat(
+                    java.util.stream.Stream.concat(java.util.stream.Stream.concat(java.util.stream.Stream.concat(
                             java.util.stream.Stream.of("feed", "blood_drain", "heart_rupture", "predators_leap", "bloodrush", "monstrous_strength", "mesmerize", "mist_form"),
                             LycanthropeDesign.CATALOGUE.skills().stream().map(LycanthropeDesign.Skill::key)),
-                            LichDesign.CATALOGUE.skills().stream().map(LichDesign.Skill::key)), b))
+                            LichDesign.CATALOGUE.skills().stream().map(LichDesign.Skill::key)),
+                            com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream()), b))
                 .executes(ctx -> {
                     var player = ctx.getSource().getPlayerOrException();
                     String ability = StringArgumentType.getString(ctx, "ability");
+                    if (ability.startsWith("dragon_")) {
+                        player.displayClientMessage(Component.literal(Dragonborn.cast(player, ability)), true);
+                        return 1;
+                    }
                     if(ability.startsWith("lich_")){
                         player.displayClientMessage(Component.literal(Lich.cast(player,ability)),true);
                         return 1;
@@ -188,9 +249,21 @@ public final class AscendancyCommands {
                 ProgressSync.send(player); tell(ctx.getSource(),"Granted " + n + " points."); return 1;
             })))
             .then(Commands.literal("reset").executes(ctx -> {
-                var player=ctx.getSource().getPlayerOrException(); Lycanthrope.reset(player); Lich.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
+                var player=ctx.getSource().getPlayerOrException(); Dragonborn.reset(player); Lycanthrope.reset(player); Lich.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
                 tell(ctx.getSource(),"Ascendancy progression reset."); return 1;
             })));
         event.getDispatcher().register(root);
+    }
+
+    private static int companionCommand(net.minecraft.commands.CommandSourceStack source,String species,int stage,boolean tame)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        try {
+            var player=source.getPlayerOrException();
+            tell(source,species==null?Dragonborn.tameCompanion(player):Dragonborn.summonCompanion(player,species,stage,tame));
+            return 1;
+        } catch (IllegalArgumentException error) {
+            source.sendFailure(Component.literal(error.getMessage()));
+            return 0;
+        }
     }
 }
