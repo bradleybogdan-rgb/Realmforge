@@ -35,10 +35,10 @@ assert set(path for _,path in skills)==paths
 assert all(sum(1 for _,given in skills if given==p)==3 for p in paths), "Exactly three implemented skills per path"
 modes=re.findall(r'\bmode\("([a-z_]+)","[^"]+","[^"]+"\)',rules)
 assert len(modes)==45,"Expected 45 behavioral modes across fifteen implemented skills"
-assert len(set(modes))==30, "Use distinct names for implemented skill modes"
+assert len(set(modes))==45, "Use distinct names for implemented skill modes"
 tracks=re.findall(r'new Family\("([a-z_]+)","([a-z_]+)",List\.of\(',tertiaries)
-assert len(tracks)==15 and len(set(tracks))==15,"Expected 15 unique tertiary families"
-assert len(re.findall(r'\bt\("[a-z_]+"',tertiaries))==90,"Expected 90 individually authored tertiary designs"
+assert len(tracks)==30 and len(set(tracks))==30,"Expected 30 unique tertiary families"
+assert len(re.findall(r'\bt\("[a-z_]+"',tertiaries))==180,"Expected 180 individually authored tertiary designs"
 for skill,_ in skills:
     assert any(f'case "{skill}"' in body for body in (runtime,second,third)), f"Skill has no gameplay runtime: {skill}"
     assert f'"simbiote_{skill}"' in wheel,f"Skill missing from unified wheel: {skill}"
@@ -79,5 +79,5 @@ assert 'getString(ctx,"value")' in cmd or 'StringArgumentType.getString(ctx,"val
 assert 'DESIGN ONLY · NOT PURCHASABLE' in ui
 assert 'prefers-reduced-motion' in css
 print("Simbiote milestones II–IV static audit: PASS.")
-print("Verified: fifteen skills, 45 behavioral modes, 90 authored tertiary proposals, neural weaving, server-side choice and purchase gates.")
+print("Verified: fifteen skills, 45 behavioral modes, 180 authored tertiary proposals, neural weaving, server-side choice and purchase gates.")
 print("Not verified: Java compilation, in-game mechanics, custom models, the remaining 10 skills or any tertiary runtime.")

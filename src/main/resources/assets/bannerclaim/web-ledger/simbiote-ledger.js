@@ -210,7 +210,7 @@ function renderSimbioteLedger(){
           }
         }
         panel.append(modes);
-        panel.append(E('p','sim-caption','The first five skills have 90 individually authored tertiary proposals available for inspection. Third-generation gameplay is active; further tertiary design and implementation remain in development.'));
+        panel.append(E('p','sim-caption','The first and third skills of each path have 180 individually authored tertiary proposals available for inspection. Second-skill tertiaries and all tertiary gameplay implementations remain in development.'));
       }
     }
     root.append(panel);
