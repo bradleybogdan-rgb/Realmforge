@@ -120,7 +120,14 @@ public final class Simbiote {
             case "retract" -> {
                 tag.putString("form","contained");
                 tag.putLong("creepUntil",0);
-                message="The organism retracts into the host.";
+                tag.putLong("infectionUntil",0);
+                tag.putLong("seedUntil",0);
+                tag.putLong("tendonUntil",0);
+                tag.putLong("splitUntil",0);
+                tag.putLong("scentUntil",0);
+                tag.putLong("marrowGuardUntil",0);
+                SimbioteThirdSkills.clearTransient(tag);
+                message="The organism retracts its external anatomy, filaments and temporary sensory tissue.";
                 cue(player,.92f);
             }
             case "carapace","talons" -> {

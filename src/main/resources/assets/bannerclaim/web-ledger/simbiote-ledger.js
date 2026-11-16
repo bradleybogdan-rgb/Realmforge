@@ -98,7 +98,7 @@ function renderSimbioteLedger(){
     add(grid,
       simTechnique('Reactive Carapace','Unfurl physical defensive tissue and reduce incoming damage at a metabolic cost.','carapace','8 biomass · morph and impact strain',enabled),
       simTechnique('Predatory Talons','Emerge weaponized forearms that increase direct melee damage while consuming biomass.','talons','8 biomass · strike metabolism',enabled),
-      simTechnique('Sinew Harpoon','Aim at nearby solid terrain and launch yourself toward the anchor with physical momentum.','tendril','12 biomass · 18 block reach',enabled),
+      simTechnique('Tendon Lash','Aim at nearby solid terrain and launch yourself toward the anchor with physical momentum.','tendril','12 biomass · 18 block reach',enabled),
       simTechnique('Sensory Creep','Spread temporary sensory tissue on nearby ground. Detect hostile creatures crossing it.','creep','16 biomass · 12 second duration',enabled),
       simTechnique('Full Retraction','Withdraw extruded anatomy and collapse any active creep.','retract','No biomass cost',active),
       simTechnique('Digestive Recovery','While grounded and fed, convert hunger into biomass while reducing biological strain.','recover','2 hunger · 8 second recovery',active));
@@ -106,7 +106,8 @@ function renderSimbioteLedger(){
     const trained=skillNodes.filter(n=>n.kind==='skill'&&n.owned&&n.path===evolved);
     for(const skill of trained){
       const shortId=skill.id.substring('sim_skill_'.length);
-      const mode=skillNodes.find(n=>n.path===skill.path&&n.kind==='mode'&&n.owned);
+      const mode=skillNodes.find(n=>n.path===skill.path&&n.kind==='mode'&&n.owned&&
+        n.id.startsWith('sim_mode_'+shortId+'_'));
       grid.append(simTechnique(skill.title+(mode?' · '+mode.title:''),skill.description,shortId,
         'Ascendancy signature · '+(mode?mode.description:'default behavior'),enabled));
     }

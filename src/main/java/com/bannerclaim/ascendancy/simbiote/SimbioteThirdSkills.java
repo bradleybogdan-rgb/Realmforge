@@ -213,7 +213,10 @@ public final class SimbioteThirdSkills {
                     boolean anchorLive=tag.getLong("umbilicalUntil")>now
                             &&player.level().dimension().location().toString().equals(tag.getString("umbilicalDimension"));
                     Vec3 anchor=new Vec3(tag.getDouble("umbilicalX"),tag.getDouble("umbilicalY"),tag.getDouble("umbilicalZ"));
-                    if(anchorLive&&anchor.distanceToSqr(player.position())>3d&&anchor.distanceToSqr(player.position())<13d*13d){
+                    if(anchorLive&&(anchor.distanceToSqr(player.position())<=3d
+                            ||anchor.distanceToSqr(player.position())>=13d*13d))
+                        throw new IllegalArgumentException("The live anchor requires a retreat of two to thirteen blocks before recoiling.");
+                    if(anchorLive){
                         Vec3 pull=anchor.subtract(player.position()).normalize().scale(1.08d);
                         player.setDeltaMovement(player.getDeltaMovement().scale(.2d).add(pull));
                         player.hurtMarked=true;

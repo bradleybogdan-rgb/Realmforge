@@ -107,7 +107,7 @@ public final class WheelModel {
         if(ability.startsWith("simbiote_"))return switch(ability){
             case "simbiote_carapace"->"Reactive Carapace";
             case "simbiote_talons"->"Predatory Talons";
-            case "simbiote_tendril"->"Sinew Harpoon";
+            case "simbiote_tendril"->"Tendon Lash";
             case "simbiote_creep"->"Sensory Creep";
             case "simbiote_retract"->"Full Retraction";
             case "simbiote_recover"->"Digestive Recovery";
