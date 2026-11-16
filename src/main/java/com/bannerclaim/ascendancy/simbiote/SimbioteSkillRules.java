@@ -108,6 +108,8 @@ public final class SimbioteSkillRules {
             if(SECOND_SKILLS.contains(skill)){
                 Skill foundation=FIRST_SKILLS.stream().filter(first->first.path().equals(skill.path())).findFirst().orElse(null);
                 if(!owns(p,foundation))return "Integrate your first evolutionary skill before growing this organ";
+                if(p.achievements.stream().noneMatch(flag->flag.startsWith("sim_morph_")))
+                    return "Stabilize one Morphogenesis body plan in the Living Laboratory first";
             }
             if(p.points<1)return "Requires one Ascendancy skill point";
             return "";
