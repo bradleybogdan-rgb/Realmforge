@@ -134,7 +134,8 @@ abstract class FetchRealmforgeCompileDependencies extends DefaultTask {
         java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
     }
 
-    private void downloadVerified(File dir, String id, String filename, String expected) {
+    // Public to Gradle's decorated task type: Groovy closure dispatch cannot resolve private task helpers.
+    void downloadVerified(File dir, String id, String filename, String expected) {
         def dest = new File(dir, filename)
         if (dest.isFile() && sha256(dest).equalsIgnoreCase(expected)) {
             logger.lifecycle("Verified cached Realmforge API: ${filename}")
@@ -179,7 +180,8 @@ abstract class FetchRealmforgeCompileDependencies extends DefaultTask {
             ['8780/227', 'lambdynamiclights-4.8.11+1.21.1.jar',
                 '913b0358b1031828f1e060ea0ee361232dc2a1c82464f488a0a920739ce7c763']
         ]
-        archives.each { row -> downloadVerified(dir, row[0], row[1], row[2]) }
+        // Qualify the receiver to keep calls out of Gradle's closure/delegate lookup.
+        archives.each { row -> this.downloadVerified(dir, row[0], row[1], row[2]) }
 
         // LambDynamicLights' Mojang-mapped API is nested inside its NeoForge
         // mod jar, which is itself nested inside the downloaded distribution.
