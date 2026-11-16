@@ -118,6 +118,7 @@ public final class Simbiote {
         }
         if(SimbioteSkillRules.skill(operation)!=null){
             var skill=SimbioteSkillRules.skill(operation);
+            if(SimbioteSkillRules.ULTIMATE_SKILLS.contains(skill))return SimbioteUltimateSkills.cast(player,operation);
             if(SimbioteSkillRules.FOURTH_SKILLS.contains(skill))return SimbioteFourthSkills.cast(player,operation);
             if(SimbioteSkillRules.THIRD_SKILLS.contains(skill))return SimbioteThirdSkills.cast(player,operation);
             return SimbioteSkillRules.SECOND_SKILLS.contains(skill)
@@ -138,6 +139,7 @@ public final class Simbiote {
                 tag.putLong("marrowGuardUntil",0);
                 SimbioteThirdSkills.clearTransient(tag);
         SimbioteFourthSkills.clearTransient(tag);
+        SimbioteUltimateSkills.clearTransient(tag);
         tag.putLong("carrierUntil",0);
                 message="The organism retracts its external anatomy, filaments and temporary sensory tissue.";
                 cue(player,.92f);
@@ -287,6 +289,9 @@ public final class Simbiote {
         tag.putLong("tendonUntil",0);tag.putInt("tendonItem",0);tag.putString("tendonMode","");
         tag.putLong("splitUntil",0);tag.putString("splitMode","");
         SimbioteThirdSkills.clearTransient(tag);
+        SimbioteFourthSkills.clearTransient(tag);
+        SimbioteUltimateSkills.clearTransient(tag);
+        tag.putLong("carrierUntil",0);
         write(player,tag);
     }
     public static void copy(ServerPlayer original,ServerPlayer replacement) {

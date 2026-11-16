@@ -9,6 +9,7 @@ import com.bannerclaim.ascendancy.simbiote.SimbioteSkillsRuntime;
 import com.bannerclaim.ascendancy.simbiote.SimbioteSecondSkills;
 import com.bannerclaim.ascendancy.simbiote.SimbioteThirdSkills;
 import com.bannerclaim.ascendancy.simbiote.SimbioteFourthSkills;
+import com.bannerclaim.ascendancy.simbiote.SimbioteUltimateSkills;
 import com.bannerclaim.ascendancy.dragonborn.DragonEntities;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
@@ -156,11 +157,14 @@ public final class Ascendancy {
             e.setNewDamage(SimbioteSecondSkills.defend(player,e.getNewDamage()));
             e.setNewDamage(SimbioteThirdSkills.defend(player,e.getNewDamage()));
             e.setNewDamage(SimbioteFourthSkills.defend(player,e.getNewDamage()));
+            e.setNewDamage(SimbioteUltimateSkills.defend(player,e.getNewDamage()));
             e.setNewDamage(com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime
                     .mitigateGuardDamage(player,e.getSource().getEntity(),e.getNewDamage()));
         }
-        if(e.getSource().getDirectEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
+        if(e.getSource().getDirectEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0){
             e.setNewDamage(Simbiote.strike(attacker,e.getEntity(),e.getNewDamage()));
+            e.setNewDamage(SimbioteUltimateSkills.strike(attacker,e.getEntity(),e.getNewDamage()));
+        }
         if(e.getSource().getDirectEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
             e.setNewDamage(Lycanthrope.strike(attacker,e.getEntity(),e.getNewDamage()));
         if(e.getSource().getEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
@@ -195,6 +199,7 @@ public final class Ascendancy {
         SimbioteSecondSkills.tick(player);
         SimbioteThirdSkills.tick(player);
         SimbioteFourthSkills.tick(player);
+        SimbioteUltimateSkills.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
         // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted

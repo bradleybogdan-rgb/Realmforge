@@ -259,7 +259,9 @@ public final class AscendancyCommands {
                         "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform",
                         "bonecraft","scentcraft","parasitic_seed","sinew_harpoon","split_self",
                         "tendon_engine","mimic_anatomy","cellular_rewriting","bone_bloom","empty_husk",
-                        "adaptive_organs","false_flesh","contagion","creepweave","inhabit"),b))
+                        "adaptive_organs","false_flesh","contagion","creepweave","inhabit",
+                        "apex_mutation","perfect_impostor","host_assimilation","monstrous_emergence",
+                        "reconstitution"),b))
             .executes(ctx->simbioteCommand(ctx,""))
             .then(Commands.argument("value",StringArgumentType.word())
                 .executes(ctx->simbioteCommand(ctx,StringArgumentType.getString(ctx,"value"))))));

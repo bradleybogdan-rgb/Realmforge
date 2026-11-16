@@ -117,7 +117,7 @@ function renderSimbioteLedger(){
     const panel=E('section','sim-panel');
     add(panel,E('span','sim-overline','FIVE EXCLUSIVE EVOLUTIONS'),
         E('h4','','The evolving genome'),
-        E('p','sim-muted','Five different ways of inhabiting a biological body. Four skills per path now have server-side effects and three behavioral modes each. Five ultimate skills and all tertiary gameplay effects remain in development.'));
+        E('p','sim-muted','Five different ways of inhabiting a biological body. All five signature skills per path now have server-side behaviors and three selectable modes each. Tertiary gameplay and final custom entity animations remain in development.'));
     const chosenPath=genetic.currentPath||'';
     const progress=E('div','sim-progression');
     add(progress,E('span','sim-overline','BIOLOGICAL INTEGRATION'),
@@ -374,6 +374,6 @@ function renderSimbioteLedger(){
     panel.append(other);
     root.append(panel);
   }
-  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Three interactive research minigames and four skills per Ascendancy are implemented in source; final skills and tertiary gameplay remain in development.'));
+  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Three interactive research minigames and five skills per Ascendancy now have source implementations; tertiary gameplay remains in development.'));
   return root;
 }
