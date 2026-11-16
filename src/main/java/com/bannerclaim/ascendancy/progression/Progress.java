@@ -32,6 +32,17 @@ public final class Progress {
         }
         return ranked;
     }
+    /** Original Dragonborn Codex discovery IDs (including unknown later-v25 IDs)
+     * are preserved so recovery builds cannot erase progress on a later save. */
+    public final Set<String> dragonDiscoveries = new LinkedHashSet<>();
+    public long lastDragonBreathTick = -1000000L;
+    public boolean discoverDragon(String key) {
+        if (!"dragonborn".equals(primary)
+                || !DragonbornGraph.knownDiscovery(key)
+                || !dragonDiscoveries.add(key)) return false;
+        points = Math.min(100000, points + 1);
+        return true;
+    }
     public long lastBloodAbilityTick = -1000000L; // legacy field retained for old saves
     public long lastLeapTick = -1000000L;
     public long lastMesmerizeTick = -1000000L;
@@ -56,6 +67,15 @@ public final class Progress {
         p.bloodlineRank=Math.max(0,Math.min(200,tag.getInt("bloodlineRank")));
         p.bloodlineExperience=Math.max(0,Math.min(1000000,tag.getInt("bloodlineExperience")));
         p.lastBloodlineKillTick=tag.contains("lastBloodlineKillTick")?tag.getLong("lastBloodlineKillTick"):-1000000L;
+        // Retain unknown future Dragonborn discoveries rather than deleting
+        // data written by newer v25 JARs; bound malformed list input.
+        for (var v : tag.getList("dragonDiscoveries",8)) {
+            if(p.dragonDiscoveries.size()>=64)break;
+            String key=v.getAsString();
+            if(!key.isBlank() && key.length()<=64)p.dragonDiscoveries.add(key);
+        }
+        p.lastDragonBreathTick=tag.contains("lastDragonBreathTick")
+            ?tag.getLong("lastDragonBreathTick"):-1000000L;
         p.lastBloodAbilityTick = tag.getLong("lastBloodAbilityTick");
         p.lastLeapTick = tag.contains("lastLeapTick") ? tag.getLong("lastLeapTick") : -1000000L;
         p.lastMesmerizeTick=tag.contains("lastMesmerizeTick") ? tag.getLong("lastMesmerizeTick") : -1000000L;
@@ -93,6 +113,14 @@ public final class Progress {
         tag.putInt("bloodlineRank",bloodlineRank);
         tag.putInt("bloodlineExperience",bloodlineExperience);
         tag.putLong("lastBloodlineKillTick",lastBloodlineKillTick);
+        ListTag dragonClues=new ListTag();
+        for(String key:dragonDiscoveries){
+            if(dragonClues.size()>=64)break;
+            if(key!=null&&!key.isBlank()&&key.length()<=64)
+                dragonClues.add(StringTag.valueOf(key));
+        }
+        tag.put("dragonDiscoveries",dragonClues);
+        tag.putLong("lastDragonBreathTick",lastDragonBreathTick);
         tag.putInt("blood", blood);
         tag.putInt("focus", Math.max(0, Math.min(100, focus)));
         tag.putInt("resolve", Math.max(0, Math.min(100, resolve)));
@@ -113,6 +141,9 @@ public final class Progress {
         player.getPersistentData().put(ROOT, tag);
     }
     public boolean unlock(String id) {
+        // Prevent skill-point loss until Dragonborn effects are wired to the
+        // current NeoForge runtime. Existing saved db_* unlocks remain intact.
+        if ("dragonborn".equals(primary)) return false;
         if ("lycanthrope".equals(primary)||"lich".equals(primary)) return false;
         if ("vampire".equals(primary)) {
             if (VampireGraph.get(id)==null) return false; // never resurrect retired Pass10 nodes through ClassCatalog
@@ -129,6 +160,8 @@ public final class Progress {
         points -= skill.cost(); unlocked.add(id); return true;
     }
     public boolean selectArchetype(String slug) {
+        // Five bloodlines have authored concepts but not completed ascension trials.
+        if ("dragonborn".equals(primary)) return false;
         if ("lycanthrope".equals(primary)||"lich".equals(primary)) return false;
         if (!archetype.isEmpty() || ("vampire".equals(primary)
                 ? VampireGraph.sharedPowerCount(unlocked) < 5 : !unlocked.contains("mastery"))) return false;

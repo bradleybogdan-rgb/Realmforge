@@ -10,6 +10,7 @@ import com.bannerclaim.ascendancy.ability.VampireForce;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.progression.VampireGraph;
+import com.bannerclaim.ascendancy.progression.DragonbornGraph;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
@@ -45,6 +46,25 @@ public final class AscendancyCommands {
         tell(source,"Outer / Middle / Inner · "+java.util.Arrays.toString(view.circuit().rings())+
                 " → "+java.util.Arrays.toString(view.circuit().target())+" · /ascendancy lich turn cw <0..2> · /ascendancy lich seal");
     }
+    /** Read-only diagnostics for Dragonborn saves originally written by v25.
+     * The graph is recovered, but the ability runtime is not yet safely ported. */
+    private static int showDragonCodex(net.minecraft.commands.CommandSourceStack source,Progress progress) {
+        if(!"dragonborn".equals(progress.primary)){
+            source.sendFailure(Component.literal("The Dragonborn Codex requires an existing Dragonborn character."));
+            return 0;
+        }
+        tell(source,"Recovered Dragonborn Codex: "+progress.dragonDiscoveries.size()
+            +" discoveries, "+progress.unlocked.size()+" saved unlocks. Runtime still pending.");
+        for(var node:DragonbornGraph.nodes()){
+            String state=progress.unlocked.contains(node.id())
+                ?"SAVED AS UNLOCKED"
+                :DragonbornGraph.check(progress.primary,progress.unlocked,
+                    progress.dragonDiscoveries,progress.points,node.id());
+            tell(source,node.name()+" ["+node.id()+"] — "+(state.isBlank()?"SEALED UNTIL RUNTIME RETURNS":state));
+        }
+        tell(source,"Five authored bloodlines remain sealed until their trials and forms are integrated.");
+        return 1;
+    }
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("ascendancy");
         root.then(Commands.literal("ossuary").executes(ctx->{
@@ -67,6 +87,9 @@ public final class AscendancyCommands {
             }
             return 1;
         }));
+        root.then(Commands.literal("dragon")
+            .then(Commands.literal("codex").executes(ctx ->
+                showDragonCodex(ctx.getSource(),Progress.load(ctx.getSource().getPlayerOrException())))));
         root.then(Commands.literal("status").executes(ctx -> {
             var p = Progress.load(ctx.getSource().getPlayerOrException());
             tell(ctx.getSource(), "Class: " + (p.primary.isEmpty()?"Unchosen":p.primary) + " | Archetype: " + (p.archetype.isEmpty()?"Unchosen":p.archetype) + " | Secondary: " + (p.secondary.isEmpty()?"None":p.secondary) + " | Points: " + p.points + " | Blood: " + p.blood + "/100 (" + com.bannerclaim.ascendancy.ability.VampireBalance.state(p.blood) + ") | Bloodrush: " + VampireForce.rushing(ctx.getSource().getPlayerOrException()) + " | Carrying: " + VampireForce.carrying(ctx.getSource().getPlayerOrException()) + " | Nodes: " + p.unlocked);
@@ -75,6 +98,12 @@ public final class AscendancyCommands {
         root.then(Commands.literal("choose").then(Commands.argument("class", StringArgumentType.word()).suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(ClassCatalog.classes().keySet(), b)).executes(ctx -> {
             var player=ctx.getSource().getPlayerOrException(); var p=Progress.load(player);
             String id=StringArgumentType.getString(ctx,"class");
+            // Do not trap new players in a half-restored Calling.
+            if(id.equals("dragonborn")){
+                ctx.getSource().sendFailure(Component.literal(
+                    "Dragonborn selection is suspended until its ability runtime is recovered."));
+                return 0;
+            }
             if(id.equals("lycanthrope")&&p.primary.isBlank()){
                 tell(ctx.getSource(),Lycanthrope.manage(player,"choose","",0));return 1;
             }
@@ -87,6 +116,10 @@ public final class AscendancyCommands {
         root.then(Commands.literal("secondary").then(Commands.argument("class", StringArgumentType.word()).suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(ClassCatalog.classes().keySet(), b)).executes(ctx -> {
             var player=ctx.getSource().getPlayerOrException(); var p=Progress.load(player);
             String id=StringArgumentType.getString(ctx,"class");
+            if(id.equals("dragonborn")){
+                ctx.getSource().sendFailure(Component.literal("Dragonborn secondary abilities are not yet restored."));
+                return 0;
+            }
             if (p.primary.isEmpty() || !p.secondary.isEmpty() || id.equals(p.primary) || ClassCatalog.get(id)==null || !p.unlocked.contains("mastery")) { tell(ctx.getSource(),"Requires primary mastery and a different, unchosen secondary class."); return 0; }
             p.secondary=id; p.save(player); ProgressSync.send(player); tell(ctx.getSource(),"Secondary class bound: " + id + ". Hybrid nodes are planned for a later iteration."); return 1;
         })));
@@ -98,6 +131,7 @@ public final class AscendancyCommands {
         })));
         root.then(Commands.literal("tree").executes(ctx -> {
             var p = Progress.load(ctx.getSource().getPlayerOrException());
+            if("dragonborn".equals(p.primary))return showDragonCodex(ctx.getSource(),p);
             if("lich".equals(p.primary)){
                 var view=Lich.view(ctx.getSource().getPlayerOrException(),p);
                 tell(ctx.getSource(),"Coherence "+view.coherence()+" · echoes Fierce / Still / Hollow "+java.util.Arrays.toString(view.echoes())+
