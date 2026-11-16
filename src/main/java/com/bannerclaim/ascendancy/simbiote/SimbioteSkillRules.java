@@ -4,9 +4,9 @@ import com.bannerclaim.ascendancy.progression.Progress;
 import java.util.*;
 
 /**
- * Simbiote milestones II-III: two implemented skills in each exclusive path,
+ * Simbiote milestones II-III: three implemented skills in each exclusive path,
  * each with three mutually exclusive and mechanically different behavioral modes.
- * Remaining fifteen skills and all tertiary upgrades are not purchasable until coded and tested.
+ * Remaining ten skills and all tertiary upgrades are not purchasable until coded and tested.
  */
 public final class SimbioteSkillRules {
     public record Mode(String id, String title, String effect) {}
@@ -77,13 +77,47 @@ public final class SimbioteSkillRules {
                 mode("trip_flesh","Trip Flesh","Leave a single-use living trip snare that retracts after touching a hostile."),
                 mode("recoil_thread","Recoil Thread","Leave an elastic anchor that can pull the body back across clear space.")))
     );
+    /** Third, deliberately distinct physical specialization per evolutionary path. */
+    public static final List<Skill> THIRD_SKILLS=List.of(
+        new Skill("tendon_engine","Tendon Engine","chimera",
+            "Treat elastic musculature as a mechanical engine to transform impact and terrain contact into motion.",
+            List.of(
+                mode("ceiling_winch","Ceiling Winch","Latch to a reachable overhead surface and launch upward with controlled sinew tension."),
+                mode("impact_brace","Impact Brace","Grow compressible skeletal struts to absorb the next hard landing or collision."),
+                mode("recoil_stride","Recoil Stride","Convert forward locomotion into a short muscular burst with follow-through."))),
+        new Skill("mimic_anatomy","Mimic Anatomy","skinthief",
+            "Express studied physiological traits through living appendages rather than a purely visual disguise.",
+            List.of(
+                mode("arachnid_grip","Arachnid Grip","Cling and propel yourself along a nearby wall using temporary hooked joints."),
+                mode("gill_weave","Gill Weave","Grow an underwater respiratory and propulsion organ while submerged."),
+                mode("predator_gait","Predator Gait","Redistribute muscle and joints for brief sustained pursuit over rough terrain."))),
+        new Skill("cellular_rewriting","Cellular Rewriting","virophage",
+            "Rewire a susceptible hostile creature's active motor functions through a temporary invasive filament.",
+            List.of(
+                mode("motor_seizure","Motor Seizure","Pulse a visible hostile creature's legs to interrupt consecutive movements."),
+                mode("counterreflex","Counterreflex","Invert the creature's active lunge with a sudden nerve-driven knockback."),
+                mode("neural_beacon","Neural Beacon","Make a susceptible creature's nervous system visible and leave a brief tracking signal."))),
+        new Skill("bone_bloom","Bone Bloom","the_extruded",
+            "Extrude rapid skeletal architecture outside the body as a weapon or momentary physical brace.",
+            List.of(
+                mode("rib_cage","Rib Cage","Unfurl a temporary defensive bone fan that intercepts an incoming attack."),
+                mode("spine_cone","Spine Cone","Launch a directional cone of short-range bone spears into visible hostiles."),
+                mode("thorn_ring","Thorn Ring","Push away nearby hostile attackers with a radial burst of hard tissue."))),
+        new Skill("empty_husk","Empty Husk","the_unbound",
+            "Separate transient surface tissue without leaving the vulnerable original body behind.",
+            List.of(
+                mode("husk_shell","Husk Shell","Fold the host into a stationary biological shell that resists one incoming impact."),
+                mode("shed_decoy","Shed Decoy","Abandon a transient false silhouette that distracts hostiles after line of sight breaks."),
+                mode("umbilical_anchor","Umbilical Anchor","Plant a temporary tendon anchor and later pull back toward it through ordinary physics.")))
+    );
     public static final List<Skill> IMPLEMENTED_SKILLS;
     static {
         List<Skill> all=new ArrayList<>(FIRST_SKILLS);
         all.addAll(SECOND_SKILLS);
+        all.addAll(THIRD_SKILLS);
         IMPLEMENTED_SKILLS=List.copyOf(all);
-        if(IMPLEMENTED_SKILLS.size()!=10||IMPLEMENTED_SKILLS.stream().flatMap(skill->skill.modes().stream()).count()!=30)
-            throw new IllegalStateException("Simbiote needs 10 implemented skills with 30 authored modes");
+        if(IMPLEMENTED_SKILLS.size()!=15||IMPLEMENTED_SKILLS.stream().flatMap(skill->skill.modes().stream()).count()!=45)
+            throw new IllegalStateException("Simbiote needs 15 implemented skills with 45 authored modes");
     }
     public static final String SKILL_PREFIX="sim_skill_";
     public static final String MODE_PREFIX="sim_mode_";
@@ -110,6 +144,12 @@ public final class SimbioteSkillRules {
                 if(!owns(p,foundation))return "Integrate your first evolutionary skill before growing this organ";
                 if(p.achievements.stream().noneMatch(flag->flag.startsWith("sim_morph_")))
                     return "Stabilize one Morphogenesis body plan in the Living Laboratory first";
+            }
+            if(THIRD_SKILLS.contains(skill)){
+                Skill prerequisite=SECOND_SKILLS.stream().filter(second->second.path().equals(skill.path())).findFirst().orElse(null);
+                if(!owns(p,prerequisite))return "Integrate your second biological skill before developing this organ";
+                if(p.achievements.stream().filter(flag->flag.startsWith("sim_morph_")).count()<2)
+                    return "Stabilize two distinct Morphogenesis body plans to develop this organ";
             }
             if(p.points<1)return "Requires one Ascendancy skill point";
             return "";
