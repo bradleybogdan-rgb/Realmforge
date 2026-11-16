@@ -235,6 +235,17 @@ public final class SimbioteSkillRules {
                     return "Archive four different Morphogenesis body plans before unlocking this apex organ";
                 if(p.achievements.stream().filter(flag->flag.startsWith("sim_stability_")).count()<2)
                     return "Survive two different Mutation Stabilization challenges before this final evolution";
+                // Each ultimate specializes in the kind of biological mastery
+                // that defines its path; no generic fake skill node is awarded.
+                if("skinthief".equals(skill.path()) &&
+                    p.achievements.stream().noneMatch(flag->flag.startsWith("sim_mimic_")))
+                    return "Calibrate one real creature movement sequence before Perfect Impostor";
+                if("virophage".equals(skill.path()) &&
+                    p.achievements.stream().noneMatch(flag->flag.startsWith("sim_invasion_")))
+                    return "Complete one Parasitic Invasion culture before Host Assimilation";
+                if("the_unbound".equals(skill.path()) &&
+                    p.achievements.stream().noneMatch(flag->flag.startsWith("sim_recon_")))
+                    return "Reconstruct your original host once before Reconstitution";
             }
             if(p.points<1)return "Requires one Ascendancy skill point";
             return "";
