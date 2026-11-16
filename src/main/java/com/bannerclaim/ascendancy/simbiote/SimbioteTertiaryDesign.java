@@ -130,6 +130,127 @@ public final class SimbioteTertiaryDesign {
             t("slide_guard","Slide Guard","Form a flexible shield on the exposed side of a dodge."),
             t("angular_escape","Angular Escape","Steer a side slip along a curved open corridor without passing through blocks.")
         ))
+,
+        new Family("tendon_engine","ceiling_winch",List.of(
+            t("double_hem","Double Hem","Extrude a second tendon to stabilize a ceiling pull against lateral momentum."),
+            t("corkscrew_lift","Corkscrew Lift","Spiral around a ceiling anchor without releasing the original tendon."),
+            t("stone_brace","Stone Brace","Grow a temporary elbow strut that protects against an overhead collision."),
+            t("inverse_pendulum","Inverse Pendulum","Reverse the direction of a taut overhead tether at its highest arc."),
+            t("roof_transition","Roof Transition","Transfer the tether between adjoining overhead faces during a climb."),
+            t("burden_catch","Burden Catch","Catch a consenting falling ally with a load-bearing tendon before releasing them safely.")
+        )),
+        new Family("tendon_engine","impact_brace",List.of(
+            t("ground_plates","Ground Plates","Spread the incoming impact across temporary foot and knee carapace."),
+            t("stored_collision","Stored Collision","Convert a portion of absorbed kinetic energy into a subsequent jump."),
+            t("rib_suspension","Rib Suspension","Suspend vulnerable organs on flexible internal supports during a fall."),
+            t("crush_folding","Crush Folding","Collapse a sacrificial bone lattice instead of the host's body."),
+            t("shared_brace","Shared Brace","Extend a controlled shock-absorbing limb beneath a cooperating ally."),
+            t("angled_landing","Angled Landing","Turn a vertical impact into a rolling escape along clear ground.")
+        )),
+        new Family("tendon_engine","recoil_stride",List.of(
+            t("corner_toe","Corner Toe","Hook a planted foot to carve a sharper turn during a dash."),
+            t("heel_spring","Heel Spring","Chain a short upward hop out of a completed grounded stride."),
+            t("landing_store","Landing Store","Reserve the force of the stride's final footfall for another maneuver."),
+            t("tendon_fins","Tendon Fins","Expose stabilizing tissue when a stride crosses shallow water."),
+            t("low_traction","Low Traction","Grip slippery terrain with a temporary adhesive sole."),
+            t("backpedal_engine","Backpedal Engine","Invert a prepared stride into a short backward retreat.")
+        )),
+        new Family("mimic_anatomy","arachnid_grip",List.of(
+            t("side_swap","Side Swap","Move from one wall face to a perpendicular wall without releasing all hooks."),
+            t("ceiling_adhesion","Ceiling Adhesion","Transfer weight briefly to an overhead surface with paired claws."),
+            t("vibration_knot","Vibration Knot","Feel movement through a surface you're currently clinging to."),
+            t("eight_point_brace","Eight-Point Brace","Extend stabilizing microhooks to remain attached while turning."),
+            t("drop_silk","Drop Silk","Cast a short fiber line to control descent from a wall."),
+            t("corner_reach","Corner Reach","Probe ahead for the next safe gripping face without clipping through blocks.")
+        )),
+        new Family("mimic_anatomy","gill_weave",List.of(
+            t("pressure_valve","Pressure Valve","Balance breathing membranes against changing underwater depth."),
+            t("fin_tail","Fin Tail","Grow a tail fin that converts a kick into a burst of water movement."),
+            t("bubble_sense","Bubble Sense","Read nearby water currents to reveal a concealed passage."),
+            t("sediment_vision","Sediment Vision","Adapt the eyes to maintain vision in turbulent or murky water."),
+            t("buoyancy_bladders","Buoyancy Bladders","Adjust internal gas sacs to hover at a chosen submerged depth."),
+            t("shore_molt","Shore Molt","Retract the gills without losing momentum when leaving the water.")
+        )),
+        new Family("mimic_anatomy","predator_gait",List.of(
+            t("quiet_heel","Quiet Heel","Land on flexible pads that suppress the first footfall of a pursuit."),
+            t("tendon_bound","Tendon Bound","Spring over a small obstruction without interrupting a run."),
+            t("prey_tracking","Prey Tracking","Follow a nearby creature's recent movement using learned gait cues."),
+            t("lateral_pivot","Lateral Pivot","Turn sharply toward a moving target without losing full momentum."),
+            t("spring_limb","Spring Limb","Extend one leg to catch a ledge during a leap."),
+            t("stalk_pause","Stalk Pause","Freeze in a low silhouette and resume pursuit from stored muscle tension.")
+        )),
+        new Family("cellular_rewriting","motor_seizure",List.of(
+            t("joint_delay","Joint Delay","Interrupt a susceptible hostile creature's next leg plant after infection."),
+            t("stagger_cycle","Stagger Cycle","Pulse a motor filament in timed intervals rather than continuously."),
+            t("limb_focus","Limb Focus","Target one limb for a short asymmetric stumble instead of full slowdown."),
+            t("counterpulse","Counterpulse","Release a reversed impulse when the target tries to accelerate."),
+            t("nerve_echo","Nerve Echo","Sense the infected target's change of direction through the filament."),
+            t("measured_release","Measured Release","End the seizure early to preserve biomass for another adaptation.")
+        )),
+        new Family("cellular_rewriting","counterreflex",List.of(
+            t("misstep","Misstep","Redirect a lunging hostile creature across its own planted foot."),
+            t("recoil_fan","Recoil Fan","Use a nerve impulse to spread the target's limbs and interrupt its swing."),
+            t("inverse_grip","Inverse Grip","Reverse a biological grabbing motion into a momentary release."),
+            t("body_turn","Body Turn","Twist the target sideways rather than pushing it straight backward."),
+            t("kinetic_tap","Kinetic Tap","Sense and amplify only the force already committed by the target."),
+            t("soft_dismount","Soft Dismount","Reduce the force of an involuntary fall on an infected non-boss host.")
+        )),
+        new Family("cellular_rewriting","neural_beacon",List.of(
+            t("synapse_trace","Synapse Trace","Keep a short fading silhouette visible after direct sight is lost."),
+            t("motion_fingerprint","Motion Fingerprint","Record the target's movement pattern as a searchable sensory cue."),
+            t("signal_relay","Signal Relay","Pass the beacon's last sighting to a nearby connected sensory growth."),
+            t("pulse_range","Pulse Range","Display a directional pulse that strengthens as the host draws near."),
+            t("decoy_signal","Decoy Signal","Displace a fragment of the beacon to confuse a pursuing hostile observer."),
+            t("sever_connection","Sever Connection","Retract the beacon and recover a small portion of unused neural tissue.")
+        )),
+        new Family("bone_bloom","rib_cage",List.of(
+            t("hinged_shields","Hinged Shields","Rotate external ribs toward the angle of an approaching blow."),
+            t("second_lattice","Second Lattice","Keep a small secondary plate folded beneath the first guard."),
+            t("projectile_bristle","Projectile Bristle","Grow a sparse bristle layer that alters an incoming projectile's path."),
+            t("defensive_molt","Defensive Molt","Shed the protective rib fan outward after it absorbs an impact."),
+            t("shoulder_interpose","Shoulder Interpose","Extend an articulated rib to protect a nearby consenting ally."),
+            t("return_to_bone","Return to Bone","Retract intact shield tissue and recover some biomass when the guard expires.")
+        )),
+        new Family("bone_bloom","spine_cone",List.of(
+            t("curved_spears","Curved Spears","Shape spine tips to follow a narrow arc around close obstacles."),
+            t("selective_bloom","Selective Bloom","Orient bone spears away from friendly creatures and toward visible hostiles."),
+            t("hook_tip","Hook Tip","Leave a brief grappling edge on one struck enemy for a follow-up pull."),
+            t("split_shards","Split Shards","Break a large spine into smaller fragments after direct contact."),
+            t("airborne_bloom","Airborne Bloom","Fan the spear cone downward during a jump without teleporting."),
+            t("rooted_reload","Rooted Reload","Anchor a skeletal limb to a nearby surface during the next regrowth cycle.")
+        )),
+        new Family("bone_bloom","thorn_ring",List.of(
+            t("ground_pins","Ground Pins","Insert temporary thorn tips into local ground before the shock ring expands."),
+            t("charge_break","Charge Break","Release thorn tissue in response to a hostile body entering contact range."),
+            t("inward_spiral","Inward Spiral","Reverse a ring pulse into a brief capture arc instead of pure knockback."),
+            t("ring_followthrough","Ring Followthrough","Drive the expelled enemies outward with a second weaker radial wave."),
+            t("momentum_recovery","Momentum Recovery","Store a small amount of the intercepted charge in elastic tissue."),
+            t("safe_expulsion","Safe Expulsion","Withdraw thorns before they contact a cooperating ally crossing the ring.")
+        )),
+        new Family("empty_husk","husk_shell",List.of(
+            t("folded_breath","Folded Breath","Slow the host's respiratory rhythm while the protective shell remains closed."),
+            t("thin_window","Thin Window","Open a single sensory slit without moving the stationary husk."),
+            t("sacrificial_plate","Sacrificial Plate","Shed one broken shell layer instead of interrupting the whole defense."),
+            t("rapid_unfold","Rapid Unfold","Use the release of the husk to spring from a vulnerable stationary posture."),
+            t("buried_profile","Buried Profile","Flatten the stationary shell against an eligible ground surface without phasing."),
+            t("husk_echo","Husk Echo","Leave an inert shell impression briefly after standing up.")
+        )),
+        new Family("empty_husk","shed_decoy",List.of(
+            t("motion_afterimage","Motion Afterimage","Make the abandoned tissue preserve the last visible movement direction."),
+            t("scent_imprint","Scent Imprint","Attach a copied scent trace that attracts eligible tracking predators."),
+            t("delayed_collapse","Delayed Collapse","Wait for a nearby hostile creature before the shed tissue retracts."),
+            t("false_footsteps","False Footsteps","Make the decoy produce a short pattern of misleading surface vibrations."),
+            t("hollow_visage","Hollow Visage","Form a brief humanlike silhouette from discarded outer membrane."),
+            t("evacuation_molt","Evacuation Molt","Drop the decoy as part of an evasive backward launch.")
+        )),
+        new Family("empty_husk","umbilical_anchor",List.of(
+            t("second_knot","Second Knot","Place a second short-lived anchor and choose which living line to contract."),
+            t("tension_gauge","Tension Gauge","Sense the strain in a tether as obstacles obstruct the direct route."),
+            t("falling_spool","Falling Spool","Allow an anchored filament to arrest a permitted falling body."),
+            t("angled_reel","Angled Reel","Swing in an arc around the root rather than directly toward it."),
+            t("elastic_detach","Elastic Detach","Release a stored tether impulse as a small directional hop."),
+            t("seam_breadcrumb","Seam Breadcrumb","Leave a visible trail back toward the original anchor before the line expires.")
+        ))
     );
     static {
         Set<String> ids=new HashSet<>();
@@ -138,7 +259,7 @@ public final class SimbioteTertiaryDesign {
             for(Tertiary t:f.tertiaries())if(!ids.add(f.skill()+":"+f.mode()+":"+t.id()))
                 throw new IllegalStateException("Duplicate genomic design: "+f.skill()+":"+f.mode()+":"+t.id());
         }
-        if(FAMILIES.size()!=15||ids.size()!=90)throw new IllegalStateException("Expected exactly 15 tertiary families / 90 unique designs");
+        if(FAMILIES.size()!=30||ids.size()!=180)throw new IllegalStateException("Expected exactly 30 tertiary families / 180 unique designs");
         for(SimbioteSkillRules.Skill skill:SimbioteSkillRules.FIRST_SKILLS)
             for(SimbioteSkillRules.Mode mode:skill.modes())
                 if(FAMILIES.stream().filter(f->f.skill().equals(skill.id())&&f.mode().equals(mode.id())).count()!=1)
