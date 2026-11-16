@@ -51,8 +51,14 @@ function renderSimbioteLedger(){
   add(state,E('strong','',active?'● BONDED HOST':'○ DORMANT ORGANISM'),
       E('span','',active?(v.status||'Anatomy responsive'):'Choose this Calling to awaken.'));
   if(!active)state.append(btn('Awaken as Simbiote',()=>action('simbiote',{operation:'choose'},'Bind the Simbiote as your primary Calling?'),'sim-button sim-awaken'));
+  if(active&&(Number(v.ultimateSeconds)||0)>0)
+    state.append(E('p','sim-apex-status','APEX MORPHOLOGY · '+String(v.ultimateSkill||'').replace(/_/g,' ')+
+      ' · '+String(v.ultimateMode||'').replace(/_/g,' ')+
+      ' · '+v.ultimateSeconds+' seconds remaining'));
   copy.append(state);
-  const anatomy=E('div','sim-figure sim-'+(simAppearance||v.form||'contained'));
+  const anatomy=E('div','sim-figure sim-'+(simAppearance||v.form||'contained')+
+    ((Number(v.ultimateSeconds)||0)>0&&!simAppearance?' sim-ultimate-'+v.ultimateSkill:''));
+
   anatomy.setAttribute('role','img');
   anatomy.setAttribute('aria-label','Animated silhouette with branching living tissue and mutable limbs');
   add(anatomy,E('div','sim-aura'),E('div','sim-head'),E('div','sim-torso'),

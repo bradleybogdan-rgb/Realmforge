@@ -127,3 +127,19 @@
 .sim-procedure p{font-size:.81rem;color:#c1d6c6;line-height:1.5;min-height:65px}
 .sim-procedure .sim-button{margin-top:auto}
 @media(max-width:720px){.sim-probe-grid,.sim-recon-metrics{grid-template-columns:1fr}.sim-procedure p{min-height:auto}}
+
+/* Physiology-specific animated astrolabe silhouette. All ultimate telemetry is server-owned. */
+.sim-apex-status{font:normal .84rem Georgia,serif;color:#f4ddb5;border-left:2px solid #dbbd93;padding:9px 12px;background:#2e31203d;letter-spacing:.03em}
+.sim-figure[class*=sim-ultimate-] .sim-nucleus{box-shadow:0 0 30px #def1b8,0 0 75px #aaddb166;animation:sim-beat .94s infinite}
+.sim-figure.sim-ultimate-apex_mutation .sim-torso{width:132px;left:calc(50% - 66px);border:9px ridge #b7cfa7;border-radius:37% 37% 29% 29%;box-shadow:0 0 28px #bdeaa16c}
+.sim-figure.sim-ultimate-apex_mutation .sim-limb{height:165px;width:49px;background:linear-gradient(110deg,#25452d,#81b98b,#1f3c30);border:4px ridge #b4d6a7}
+.sim-figure.sim-ultimate-perfect_impostor{filter:drop-shadow(11px 0 12px #9cf0c452)}
+.sim-figure.sim-ultimate-perfect_impostor .sim-torso{opacity:.67;box-shadow:15px 1px 0 -3px #a0d8bc38, -13px 1px 0 -3px #a0d8bc38}
+.sim-figure.sim-ultimate-host_assimilation .sim-spine{width:15px;left:calc(50% - 7px);background:linear-gradient(#d3989e,#c0eaa6);box-shadow:0 0 17px #dff4ad}
+.sim-figure.sim-ultimate-host_assimilation .sim-nucleus{background:radial-gradient(#e8cfac,#bd466e,#2d1421)}
+.sim-figure.sim-ultimate-monstrous_emergence .sim-limb{width:66px;height:186px;top:112px;background:radial-gradient(#a4bb90,#34553e 76%);border:5px ridge #80ac89}
+.sim-figure.sim-ultimate-monstrous_emergence .sim-left{left:calc(50% - 110px);transform:rotate(25deg)}
+.sim-figure.sim-ultimate-monstrous_emergence .sim-right{left:calc(50% + 50px);transform:rotate(-25deg)}
+.sim-figure.sim-ultimate-reconstitution .sim-torso{opacity:.60;border:5px double #c9f1c5;box-shadow:0 0 26px #90eac1,0 0 48px #c9d4ac2b}
+.sim-figure.sim-ultimate-reconstitution .sim-spine{opacity:1;width:12px;left:calc(50% - 6px);box-shadow:0 0 20px #bbf7b8}
+@media(prefers-reduced-motion:reduce){.sim-figure[class*=sim-ultimate-] .sim-nucleus{animation:none}}

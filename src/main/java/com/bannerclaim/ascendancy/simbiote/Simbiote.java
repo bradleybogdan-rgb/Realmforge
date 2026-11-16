@@ -25,7 +25,8 @@ public final class Simbiote {
     private static final String KEY="RealmforgeSimbiote";
     private static final int MAX=100;
     public record View(boolean active,int biomass,int strain,String form,boolean creepActive,
-                       int creepSeconds,int sensedHostiles,String status) {}
+                       int creepSeconds,int sensedHostiles,String status,
+                       String ultimateSkill,String ultimateMode,int ultimateSeconds) {}
     private Simbiote(){}
 
     private static CompoundTag read(ServerPlayer player) {
@@ -237,8 +238,14 @@ public final class Simbiote {
         String status=!active?"Dormant — choose Simbiote to awaken."
             :form(tag).equals("contained")?"Contained — anatomy ready."
             :"carapace".equals(form(tag))?"Emerged — reactive carapace.":"Emerged — predatory talons.";
+        boolean ultimate=active && tag.getLong("ultimateUntil")>now &&
+                player.level().dimension().location().toString().equals(tag.getString("ultimateDimension"));
+        int ultimateSeconds=ultimate?(int)Math.max(0,(tag.getLong("ultimateUntil")-now+19)/20):0;
+        String skill=ultimate?tag.getString("ultimateSkill"):"";
+        String mode=ultimate?tag.getString("ultimateMode"):"";
         return new View(active,clamp(tag.getInt("biomass")),clamp(tag.getInt("strain")),form(tag),creep,seconds,
-                        tag.getInt("sensedHostiles"),status);
+                        tag.getInt("sensedHostiles"),ultimate?"Apex organism: "+skill.replace('_',' ')+" · "+mode.replace('_',' '):status,
+                        skill,mode,ultimateSeconds);
     }
     public static float mitigate(ServerPlayer player,float amount){
         if(amount<=0||!CLASS.equals(Progress.load(player).primary))return amount;
