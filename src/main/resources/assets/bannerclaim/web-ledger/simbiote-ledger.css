@@ -76,3 +76,6 @@
 .sim-tertiary small{font-size:.65rem;color:#a9bdab;letter-spacing:.05em}
 @media(max-width:850px){.sim-tertiary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.sim-tertiary-grid{grid-template-columns:1fr}}
+
+.sim-selected-skill{border-color:#c0d99b;background:#203c2c;box-shadow:0 0 0 2px #8ab67b44}
+.sim-skill .sim-detail-button{margin-top:10px}

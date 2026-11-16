@@ -1,6 +1,6 @@
 'use strict';
 /* Simbiote page: only server snapshot/action handlers control actual gameplay. */
-let simPageTab='anatomy',simPathSelection='chimera',simAppearance='',simTertiarySelection='';
+let simPageTab='anatomy',simPathSelection='chimera',simAppearance='',simTertiarySelection='',simSelectedSkill='';
 function simButton(name,operation,enabled){
   const b=btn(name,()=>action('simbiote',{operation}),'sim-button');
   b.disabled=!enabled;return b;
@@ -114,7 +114,7 @@ function renderSimbioteLedger(){
     const panel=E('section','sim-panel');
     add(panel,E('span','sim-overline','FIVE EXCLUSIVE EVOLUTIONS'),
         E('h4','','The evolving genome'),
-        E('p','sim-muted','Five different ways of inhabiting a biological body. The first skill of each path has real server-side mechanics and three alternative behavioral modes. The remaining 20 skills and all tertiary nodes are not yet implemented.'));
+        E('p','sim-muted','Five different ways of inhabiting a biological body. The first two skills of each path have server-side effects and three alternative behavioral modes each. The remaining 15 skills and all tertiary nodes are not yet implemented.'));
     const chosenPath=genetic.currentPath||'';
     const progress=E('div','sim-progression');
     add(progress,E('span','sim-overline','BIOLOGICAL INTEGRATION'),
@@ -125,7 +125,7 @@ function renderSimbioteLedger(){
     const choices=E('nav','sim-choices sim-evolution-nav');
     choices.setAttribute('aria-label','Evolutionary Ascendancy selection');
     for(const path of paths){
-      const b=btn(path.name,()=>{simPathSelection=path.id;render();},'sim-choice');
+      const b=btn(path.name,()=>{simPathSelection=path.id;simSelectedSkill='';simTertiarySelection='';render();},'sim-choice');
       b.setAttribute('aria-pressed',String(path.id===simPathSelection));
       choices.append(b);
     }
@@ -151,6 +151,10 @@ function renderSimbioteLedger(){
         if(node){
           const mark=E('small','',node.owned?'Integrated into your anatomy':'Executable skill · 1 point');
           item.append(mark);
+          if(simSelectedSkill===node.id)item.classList.add('sim-selected-skill');
+          const choose=btn('Inspect anatomy & modifiers',()=>{simSelectedSkill=node.id;simTertiarySelection='';render();},'sim-choice sim-detail-button');
+          choose.setAttribute('aria-pressed',String(simSelectedSkill===node.id));
+          item.append(choose);
           const button=btn(node.owned?'Integrated':'Integrate skill',()=>action('simbiote',{operation:'integrate',value:node.id}),'sim-button');
           button.disabled=!!node.reason||node.owned;
           item.append(button);
@@ -159,14 +163,16 @@ function renderSimbioteLedger(){
         skills.append(item);
       }
       panel.append(skills);
-      const main=skillNodes.find(n=>n.path===chosen.id&&n.kind==='skill');
+      const main=skillNodes.find(n=>n.path===chosen.id&&n.kind==='skill'&&n.id===simSelectedSkill)
+         ||skillNodes.find(n=>n.path===chosen.id&&n.kind==='skill');
       if(main){
         const modes=E('section','sim-modes');
         add(modes,E('span','sim-overline','EXCLUSIVE ANATOMICAL MODIFIER'),
           E('h4','','Choose how '+main.title+' works'),
           E('p','sim-muted','Only one of the three behaviors can be integrated per skill. All choices are validated by the server and persist in your Calling data.'));
         const modeGrid=E('div','sim-mode-grid');
-        for(const node of skillNodes.filter(n=>n.kind==='mode'&&n.path===chosen.id)){
+        for(const node of skillNodes.filter(n=>n.kind==='mode'&&n.path===chosen.id&&
+             n.id.startsWith('sim_mode_'+main.id.substring('sim_skill_'.length)+'_'))){
           const item=E('article','sim-mode');
           add(item,E('strong','',node.title),E('p','',node.description),
               E('span','sim-overline',node.owned?'ACTIVE MODIFIER':'ONE SKILL POINT'));
@@ -181,7 +187,8 @@ function renderSimbioteLedger(){
           modeGrid.append(item);
         }
         modes.append(modeGrid);
-        const chosenMode=skillNodes.find(n=>n.id===simTertiarySelection&&n.path===chosen.id&&n.kind==='mode');
+        const chosenMode=skillNodes.find(n=>n.id===simTertiarySelection&&n.path===chosen.id&&n.kind==='mode'&&
+           n.id.startsWith('sim_mode_'+main.id.substring('sim_skill_'.length)+'_'));
         if(chosenMode){
           const source=tertiaryDesign.find(f=>f.skill===main.id.substring('sim_skill_'.length)&&
             chosenMode.id==='sim_mode_'+f.skill+'_'+f.mode);
@@ -202,7 +209,7 @@ function renderSimbioteLedger(){
           }
         }
         panel.append(modes);
-        panel.append(E('p','sim-caption','90 individually authored tertiary designs are now available for inspection across these five skills. All remain non-purchasable until their world mechanics pass validation.'));
+        panel.append(E('p','sim-caption','The first five skills have 90 individually authored tertiary proposals available for inspection. Second-skill tertiaries are being designed; no tertiary powers are purchasable until their world mechanics pass validation.'));
       }
     }
     root.append(panel);
@@ -261,6 +268,6 @@ function renderSimbioteLedger(){
     panel.append(other);
     root.append(panel);
   }
-  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Neural Weaving and the first skill for each Ascendancy are implemented; the remaining advanced progression remains in development.'));
+  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Neural Weaving and two skills per Ascendancy are implemented in source; the remaining advanced progression is in development.'));
   return root;
 }
