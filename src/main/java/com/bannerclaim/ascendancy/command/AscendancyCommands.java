@@ -225,7 +225,8 @@ public final class AscendancyCommands {
                             java.util.stream.Stream.of("feed", "blood_drain", "heart_rupture", "predators_leap", "bloodrush", "monstrous_strength", "mesmerize", "mist_form"),
                             LycanthropeDesign.CATALOGUE.skills().stream().map(LycanthropeDesign.Skill::key)),
                             LichDesign.CATALOGUE.skills().stream().map(LichDesign.Skill::key)),
-                            com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream()), b))
+                            java.util.stream.Stream.concat(com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream(),
+                                com.bannerclaim.ascendancy.client.WheelModel.SIMBIOTE_POWERS.stream())), b))
                 .executes(ctx -> {
                     var player = ctx.getSource().getPlayerOrException();
                     String ability = StringArgumentType.getString(ctx, "ability");
