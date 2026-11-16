@@ -141,6 +141,8 @@ function drawPlanarAtlas() {
   const modifier = skill.modifiers[planar.modifier];
   const tertiary = modifier.tertiaries[planar.star];
   const realized = skill.id === 'planeswalker/farstrider/rift_step';
+  const isSlipstream = modifier.id === 'planeswalker/farstrider/rift_step/slipstream';
+  const slipstream = planar.view?.slipstream;
   const layout = E('div','pw-atlas');
   const diagram = E('section','pw-chart');
   diagram.setAttribute('aria-label','Ascendancy constellation');
@@ -178,7 +180,8 @@ function drawPlanarAtlas() {
     E('p','pw-description',skill.base_mechanic));
   if(realized) {
     if (planar.view?.riftStep) {
-      detail.append(E('p','pw-availability','Unlocked · Equip Rift Step on the unified ability wheel.'));
+      const variant = slipstream?.equipped ? 'Slipstream equipped' : 'Base Rift Step equipped';
+      detail.append(E('p','pw-availability',variant+' · Use Rift Step on the unified ability wheel.'));
     } else if (planar.view?.firstAlignment && planar.view.active) {
       const unlock = planarButton('Unlock Rift Step',()=>planarAction('unlock_rift_step'),'unlock','pw-primary');
       unlock.disabled = planar.busy;
@@ -195,6 +198,20 @@ function drawPlanarAtlas() {
     planar.modifier=index; planar.star=0; planarSound(); paintPlanarPage();
   },'modifier'+index)));
   detail.append(E('h4','','Modifiers'), pathsList, E('p','pw-description',modifier.behavior));
+  if (isSlipstream && planar.view?.riftStep) {
+    if (!slipstream?.learned) {
+      detail.append(E('p','pw-description','Rift Step across an open gap to complete the Gap Study.'));
+      const learn = planarButton('Learn Slipstream',()=>planarAction('learn_slipstream'),'learn-slipstream','pw-primary');
+      learn.disabled = planar.busy || !slipstream?.gapStudy;
+      detail.append(learn);
+    } else {
+      const equip = planarButton(slipstream.equipped ? 'Equip base Rift Step' : 'Equip Slipstream',
+        ()=>planarAction(slipstream.equipped ? 'equip_base' : 'equip_slipstream'),'equip-slipstream');
+      equip.disabled = planar.busy;
+      detail.append(equip, E('p','pw-description','Study points: '+slipstream.studyPoints+'. Earn one per live Alignment after the Gap Study.'));
+    }
+    detail.append(E('small','pw-pending','Look at a wilderness lodestone before opening the Ledger to configure Rift Step.'));
+  }
   const stars = E('div','pw-stars');
   stars.setAttribute('aria-label','Tertiary upgrades');
   modifier.tertiaries.forEach((option,index)=>{
@@ -203,12 +220,26 @@ function drawPlanarAtlas() {
     },'star'+index);
     star.prepend(E('span','pw-star-symbol','✦'));
     star.firstChild.setAttribute('aria-hidden','true');
+    if (isSlipstream && slipstream?.learnedNodes?.includes(option.id)) {
+      star.classList.add('pw-learned');
+      star.setAttribute('aria-label', option.name+' · Learned');
+    }
     stars.append(star);
   });
   const note = E('div','pw-node');
   note.append(E('strong','',tertiary.name), E('p','',tertiary.effect),
     E('small','','Requires '+modifier.name+' · '+tertiary.default_point_cost+' point'));
-  detail.append(E('h4','','Tertiaries'), stars, note, E('small','pw-pending','Modifier and tertiary gameplay is in development.'));
+  if (isSlipstream && slipstream?.learned) {
+    const learned = slipstream.learnedNodes.includes(tertiary.id);
+    const buy = planarButton(learned ? 'Learned' : 'Learn '+tertiary.name,
+      ()=>planarAction('learn_slipstream_node',{node:tertiary.id}),'learn-tertiary','pw-primary');
+    buy.disabled = planar.busy || learned || slipstream.studyPoints < tertiary.default_point_cost;
+    const control = E('div','pw-tertiary-action');
+    control.append(buy);
+    note.append(control);
+  }
+  detail.append(E('h4','','Tertiaries'), stars, note);
+  if (!isSlipstream) detail.append(E('small','pw-pending','Modifier and tertiary gameplay is in development.'));
   layout.append(diagram,detail);
   return layout;
 }

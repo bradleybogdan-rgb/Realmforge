@@ -64,20 +64,15 @@ public final class PlanarAlignment {
                 || progress.planar.resources().charge() < COST) {
             return new Result(false, "Alignment is cooling down or needs 10 Planar Charge.");
         }
-        var eye = player.getEyePosition();
-        if (!Planeswalker.allChunksLoaded(player.serverLevel(), new AABB(eye, eye.add(player.getLookAngle().scale(RANGE))))) {
-            return new Result(false, "Alignment needs a loaded lodestone.");
-        }
-        var hit = player.pick(RANGE, 1, false);
-        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK
-                || !validAnchor(player, player.level().dimension(), block.getBlockPos())) {
+        var anchor = pointedAnchor(player);
+        if (anchor == null) {
             return new Result(false, "Look at a nearby lodestone in the wilderness to start Alignment.");
         }
         var resources = progress.planar.resources();
         progress.planar = new PlanarState(new PlanarResources(resources.charge() - COST, resources.instability(),
-                resources.lockUntil()), progress.planar.stepReadyAt(), now + COOLDOWN);
+                resources.lockUntil()), progress.planar.stepReadyAt(), now + COOLDOWN, progress.planar.studyPoints());
         progress.save(player);
-        Session session = new Session(java.util.UUID.randomUUID(), player.level().dimension(), block.getBlockPos(), now + EXPIRY,
+        Session session = new Session(java.util.UUID.randomUUID(), player.level().dimension(), anchor, now + EXPIRY,
                 AlignmentPuzzle.start(java.util.concurrent.ThreadLocalRandom.current()));
         SESSIONS.put(player, session);
         return prompt(session.puzzle(), "Align all rings north. Each turn rotates the next ring twice.");
@@ -100,10 +95,14 @@ public final class PlanarAlignment {
         boolean success = session.puzzle().aligned();
         var state = progress.planar;
         var next = state.resources().changeInstability(state.resources().charge(), success ? -25 : 12, time(player));
-        progress.planar = new PlanarState(next, state.stepReadyAt(), state.alignmentReadyAt());
+        progress.planar = state.withResources(next);
         boolean first = success && progress.achievements.add(Planeswalker.FIRST_ALIGNMENT);
+        boolean study = success && progress.achievements.contains(Slipstream.GAP_STUDY)
+                && progress.planar.studyPoints() < 6;
+        if (study) progress.planar = progress.planar.withStudyPoints(progress.planar.studyPoints() + 1);
         progress.save(player);
         if (first) return new Result(true, "First Alignment recorded. Unlock Rift Step in the Ascendancy Atlas.");
+        if (study) return new Result(true, "Alignment complete. Instability reduced and one Slipstream study point earned.");
         return new Result(success, success ? "Alignment complete. Instability reduced by up to 25."
                 : "Alignment failed. Instability increased.");
     }
@@ -127,6 +126,15 @@ public final class PlanarAlignment {
         return player.isAlive() && !player.isSpectator()
                 && PlaneswalkerCatalog.CLASS_ID.equals(progress.primary)
                 && PlaneswalkerCatalog.FARSTRIDER.equals(progress.archetype);
+    }
+
+    static BlockPos pointedAnchor(ServerPlayer player) {
+        var eye = player.getEyePosition();
+        if (!Planeswalker.allChunksLoaded(player.serverLevel(), new AABB(eye, eye.add(player.getLookAngle().scale(RANGE))))) return null;
+        var hit = player.pick(RANGE, 1, false);
+        if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK
+                && validAnchor(player, player.level().dimension(), block.getBlockPos())) return block.getBlockPos();
+        return null;
     }
 
     private static boolean validAnchor(ServerPlayer player, ResourceKey<Level> dimension, BlockPos anchor) {

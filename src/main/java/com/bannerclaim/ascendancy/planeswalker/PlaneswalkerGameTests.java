@@ -101,7 +101,7 @@ public final class PlaneswalkerGameTests {
         }
     }
 
-    private static int[] solve(PlanarAlignment.View view) {
+    static int[] solve(PlanarAlignment.View view) {
         var initial = new AlignmentPuzzle(view.inner(), view.middle(), view.outer(), view.turnsLeft());
         for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) for (int c = 0; c < 4; c++) {
             var candidate = initial;

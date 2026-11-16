@@ -3,6 +3,7 @@ package com.bannerclaim;
 import com.bannerclaim.ascendancy.planeswalker.PlanarAlignment;
 import com.bannerclaim.ascendancy.planeswalker.Planeswalker;
 import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
+import com.bannerclaim.ascendancy.planeswalker.Slipstream;
 import com.bannerclaim.ascendancy.progression.Progress;
 
 import com.google.gson.Gson;
@@ -659,7 +660,7 @@ public final class LedgerWebBridge {
         return GSON.toJson(response);
     }
     private String planeswalkerAction(ServerPlayer player, JsonObject data) {
-        String operation = string(data, "operation", 16);
+        String operation = string(data, "operation", 24);
         PlanarAlignment.Result result = switch (operation) {
             case "view" -> new PlanarAlignment.Result(true, "");
             case "trial" -> {
@@ -673,6 +674,8 @@ public final class LedgerWebBridge {
                 yield new PlanarAlignment.Result(unlocked, unlocked ? "Rift Step unlocked. Equip it on the unified ability wheel."
                         : "Rift Step requires a completed Farstrider Alignment and can be unlocked once.");
             }
+            case "learn_slipstream", "equip_slipstream", "equip_base" -> Slipstream.configure(player, operation, "");
+            case "learn_slipstream_node" -> Slipstream.configure(player, operation, string(data, "node", 96));
             case "start" -> PlanarAlignment.interact(player, operation, 0, "", 0);
             case "turn", "seal", "cancel" -> {
                 int ring = operation.equals("turn") ? number(data, "ring") : 0;
@@ -697,6 +700,7 @@ public final class LedgerWebBridge {
             view.addProperty("specialization", progress.archetype);
             view.addProperty("riftStep", progress.unlocked.contains(PlaneswalkerCatalog.RIFT_STEP));
             view.addProperty("firstAlignment", progress.achievements.contains(Planeswalker.FIRST_ALIGNMENT));
+            view.add("slipstream", GSON.toJsonTree(Slipstream.status(progress)));
             view.addProperty("charge", planar.resources().charge());
             view.addProperty("instability", planar.resources().instability());
             view.addProperty("band", planar.resources().band().name());

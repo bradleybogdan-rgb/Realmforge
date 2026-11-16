@@ -7,7 +7,6 @@ import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
 import com.bannerclaim.ascendancy.dragonborn.DragonEntities;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.planeswalker.Planeswalker;
-import com.bannerclaim.ascendancy.planeswalker.PlanarAlignment;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.ability.VampireAbilities;
 import com.bannerclaim.ascendancy.ability.VampireAdvanced;
@@ -73,13 +72,13 @@ public final class Ascendancy {
         }
     }
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { PlanarAlignment.clear(player); Dragonborn.clear(player); Lycanthrope.clear(player); Lich.respawn(player); VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Planeswalker.clear(player); Dragonborn.clear(player); Lycanthrope.clear(player); Lich.respawn(player); VampireAbilities.clear(player); ProgressSync.send(player); }
     }
     private void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { PlanarAlignment.clear(player); Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Planeswalker.clear(player); Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); ProgressSync.send(player); }
     }
     private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { PlanarAlignment.clear(player); Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Planeswalker.clear(player); Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); }
     }
     private void onClone(PlayerEvent.Clone e) {
         // Vanilla entity persistent data is not guaranteed to survive player recreation.

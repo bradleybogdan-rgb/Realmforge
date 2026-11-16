@@ -135,6 +135,8 @@
 .pw-node { padding:.6rem .8rem; border-left:2px solid var(--planar-accent); margin:.48rem 0; background:#0b1421; }
 .pw-node p { color:#cedbea; }
 .pw-node small { color:var(--pw-dim); }
+.pw-stars .pw-learned { border-color:var(--planar-accent); }
+.pw-tertiary-action { margin-top:.5rem; }
 .pw-align-dial {
   position:relative; width:min(100%,22rem); aspect-ratio:1;
   margin:0 auto; border:1px solid #857252; border-radius:50%;

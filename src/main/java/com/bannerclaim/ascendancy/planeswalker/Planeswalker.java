@@ -24,6 +24,7 @@ public final class Planeswalker {
     private static final double SAMPLE_DISTANCE = .25;
     private static final int RECOVERY_INTERVAL = 20;
     private static final int REJECTED_STEP_DELAY = 5;
+    private record Landing(Vec3 position, boolean crossesGap) {}
 
     /** Explicit operator opt-in for the vertical-slice test. The final Calling requires the discovery ritual. */
     public static boolean beginTrial(ServerPlayer player) {
@@ -53,70 +54,140 @@ public final class Planeswalker {
 
     public static boolean castRiftStep(ServerPlayer player) {
         Progress progress = Progress.load(player);
-        if (!PlaneswalkerCatalog.CLASS_ID.equals(progress.primary)
-                || !PlaneswalkerCatalog.FARSTRIDER.equals(progress.archetype)
-                || !progress.unlocked.contains(PlaneswalkerCatalog.RIFT_STEP)) {
+        if (!eligible(progress)) {
             player.displayClientMessage(Component.literal("Rift Step requires the Farstrider trial."), true);
             return false;
         }
-        long now = player.getServer().overworld().getGameTime();
+        long now = time(player);
         PlanarState state = progress.planar;
-        if (now < state.stepReadyAt() || !state.resources().canCast(now)) {
+        boolean slipstream = Slipstream.equipped(progress);
+        boolean chained = slipstream && Slipstream.canChain(player, now);
+        if (Slipstream.active(player) || (now < state.stepReadyAt() && !chained) || !state.resources().canCast(now)) {
             display(player, progress, "Rift Step is unavailable");
             return false;
         }
-        if (!player.isAlive() || player.isSpectator() || player.isPassenger() || player.isVehicle()
-                || player.isSleeping() || player.isFallFlying() || player.isSwimming()
-                || player.isInWaterOrBubble() || player.isInLava() || player.isOnFire()) {
+        if (!canMove(player)) {
             display(player, progress, "You cannot Rift Step in your current state");
             return false;
         }
 
         ServerLevel level = player.serverLevel();
         Vec3 origin = player.position();
-        Vec3 look = player.getLookAngle();
-        Vec3 heading = new Vec3(look.x, 0, look.z);
-        if (heading.lengthSqr() < 1.0e-4) {
+        Vec3 heading = heading(player);
+        if (heading.equals(Vec3.ZERO)) {
             display(player, progress, "Look toward a landing");
             return false;
         }
-        Vec3 arrival = findArrival(level, player, origin, heading.normalize());
-        if (arrival == null) {
-            progress.planar = new PlanarState(state.resources(), now + REJECTED_STEP_DELAY, state.alignmentReadyAt());
-            progress.save(player);
-            display(player, progress, "No safe unclaimed landing ahead");
+        Landing landing = findArrival(level, player, origin, heading);
+        if (landing == null || (chained && !landing.crossesGap())) {
+            if (!chained) {
+                progress.planar = new PlanarState(state.resources(), now + REJECTED_STEP_DELAY,
+                        state.alignmentReadyAt(), state.studyPoints());
+                progress.save(player);
+            }
+            display(player, progress, chained ? "Chain Current needs a safe landing across open air" : "No safe unclaimed landing ahead");
             return false;
+        }
+
+        PlanarResources next = state.resources().spendStep(now);
+        progress.planar = new PlanarState(next, now + PlanarResources.STEP_COOLDOWN,
+                state.alignmentReadyAt(), state.studyPoints());
+        Vec3 arrival = landing.position();
+        if (slipstream && !chained) {
+            progress.save(player);
+            Slipstream.start(player, heading, origin.distanceTo(arrival), progress.unlocked);
+            level.playSound(null, BlockPos.containing(origin), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, .7f, 1.25f);
+            display(player, progress, next.lockUntil() > now ? "Planar rupture: new casts locked" : "Slipstream");
+            return true;
         }
 
         Vec3 velocity = player.getDeltaMovement();
         float fallDistance = player.fallDistance;
         player.teleportTo(arrival.x, arrival.y, arrival.z);
+        if (chained) {
+            Slipstream.consumeChain(player);
+            if (progress.unlocked.contains(Slipstream.Upgrade.AIR_CATCH.id) && velocity.y < 0) {
+                velocity = new Vec3(velocity.x, 0, velocity.z);
+                fallDistance = 0;
+            }
+        }
         player.setDeltaMovement(velocity);
         player.hurtMarked = true;
         player.fallDistance = fallDistance;
 
-        PlanarResources next = state.resources().spendStep(now);
-        progress.planar = new PlanarState(next, now + PlanarResources.STEP_COOLDOWN, state.alignmentReadyAt());
+        boolean mastered = landing.crossesGap() && progress.achievements.add(Slipstream.GAP_STUDY);
         progress.save(player);
         level.sendParticles(ParticleTypes.PORTAL, origin.x, origin.y + 1, origin.z, 18, .25, .35, .25, .08);
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, arrival.x, arrival.y + 1, arrival.z, 18, .25, .35, .25, .08);
         level.playSound(null, BlockPos.containing(arrival), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, .65f, 1.25f);
-        display(player, progress, next.lockUntil() > now ? "Planar rupture: casting locked" : "Rift Step");
+        display(player, progress, next.lockUntil() > now ? "Planar rupture: casting locked"
+                : chained ? "Chain Current" : mastered ? "Gap study complete: visit a lodestone to learn Slipstream" : "Rift Step");
         return true;
     }
 
-    private static Vec3 findArrival(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 heading) {
+    static long time(ServerPlayer player) { return player.getServer().overworld().getGameTime(); }
+
+    static boolean eligible(Progress progress) {
+        return PlaneswalkerCatalog.CLASS_ID.equals(progress.primary)
+                && PlaneswalkerCatalog.FARSTRIDER.equals(progress.archetype)
+                && progress.unlocked.contains(PlaneswalkerCatalog.RIFT_STEP);
+    }
+
+    static Vec3 heading(ServerPlayer player) {
+        Vec3 look = player.getLookAngle();
+        Vec3 horizontal = new Vec3(look.x, 0, look.z);
+        return horizontal.lengthSqr() < 1.0e-4 ? Vec3.ZERO : horizontal.normalize();
+    }
+
+    static boolean canMove(ServerPlayer player) {
+        return player.isAlive() && !player.isSpectator() && !player.isPassenger() && !player.isVehicle()
+                && !player.isSleeping() && !player.isFallFlying() && !player.isSwimming()
+                && !player.isInWaterOrBubble() && !player.isInLava() && !player.isOnFire();
+    }
+
+    private static Landing findArrival(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 heading) {
         AABB start = player.getBoundingBox();
         if (!safeVolume(level, player, start)) return null;
-        Vec3 arrival = null;
+        Landing arrival = null;
+        int gapSamples = 0;
+        boolean crossedGap = false;
         for (int i = 1; i <= STEP_SAMPLES; i++) {
             Vec3 offset = heading.scale(i * SAMPLE_DISTANCE);
             AABB volume = start.move(offset);
             if (!safeVolume(level, player, volume)) break;
             Vec3 candidate = origin.add(offset);
-            if (i >= 4 && safeFooting(level, player, volume)) arrival = candidate;
+            if (safeFooting(level, player, volume)) {
+                if (i >= 4) arrival = new Landing(candidate, crossedGap);
+            }
+            if (hasFootSupport(level, volume)) gapSamples = 0;
+            else if (++gapSamples >= 4) crossedGap = true;
         }
         return arrival;
+    }
+
+    private static boolean hasFootSupport(ServerLevel level, AABB volume) {
+        BlockPos support = BlockPos.containing((volume.minX + volume.maxX) * .5, volume.minY - .01,
+                (volume.minZ + volume.maxZ) * .5);
+        return !level.getBlockState(support).getCollisionShape(level, support).isEmpty();
+    }
+
+    static boolean canTraverse(ServerPlayer player, Vec3 destination) {
+        AABB start = player.getBoundingBox();
+        Vec3 delta = destination.subtract(player.position());
+        int samples = Math.max(1, Mth.ceil(delta.length() / SAMPLE_DISTANCE));
+        for (int i = 0; i <= samples; i++) {
+            if (!safeVolume(player.serverLevel(), player, start.move(delta.scale((double)i / samples)))) return false;
+        }
+        return true;
+    }
+
+    static boolean isSafeLanding(ServerPlayer player, Vec3 destination) {
+        return safeFooting(player.serverLevel(), player, player.getBoundingBox().move(destination.subtract(player.position())));
+    }
+
+    public static void clear(ServerPlayer player) {
+        PlanarAlignment.clear(player);
+        Slipstream.clear(player);
     }
 
     private static boolean safeVolume(ServerLevel level, ServerPlayer player, AABB box) {
@@ -170,6 +241,7 @@ public final class Planeswalker {
     }
 
     public static void tick(ServerPlayer player) {
+        Slipstream.tick(player);
         if (player.tickCount % RECOVERY_INTERVAL != 0 || !player.isAlive() || player.isSpectator()
                 || !Progress.hasPrimary(player, PlaneswalkerCatalog.CLASS_ID)) return;
         Progress progress = Progress.load(player);
@@ -180,7 +252,7 @@ public final class Planeswalker {
                     && player.hurtTime == 0 && now >= state.stepReadyAt();
             var next = state.resources().recover(resting);
             if (!next.equals(state.resources())) {
-                progress.planar = new PlanarState(next, state.stepReadyAt(), state.alignmentReadyAt());
+                progress.planar = state.withResources(next);
                 progress.save(player);
             }
         }
