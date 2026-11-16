@@ -6,17 +6,17 @@ The [v25.4 change record](docs/change-records/2026-11-15-v254-source-baseline.md
 
 ## Build
 
-Install **JDK 21 and Python 3**. From the repository root, build using the wrapper:
+Install **JDK 21**. Python is no longer required. From the repository root run:
 
 ~~~powershell
-.\gradlew.bat build
+.\gradlew.bat build --no-configuration-cache
 ~~~
 
-The `compileJava` task now automatically runs `tools/fetch_build_dependencies.py` first to populate `libs/` with the checksum-verified Dragon Survival, GeckoLib, and LambDynamicLights compile APIs. The script skips valid existing JARs. If Python is installed under another executable name, specify it with `-PpythonExecutable=py` or the correct Python command.
+The `fetchPinnedCompileDependencies` Gradle task automatically downloads the exact pinned Dragon Survival, GeckoLib and LambDynamicLights JARs and extracts the mapped LambDynamicLights API. All four final JAR files are SHA-256-verified. Previously verified copies in `libs/` are reused. On Linux or macOS use `./gradlew build --no-configuration-cache`.
 
-For an explicit dependency check before the build, run `python tools/fetch_build_dependencies.py` manually. When supplying **all three** custom JAR paths via `-PdragonSurvivalJar`, `-PgeckoLibJar`, and `-PlambDynamicLightsApiJar`, the automatic default fetch is skipped.
+If you explicitly supply all three custom API paths via `-PdragonSurvivalJar`, `-PgeckoLibJar`, and `-PlambDynamicLightsApiJar`, the default fetch is skipped. The optional legacy `python tools/fetch_build_dependencies.py` remains available for manual use but is not needed for the normal build.
 
-On Linux or macOS, use `python3` and `./gradlew build`. The build writes the mod to `build/libs/`. Existing local dependency files can be supplied with the Gradle properties `dragonSurvivalJar`, `geckoLibJar`, and `lambDynamicLightsApiJar`.
+The compiled mod, if compilation succeeds, appears under `build/libs/`. This change removes the Python prerequisite, not any other potential source compilation errors.
 
 ## Updating main
 
