@@ -245,6 +245,10 @@ public final class Simbiote {
         if(!player.getPersistentData().contains(KEY))return;
         CompoundTag tag=read(player);
         tag.putString("form","contained");tag.putLong("creepUntil",0);tag.putInt("sensedHostiles",0);
+        // Effects that prime a future encounter must never survive respawn, logout
+        // or travel to another dimension. Genetic research and purchased nodes do survive.
+        tag.putLong("infectionUntil",0);tag.putString("infectionMode","");
+        tag.putLong("maskUntil",0);tag.putString("maskMode","");
         write(player,tag);
     }
     public static void copy(ServerPlayer original,ServerPlayer replacement) {
