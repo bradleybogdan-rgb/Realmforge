@@ -108,9 +108,13 @@ public final class MobUnitBridge {
             // Species and mod namespace do not determine kingdom allegiance.
             // An owned/tagged zombie, HYW soldier or custom hostile mob is
             // only a valid automatic target when its kingdom is an enemy.
-            boolean enemy=KingdomMobAllegiance.affiliated(level.getServer(),candidate)
+            boolean affiliated=KingdomMobAllegiance.affiliated(level.getServer(),candidate);
+            boolean enemy=affiliated
                 ?KingdomMobAllegiance.hostile(level.getServer(),mob,candidate)
                 : candidate instanceof Monster;
+            // Custom policies can add wild neutral mobs, but never create an
+            // enemy out of a non-hostile NPC kingdom subject or neutral ally.
+            if(affiliated && !enemy)continue;
             Boolean policy=PatrolManager.targetPolicyDecision(mob,candidate);
             if(Boolean.FALSE.equals(policy) || policy==null && !enemy)continue;
             double d=mob.distanceToSqr(candidate);
