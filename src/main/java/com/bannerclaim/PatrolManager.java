@@ -131,6 +131,86 @@ public final class PatrolManager {
         }
         return null;
     }
+    /** Engage a persistent server-authoritative follow order only for your regiment.
+     * The client's destination is never used: the target is always the online owner.
+     * This interrupts old route/attack orders, not the roster or soldier identities. */
+    static boolean commanderFollowOwner(ServerPlayer player,UUID regiment){
+        State saved=state(player.server);
+        for(Patrol p:saved.patrols)if(p.id.equals(regiment)
+            && player.getUUID().equals(p.owner) && count(p)>0
+            && p.dimension.equals(player.serverLevel().dimension().location().toString())){
+            if(p.deployed)refreshPhysicalPosition(player.server,p);
+            else position(player.server,p);
+            BattalionManager.stopFollowingRegiment(player.server,p.id);
+            p.patrolRoute.clear();p.patrolIndex=-1;p.patrolLoop=false;
+            p.followOwner=true;p.attackMove=false;
+            p.order=p.role==Role.RAIDER?Order.FORCE_MARCH:Order.MOVE;
+            p.stationedAt="";
+            if(p.behavior==RegimentBehavior.HOLD)p.behavior=RegimentBehavior.DEFENSIVE;
+            // Do not inherit the last commanded waypoint or old manual override.
+            p.marching=false;p.durationTicks=0;
+            p.remainderX=p.remainderY=p.remainderZ=0;
+            p.targetX=p.x;p.targetY=p.y;p.targetZ=p.z;
+            p.departureTick=player.server.overworld().getGameTime();
+            saved.setDirty();
+            String key="player:"+p.id;
+            if(BannerAI.manages(key)){
+                BannerAI.order(key,new BlockPos(p.x,p.y,p.z),"hold");
+                BannerAI.setBehavior(key,p.behavior);
+            }
+            maintainOwnerFollow(player.server,saved,p);
+            return true;
+        }
+        return false;
+    }
+
+    /** Applied at the existing 40-tick strategic cadence. Physical regiments
+     * use BannerAI; virtual regiments use the same smooth saved travel state.
+     * Owner absence, dimension changes and long-distance teleporting suspend
+     * movement without teleporting soldiers or losing the follow preference.
+     */
+    private static void maintainOwnerFollow(MinecraftServer server,State saved,Patrol p){
+        if(!p.followOwner || count(p)==0)return;
+        if(p.deployed)refreshPhysicalPosition(server,p);
+        else position(server,p);
+        ServerPlayer owner=server.getPlayerList().getPlayer(p.owner);
+        boolean present=owner!=null && p.dimension.equals(
+            owner.serverLevel().dimension().location().toString());
+        BlockPos destination=present?owner.blockPosition():null;
+        boolean valid=present && owner.serverLevel().getWorldBorder().isWithinBounds(destination);
+        double separationSq=Double.POSITIVE_INFINITY,driftSq=Double.POSITIVE_INFINITY;
+        if(present){
+            double dx=(double)destination.getX()-p.x,dz=(double)destination.getZ()-p.z;
+            separationSq=dx*dx+dz*dz;
+            dx=(double)destination.getX()-p.targetX;
+            dz=(double)destination.getZ()-p.targetZ;
+            driftSq=dx*dx+dz*dz;
+        }
+        RegimentFollowRules.Action decision=RegimentFollowRules.decide(
+            present,valid,p.marching,separationSq,driftSq);
+        if(decision==RegimentFollowRules.Action.KEEP)return;
+        // An active battlefield controls combat movement until the battle ends.
+        if(inCombat(server,saved,p))return;
+        String key="player:"+p.id;
+        if(decision==RegimentFollowRules.Action.STOP){
+            if(!p.marching && p.targetX==p.x && p.targetZ==p.z)return;
+            p.marching=false;p.durationTicks=0;p.attackMove=false;
+            p.targetX=p.x;p.targetY=p.y;p.targetZ=p.z;
+            p.remainderX=p.remainderY=p.remainderZ=0;
+            p.departureTick=server.overworld().getGameTime();
+            saved.setDirty();
+            if(p.deployed && BannerAI.manages(key))
+                BannerAI.order(key,new BlockPos(p.x,p.y,p.z),"hold");
+            return;
+        }
+        if(p.deployed && BannerAI.routed(key))return;
+        p.order=p.role==Role.RAIDER?Order.FORCE_MARCH:Order.MOVE;
+        p.attackMove=false;
+        setRouteDestination(server,p,destination);
+        if(p.deployed && BannerAI.manages(key))
+            BannerAI.order(key,destination,"move");
+    }
+
     /** Read-only player-owned company coordinates for Battalion creation.
      * The server is authoritative; client-supplied names never supply positions.
      * Virtual movement is reconciled without forcing terrain or soldier spawns. */
@@ -1517,6 +1597,8 @@ public final class PatrolManager {
         int originX,originY,originZ;
         long departureTick, durationTicks;
         boolean marching;
+        /** Optional on old saves; owns no target UUID or dimension transfer. */
+        boolean followOwner;
         /** Persistent route survives physicalization, virtualization and restart.
          * Index zero records the initial position; later points are waypoints.
          * When looping, arrival at the last point sends troops back to zero. */
@@ -1652,6 +1734,7 @@ public final class PatrolManager {
                     Math.clamp(t.getInt("patrolIndex"),0,p.patrolRoute.size()-1);
                 p.patrolLoop=p.patrolRoute.size()>=2 && t.getBoolean("patrolLoop");
                 p.attackMove=t.getBoolean("attackMove");
+                p.followOwner=t.getBoolean("rfFollowOwner");
                 String savedMode=t.getString("rfTargetMode");
                 if(RegimentTargetPolicy.validMode(savedMode))p.targetMode=savedMode;
                 if(t.contains("rfTargetRules",Tag.TAG_COMPOUND)){
@@ -1733,6 +1816,7 @@ public final class PatrolManager {
                 t.putInt("patrolIndex",p.patrolIndex);
                 t.putBoolean("patrolLoop",p.patrolLoop);
                 t.putBoolean("attackMove",p.attackMove);
+                if(p.followOwner)t.putBoolean("rfFollowOwner",true);
                 if(RegimentTargetPolicy.validMode(p.targetMode)){
                     t.putString("rfTargetMode",p.targetMode);
                     if(!p.targetOverrides.getAllKeys().isEmpty())
@@ -2591,6 +2675,7 @@ public final class PatrolManager {
                 if(encampDim==null || !p.dimension.equals(packet.dimension())) return;
                 ServerLevel encampLevel=player.server.getLevel(ResourceKey.create(Registries.DIMENSION,encampDim));
                 if(encampLevel==null || Math.abs(packet.x())>29999984 || Math.abs(packet.z())>29999984) return;
+                p.followOwner=false;
                 p.order=Order.ENCAMP;
                 p.targetX=packet.x();
                 p.targetZ=packet.z();
@@ -2704,6 +2789,7 @@ public final class PatrolManager {
     }
     private static void beginPatrolRoute(MinecraftServer server,Patrol p,BlockPos destination,
                                          boolean attackMove){
+        p.followOwner=false;
         p.patrolRoute.clear();
         p.patrolRoute.add(new BlockPos(p.x,p.y,p.z));
         p.patrolRoute.add(destination);
@@ -2717,6 +2803,7 @@ public final class PatrolManager {
                 || !RegimentRouteMath.isLoopClosure(
                     p.patrolRoute.get(0).getX(),p.patrolRoute.get(0).getZ(),
                     destination.getX(),destination.getZ(),p.patrolRoute.size()))return false;
+            p.followOwner=false;
             p.patrolLoop=true;
             if(!p.marching)advancePatrolRoute(server,p);
             state(server).setDirty();
@@ -2730,6 +2817,7 @@ public final class PatrolManager {
                 p.patrolIndex=1;
             }
             if(p.patrolRoute.size()>=RegimentRouteMath.MAX_WAYPOINTS)return false;
+            p.followOwner=false;
             p.patrolRoute.add(destination);p.patrolLoop=false;
             if(!p.marching){
                 p.patrolIndex=p.patrolRoute.size()-1;
@@ -2792,6 +2880,7 @@ public final class PatrolManager {
     static void cancelCommanderRoute(ServerPlayer player,UUID regiment){
         for(Patrol p:state(player.server).patrols)
             if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
+                p.followOwner=false;
                 p.patrolRoute.clear();p.patrolIndex=-1;p.patrolLoop=false;p.attackMove=false;
                 BattalionManager.stopFollowingRegiment(player.server,p.id);
                 p.marching=false;p.durationTicks=0;p.targetX=p.x;p.targetY=p.y;p.targetZ=p.z;
@@ -2824,6 +2913,7 @@ public final class PatrolManager {
     static void commanderAttackMode(ServerPlayer player,UUID regiment,boolean attacking){
         for(Patrol p:state(player.server).patrols)
             if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
+                if(attacking && p.followOwner)cancelCommanderRoute(player,p.id);
                 p.attackMove=attacking;
                 BattalionManager.stopFollowingRegiment(player.server,p.id);
                 state(player.server).setDirty();return;
@@ -3735,6 +3825,9 @@ public final class PatrolManager {
             advanceRouteIfArrived(server,p);
             syncPhysicalAttackMove(p);
         }
+        // A follow session does not request chunk loads or materialization.
+        // Update just once at this existing strategic cadence.
+        for(Patrol p:s.patrols)if(p.followOwner)maintainOwnerFollow(server,s,p);
         List<List<Patrol>> battles=battleGroups(server,s);
         updatePhysicalBattlezones(server,s,battles);
         if(server.overworld().getGameTime()%200==0)recoverPlayerRegiments(server,s);

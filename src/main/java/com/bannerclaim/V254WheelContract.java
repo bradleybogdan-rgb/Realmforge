@@ -15,9 +15,8 @@ public final class V254WheelContract {
     private static final List<Choice> MAIN = List.of(
         new Choice("guard", "Guard", List.of("hold", "behavior_defensive"), false, true),
         new Choice("stay", "Stay", List.of("hold", "behavior_hold"), false, true),
-        // A continuous-follow order needs a virtual/physical patrol-follow state,
-        // not a move-to-current-player-position command. Keep this unavailable.
-        new Choice("follow", "Follow (pending)", List.of(), false, false),
+        // Follow tracks the owning player through saved patrol movement every 40 ticks.
+        new Choice("follow", "Follow", List.of("follow_owner"), false, true),
         new Choice("hunt", "Hunt", List.of("behavior_offensive", "attack"), false, true),
         new Choice("targets", "Targets", List.of(), true, true)
     );

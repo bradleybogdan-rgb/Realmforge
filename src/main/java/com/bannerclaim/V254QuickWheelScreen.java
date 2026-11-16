@@ -55,7 +55,7 @@ public final class V254QuickWheelScreen extends Screen {
         g.drawCenteredString(font,
             "Selected: "+RegimentLabClient.selectedRegimentCount(),cx,cy+13,0xFFCDE4DC);
         g.drawCenteredString(font,
-            "Follow requires full patrol recovery",cx,cy+42,0xFFF0BE89);
+            "Follow tracks your position (within 256 blocks)",cx,cy+42,0xFFF0BE89);
         g.drawCenteredString(font,"ESC: Commander",cx,cy+55,0xFFB8CAC4);
         super.render(g,mouseX,mouseY,partialTick);
     }

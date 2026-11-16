@@ -24,16 +24,16 @@ public final class V254WheelContractAudit {
         require(choices.get(0).serverOrders().equals(List.of("hold", "behavior_defensive")), "guard stops and defends");
         require(choices.get(1).serverOrders().equals(List.of("hold", "behavior_hold")), "stay stops and holds");
         require(choices.get(3).serverOrders().equals(List.of("behavior_offensive", "attack")), "hunt offensive");
-        require(!choices.get(2).enabled(), "follow is gated");
-        require(choices.get(2).serverOrders().isEmpty(), "follow sends no misleading command");
+        require(choices.get(2).enabled(), "follow is available");
+        require(choices.get(2).serverOrders().equals(List.of("follow_owner")), "follow uses server-owned tracking");
         require(!choices.get(2).cycleTargets(), "follow never changes targets");
         require(choices.get(4).enabled(), "targets enabled");
         require(choices.get(4).serverOrders().isEmpty(), "targets handled client side");
         require(choices.get(4).cycleTargets(), "targets cycle local profiles");
         require(choices.stream().filter(V254WheelContract.Choice::cycleTargets).count()==1, "one targets entry");
-        require(choices.stream().filter(V254WheelContract.Choice::enabled).count()==4, "only valid commands enabled");
-        require(choices.stream().flatMap(c->c.serverOrders().stream()).distinct().count()==5,
-                "known five server order strings");
+        require(choices.stream().filter(V254WheelContract.Choice::enabled).count()==5, "five source-backed commands enabled");
+        require(choices.stream().flatMap(c->c.serverOrders().stream()).distinct().count()==6,
+                "six distinct server order strings");
         for (int index=0;index<choices.size();index++) {
             require(Double.isFinite(V254WheelContract.angleDegrees(index)), "finite sector "+index);
         }
