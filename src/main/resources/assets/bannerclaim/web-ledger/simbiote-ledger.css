@@ -79,3 +79,18 @@
 
 .sim-selected-skill{border-color:#c0d99b;background:#203c2c;box-shadow:0 0 0 2px #8ab67b44}
 .sim-skill .sim-detail-button{margin-top:10px}
+
+/* Morphogenesis: a real-server anatomical load-testing workbench */
+.sim-morphogenesis{margin:24px 0 6px;background:linear-gradient(130deg,#1d372d,#14251f 65%,#20392c)}
+.sim-organ-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:17px 0}
+.sim-organ{border:1px solid #6c9879;background:linear-gradient(#243e30,#101f18);border-radius:10px;padding:16px;display:grid;justify-items:center;gap:10px;text-align:center}
+.sim-organ-icon{font:normal 2.8rem Georgia,serif;color:#b4dfb7;min-height:56px;text-shadow:0 0 16px #93d4af9b}
+.sim-organ strong{font:normal 1.16rem Georgia,serif;color:#f2f2e3}
+.sim-organ p{font-size:.79rem;color:#b8d7c0}
+.sim-physiology{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.sim-physiology-metric{padding:13px;border-radius:8px;border:1px solid #9d7568;display:grid;gap:7px;text-align:center;background:#422d2e}
+.sim-physiology-metric.sim-valid{background:#1e422f;border-color:#89b990}
+.sim-physiology-metric small{font-size:.67rem;letter-spacing:.12em;color:#d5dcc5}
+.sim-physiology-metric strong{font:normal 1.7rem Georgia,serif}
+.sim-physiology-metric span{font-size:.72rem;color:#bbc5b3}
+@media(max-width:740px){.sim-organ-grid{grid-template-columns:1fr}.sim-physiology{grid-template-columns:repeat(3,minmax(0,1fr))}}

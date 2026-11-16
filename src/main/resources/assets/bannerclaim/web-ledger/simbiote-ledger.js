@@ -33,6 +33,7 @@ function renderSimbioteLedger(){
   const paths=Array.isArray(world?.simbioteDesign)?world.simbioteDesign:[];
   const skillNodes=Array.isArray(world?.simbioteSkillNodes)?world.simbioteSkillNodes:[];
   const genetic=world?.simbioteResearch||{};
+  const morph=world?.simbioteMorphogenesis||{};
   const tertiaryDesign=Array.isArray(world?.simbioteTertiaryDesign)?world.simbioteTertiaryDesign:[];
   const root=E('section','sim-lab');
   root.append(btn('← All Callings',()=>{openCalling='';render();},'sim-back'));
@@ -263,8 +264,63 @@ function renderSimbioteLedger(){
       weave.append(done);
       panel.append(weave);
     }
+    const engineering=E('section','sim-panel sim-morphogenesis');
+    add(engineering,E('span','sim-overline','A SECOND LIVING LABORATORY MINIGAME'),
+      E('h4','','Morphogenesis — engineer a functional body'),
+      E('p','sim-muted','Choose skeletal support, tendon tension and membrane structure. The three organs interact physically: a heavier skeleton provides protection but reduces mobility and raises strain. Assemble a combination that meets your creature specimen’s design constraints. The server checks and archives the successful blueprint.'));
+    const morphHeader=E('div','sim-progression');
+    add(morphHeader,E('strong','',(morph.completed||[]).length+' / 5 body plans stabilized'),
+      E('span','',(morph.completed||[]).length>0?'Advanced anatomy unlocked':'Stabilize one plan to unlock your second Ascendancy skill'));
+    engineering.append(morphHeader);
+    if(!morph.activeSample){
+      const morphStart=btn('Begin Morphogenesis',()=>action('simbiote',{operation:'morph_begin'}),'sim-button sim-commit');
+      morphStart.disabled=!active||!morph.available;
+      engineering.append(morphStart);
+      if(!morph.available)engineering.append(E('p','sim-caption','Complete Neural Weaving for a new biological sample first.'));
+    }else{
+      add(engineering,E('span','sim-overline','ACTIVE SPECIMEN · '+morph.activeSample.toUpperCase()),
+        E('p','sim-muted','Required support '+morph.requiredSupport+' or higher · Required mobility '+morph.requiredMobility+
+        ' or higher · Maximum strain '+morph.maximumStrain+' · '+(morph.specialRule||'')));
+      const frameNames=['Light Lattice','Balanced Skeleton','Chitin Brace','Heavy Bone'];
+      const tendonNames=['Rapid Fiber','Elastic Coil','Anchor Tendon','Dense Muscle'];
+      const membraneNames=['Porous Skin','Streamlined Skin','Adhesive Skin','Insulated Hide'];
+      const organ=E('div','sim-organ-grid');
+      for(const [i,entry] of [[0,frameNames],[1,tendonNames],[2,membraneNames]]){
+        const tile=E('article','sim-organ');
+        const title=['Skeletal frame','Tendon engine','Outer membrane'][i];
+        const icon=['⬡','⌁','◈'][i];
+        add(tile,E('span','sim-overline','BIOLOGICAL MODULE '+(i+1)),
+          E('div','sim-organ-icon',icon),E('strong','',title),
+          E('p','',entry[morph.choices?.[i]??0]||entry[0]),
+          btn('Change module',()=>action('simbiote',{operation:'morph_change',value:String(i)}),'sim-button'));
+        organ.append(tile);
+      }
+      engineering.append(organ);
+      const predicted=E('div','sim-physiology');
+      for(const [name,value,target,high] of [
+        ['SUPPORT',morph.support,morph.requiredSupport,false],
+        ['MOBILITY',morph.mobility,morph.requiredMobility,false],
+        ['STRAIN',morph.strain,morph.maximumStrain,true]]){
+        const valueLabel=E('div','sim-physiology-metric');
+        const passed=high?value<=target:value>=target;
+        valueLabel.classList.add(passed?'sim-valid':'sim-invalid');
+        add(valueLabel,E('small','',name),E('strong','',String(value)),
+          E('span','',(high?'Maximum ':'Minimum ')+target));
+        predicted.append(valueLabel);
+      }
+      engineering.append(predicted);
+      const controls=E('div','sim-research-actions');
+      controls.append(btn('Test biomechanical design',()=>action('simbiote',{operation:'morph_test'}),'sim-button'));
+      const seal=btn('Archive stable genome',()=>action('simbiote',{operation:'morph_seal'}),'sim-button sim-commit');
+      seal.disabled=!morph.stable;
+      controls.append(seal);engineering.append(controls);
+      engineering.append(E('p','sim-caption',morph.stable?
+        'Biomechanical load test: PASS. The organ arrangement can be permanently archived.':
+        'Biomechanical load test: incomplete. Reconfigure the three modules until all requirements pass.'));
+    }
+    panel.append(engineering);
     const other=E('section','sim-future-research');
-    add(other,E('span','sim-overline','FUTURE RESEARCH DISCIPLINES'),E('p','sim-muted','Morphogenesis, Mutation Stabilization, Mimicry Calibration, Parasitic Invasion and Host Reconstruction remain planned. Neural Weaving is the first functional laboratory minigame.'));
+    add(other,E('span','sim-overline','FUTURE RESEARCH DISCIPLINES'),E('p','sim-muted','Mutation Stabilization, Mimicry Calibration, Parasitic Invasion and Host Reconstruction remain planned. Neural Weaving and Morphogenesis are active research experiences.'));
     panel.append(other);
     root.append(panel);
   }
