@@ -8,6 +8,9 @@ public final class ClassCatalog {
     private static final Map<String, ClassDef> CLASSES = new LinkedHashMap<>();
     private static final Map<String, List<Skill>> SKILLS = new LinkedHashMap<>();
     static {
+        // Recover the authored Dragonborn family without claiming playable skills.
+        register("dragonborn", "Dragonborn", "Draconic growth, breath and ancestral knowledge",
+            "Strata Wyrm", "Aerie Wyrm", "Brood Wyrm", "Crucible Wyrm", "Parallax Wyrm");
         register("lich", "Lich", "Phylactery, inscriptions and soulcraft", "Ossuary Marshal", "Grave Jurist", "Tombwright", "Mortuary Broker", "Hollow Pilgrim");
         register("lycanthrope", "Lycanthrope", "Moon, spoor and beast form", "Packwarden", "Dire Hunt", "Mountain Warden", "Moonshaper", "White Stalker");
         register("vampire", "Vampire", "Blood, predation and dominion", "Blood Sovereign", "Nightstalker", "Crimson Alchemist", "Dreadlord", "Sanguine Oracle");
@@ -21,6 +24,12 @@ public final class ClassCatalog {
     }
     private static void register(String id, String name, String theme, String... archetypes) {
         CLASSES.put(id, new ClassDef(id, name, theme, List.of(archetypes)));
+        // The DragonbornGraph is the real authored Codex. Do not generate fake
+        // generic Awakening / Mastery purchases or premature bloodline choices.
+        if ("dragonborn".equals(id)) {
+            SKILLS.put(id, List.of());
+            return;
+        }
         List<Skill> nodes = new ArrayList<>();
         nodes.add(new Skill("awakening", "Awakening", "Your first step into " + name + " power.", null, null, 1));
         nodes.add(new Skill("discipline", "Discipline", "Unlocks the discipline's first passive gift.", "awakening", null, 1));

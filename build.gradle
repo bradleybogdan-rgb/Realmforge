@@ -792,3 +792,51 @@ tasks.register('auditRegimentOwnerFollow', JavaExec) {
     mainClass = 'com.bannerclaim.RegimentFollowRulesAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditRegimentOwnerFollow') }
+
+// Recovered Dragonborn v01 source contracts; no player ability registration yet.
+tasks.register('compileDragonFoundationRecoveryAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/progression/DragonbornGraph.java', 'src/audit/java/com/bannerclaim/DragonbornFoundationAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonfoundation-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonFoundationRecovery', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileDragonFoundationRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonfoundation-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonFoundationRecovery') }
+
+// Recovered Dragonborn v01 source contracts; no player ability registration yet.
+tasks.register('compileDragonBreathRecoveryAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java', 'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonbreath-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonBreathRecovery', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileDragonBreathRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonbreath-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonBreathRecovery') }
+
+// Recovered Dragonborn v01 source contracts; no player ability registration yet.
+tasks.register('compileDragonWingRecoveryAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java', 'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonwing-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonWingRecovery', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileDragonWingRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonwing-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonWingPhysicsAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonWingRecovery') }
