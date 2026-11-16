@@ -165,7 +165,8 @@ public final class LedgerWebBridge {
                     "/heraldry-studio.css", "/bloodweb-v2.js", "/bloodweb-v2.css", "/atlas-flow-data.js",
                     "/atlas-effects.js", "/faith.js", "/faith.css", "/callings.js", "/callings.css",
                     "/ledger-experience.js", "/ledger-experience.css", "/moon-ledger.js", "/moon-ledger.css",
-                    "/lich-ledger.js", "/lich-ledger.css", "/dragon-codex.js", "/dragon-codex.css").contains(path)) {
+                    "/lich-ledger.js", "/lich-ledger.css", "/dragon-codex.js", "/dragon-codex.css",
+                    "/simbiote-ledger.js", "/simbiote-ledger.css").contains(path)) {
                 Session current;
                 synchronized (lock) { current = session; }
                 if (current != null) current.pageRequested().set(true);
@@ -440,6 +441,8 @@ public final class LedgerWebBridge {
         state.add("ascendancy",ascendancyState(player));
         String bookmark=player.getPersistentData().getString("RealmforgeLedgerBookmark");
         if(!bookmark.isEmpty()) state.add("ledgerBookmark",JsonParser.parseString(bookmark));
+        state.add("simbiote",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.Simbiote.view(player)));
+        state.add("simbioteDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteDesign.PATHS));
         state.add("lycanthrope",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.Lycanthrope.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
         state.add("lycanDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.LycanthropeDesign.CATALOGUE));
         state.add("lich",GSON.toJsonTree(com.bannerclaim.ascendancy.lich.Lich.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
@@ -653,6 +656,10 @@ public final class LedgerWebBridge {
             if(bookmark.length()>2048) throw new IllegalArgumentException("Ledger bookmark too large.");
             player.getPersistentData().putString("RealmforgeLedgerBookmark",bookmark);
             return "{}";
+        }
+        if(operation.equals("simbiote")) {
+            String message=com.bannerclaim.ascendancy.simbiote.Simbiote.manage(player,string(data,"operation",32));
+            JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
         }
         if(operation.equals("dragon")) {
             String message=com.bannerclaim.ascendancy.dragonborn.Dragonborn.manage(player,string(data,"operation",24),optional(data,"value",48),number(data,"choice"));

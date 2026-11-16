@@ -4,6 +4,7 @@ import com.bannerclaim.ascendancy.command.AscendancyCommands;
 import com.bannerclaim.ascendancy.lycanthrope.Lycanthrope;
 import com.bannerclaim.ascendancy.lich.Lich;
 import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
+import com.bannerclaim.ascendancy.simbiote.Simbiote;
 import com.bannerclaim.ascendancy.dragonborn.DragonEntities;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
@@ -71,10 +72,10 @@ public final class Ascendancy {
         }
     }
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.respawn(player); VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.respawn(player); VampireAbilities.clear(player); Simbiote.clearTransient(player); ProgressSync.send(player); }
     }
     private void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); ProgressSync.send(player); }
+        if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); Simbiote.clearTransient(player); Simbiote.clearTransient(player); ProgressSync.send(player); }
     }
     private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         if (e.getEntity() instanceof ServerPlayer player) { Dragonborn.clear(player); Lycanthrope.clear(player); Lich.clear(player); VampireAbilities.clear(player); }
@@ -85,6 +86,7 @@ public final class Ascendancy {
         boolean wasDead = old.isDeadOrDying();
         if (wasDead) old.revive();
         Progress.load(old).save(e.getEntity());
+        if(old instanceof ServerPlayer source && e.getEntity() instanceof ServerPlayer target) Simbiote.copy(source,target);
         Lycanthrope.copy(new Lycanthrope.PlayerPair(old,e.getEntity()));
         Lich.copy(old,e.getEntity());
         Dragonborn.copy(old,e.getEntity());
@@ -146,9 +148,12 @@ public final class Ascendancy {
             e.setNewDamage(Dragonborn.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
             e.setNewDamage(Lycanthrope.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
             e.setNewDamage(Lich.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
+            e.setNewDamage(Simbiote.mitigate(player,e.getNewDamage()));
             e.setNewDamage(com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime
                     .mitigateGuardDamage(player,e.getSource().getEntity(),e.getNewDamage()));
         }
+        if(e.getSource().getDirectEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
+            e.setNewDamage(Simbiote.strike(attacker,e.getEntity(),e.getNewDamage()));
         if(e.getSource().getDirectEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
             e.setNewDamage(Lycanthrope.strike(attacker,e.getEntity(),e.getNewDamage()));
         if(e.getSource().getEntity() instanceof ServerPlayer attacker&&e.getEntity()!=attacker&&e.getNewDamage()>0)
@@ -175,6 +180,7 @@ public final class Ascendancy {
         Lycanthrope.tick(player);
         Lich.tick(player);
         Dragonborn.tick(player);
+        Simbiote.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
         // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted
