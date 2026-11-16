@@ -256,7 +256,8 @@ public final class AscendancyCommands {
             .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(
                 java.util.List.of("choose","carapace","talons","tendril","creep","retract","recover",
                         "observe","weave_begin","weave_rotate","weave_seal","evolve","integrate",
-                        "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform"),b))
+                        "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform",
+                        "bonecraft","scentcraft","parasitic_seed","sinew_harpoon","split_self"),b))
             .executes(ctx->simbioteCommand(ctx,""))
             .then(Commands.argument("value",StringArgumentType.word())
                 .executes(ctx->simbioteCommand(ctx,StringArgumentType.getString(ctx,"value"))))));

@@ -99,7 +99,11 @@ public final class Simbiote {
             cue(player,.84f);
             return message;
         }
-        if(SimbioteSkillRules.skill(operation)!=null)return SimbioteSkillsRuntime.cast(player,operation);
+        if(SimbioteSkillRules.skill(operation)!=null){
+            var skill=SimbioteSkillRules.skill(operation);
+            return SimbioteSkillRules.SECOND_SKILLS.contains(skill)
+                ?SimbioteSecondSkills.cast(player,operation):SimbioteSkillsRuntime.cast(player,operation);
+        }
         CompoundTag tag=read(player);
         long now=player.serverLevel().getGameTime();
         String message;
@@ -249,6 +253,11 @@ public final class Simbiote {
         // or travel to another dimension. Genetic research and purchased nodes do survive.
         tag.putLong("infectionUntil",0);tag.putString("infectionMode","");
         tag.putLong("maskUntil",0);tag.putString("maskMode","");
+        tag.putLong("marrowGuardUntil",0);
+        tag.putLong("scentUntil",0);tag.putString("scentMode","");
+        tag.putLong("seedUntil",0);tag.putInt("seedEntity",0);tag.putString("seedMode","");
+        tag.putLong("tendonUntil",0);tag.putInt("tendonItem",0);tag.putString("tendonMode","");
+        tag.putLong("splitUntil",0);tag.putString("splitMode","");
         write(player,tag);
     }
     public static void copy(ServerPlayer original,ServerPlayer replacement) {
