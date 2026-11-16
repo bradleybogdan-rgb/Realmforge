@@ -71,6 +71,15 @@ public final class Simbiote {
             return "The Other Flesh awakens. Your body is no longer a fixed form.";
         }
         require(player);
+        if("stability_begin".equals(operation))return SimbioteStabilization.begin(player);
+        if("stability_advance".equals(operation))return SimbioteStabilization.advance(player);
+        if("stability_tune".equals(operation)){
+            int valve;
+            try{valve=Integer.parseInt(value);}catch(NumberFormatException ex){
+                throw new IllegalArgumentException("Specify organ valve 0, 1 or 2.");
+            }
+            return SimbioteStabilization.tune(player,valve);
+        }
         if("morph_begin".equals(operation))return SimbioteMorphogenesis.begin(player);
         if("morph_seal".equals(operation))return SimbioteMorphogenesis.seal(player);
         if("morph_test".equals(operation))return SimbioteMorphogenesis.test(player);

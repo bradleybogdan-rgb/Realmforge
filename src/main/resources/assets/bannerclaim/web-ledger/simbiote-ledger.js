@@ -34,6 +34,7 @@ function renderSimbioteLedger(){
   const skillNodes=Array.isArray(world?.simbioteSkillNodes)?world.simbioteSkillNodes:[];
   const genetic=world?.simbioteResearch||{};
   const morph=world?.simbioteMorphogenesis||{};
+  const stability=world?.simbioteStabilization||{};
   const tertiaryDesign=Array.isArray(world?.simbioteTertiaryDesign)?world.simbioteTertiaryDesign:[];
   const root=E('section','sim-lab');
   root.append(btn('← All Callings',()=>{openCalling='';render();},'sim-back'));
@@ -320,11 +321,59 @@ function renderSimbioteLedger(){
         'Biomechanical load test: incomplete. Reconfigure the three modules until all requirements pass.'));
     }
     panel.append(engineering);
+
+    const stabilizer=E('section','sim-panel sim-stabilization');
+    add(stabilizer,E('span','sim-overline','THIRD INTERACTIVE BIOLOGICAL LABORATORY'),
+      E('h4','','Mutation Stabilization · three physical stress tests'),
+      E('p','sim-muted','Balance bone density, tendon response and neural control. Stronger tissue increases strain or constrains movement. The server selects specimen-specific targets and validates all three stages.'));
+    const stabHeader=E('div','sim-progression');
+    add(stabHeader,E('strong','',(stability.completed||[]).length+' / 5 completed stress tests'),
+      E('span','',(stability.completed||[]).length>0?'Advanced regulation discovered':'Fourth-generation organs require one successful three-stage test'));
+    stabilizer.append(stabHeader);
+    if(!stability.activeSample){
+      const start=btn('Begin Mutation Stabilization',()=>action('simbiote',{operation:'stability_begin'}),'sim-button sim-commit');
+      start.disabled=!active||!stability.available;stabilizer.append(start);
+      if(!stability.available)stabilizer.append(E('p','sim-caption','Archive an additional Morphogenesis specimen before starting this test.'));
+    }else{
+      add(stabilizer,E('span','sim-overline',stability.activeSample.toUpperCase()+' BIOLOGICAL SPECIMEN'),
+        E('h4','','Phase '+(Number(stability.phase)+1)+' / 3 · '+stability.phaseName));
+      const valves=E('div','sim-stability-valves');
+      for(let i=0;i<3;i++){
+        const level=Number(stability.valves?.[i]??0),tile=E('article','sim-stability-valve');
+        const name=stability.valveNames?.[i]||'Organ valve';
+        add(tile,E('span','sim-overline','BIOLOGICAL REGULATOR '+(i+1)),
+          E('strong','',name),E('div','sim-stability-dial',String(level)),
+          E('small','','Tissue intensity '+level+' / 3'),
+          btn('Adjust '+name,()=>action('simbiote',{operation:'stability_tune',value:String(i)}),'sim-button'));
+        valves.append(tile);
+      }
+      stabilizer.append(valves);
+      const numbers=E('div','sim-physiology');
+      for(const [name,value,target,limit] of [
+        ['SUPPORT',stability.support,stability.requiredSupport,false],
+        ['MOBILITY',stability.mobility,stability.requiredMobility,false],
+        ['NEURAL CONTROL',stability.control,stability.requiredControl,false],
+        ['STRAIN',stability.strain,stability.allowedStrain,true]]){
+        const cell=E('div','sim-physiology-metric');
+        cell.classList.add((limit?value<=target:value>=target)?'sim-valid':'sim-invalid');
+        add(cell,E('small','',name),E('strong','',String(value??0)),
+          E('span','',(limit?'Maximum ':'Minimum ')+target));
+        numbers.append(cell);
+      }
+      stabilizer.append(numbers);
+      const advance=btn(Number(stability.phase)===2?'Archive stable mutation':'Survive this stress test',
+        ()=>action('simbiote',{operation:'stability_advance'}),'sim-button sim-commit');
+      advance.disabled=!stability.stable;
+      stabilizer.append(advance,E('p','sim-caption',stability.stable?
+        'All systems are stabilized. Continue to the next physical load.':
+        'Adjust the three valves until all demands are met under the strain limit.'));
+    }
+    panel.append(stabilizer);
     const other=E('section','sim-future-research');
-    add(other,E('span','sim-overline','FUTURE RESEARCH DISCIPLINES'),E('p','sim-muted','Mutation Stabilization, Mimicry Calibration, Parasitic Invasion and Host Reconstruction remain planned. Neural Weaving and Morphogenesis are active research experiences.'));
+    add(other,E('span','sim-overline','FUTURE RESEARCH DISCIPLINES'),E('p','sim-muted','Mimicry Calibration, Parasitic Invasion and Host Reconstruction remain planned. Neural Weaving, Morphogenesis and Mutation Stabilization are active research experiences.'));
     panel.append(other);
     root.append(panel);
   }
-  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Neural Weaving and two skills per Ascendancy are implemented in source; the remaining advanced progression is in development.'));
+  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Three interactive research minigames and four skills per Ascendancy are implemented in source; final skills and tertiary gameplay remain in development.'));
   return root;
 }

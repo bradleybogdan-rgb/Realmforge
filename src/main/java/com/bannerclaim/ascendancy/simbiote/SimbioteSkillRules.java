@@ -190,6 +190,8 @@ public final class SimbioteSkillRules {
                 if(!owns(p,prerequisite))return "Integrate your third biological skill before developing this organ";
                 if(p.achievements.stream().filter(flag->flag.startsWith("sim_morph_")).count()<3)
                     return "Stabilize three distinct Morphogenesis body plans before growing this organ";
+                if(p.achievements.stream().noneMatch(flag->flag.startsWith("sim_stability_")))
+                    return "Complete one three-phase Mutation Stabilization stress test before developing this organ";
             }
             if(p.points<1)return "Requires one Ascendancy skill point";
             return "";

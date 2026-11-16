@@ -94,3 +94,13 @@
 .sim-physiology-metric strong{font:normal 1.7rem Georgia,serif}
 .sim-physiology-metric span{font-size:.72rem;color:#bbc5b3}
 @media(max-width:740px){.sim-organ-grid{grid-template-columns:1fr}.sim-physiology{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Mutation Stabilization: three coupled physical organ controls. */
+.sim-stabilization{border-color:#688f7a}
+.sim-stability-valves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:21px 0}
+.sim-stability-valve{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px;background:radial-gradient(ellipse at top,#345540,#15291f 80%);border:1px solid #648d74;border-radius:11px;text-align:center}
+.sim-stability-valve strong{font:normal 1.18rem Georgia,serif;color:#eaf6e3}
+.sim-stability-valve small{font-size:.73rem;color:#bed9c2}
+.sim-stability-dial{display:grid;place-items:center;width:88px;height:88px;border:3px double #a7d2aa;border-radius:50%;font:normal 2.25rem Georgia,serif;color:#e5ffe2;background:radial-gradient(#4a7256,#172e23);box-shadow:0 0 18px #a4e4b348;animation:sim-breathe 3.2s ease-in-out infinite}
+.sim-stability-valve .sim-button{margin-top:auto}
+@media(max-width:720px){.sim-stability-valves{grid-template-columns:1fr}}
