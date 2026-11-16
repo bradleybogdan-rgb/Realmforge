@@ -62,6 +62,7 @@ public final class RegimentWheelScreen extends Screen {
                 {BattalionClientData.label(6),"slot6"},
                 {"Back","battalions"}};
             default -> new String[][]{
+                {"Quick Commands","v254_quick_wheel"},
                 {"Formations","formations"},{"Form Up","form_up_all"},
                 {"Regroup","regroup_all"},{"Battalions","battalions"},
                 {"Behavior","behavior"},{"Close","close"}};
@@ -77,6 +78,8 @@ public final class RegimentWheelScreen extends Screen {
                 if(action.equals("close"))onClose();
                 else if(action.equals("back"))open(page.equals("targets")?"behavior":"main");
                 else if(action.equals("open_target_profiles"))V254TargetsClient.openEditor(null);
+                else if(action.equals("v254_quick_wheel"))
+                    net.minecraft.client.Minecraft.getInstance().setScreen(new V254QuickWheelScreen());
                 else if(action.equals("formations")||action.equals("battalions")
                     ||action.equals("slots")||action.equals("behavior")||action.equals("targets"))
                     open(action);

@@ -735,3 +735,40 @@ tasks.register('auditV254TargetProfileStore', JavaExec) {
     mainClass = 'com.bannerclaim.TargetProfileStoreAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditV254TargetProfileStore') }
+
+
+// Unified v25.4 recovery: source-only, dependency-free layout/contract checks.
+// Real NeoForge UI rendering and companion Follow remain gated.
+tasks.register('compileV254WheelLayoutAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/V251WheelLayout.java',
+        'src/audit/java/com/bannerclaim/V251WheelLayoutAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-wheel-layout-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254WheelLayout', JavaExec) {
+    group = 'verification'
+    description = 'Checks recovered v25.4 five-command layout without NeoForge.'
+    dependsOn tasks.named('compileV254WheelLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('v254-wheel-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.V251WheelLayoutAudit'
+}
+tasks.register('compileV254WheelContractAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/V254WheelContract.java',
+        'src/audit/java/com/bannerclaim/V254WheelContractAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-wheel-contract-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254WheelContract', JavaExec) {
+    group = 'verification'
+    description = 'Checks five quick-wheel choices, guarded server orders and disabled Follow.'
+    dependsOn tasks.named('compileV254WheelContractAudit')
+    classpath = files(layout.buildDirectory.dir('v254-wheel-contract-audit-classes'))
+    mainClass = 'com.bannerclaim.V254WheelContractAudit'
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditV254WheelLayout'), tasks.named('auditV254WheelContract')
+}
