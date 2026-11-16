@@ -493,6 +493,127 @@ public final class SimbioteTertiaryDesign {
             t("tissue_bumper","Tissue Bumper","Expand a small pad to soften the final return toward an anchor."),
             t("spare_filament","Spare Filament","Preserve a reserve strand if the first return fiber snaps.")
         ))
+,
+        new Family("apex_mutation","juggernaut",List.of(
+            t("shoulder_plow","Shoulder Plow","Brace an enormous shoulder plate to push a charging hostile sideways."),
+            t("seismic_footfall","Seismic Footfall","Send a bounded ground vibration on each planted heavy step."),
+            t("reactive_ribs","Reactive Ribs","Rearrange the outer rib cage toward the next incoming direct strike."),
+            t("iron_marrows","Iron Marrows","Pack extra dense support tissue into the organism's load-bearing limbs."),
+            t("warrior_molt","Warrior Molt","Shed a broken section of carapace to open a temporary escape route."),
+            t("impact_harvest","Impact Harvest","Recycle compression from a blocked blow into a small counter-pulse.")
+        )),
+        new Family("apex_mutation","hunter",List.of(
+            t("bounding_thigh","Bounding Thigh","Grow additional tendon loops to launch a second grounded pursuit step."),
+            t("predator_lock","Predator Lock","Maintain a short sensory tether to a hostile recently struck in melee."),
+            t("flank_shift","Flank Shift","Shift weight to a secondary limb to turn around a guarded enemy."),
+            t("claw_overreach","Claw Overreach","Extend a high claw arc while preserving normal hit validation."),
+            t("falling_pounce","Falling Pounce","Convert momentum from an airborne leap into a short melee stagger."),
+            t("rebound_stalker","Rebound Stalker","Use a successful knockback to redirect the next movement burst.")
+        )),
+        new Family("apex_mutation","aerial",List.of(
+            t("rib_wings","Rib Wings","Unfold articulated bony spars to stabilize the gliding membrane."),
+            t("stalled_descent","Stalled Descent","Brake a dive with a sudden billow of air-filled tissue."),
+            t("wing_turn","Wing Turn","Shift asymmetric membrane tension into a sharper sideways turn."),
+            t("air_sense","Air Sense","Feel wind displacement against an extended sensory wing."),
+            t("soft_brace","Soft Brace","Expand a shock-absorbing cocoon before a steep landing."),
+            t("swoop_release","Swoop Release","Fold the flight membrane to convert a controlled glide into a short swoop.")
+        )),
+        new Family("perfect_impostor","facsimile",List.of(
+            t("surface_fidelity","Surface Fidelity","Study local block textures and adjust the outer membrane to match roughness."),
+            t("borrowed_stride","Borrowed Stride","Reproduce a studied creature's walking rhythm while keeping player physics."),
+            t("scent_parity","Scent Parity","Suppress host scent and express a previously archived passive biological signature."),
+            t("false_heat","False Heat","Redirect warm bodily circulation beneath a cooler external tissue layer."),
+            t("breath_imitator","Breath Imitator","Alter visible chest movement to resemble a studied species."),
+            t("veil_shatter","Veil Shatter","Release the disguise as a brief distracting skin burst when threatened.")
+        )),
+        new Family("perfect_impostor","mirrored_prey",List.of(
+            t("parallel_molt","Parallel Molt","Peel away two translucent silhouettes that diverge down separate open paths."),
+            t("vanishing_tracks","Vanishing Tracks","Retract the body's real footfall trace while afterimages continue forward."),
+            t("misdirection_turn","Misdirection Turn","Send a decoy around a nearby corner without moving through walls."),
+            t("sacrificial_echo","Sacrificial Echo","Collapse a false shape when a hostile strikes its last visible position."),
+            t("layered_retreat","Layered Retreat","Leave a sequence of progressively fainter membrane impressions."),
+            t("witness_break","Witness Break","Interrupt the false shapes when the pursuing hostile regains direct sight.")
+        )),
+        new Family("perfect_impostor","stolen_instinct",List.of(
+            t("lunge_read","Lunge Read","Sense a nearby predator's stance before its next direct attack."),
+            t("anticipatory_sheath","Anticipatory Sheath","Grow a targeted forearm guard toward the detected strike."),
+            t("counter_coil","Counter Coil","Charge a tendon spring while evading the first hostile lunge."),
+            t("reflex_archive","Reflex Archive","Record the avoided creature's movement for a future mimicry puzzle."),
+            t("premonition_pulse","Premonition Pulse","Send a short vibration through the host when a hunter locks onto it."),
+            t("escape_angle","Escape Angle","Shift a counter-impulse sideways toward nearby unobstructed ground.")
+        )),
+        new Family("host_assimilation","devour",List.of(
+            t("slow_drain","Slow Drain","Extract tissue through several gentle pulses while a visible tether remains intact."),
+            t("vascular_graft","Vascular Graft","Route absorbed energy into the host's damaged blood vessels."),
+            t("target_rejection","Target Rejection","Abort assimilation before harming a newly protected or incompatible target."),
+            t("trophic_reserve","Trophic Reserve","Store a fraction of consumed matter as a short-lived digestive reserve."),
+            t("siphon_anchor","Siphon Anchor","Grow a stabilizing tendon to keep the channel tied to the original host."),
+            t("last_reabsorption","Last Reabsorption","Withdraw the final parasite filament as an eligible carrier collapses.")
+        )),
+        new Family("host_assimilation","nerve_crown",List.of(
+            t("linked_synapses","Linked Synapses","Distribute the inhibitory pulse across two nearby eligible enemy nervous systems."),
+            t("crown_reversal","Crown Reversal","Reverse the motor signal to interrupt an enemy's sudden forward lunge."),
+            t("spinal_veil","Spinal Veil","Conceal the incoming pulse until a hostile begins moving."),
+            t("contagion_guard","Contagion Guard","Prevent a neural crown from transferring to allies or ineligible creatures."),
+            t("central_dissonance","Central Dissonance","Focus the central host into a stronger but narrower motor interruption."),
+            t("spent_crown","Spent Crown","Collapse temporary nerve filaments once the last affected creature recovers.")
+        )),
+        new Family("host_assimilation","adapted_immunity",List.of(
+            t("adaptive_antibodies","Adaptive Antibodies","Convert an observed hostile tissue response into temporary metabolic resistance."),
+            t("regrowth_pulse","Regrowth Pulse","Spend stored assimilated nutrients on the next natural healing interval."),
+            t("immune_buffer","Immune Buffer","Grow a sacrificial biological film that absorbs the next hazardous contact."),
+            t("toxin_sorting","Toxin Sorting","Use a temporary filtration organ to distinguish harmful from useful host compounds."),
+            t("living_vaccine","Living Vaccine","Memorize a previous fictional infection response for research rather than spreading it."),
+            t("safe_metabolize","Safe Metabolize","Retract unstable graft tissue before prolonged biological strain rises.")
+        )),
+        new Family("monstrous_emergence","colossus",List.of(
+            t("three_limbed","Three Limbed","Grow a third supporting limb to counterbalance an enormous striking arm."),
+            t("earthward_hook","Earthward Hook","Pin the outer limb to a nearby solid surface during a heavy swing."),
+            t("overhand_sweep","Overhand Sweep","Redirect the colossal arm into a controlled overhead strike."),
+            t("recoil_pillar","Recoil Pillar","Transform a missed sweep into a briefly braced defensive stance."),
+            t("arm_retraction","Arm Retraction","Compress the extended limb to pass through narrow normal collision spaces."),
+            t("tendon_sound","Tendon Resonance","Read the changing tension of the enormous limb before a second strike.")
+        )),
+        new Family("monstrous_emergence","living_aegis",List.of(
+            t("shield_rosette","Shield Rosette","Arrange segmented bones in a rotating protective canopy around the host."),
+            t("kinetic_ribs","Kinetic Ribs","Flex two external ribs together to intercept a direct blow."),
+            t("side_interpose","Side Interpose","Move a living shield limb toward the unprotected side of the body."),
+            t("spent_plate","Spent Plate","Discard a shattered carapace segment after one successful interception."),
+            t("protective_umbrella","Protective Umbrella","Raise the external limbs into a canopy while the host looks upward."),
+            t("reflex_retract","Reflex Retract","Withdraw the guard when it would obstruct the player's intended escape.")
+        )),
+        new Family("monstrous_emergence","rootspine",List.of(
+            t("vibrating_roots","Vibrating Roots","Read hostile footsteps through the thin ground-linked spine network."),
+            t("skeletal_knot","Skeletal Knot","Concentrate multiple spines at a single exposed breach point."),
+            t("trip_radius","Trip Radius","Tighten a short ring of living fibers beneath an approaching hostile foot."),
+            t("root_tension","Root Tension","Brace the host against recoil while standing near the original anchor."),
+            t("corona_decay","Corona Decay","Retract the outermost tissue before the rootspine membrane fully expires."),
+            t("safe_clearing","Safe Clearing","Leave a clear path for cooperating creatures crossing the transient growth.")
+        )),
+        new Family("reconstitution","cocoon",List.of(
+            t("second_heartbeat","Second Heartbeat","Maintain an emergency rhythmic pulse as the protective cocoon closes."),
+            t("vertebral_stitch","Vertebral Stitch","Join two broken skeletal supports before the host stands again."),
+            t("membrane_first","Membrane First","Grow a protective outer film before restoring delicate internal tissue."),
+            t("shelter_sense","Shelter Sense","Detect a closing hostile while the vulnerable cocoon remains planted."),
+            t("clean_split","Clean Split","Break out of a completed cocoon without leaving a persistent body duplicate."),
+            t("regrowth_memory","Regrowth Memory","Record the repaired injury as an anatomical clue for further research.")
+        )),
+        new Family("reconstitution","scatter",List.of(
+            t("liquid_joint","Liquid Joint","Temporarily relax rigid joints to slide through ordinary traversable openings."),
+            t("scent_shedding","Scent Shedding","Leave a faint false odor at the start of a rapid dispersal."),
+            t("surface_reach","Surface Reach","Extend an outer membrane toward a nearby visible solid anchor."),
+            t("quick_reform","Quick Reform","Reassemble scattered external tissue after a sudden landing."),
+            t("impact_scatter","Impact Scatter","Use a glancing strike to disperse one surface tissue layer."),
+            t("body_memory","Body Memory","Preserve the player's original physical outline while regenerating the scattered tissue.")
+        )),
+        new Family("reconstitution","recall",List.of(
+            t("umbilical_memory","Umbilical Memory","Memorize the direction to the original safe grounding point."),
+            t("elastic_return","Elastic Return","Regulate contraction speed for a softer return along the living line."),
+            t("anchor_sense","Anchor Sense","Warn when the temporary umbilical anchor becomes unreachable."),
+            t("spooled_landing","Spooled Landing","Grow a small landing pad near the end of a return pull."),
+            t("return_arc","Return Arc","Redirect a straight recoil into a safer arc around unobstructed terrain."),
+            t("tether_decay","Tether Decay","Retract the entire umbilical line after its one permitted recall.")
+        ))
     );
     static {
         Set<String> ids=new HashSet<>();
@@ -501,7 +622,7 @@ public final class SimbioteTertiaryDesign {
             for(Tertiary t:f.tertiaries())if(!ids.add(f.skill()+":"+f.mode()+":"+t.id()))
                 throw new IllegalStateException("Duplicate genomic design: "+f.skill()+":"+f.mode()+":"+t.id());
         }
-        if(FAMILIES.size()!=60||ids.size()!=360)throw new IllegalStateException("Expected exactly 60 tertiary families / 360 unique designs");
+        if(FAMILIES.size()!=75||ids.size()!=450)throw new IllegalStateException("Expected exactly 75 tertiary families / 450 unique designs");
         for(SimbioteSkillRules.Skill skill:SimbioteSkillRules.IMPLEMENTED_SKILLS)
             for(SimbioteSkillRules.Mode mode:skill.modes())
                 if(FAMILIES.stream().filter(f->f.skill().equals(skill.id())&&f.mode().equals(mode.id())).count()!=1)
