@@ -719,3 +719,21 @@ tasks.register('auditDragonBreathRecovery', JavaExec) {
     mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonBreathRecovery') }
+
+// Recovered original Dragonborn Codex graph, without registering an incomplete Calling.
+tasks.register('compileDragonFoundationRecoveryAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/progression/DragonbornGraph.java',
+        'src/audit/java/com/bannerclaim/DragonbornFoundationAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonfoundation-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonFoundationRecovery', JavaExec) {
+    group = 'verification'
+    description = 'Checks seven original Codex nodes, five sealed bloodlines and unlock prerequisites.'
+    dependsOn tasks.named('compileDragonFoundationRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonfoundation-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonFoundationRecovery') }
