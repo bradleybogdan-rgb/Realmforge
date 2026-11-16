@@ -65,3 +65,14 @@
 .sim-future-research{margin-top:22px;border-top:1px solid #607967;padding-top:20px}
 @media(max-width:900px){.sim-sample-list{grid-template-columns:repeat(3,minmax(0,1fr))}.sim-mode-grid{grid-template-columns:1fr}}
 @media(max-width:680px){.sim-ring-row{grid-template-columns:1fr}.sim-sample-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Tertiary proposal inspector: the six non-purchasable directions for a selected modifier. */
+.sim-detail-button{margin-top:6px;font-size:.76rem}
+.sim-tertiary-detail{margin:23px 0 7px;background:linear-gradient(140deg,#23392d,#101b17);padding:18px;border:1px solid #83a48b;border-radius:9px}
+.sim-tertiary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:17px}
+.sim-tertiary{display:grid;align-content:start;gap:8px;background:#13231b;border:1px solid #4e735d;border-radius:9px;padding:16px}
+.sim-tertiary strong{font:normal 1.16rem Georgia,serif;color:#f1f3df}
+.sim-tertiary p{line-height:1.5;font-size:.82rem;color:#cadccb}
+.sim-tertiary small{font-size:.65rem;color:#a9bdab;letter-spacing:.05em}
+@media(max-width:850px){.sim-tertiary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.sim-tertiary-grid{grid-template-columns:1fr}}

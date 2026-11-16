@@ -1,6 +1,6 @@
 'use strict';
 /* Simbiote page: only server snapshot/action handlers control actual gameplay. */
-let simPageTab='anatomy',simPathSelection='chimera',simAppearance='';
+let simPageTab='anatomy',simPathSelection='chimera',simAppearance='',simTertiarySelection='';
 function simButton(name,operation,enabled){
   const b=btn(name,()=>action('simbiote',{operation}),'sim-button');
   b.disabled=!enabled;return b;
@@ -33,6 +33,7 @@ function renderSimbioteLedger(){
   const paths=Array.isArray(world?.simbioteDesign)?world.simbioteDesign:[];
   const skillNodes=Array.isArray(world?.simbioteSkillNodes)?world.simbioteSkillNodes:[];
   const genetic=world?.simbioteResearch||{};
+  const tertiaryDesign=Array.isArray(world?.simbioteTertiaryDesign)?world.simbioteTertiaryDesign:[];
   const root=E('section','sim-lab');
   root.append(btn('← All Callings',()=>{openCalling='';render();},'sim-back'));
   const hero=E('header','sim-hero');
@@ -172,11 +173,36 @@ function renderSimbioteLedger(){
           const button=btn(node.owned?'Integrated':'Integrate modifier',()=>action('simbiote',{operation:'integrate',value:node.id}),'sim-button');
           button.disabled=!!node.reason||node.owned;item.append(button);
           if(node.reason&&!node.owned)item.append(E('small','sim-requirement',node.reason));
+          const inspect=btn('Inspect six tertiary directions',()=>{
+            simTertiarySelection=node.id;render();
+          },'sim-choice sim-detail-button');
+          inspect.setAttribute('aria-pressed',String(simTertiarySelection===node.id));
+          item.append(inspect);
           modeGrid.append(item);
         }
         modes.append(modeGrid);
+        const chosenMode=skillNodes.find(n=>n.id===simTertiarySelection&&n.path===chosen.id&&n.kind==='mode');
+        if(chosenMode){
+          const source=tertiaryDesign.find(f=>f.skill===main.id.substring('sim_skill_'.length)&&
+            chosenMode.id==='sim_mode_'+f.skill+'_'+f.mode);
+          if(source){
+            const detail=E('section','sim-tertiary-detail');
+            add(detail,E('span','sim-overline','PROPOSED TERTIARY MORPHOLOGY'),
+              E('h4','',chosenMode.title+' — six evolutionary directions'),
+              E('p','sim-muted','All six effects have individual design specifications. They remain locked until separately implemented and tested.'));
+            const tiers=E('div','sim-tertiary-grid');
+            for(const [i,entry] of source.tertiaries.entries()){
+              const tile=E('article','sim-tertiary');
+              add(tile,E('span','sim-skill-index',String(i+1).padStart(2,'0')),
+                E('strong','',entry.title),E('p','',entry.effect),
+                E('small','','DESIGN ONLY · NOT PURCHASABLE'));
+              tiers.append(tile);
+            }
+            detail.append(tiers);modes.append(detail);
+          }
+        }
         panel.append(modes);
-        panel.append(E('p','sim-caption','The six tertiaries per modifier are reserved for the next skill-development milestones. They cannot be purchased or used yet.'));
+        panel.append(E('p','sim-caption','90 individually authored tertiary designs are now available for inspection across these five skills. All remain non-purchasable until their world mechanics pass validation.'));
       }
     }
     root.append(panel);
