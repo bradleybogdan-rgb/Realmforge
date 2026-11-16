@@ -700,3 +700,22 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+// Dragonborn source-only recovery: authoritative pure breath math, not a runtime activation.
+// Source and audit match feature/dragonborn-wyrmheart-v01 Git blob SHA exactly.
+tasks.register('compileDragonBreathRecoveryAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java',
+        'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonbreath-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonBreathRecovery', JavaExec) {
+    group = 'verification'
+    description = 'Verifies original Dragonborn breath charge, pressure, reach, damage and cooldown.'
+    dependsOn tasks.named('compileDragonBreathRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonbreath-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonBreathRecovery') }
