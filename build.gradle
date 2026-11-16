@@ -691,3 +691,20 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+tasks.register('compilePlaneswalkerAudit', JavaCompile) {
+    source = files('src/audit/java/com/bannerclaim/PlaneswalkerFoundationAudit.java')
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('planeswalker-audit-classes')
+    options.release = 21
+}
+
+tasks.register('auditPlaneswalkerFoundation', JavaExec) {
+    group = 'verification'
+    description = 'Verifies the authored Planeswalker catalog, resources, and alignment puzzle.'
+    dependsOn tasks.named('compilePlaneswalkerAudit'), tasks.named('classes')
+    classpath = files(layout.buildDirectory.dir('planeswalker-audit-classes')) + sourceSets.main.runtimeClasspath
+    mainClass = 'com.bannerclaim.PlaneswalkerFoundationAudit'
+}
+
+tasks.named('check') { dependsOn tasks.named('auditPlaneswalkerFoundation') }

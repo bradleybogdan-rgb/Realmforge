@@ -174,6 +174,21 @@ public class ClaimEvents {
         return null;
     }
 
+    /** The first Rift Step trial only permits wilderness, with no siege or owner bypass. */
+    public static boolean permitsWildernessRiftStep(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        ClaimData saved = data(level);
+        if (findClaim(saved, level, pos) != null
+                || foreignInfluence(level, player.getUUID(), pos.getX(), pos.getX(), pos.getZ(), pos.getZ(), false)) {
+            return false;
+        }
+        String dimension = level.dimension().location().toString();
+        for (Breach breach : saved.breaches) {
+            if (!breach.resolved && breach.dimension.equals(dimension)
+                    && breach.chunkX == (pos.getX() >> 4) && breach.chunkZ == (pos.getZ() >> 4)) return false;
+        }
+        return true;
+    }
+
     /** Resolve a settlement's actual controlling claim, or the nearest holding
      * within a bounded neighbourhood. No chunks or entities are loaded. */
     static String claimKingdomNear(ServerLevel level,BlockPos pos,int maxDistance){

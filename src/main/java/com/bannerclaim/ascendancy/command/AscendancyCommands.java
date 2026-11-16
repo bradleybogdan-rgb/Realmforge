@@ -12,6 +12,9 @@ import com.bannerclaim.ascendancy.ability.VampireForce;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.progression.VampireGraph;
+import com.bannerclaim.ascendancy.planeswalker.Planeswalker;
+import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
+import com.bannerclaim.ascendancy.planeswalker.PlanarAlignment;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
@@ -76,6 +79,19 @@ public final class AscendancyCommands {
                                 .executes(ctx->companionCommand(ctx.getSource(),net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx,"species").toString(),IntegerArgumentType.getInteger(ctx,"stage"),false))
                                 .then(Commands.literal("tamed").executes(ctx->companionCommand(ctx.getSource(),net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx,"species").toString(),IntegerArgumentType.getInteger(ctx,"stage"),true)))))));
         var root = Commands.literal("ascendancy");
+        root.then(Commands.literal("planeswalker")
+            .then(Commands.literal("trial")
+                .requires(source -> source.hasPermission(2))
+                .executes(ctx -> {
+                    if (Planeswalker.beginTrial(ctx.getSource().getPlayerOrException())) return 1;
+                    ctx.getSource().sendFailure(Component.literal("Use a character with no existing Calling for the Farstrider trial."));
+                    return 0;
+                }))
+            .then(Commands.literal("align")
+                .then(Commands.literal("start").executes(ctx -> PlanarAlignment.start(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("turn").then(Commands.argument("ring", IntegerArgumentType.integer(0, 2))
+                    .executes(ctx -> PlanarAlignment.turn(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "ring")))))
+                .then(Commands.literal("seal").executes(ctx -> PlanarAlignment.seal(ctx.getSource().getPlayerOrException())))));
         root.then(Commands.literal("codex").executes(ctx -> {
             var p = ctx.getSource().getPlayerOrException();
             if (Dragonborn.CLASS.equals(Progress.load(p).primary) && com.bannerclaim.ClaimEvents.openDragonCodex(p)) return 1;
@@ -215,10 +231,14 @@ public final class AscendancyCommands {
                             java.util.stream.Stream.of("feed", "blood_drain", "heart_rupture", "predators_leap", "bloodrush", "monstrous_strength", "mesmerize", "mist_form"),
                             LycanthropeDesign.CATALOGUE.skills().stream().map(LycanthropeDesign.Skill::key)),
                             LichDesign.CATALOGUE.skills().stream().map(LichDesign.Skill::key)),
-                            com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream()), b))
+                            java.util.stream.Stream.concat(com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream(),
+                                    java.util.stream.Stream.of(PlaneswalkerCatalog.RIFT_STEP))), b))
                 .executes(ctx -> {
                     var player = ctx.getSource().getPlayerOrException();
                     String ability = StringArgumentType.getString(ctx, "ability");
+                    if (PlaneswalkerCatalog.RIFT_STEP.equals(ability)) {
+                        return Planeswalker.castRiftStep(player) ? 1 : 0;
+                    }
                     if (ability.startsWith("dragon_")) {
                         player.displayClientMessage(Component.literal(Dragonborn.cast(player, ability)), true);
                         return 1;
@@ -249,7 +269,7 @@ public final class AscendancyCommands {
                 ProgressSync.send(player); tell(ctx.getSource(),"Granted " + n + " points."); return 1;
             })))
             .then(Commands.literal("reset").executes(ctx -> {
-                var player=ctx.getSource().getPlayerOrException(); Dragonborn.reset(player); Lycanthrope.reset(player); Lich.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
+                var player=ctx.getSource().getPlayerOrException(); PlanarAlignment.clear(player); Dragonborn.reset(player); Lycanthrope.reset(player); Lich.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
                 tell(ctx.getSource(),"Ascendancy progression reset."); return 1;
             })));
         event.getDispatcher().register(root);

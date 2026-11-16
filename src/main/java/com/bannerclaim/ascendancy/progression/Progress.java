@@ -1,6 +1,8 @@
 package com.bannerclaim.ascendancy.progression;
 
 import com.bannerclaim.ascendancy.ClassCatalog;
+import com.bannerclaim.ascendancy.planeswalker.PlanarState;
+import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -14,6 +16,7 @@ public final class Progress {
     public String archetype = "";
     public int points = 0;
     public int blood = 0;
+    public PlanarState planar = PlanarState.INITIAL;
     /** Specialization meters are authoritative and capped; old saves default to zero. */
     public int focus = 0, resolve = 0, instability = 0, fateDebt = 0;
     // Persistent, server-owned Bloodline experience: no points are granted by the browser.
@@ -43,9 +46,14 @@ public final class Progress {
     public final Set<String> legacyVampireUnlocks = new LinkedHashSet<>();
     public final Set<String> unlocked = new LinkedHashSet<>();
     public final Set<String> achievements = new HashSet<>();
+    public static boolean hasPrimary(Player player, String calling) {
+        return calling.equals(player.getPersistentData().getCompound(ROOT).getString("primary"));
+    }
+
     public static Progress load(Player player) {
         Progress p = new Progress();
         CompoundTag tag = player.getPersistentData().getCompound(ROOT);
+        p.planar = PlanarState.load(tag.getCompound("planeswalker"));
         p.primary = tag.getString("primary"); p.secondary = tag.getString("secondary");
         p.archetype = tag.getString("archetype"); p.points = Math.max(0, tag.getInt("points"));
         p.blood = Math.max(0, Math.min(100, tag.getInt("blood")));
@@ -85,6 +93,9 @@ public final class Progress {
     }
     public void save(Player player) {
         CompoundTag tag = new CompoundTag();
+        if (PlaneswalkerCatalog.CLASS_ID.equals(primary) || !PlanarState.INITIAL.equals(planar)) {
+            tag.put("planeswalker", planar.save());
+        }
         tag.putInt("vampireWebVersion",Math.max(2,vampireWebVersion));
         ListTag legacy=new ListTag(); legacyVampireUnlocks.forEach(id->legacy.add(StringTag.valueOf(id)));
         tag.put("legacyVampireUnlocks",legacy);
