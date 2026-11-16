@@ -31,6 +31,8 @@ function renderSimbioteLedger(){
   const active=world?.simbiote?.active===true;
   const v=world?.simbiote||{};
   const paths=Array.isArray(world?.simbioteDesign)?world.simbioteDesign:[];
+  const skillNodes=Array.isArray(world?.simbioteSkillNodes)?world.simbioteSkillNodes:[];
+  const genetic=world?.simbioteResearch||{};
   const root=E('section','sim-lab');
   root.append(btn('← All Callings',()=>{openCalling='';render();},'sim-back'));
   const hero=E('header','sim-hero');
@@ -98,12 +100,29 @@ function renderSimbioteLedger(){
       simTechnique('Sensory Creep','Spread temporary sensory tissue on nearby ground. Detect hostile creatures crossing it.','creep','16 biomass · 12 second duration',enabled),
       simTechnique('Full Retraction','Withdraw extruded anatomy and collapse any active creep.','retract','No biomass cost',active),
       simTechnique('Digestive Recovery','While grounded and fed, convert hunger into biomass while reducing biological strain.','recover','2 hunger · 8 second recovery',active));
+    const evolved=world?.ascendancy?.archetype;
+    const trained=skillNodes.filter(n=>n.kind==='skill'&&n.owned&&n.path===evolved);
+    for(const skill of trained){
+      const shortId=skill.id.substring('sim_skill_'.length);
+      const mode=skillNodes.find(n=>n.path===skill.path&&n.kind==='mode'&&n.owned);
+      grid.append(simTechnique(skill.title+(mode?' · '+mode.title:''),skill.description,shortId,
+        'Ascendancy signature · '+(mode?mode.description:'default behavior'),enabled));
+    }
     actions.append(grid);root.append(actions);
   }else if(simPageTab==='genome'){
     const panel=E('section','sim-panel');
-    add(panel,E('span','sim-overline','THE FIVE EVOLUTIONS'),E('h4','','Evolutionary genome'),
-       E('p','sim-muted','Five exclusive futures, with five signature skills per path. The complete 75 behavioral modifiers and 450 tertiaries remain planned, not purchasable in this foundation.'));
-    const choices=E('div','sim-choices');
+    add(panel,E('span','sim-overline','FIVE EXCLUSIVE EVOLUTIONS'),
+        E('h4','','The evolving genome'),
+        E('p','sim-muted','Five different ways of inhabiting a biological body. The first skill of each path has real server-side mechanics and three alternative behavioral modes. The remaining 20 skills and all tertiary nodes are not yet implemented.'));
+    const chosenPath=genetic.currentPath||'';
+    const progress=E('div','sim-progression');
+    add(progress,E('span','sim-overline','BIOLOGICAL INTEGRATION'),
+        E('strong','',chosenPath?'Evolution secured: '+chosenPath.replace(/_/g,' '):
+            'Undifferentiated · '+(genetic.discoveriesNeeded??2)+' neural imprints remaining'),
+        E('span','', 'Unspent skill points: '+(world?.ascendancy?.points??0)));
+    panel.append(progress);
+    const choices=E('nav','sim-choices sim-evolution-nav');
+    choices.setAttribute('aria-label','Evolutionary Ascendancy selection');
     for(const path of paths){
       const b=btn(path.name,()=>{simPathSelection=path.id;render();},'sim-choice');
       b.setAttribute('aria-pressed',String(path.id===simPathSelection));
@@ -113,37 +132,109 @@ function renderSimbioteLedger(){
     const chosen=paths.find(p=>p.id===simPathSelection)||paths[0];
     if(chosen){
       add(panel,E('h4','',chosen.name+' — '+chosen.identity),E('p','sim-muted',chosen.description));
+      if(active&&!chosenPath){
+        const settle=btn('Commit to '+chosen.name,()=>action('simbiote',{operation:'evolve',value:chosen.id},
+          'Your Simbiote will permanently specialize as '+chosen.name+'. Continue?'),'sim-button sim-commit');
+        settle.disabled=!genetic.canEvolve;
+        panel.append(settle);
+        if(!genetic.canEvolve)panel.append(E('p','sim-caption','Complete two different neural-weaving specimens in Biological Research to qualify.'));
+      }else if(chosenPath&&chosenPath!==chosen.id){
+        panel.append(E('p','sim-locked-notice','This is an alternate evolutionary future. Your host is already committed to another path.'));
+      }
       const skills=E('div','sim-skill-grid');
       for(const [i,skill] of (chosen.skills||[]).entries()){
         const item=E('article','sim-skill');
+        const node=skillNodes.find(n=>n.kind==='skill'&&n.path===chosen.id&&n.title===skill.title);
         add(item,E('span','sim-skill-index',String(i+1).padStart(2,'0')),E('h5','',skill.title),
-          E('p','',skill.concept),E('small','','Design preview · not implemented'));
+          E('p','',skill.concept));
+        if(node){
+          const mark=E('small','',node.owned?'Integrated into your anatomy':'Executable skill · 1 point');
+          item.append(mark);
+          const button=btn(node.owned?'Integrated':'Integrate skill',()=>action('simbiote',{operation:'integrate',value:node.id}),'sim-button');
+          button.disabled=!!node.reason||node.owned;
+          item.append(button);
+          if(node.reason&&!node.owned)item.append(E('p','sim-requirement',node.reason));
+        }else item.append(E('small','','Design concept · not purchasable'));
         skills.append(item);
       }
       panel.append(skills);
+      const main=skillNodes.find(n=>n.path===chosen.id&&n.kind==='skill');
+      if(main){
+        const modes=E('section','sim-modes');
+        add(modes,E('span','sim-overline','EXCLUSIVE ANATOMICAL MODIFIER'),
+          E('h4','','Choose how '+main.title+' works'),
+          E('p','sim-muted','Only one of the three behaviors can be integrated per skill. All choices are validated by the server and persist in your Calling data.'));
+        const modeGrid=E('div','sim-mode-grid');
+        for(const node of skillNodes.filter(n=>n.kind==='mode'&&n.path===chosen.id)){
+          const item=E('article','sim-mode');
+          add(item,E('strong','',node.title),E('p','',node.description),
+              E('span','sim-overline',node.owned?'ACTIVE MODIFIER':'ONE SKILL POINT'));
+          const button=btn(node.owned?'Integrated':'Integrate modifier',()=>action('simbiote',{operation:'integrate',value:node.id}),'sim-button');
+          button.disabled=!!node.reason||node.owned;item.append(button);
+          if(node.reason&&!node.owned)item.append(E('small','sim-requirement',node.reason));
+          modeGrid.append(item);
+        }
+        modes.append(modeGrid);
+        panel.append(modes);
+        panel.append(E('p','sim-caption','The six tertiaries per modifier are reserved for the next skill-development milestones. They cannot be purchased or used yet.'));
+      }
     }
     root.append(panel);
   }else{
     const panel=E('section','sim-panel');
-    add(panel,E('span','sim-overline','ANATOMICAL ENGINEERING'),E('h4','','Future interactive research'),
-       E('p','sim-muted','These six biological minigames are in the design specification, but are not active, tested, or granting progress in this foundation.'));
-    const research=[
-      ['Morphogenesis','Build working appendages from bones, tendons and organs.'],
-      ['Neural Weaving','Route sensory input through synaptic and motor pathways.'],
-      ['Mutation Stabilization','Balance structural requirements during extreme morphing.'],
-      ['Mimicry Calibration','Reproduce physical traits of studied creatures.'],
-      ['Parasitic Invasion','Engage with compatible fictional host defenses.'],
-      ['Host Reconstruction','Rebuild organic anatomy after detachment.']
-    ];
-    const grid=E('div','sim-research-grid');
-    for(const [title,desc] of research){
-      const item=E('article','sim-research');
-      add(item,E('span','sim-overline','LOCKED RESEARCH'),E('h5','',title),E('p','',desc));
-      grid.append(item);
+    add(panel,E('span','sim-overline','OBSERVE · LEARN · BECOME'),
+      E('h4','','Biological Research'),
+      E('p','sim-muted','Observe a living creature by looking directly at it within eight blocks, then weave its tissue imprint through three neural gates. Each distinct completed imprint grants one server-authoritative skill point. Complete two to unlock your Ascendancy selection.'));
+    const summary=E('div','sim-progression');
+    add(summary,E('strong','',String((genetic.completed||[]).length)+' / '+String((genetic.observed||[]).length)+' stable imprints'),
+      E('span','',genetic.canEvolve?'Ascendancy specialization available':'Study and stabilize at least two tissue types'));
+    panel.append(summary);
+    const tools=E('div','sim-research-actions');
+    const observe=btn('Observe creature',()=>action('simbiote',{operation:'observe'}),'sim-button');
+    observe.disabled=!active;tools.append(observe);
+    const begin=btn('Start new neural weave',()=>action('simbiote',{operation:'weave_begin'}),'sim-button');
+    begin.disabled=!active||!Array.isArray(genetic.observed)||genetic.observed.every(t=>(genetic.completed||[]).includes(t));
+    tools.append(begin);
+    panel.append(tools);
+    panel.append(E('p','sim-caption','Tip: look at an eligible animal or monster before opening the Ledger, or use /ascendancy simbiote observe in-world.'));
+    const samples=E('div','sim-sample-list');
+    for(const type of ['arthropod','aquatic','predator','wildlife','other']){
+      const observed=(genetic.observed||[]).includes(type),complete=(genetic.completed||[]).includes(type);
+      const chip=E('div','sim-sample');
+      add(chip,E('span','',type.toUpperCase()),E('strong','',complete?'◆ Stabilized':observed?'◈ Observed':'◇ Unknown'));
+      if(complete)chip.classList.add('sim-completed');
+      samples.append(chip);
     }
-    panel.append(grid);
+    panel.append(samples);
+    if(genetic.activeSample){
+      const weave=E('section','sim-weave');
+      add(weave,E('span','sim-overline','LIVE NEURAL WEAVING · '+genetic.activeSample.toUpperCase()),
+        E('h4','','Align the nerve gates'),
+        E('p','sim-muted','Rotate each organic gate so the central signal glyph matches the destination glyph. The server holds the specimen, state, and reward; clicking the seal only succeeds when all gates are aligned.'));
+      const ringRow=E('div','sim-ring-row');
+      const symbols=Array.isArray(genetic.glyphs)?genetic.glyphs:['◆','⬡','✣','◈'];
+      for(let i=0;i<3;i++){
+        const position=genetic.signal?.[i]??0,goal=genetic.output?.[i]??0;
+        const ring=E('div','sim-ring');
+        if(position===goal)ring.classList.add('sim-ring-aligned');
+        const glyph=E('div','sim-ring-glyph',symbols[position]||'◆');
+        glyph.setAttribute('aria-label','Current signal '+(position+1));
+        const rotate=btn('Rotate gate '+(i+1),()=>action('simbiote',{operation:'weave_rotate',value:String(i)}),'sim-button');
+        add(ring,E('span','sim-overline','NERVE GATE '+(i+1)),glyph,
+          E('small','','Target: '+(symbols[goal]||'◆')),rotate);
+        ringRow.append(ring);
+      }
+      weave.append(ringRow);
+      const done=btn('Seal neural pattern',()=>action('simbiote',{operation:'weave_seal'}),'sim-button sim-commit');
+      done.disabled=!(genetic.signal||[]).every((v,i)=>v===genetic.output?.[i]);
+      weave.append(done);
+      panel.append(weave);
+    }
+    const other=E('section','sim-future-research');
+    add(other,E('span','sim-overline','FUTURE RESEARCH DISCIPLINES'),E('p','sim-muted','Morphogenesis, Mutation Stabilization, Mimicry Calibration, Parasitic Invasion and Host Reconstruction remain planned. Neural Weaving is the first functional laboratory minigame.'));
+    panel.append(other);
     root.append(panel);
   }
-  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, independent companion personality, or unimplemented skills have been introduced. This is the playable anatomical foundation.'));
+  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Neural Weaving and the first skill for each Ascendancy are implemented; the remaining advanced progression remains in development.'));
   return root;
 }
