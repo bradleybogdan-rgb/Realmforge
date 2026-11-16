@@ -175,7 +175,7 @@ public final class Simbiote {
         return amount+2.0f;
     }
     public static void tick(ServerPlayer player){
-        if(!CLASS.equals(Progress.load(player).primary)||player.tickCount%20!=0)return;
+        if(player.tickCount%20!=0||!CLASS.equals(Progress.load(player).primary))return;
         CompoundTag tag=read(player);
         long now=player.serverLevel().getGameTime();
         if(tag.getInt("strain")>0)tag.putInt("strain",clamp(tag.getInt("strain")-2));
@@ -212,11 +212,13 @@ public final class Simbiote {
         write(player,tag);
     }
     public static void clearTransient(ServerPlayer player){
+        if(!player.getPersistentData().contains(KEY))return;
         CompoundTag tag=read(player);
         tag.putString("form","contained");tag.putLong("creepUntil",0);tag.putInt("sensedHostiles",0);
         write(player,tag);
     }
     public static void copy(ServerPlayer original,ServerPlayer replacement) {
+        if(!original.getPersistentData().contains(KEY))return;
         CompoundTag tag=original.getPersistentData().getCompound(KEY).copy();
         replacement.getPersistentData().put(KEY,tag);
         clearTransient(replacement);

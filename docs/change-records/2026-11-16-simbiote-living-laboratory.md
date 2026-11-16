@@ -25,3 +25,7 @@ Source commit history is preserved in GitHub. No release artifact exists until c
 
 ## Rollback / removal
 Revert the cohesive feature commits and verify all listed integration paths. Existing saves storing simbiote in primary Calling need an explicit safe reset/migration; do not silently destroy saved player data.
+
+## Follow-up safety review
+
+On 2026-11-16 the tick hook was adjusted to skip non-Simbiote players before deserializing Calling state, and clone / cleanup now avoid writing Simbiote data onto unrelated Callings. The branch remains unmerged pending compilation and in-world checks.
