@@ -75,6 +75,62 @@ public final class PatrolManager {
             if(p.deployed && p.id.equals(company) && p.owner.equals(viewer.getUUID()))return true;
         return false;
     }
+    /** Target orders are owner-validated on the server, never trusted client-side. */
+    static boolean targetCommand(ServerPlayer player,RegimentCommandPayload order){
+        String action=order.action();
+        if(action==null || !action.startsWith("tg:"))return false;
+        if(action.length()>180)return true;
+        State state=state(player.server);
+        Patrol selected=null;
+        for(Patrol patrol:state.patrols)if(patrol.id.equals(order.company())
+            && patrol.owner.equals(player.getUUID()) && count(patrol)>0){
+            selected=patrol;break;
+        }
+        if(selected==null)return true;
+        if(action.startsWith("tg:set:")){
+            String mode=action.substring(7);
+            if(!RegimentTargetPolicy.validMode(mode))return true;
+            selected.targetMode=mode;
+            for(String key:new ArrayList<>(selected.targetOverrides.getAllKeys()))
+                selected.targetOverrides.remove(key);
+            state.setDirty();
+            player.displayClientMessage(Component.literal("Regiment targets: "+mode),true);
+            return true;
+        }
+        if(!action.startsWith("tg:rule|") || !"custom".equals(selected.targetMode))return true;
+        String[] parts=action.split("\\|",3);
+        if(parts.length!=3 || !RegimentTargetPolicy.validRule(parts[2]))return true;
+        ResourceLocation key=ResourceLocation.tryParse(parts[1]);
+        if(key==null || !BuiltInRegistries.ENTITY_TYPE.containsKey(key)
+            || BuiltInRegistries.ENTITY_TYPE.get(key).getCategory()==net.minecraft.world.entity.MobCategory.MISC)
+            return true;
+        if(selected.targetOverrides.getAllKeys().size()<2048
+            || selected.targetOverrides.contains(parts[1])){
+            selected.targetOverrides.putString(parts[1],parts[2]);state.setDirty();
+        }
+        return true;
+    }
+    /** Null means no policy (legacy behavior). Kingdom diplomacy remains authoritative. */
+    static Boolean targetPolicyDecision(Mob actor,LivingEntity enemy){
+        if(enemy==null || !(actor.level() instanceof ServerLevel level)
+            || !actor.getPersistentData().hasUUID(ENTITY_PATROL))return null;
+        UUID owner=MobUnitBridge.owner(actor);
+        if(owner==null)return null;
+        UUID patrolId=actor.getPersistentData().getUUID(ENTITY_PATROL);
+        for(Patrol patrol:state(level.getServer()).patrols){
+            if(!patrol.id.equals(patrolId) || !owner.equals(patrol.owner))continue;
+            if(!RegimentTargetPolicy.validMode(patrol.targetMode))return null;
+            if(enemy instanceof net.minecraft.world.entity.player.Player
+                || enemy instanceof net.minecraft.world.entity.OwnableEntity pet
+                   && pet.getOwnerUUID()!=null)return Boolean.FALSE;
+            ResourceLocation key=BuiltInRegistries.ENTITY_TYPE.getKey(enemy.getType());
+            boolean monster=enemy.getType().getCategory()==net.minecraft.world.entity.MobCategory.MONSTER;
+            boolean defending=actor.getLastHurtByMob()==enemy || actor.getLastHurtMob()==enemy;
+            return RegimentTargetPolicy.allows(patrol.targetMode,key.toString(),monster,
+                patrol.targetOverrides.getString(key.toString()),defending,false);
+        }
+        return null;
+    }
     /** Read-only player-owned company coordinates for Battalion creation.
      * The server is authoritative; client-supplied names never supply positions.
      * Virtual movement is reconciled without forcing terrain or soldier spawns. */
@@ -1468,6 +1524,9 @@ public final class PatrolManager {
         int patrolIndex=-1;
         boolean patrolLoop,attackMove;
         RegimentBehavior behavior=RegimentBehavior.OFFENSIVE;
+        /** Unset on older worlds, so legacy AI stays in force. */
+        String targetMode="";
+        final CompoundTag targetOverrides=new CompoundTag();
         boolean combatPaused;
         boolean battleAnchored;
         int battleX, battleY, battleZ;
@@ -1593,6 +1652,17 @@ public final class PatrolManager {
                     Math.clamp(t.getInt("patrolIndex"),0,p.patrolRoute.size()-1);
                 p.patrolLoop=p.patrolRoute.size()>=2 && t.getBoolean("patrolLoop");
                 p.attackMove=t.getBoolean("attackMove");
+                String savedMode=t.getString("rfTargetMode");
+                if(RegimentTargetPolicy.validMode(savedMode))p.targetMode=savedMode;
+                if(t.contains("rfTargetRules",Tag.TAG_COMPOUND)){
+                    CompoundTag saved=t.getCompound("rfTargetRules");
+                    for(String entityId:saved.getAllKeys()){
+                        if(p.targetOverrides.getAllKeys().size()>=2048)break;
+                        if(ResourceLocation.tryParse(entityId)!=null
+                            && RegimentTargetPolicy.validRule(saved.getString(entityId)))
+                            p.targetOverrides.putString(entityId,saved.getString(entityId));
+                    }
+                }
                 p.behavior=RegimentBehavior.read(t.getString("regimentBehavior"));
                 p.departureTick=t.getLong("departureTick");p.durationTicks=t.getLong("durationTicks");p.marching=t.getBoolean("marching");p.combatPaused=t.getBoolean("combatPaused");p.adminTest=t.getBoolean("adminTest");try {p.role=Role.valueOf(t.getString("role"));} catch (IllegalArgumentException ignored) {p.role=Role.LINE;}try { p.order=Order.valueOf(t.getString("order")); } catch (IllegalArgumentException ignored) { p.order=Order.MOVE; }p.battleAnchored=t.getBoolean("battleAnchored");p.battleX=t.getInt("battleX");p.battleY=t.getInt("battleY");p.battleZ=t.getInt("battleZ");p.disorganizedStacks=t.getInt("disorganizedStacks");
                 p.disorganizationWork=Math.max(0,t.getDouble("disorganizationWork"));
@@ -1663,6 +1733,11 @@ public final class PatrolManager {
                 t.putInt("patrolIndex",p.patrolIndex);
                 t.putBoolean("patrolLoop",p.patrolLoop);
                 t.putBoolean("attackMove",p.attackMove);
+                if(RegimentTargetPolicy.validMode(p.targetMode)){
+                    t.putString("rfTargetMode",p.targetMode);
+                    if(!p.targetOverrides.getAllKeys().isEmpty())
+                        t.put("rfTargetRules",p.targetOverrides.copy());
+                }
                 t.putString("regimentBehavior",p.behavior.name());
                 t.putInt("formationColumns",p.formationColumns);
                 t.putString("deploymentDesignation",p.deploymentDesignation);

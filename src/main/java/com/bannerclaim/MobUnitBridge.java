@@ -92,6 +92,7 @@ public final class MobUnitBridge {
         if(allowAllies)return living;
         // A stale F4 order must not override a newly negotiated peace or a
         // newly shared liege. Neutral kingdom members are not enemies either.
+        if(Boolean.FALSE.equals(PatrolManager.targetPolicyDecision(mob,living)))return null;
         return !KingdomMobAllegiance.affiliated(level.getServer(),entity)
             ||KingdomMobAllegiance.hostile(level.getServer(),mob,entity)
             ?living:null;
@@ -110,7 +111,8 @@ public final class MobUnitBridge {
             boolean enemy=KingdomMobAllegiance.affiliated(level.getServer(),candidate)
                 ?KingdomMobAllegiance.hostile(level.getServer(),mob,candidate)
                 : candidate instanceof Monster;
-            if(!enemy)continue;
+            Boolean policy=PatrolManager.targetPolicyDecision(mob,candidate);
+            if(Boolean.FALSE.equals(policy) || policy==null && !enemy)continue;
             double d=mob.distanceToSqr(candidate);
             if(d<nearest){nearest=d;best=candidate;}
         }
@@ -119,7 +121,9 @@ public final class MobUnitBridge {
     /** Only enlisted mobs lacking native melee attributes receive the existing real
      * fallback melee goal. Targets remain diplomacy-authorized by their regiment. */
     static void setRegimentFallbackAttack(Mob mob,LivingEntity enemy){
-        if(owner(mob)==null || enemy==null || allies(mob.getServer(),mob,enemy)
+        if(owner(mob)==null || enemy==null
+            || Boolean.FALSE.equals(PatrolManager.targetPolicyDecision(mob,enemy))
+            || allies(mob.getServer(),mob,enemy)
             ||KingdomMobAllegiance.affiliated(mob.getServer(),enemy)
                 &&!KingdomMobAllegiance.hostile(mob.getServer(),mob,enemy))return;
         setMovement(mob,HywMobOrders.Kind.ATTACK,mob.blockPosition(),enemy.getUUID());
@@ -621,9 +625,15 @@ public final class MobUnitBridge {
         if(!BannerAI.allowsNativeTarget(mob,other)){
             event.setCanceled(true);return;
         }
+        Boolean targetPolicy=PatrolManager.targetPolicyDecision(mob,other);
         if(KingdomMobAllegiance.affiliated(server,other)){
-            if(!KingdomMobAllegiance.hostile(server,mob,other))
+            if(!KingdomMobAllegiance.hostile(server,mob,other)
+                || Boolean.FALSE.equals(targetPolicy))
                 event.setCanceled(true);
+            return;
+        }
+        if(targetPolicy!=null){
+            if(!targetPolicy)event.setCanceled(true);
             return;
         }
         // All enlisted troops (not every wild mob) retain the preexisting
@@ -752,7 +762,9 @@ public final class MobUnitBridge {
         return new HywMobOrders.Order(order.kind(),order.point(),enemy,target);
     }
     private static void attack(ServerLevel level,Mob mob,LivingEntity enemy){
-        if(enemy==null||!enemy.isAlive()||allies(level.getServer(),mob,enemy)
+        if(enemy==null||!enemy.isAlive()
+            || Boolean.FALSE.equals(PatrolManager.targetPolicyDecision(mob,enemy))
+            || allies(level.getServer(),mob,enemy)
             ||KingdomMobAllegiance.affiliated(level.getServer(),enemy)
                 &&!KingdomMobAllegiance.hostile(level.getServer(),mob,enemy))return;
         mob.setTarget(enemy);
