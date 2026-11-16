@@ -27,6 +27,8 @@ jobs:
       - name: Verify Simbiote source and Ledger integration
         shell: bash
         run: python3 tools/verify_simbiote_foundation.py
+      - name: Audit evolutionary skill and research integration
+        run: python3 tools/verify_simbiote_progression.py
       - name: Fetch and verify pinned compile dependencies
         run: python3 tools/fetch_build_dependencies.py
       - name: Build mod and run configured Gradle audits

@@ -29,3 +29,13 @@ Revert the cohesive feature commits and verify all listed integration paths. Exi
 ## Follow-up safety review
 
 On 2026-11-16 the tick hook was adjusted to skip non-Simbiote players before deserializing Calling state, and clone / cleanup now avoid writing Simbiote data onto unrelated Callings. The branch remains unmerged pending compilation and in-world checks.
+
+## Milestone II — evolutionary skills and neural weaving (2026-11-16)
+
+Extended the same feature branch and draft PR. Added `SimbioteResearch` (server-selected living-creature samples, persistent unique imprints, a three-gate neural-weaving puzzle and one point per stable novel imprint), `SimbioteSkillRules` (first skill in each of five paths with three exclusive purchasable behavioral modifiers), `SimbioteSkillsRuntime` (five active skill implementations and their mode-specific in-world behavior), and `SimbioteTertiaryDesign` (90 distinct, **non-purchasable** tertiary design specifications).
+
+The Ledger now has an active research puzzle, five evolutionary choices gated by two completed imprints, server-authoritative skill/mode purchases, an expanded active-anatomy action list, and a tertiary design inspector. These server-provided states are routed through `LedgerWebBridge` with existing player authentication. The unified ability wheel exposes only implemented purchased skills. No simulated client progress or trust in browser-supplied rewards.
+
+Gameplay restrictions: hostile-only invasive effects, single evolutionary path, no world edits from abilities, non-teleporting Slipform, persistent purchases and cooldowns, no player infection, no remote invulnerability or ownership bypass. Existing Calling behavior remains isolated.
+
+**Scope still outstanding:** the other 20 Ascendancy skills and their 60 behavioral modes; all 450 tertiary gameplay implementations (90 documented designs are not live); other five research minigames; real organism models, animations and bespoke sounds; full balancing and in-game tests. Keep this PR in draft until a Java 21 NeoForge build and the repository audits pass. Static source checks are not a substitute for compilation.
