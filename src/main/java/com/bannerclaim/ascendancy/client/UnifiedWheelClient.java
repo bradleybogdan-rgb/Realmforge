@@ -164,6 +164,7 @@ public final class UnifiedWheelClient {
         if("vampire".equals(primary())) for(String power:WheelModel.VAMPIRE_POWERS)if(allowed("class:"+power))all.add("class:"+power);
         if("lycanthrope".equals(primary())) for(String power:WheelModel.LYCANTHROPE_POWERS)if(allowed("class:"+power))all.add("class:"+power);
         if("lich".equals(primary())) for(String power:WheelModel.LICH_POWERS)if(allowed("class:"+power))all.add("class:"+power);
+        if("dragonborn".equals(primary())) for(String power:WheelModel.DRAGON_POWERS)if(allowed("class:"+power))all.add("class:"+power);
         for(var spell:cachedSpells)all.add("spell:"+spell.id());
         return all;
     }

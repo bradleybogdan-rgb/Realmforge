@@ -1,0 +1,281 @@
+.dragon-codex-active {
+  --dragon-ink:#352217;
+  --dragon-rust:#813e2d;
+  --dragon-paper:#f5d9a8;
+  --dragon-leaf:#f2dbb1;
+  background-color:#1e1512;
+}
+.dragon-codex {
+  color:var(--dragon-paper);
+  width:min(1180px,100%);
+  margin-inline:auto;
+  padding:clamp(6px,1.3vw,22px);
+  font-family:Georgia,Cambria,serif;
+}
+.dragon-bar {
+  display:flex;
+  gap:24px;
+  align-items:center;
+  margin:0 6px 10px;
+}
+.dragon-bar h2 {
+  color:#f2d6ac;
+  font-size:clamp(24px,3vw,41px);
+  font-weight:400;
+  letter-spacing:-.035em;
+  margin:0;
+}
+.dragon-back.button,.dragon-ribbon.button {
+  color:#eed5b0;
+  border:1px solid #a477545d;
+  background:#34201b;
+  font-family:inherit;
+  border-radius:3px;
+}
+.dragon-back.button:hover,.dragon-ribbon.button:hover {background:#563124;color:#fff1d1}
+.dragon-ribbons {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  align-items:flex-end;
+  padding:0 7% 0;
+  margin-bottom:-3px;
+  position:relative;
+  z-index:2;
+}
+.dragon-ribbon.button {
+  padding:7px 14px;
+  text-transform:capitalize;
+  border-radius:5px 5px 1px 1px;
+  box-shadow:0 -3px 8px #120d0a50 inset;
+  min-height:34px;
+}
+.dragon-ribbon.button[aria-current=page] {
+  color:#361e15;
+  background:linear-gradient(#e7b983,#c48c56);
+  border-color:#efca8f;
+  box-shadow:0 -1px 8px #fff2bf45 inset,0 2px 4px #0d0809a0;
+}
+.dragon-book {
+  position:relative;
+  isolation:isolate;
+  height:clamp(570px, 68vw, 820px);
+  background:#281a11 url('calling-art/dragon-codex.png') center / 100% 100% no-repeat;
+  color:var(--dragon-ink);
+  perspective:1800px;
+  box-shadow:0 20px 55px #120b09a0;
+  border-radius:5px;
+}
+.dragon-spread {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  height:100%;
+  box-sizing:border-box;
+  column-gap:9.2%;
+  padding:11.5% 13% 11%;
+}
+.dragon-leaf {min-width:0;min-height:0;position:relative;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable}
+.dragon-verso {display:flex;flex-direction:column;overflow:clip;scrollbar-gutter:auto}
+.dragon-verso > :not(.dragon-verso-art) {flex:none}
+.dragon-leaf.dragon-verso h2 {font-size:clamp(23px,3.25vw,42px)}
+.dragon-verso .dragon-hand {margin:.3em 0;font-size:clamp(13px,1.35vw,17px)}
+.dragon-verso-art {flex:1 1 260px;min-height:0;container-type:size;display:grid;place-items:center}
+.dragon-verso-art > :is(.dragon-plate,.dragon-body-diagram) {width:min(100cqw,96cqh,330px);margin:0}
+.dragon-verso-art .dragon-body-diagram > .dragon-plate {width:100%;margin:0}
+.dragon-leaf h2,.dragon-leaf h3 {
+  color:#3e2117;
+  font-family:Georgia,Cambria,serif;
+  letter-spacing:-.037em;
+  line-height:1.06;
+  margin:.23em 0 .45em;
+  font-weight:400;
+}
+.dragon-leaf h2 {font-size:clamp(25px,3.75vw,50px)}
+.dragon-leaf h3 {font-size:clamp(20px,2.15vw,30px)}
+.dragon-leaf h3:not(:first-child){margin-top:.7em}
+.dragon-caption,.dragon-fig {
+  color:#733725;
+  font:700 10px/1.4 Georgia,serif;
+  letter-spacing:.19em;
+  text-transform:uppercase;
+}
+.dragon-hand,.dragon-verse {
+  color:#573526;
+  font-size:clamp(14px,1.45vw,18px);
+  font-style:italic;
+  line-height:1.43;
+  margin:.5em 0;
+}
+.dragon-instruction,.dragon-surveys,.dragon-leaf small {
+  color:#492e21;
+  font-size:13px;
+  line-height:1.39;
+}
+.dragon-plate {
+  background-image:url('calling-art/dragon-plates.png');
+  background-size:300% 200%;
+  background-repeat:no-repeat;
+  aspect-ratio:1;
+  width:min(100%,330px);
+  margin:12px auto 5px;
+  mix-blend-mode:multiply;
+  opacity:.66;
+  filter:brightness(1.05) sepia(.28);
+  mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(transparent,#000 7%,#000 93%,transparent);
+  mask-composite:intersect;
+  transition:opacity .3s;
+  position:relative;
+}
+.dragon-plate-0 {background-position:0 0}
+.dragon-plate-1 {background-position:50% 0}
+.dragon-plate-2 {background-position:100% 0}
+.dragon-plate-3 {background-position:0 100%}
+.dragon-plate-4 {background-position:50% 100%}
+.dragon-plate-5 {background-position:100% 100%}
+.dragon-plate-awakened {
+  opacity:.94;
+  transform-origin:center 60%;
+  animation:dragon-sketch-breathe 6s ease-in-out infinite;
+}
+@keyframes dragon-sketch-breathe {50%{transform:scale(1.032);filter:brightness(1.05) sepia(.05)}}
+.dragon-ink-motion {
+  display:block;
+  position:absolute;
+  inset:15%;
+  pointer-events:none;
+  opacity:0;
+  mix-blend-mode:multiply;
+}
+.dragon-plate-0 .dragon-ink-motion {
+  background:radial-gradient(ellipse at 52% 46%,#be612f55,transparent 34%);
+  animation:dragon-egg-pulse 4s ease-in-out infinite;
+}
+.dragon-plate-1 .dragon-ink-motion {
+  background:radial-gradient(ellipse at 17% 38%,#e14f1e70,transparent 34%);
+  animation:dragon-ink-exhale 3.5s ease-in-out infinite;
+}
+.dragon-plate-2.dragon-plate-awakened {animation:dragon-wing-spar 4s ease-in-out infinite;transform-origin:19% 65%}
+.dragon-plate-3 .dragon-ink-motion {
+  background:repeating-linear-gradient(141deg,transparent 0 18px,#8b432d50 19px 20px,transparent 22px 30px);
+  mask-image:radial-gradient(ellipse,#000 24%,transparent 64%);
+  animation:dragon-egg-pulse 4s ease-in-out infinite;
+}
+.dragon-plate-4.dragon-plate-awakened {animation:dragon-talon-flex 3.8s ease-in-out infinite;transform-origin:67% 25%}
+@keyframes dragon-egg-pulse {45%,60%{opacity:.9}}
+@keyframes dragon-ink-exhale {40%{opacity:.88;transform:translateX(-9%) scaleX(1.1)}65%{opacity:.1;transform:translateX(-21%) scaleX(1.22)}}
+@keyframes dragon-wing-spar {43%{transform:rotate(-4deg) scaleY(.96)}65%{transform:rotate(2deg) scaleY(.99)}}
+@keyframes dragon-talon-flex {45%{transform:rotate(4deg) scaleY(.95)}}
+.dragon-body-diagram {position:relative;width:min(100%,330px);margin:auto}
+.dragon-annotation.button {position:absolute;padding:2px 6px;min-height:24px;border-radius:50%;box-shadow:0 0 0 3px #f8d7916b}
+.dragon-annotation.mark-0 {top:51%;left:46%}
+.dragon-annotation.mark-1 {top:30%;left:16%}
+.dragon-annotation.mark-2 {top:23%;left:64%}
+.dragon-annotation.mark-3 {top:60%;left:48%}
+.dragon-annotation.mark-4 {top:71%;left:21%}
+.dragon-fig {text-align:center;margin:0 0 .8em}
+.dragon-surveys {list-style:none;padding:0;margin:1em 0}
+.dragon-surveys li {padding:7px 4px 7px 22px;border-bottom:1px solid #79472b3e;position:relative}
+.dragon-surveys li::before {content:'◇';position:absolute;left:2px;color:#81432f}
+.dragon-surveys li.recorded::before {content:'✓';color:#3d4b25}
+.dragon-surveys .recorded {color:#42502a}
+.dragon-surveys .dragon-field-note {display:block;font-style:italic;margin-top:3px}
+.dragon-action.button {
+  font:700 12px/1.22 Georgia,serif;
+  color:#452419;
+  background:#f0cc97a3;
+  border:1px solid #8a4c327a;
+  border-radius:3px;
+  padding:7px 10px;
+  min-height:30px;
+}
+.dragon-action.button:hover:not(:disabled) {background:#f8dbad;box-shadow:0 1px 6px #a354324e}
+.dragon-action.button:focus-visible,.dragon-ribbon.button:focus-visible {outline:2px solid #713622;outline-offset:2px}
+.dragon-action.button:disabled {opacity:.52}
+.dragon-wax.button {
+  background:#803e2a;
+  color:#fff1ce;
+  box-shadow:inset 0 0 0 2px #f0ab7470;
+}
+.dragon-wax.button:hover:not(:disabled) {background:#a15234}
+.dragon-inline,.dragon-anatomy,.dragon-lineages {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.dragon-lineages {margin:12px 0 16px}
+.dragon-action.engraved {
+  background:#79442b;
+  color:#fff0d3;
+}
+.dragon-action.engraved:hover:not(:disabled){background:#8f5436}
+.dragon-mode {padding:8px 0;border-top:1px solid #8753384a;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
+.dragon-mode strong {grid-column:1;color:#4a2419}
+.dragon-mode small {grid-column:1}
+.dragon-mode button {grid-column:2;grid-row:1 / span 2;align-self:center}
+.dragon-mode.chosen strong,.dragon-mode .dragon-trial {color:#4a4b23}
+.dragon-mode .dragon-trial:empty {display:none}
+.dragon-refinements {margin-top:9px}
+.dragon-refinements summary {cursor:pointer;font-size:13px;color:#652f21}
+.dragon-refinement-grid,.dragon-fragments,.dragon-slots {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+  margin:7px 0;
+}
+.dragon-refinement-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.dragon-fragment.button,.dragon-refinement-grid button {white-space:normal}
+.dragon-fragment.button {cursor:grab;padding:5px 3px}
+.dragon-fragment[aria-pressed=true] {outline:2px solid #85482a;outline-offset:1px}
+.dragon-fragment small,.dragon-refinement-grid small {display:block;font-weight:400;margin-top:4px}
+.dragon-slot.button {min-height:44px;border-style:dashed;background:#bc855144}
+.dragon-slot.filled {border-style:solid;background:#bf864f75}
+.dragon-verse {border-bottom:1px solid #8f543644;padding:9px 3px}
+.dragon-status {
+  min-height:1.6em;
+  color:#efd7ad;
+  margin:.65em 1em;
+  font-size:15px;
+}
+.dragon-status.error {color:#ffc39c}
+.dragon-turn {
+  position:absolute;
+  inset:12% 9.5% 13% 50%;
+  z-index:3;
+  pointer-events:none;
+  transform-origin:left;
+  background:linear-gradient(95deg,#af7449,#e4bf86 7%,#f6dbae 63%,#c18756);
+  border-radius:2% 6% 4% 2%;
+  box-shadow:8px 4px 23px #3c1e12a0,inset -5px 0 10px #8b593b59;
+  animation:dragon-forward .68s cubic-bezier(.18,.57,.32,1) both;
+}
+.dragon-turn.reverse {
+  inset:12% 50% 13% 9.5%;
+  transform-origin:right;
+  animation-name:dragon-backward;
+}
+@keyframes dragon-forward {
+  0%{transform:rotateY(0);opacity:.98}
+  65%{opacity:.78}
+  100%{transform:rotateY(-169deg);opacity:0}
+}
+@keyframes dragon-backward {
+  0%{transform:rotateY(0);opacity:.98}
+  65%{opacity:.78}
+  100%{transform:rotateY(169deg);opacity:0}
+}
+@media(max-width:760px){
+  .dragon-spread {padding:11% 11% 10%;gap:7%}
+  .dragon-ribbon.button {padding:6px 8px;font-size:11px}
+  .dragon-mode {display:block}
+  .dragon-mode strong,.dragon-mode small {display:block}
+  .dragon-mode .button {margin-top:4px}
+}
+@media(max-width:510px){
+  .dragon-book {background-size:200% 100%;background-position:left;height:740px}
+  .dragon-spread {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,2fr) minmax(0,3fr);gap:14px;padding:11% 10% 12% 13%}
+  .dragon-leaf + .dragon-leaf {border-top:1px solid #905c3a77;padding-top:12px}
+  .dragon-turn {inset-inline:10%;width:80%}
+  .dragon-plate {width:65%}
+}
+@media(prefers-reduced-motion:reduce){.dragon-turn,.dragon-plate.dragon-plate-awakened,.dragon-plate .dragon-ink-motion{animation:none}.dragon-turn{display:none}}

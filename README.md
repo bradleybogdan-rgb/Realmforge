@@ -1,25 +1,23 @@
 # Realmforge
 
-**Realmforge** (formerly **Banner Claims**) is a Minecraft **1.21.1 / NeoForge** source project for kingdom management, political territories, military regiments, villages and holdings.
+Realmforge is a Minecraft **1.21.1 / NeoForge 21.1.248** mod for kingdoms, territory, military regiments, villages, holdings, and playable Callings. The active development baseline on GitHub `main` is **v25.4 Riverstone Holds L1–L4 / Castle Surface**. The registered mod version is `1.6.2-dragonborn.18`.
 
-This repository's current **strategic development baseline is K3 (November 7, 2026)**, promoted from pinned gameplay source `b6ce325aba8cb4039ba0e3684b1fbc66627ae832`. Five isolated real NeoForge CI runs compiled the tested source and completed 360 strategic cycles apiece. This is a **tested development baseline, not a fully validated binary release**; player/client behavior, save migration and longer regression gates remain open. See [K3 strategic development baseline](docs/STRATEGIC_DEVELOPMENT_BASELINE_K3_2026-11-07.md).
+The [v25.4 change record](docs/change-records/2026-11-15-v254-source-baseline.md) documents the reconstruction, verification, and rollback. The [v25.4 release archive](https://github.com/bradleybogdan-rgb/Realmforge/releases/tag/v25.4-riverstone-baseline) stores the supplied test JAR and source-built JAR with distinct filenames and checksums.
 
-**Current source build:** `1.6.2-lich.5`, including Lycanthrope and Lich. See [build provenance and verification](docs/builds/realmforge-1.6.2-lich.5_binary_reference.md).
+## Build
 
-> **November 15, 2026 — v25.4 compiled JAR is newer than this source.** A user-provided `1.6.2-dragonborn.18` / v25.4 test JAR contains additional Dragonborn, command-wheel, map and mixin Java classes **not yet recovered into GitHub**. The four Riverstone hold NBT assets on `main` match that JAR exactly, but **building this repository does not reproduce the v25.4 JAR**. Do not rename the resulting source build as v25.4 or replace a tested binary with it without feature and save-migration checks. See [verified v25.4 reconciliation inventory](docs/V254_BINARY_SOURCE_RECONCILIATION_2026-11-15.md) and the [read-only parity gate](tools/audit_v254_source_reconciliation.py).
+Install JDK 21 and Python 3. From the repository root, fetch the pinned compile dependencies, then build and run the audits.
 
+~~~powershell
+python tools/fetch_build_dependencies.py
+.\gradlew.bat build
+~~~
 
-**Permanent source and reversible update policy:** An update to the "main mod" must include authored Java/assets/tests in GitHub `main`, a dated [change record](docs/change-records/TEMPLATE.md), and a source-backed build; a patched test JAR alone does not satisfy this requirement. See [source-of-truth rules](docs/REALMFORGE_SOURCE_OF_TRUTH.md) and the [v25.4 recovery archive](docs/RECOVERY_ARCHIVES_2026-11-15.md). The recovery archives are historical evidence and are **not yet fully integrated into playable source**.
+On Linux or macOS, use `python3` and `./gradlew build`. The build writes the mod to `build/libs/`. Existing local dependency files can be supplied with the Gradle properties `dragonSurvivalJar`, `geckoLibJar`, and `lambDynamicLightsApiJar`.
 
-## Quick start
+## Updating main
 
-Install **Java 21** and build from this directory:
-
-```powershell
-.\gradlew.bat clean build
-```
-
-The generated mod JAR will be in `build/libs/` and use the **realmforge** filename. Keep **only one** Realmforge / old Banner Claims mod JAR in the Minecraft `mods` folder. Back up world saves before testing an updated mod.
+Start every change from GitHub `main`. Add a [dated change record](docs/change-records/TEMPLATE.md) and link it from the pull request. Verify the merge on GitHub and attach important test and running JARs to releases tied to their source commits. See the [source and release workflow](docs/REALMFORGE_SOURCE_OF_TRUTH.md).
 
 ## Technical identity and save compatibility
 
@@ -29,11 +27,11 @@ The visible name is **Realmforge**, but the **internal mod ID is still `bannercl
 
 - `src/main/java/`: mod/gameplay/client code and optional integration hooks.
 - `src/main/resources/`: resource packs, structure templates, textures and metadata.
-- `src/main/templates/`: generated NeoForge metadata template.
+- `src/main/resources/META-INF/neoforge.mods.toml`: active NeoForge metadata. Update its mod version with `gradle.properties` when changing the release version.
 - `src/audit/`: standalone Java audits invoked by Gradle `check` tasks.
 - `tools/` and `verification/`: engineering and regression tools. Do not delete them assuming they are runtime dead code.
 - `gradle/`, `gradlew`, `gradlew.bat`: the required Gradle wrapper and build tooling.
-- `docs/CURRENT_SOURCE_STATUS.md`: status, limitations and scope of the source snapshot.
+- `docs/CURRENT_SOURCE_STATUS.md`: status of the earlier Lich-era snapshot.
 - `docs/CLEANUP_REPORT.md`: audit of exclusions made to this archive.
 
 ## Automated checks

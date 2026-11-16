@@ -58,6 +58,8 @@ An unmerged PR is recoverable source **but not production code**. Review and int
 
 ## Reconciliation checklist
 
+The checklist below describes the original recovery state. The later [v25.4 source change record](change-records/2026-11-15-v254-source-baseline.md) tracks the source import and verification.
+
 1. Source-backed v25.4 command wheel: 6 authored Java classes recovered, but 15 other top-level classes plus existing-method changes still missing from `src/main`.
 2. Source-backed Dragonborn: original V3–V19 patch kits and a compiled-class reference recovered; complete V21 behavior and runtime hooks still need authored source and code review.
 3. Vampire and regiment feature branches remain unmerged; source already preserved in GitHub but needs review and integration tests.

@@ -332,8 +332,7 @@ public final class PatrolManager {
         BATTLE_DEPLOY_RETRY.clear();physicalBattleServer=null;battleLogTick=0L;
         battleServer=null;lastBattleRefresh=Long.MIN_VALUE;
         LAST_SENT_SNAPSHOTS.clear();LAST_SENT_SNAPSHOT_TICK.clear();
-        LAST_F4_ROSTERS.clear();LAST_F4_TICKS.clear();
-        f4PacketsSkipped=visibilityCandidatesSkipped=0;
+        visibilityCandidatesSkipped=0;
         targetedVirtualizations=globalVirtualizationSweepsAvoided=0;
     }
 
@@ -1407,7 +1406,7 @@ public final class PatrolManager {
     private static final int DEACTIVATE_DISTANCE = 192; // Twelve chunks prevents boundary flicker.
     static final String ENTITY_PATROL = "BannerClaimPatrolId";
     private static final SavedData.Factory<State> FACTORY = new SavedData.Factory<>(State::new, State::load, null);
-    private static State state(MinecraftServer server) { return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "bannerclaim_patrols"); }
+    static State state(MinecraftServer server) { return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "bannerclaim_patrols"); }
     /** Virtual Great Work attrition for player-owned companies; uses the same
      * world work, range and exposed-cycle thresholds as NPC forces. A deployed
      * unit's saved roster slot remains authoritative and its loaded entity is
@@ -1447,7 +1446,7 @@ public final class PatrolManager {
         }
     }
 
-    private static final class Patrol {
+    static final class Patrol {
         UUID id = UUID.randomUUID();
         UUID owner;
         String name, dimension = "";
@@ -1467,6 +1466,10 @@ public final class PatrolManager {
         final List<BlockPos> patrolRoute=new ArrayList<>();
         int patrolIndex=-1;
         boolean patrolLoop,attackMove;
+
+        public int v25AttackMask;
+        public String v254TargetMode;
+        public CompoundTag v254TargetRules;
         RegimentBehavior behavior=RegimentBehavior.OFFENSIVE;
         boolean combatPaused;
         boolean battleAnchored;
@@ -1568,7 +1571,9 @@ public final class PatrolManager {
         return true;
     }
 
-    private static final class State extends SavedData {
+    static final class State extends SavedData {
+        private State() {}
+
         final List<Patrol> patrols = new ArrayList<>();
         final List<BattleZone> savedZones = new ArrayList<>();
         static State load(CompoundTag tag, HolderLookup.Provider registries) {
@@ -1594,6 +1599,8 @@ public final class PatrolManager {
                 p.patrolLoop=p.patrolRoute.size()>=2 && t.getBoolean("patrolLoop");
                 p.attackMove=t.getBoolean("attackMove");
                 p.behavior=RegimentBehavior.read(t.getString("regimentBehavior"));
+                V25RouteModes.load(p, t);
+                V254TargetRules.load(p, t);
                 p.departureTick=t.getLong("departureTick");p.durationTicks=t.getLong("durationTicks");p.marching=t.getBoolean("marching");p.combatPaused=t.getBoolean("combatPaused");p.adminTest=t.getBoolean("adminTest");try {p.role=Role.valueOf(t.getString("role"));} catch (IllegalArgumentException ignored) {p.role=Role.LINE;}try { p.order=Order.valueOf(t.getString("order")); } catch (IllegalArgumentException ignored) { p.order=Order.MOVE; }p.battleAnchored=t.getBoolean("battleAnchored");p.battleX=t.getInt("battleX");p.battleY=t.getInt("battleY");p.battleZ=t.getInt("battleZ");p.disorganizedStacks=t.getInt("disorganizedStacks");
                 p.disorganizationWork=Math.max(0,t.getDouble("disorganizationWork"));
                 p.recoveryLastTick=t.getLong("recoveryLastTick");
@@ -1663,6 +1670,8 @@ public final class PatrolManager {
                 t.putInt("patrolIndex",p.patrolIndex);
                 t.putBoolean("patrolLoop",p.patrolLoop);
                 t.putBoolean("attackMove",p.attackMove);
+                V25RouteModes.save(p, t);
+                V254TargetRules.save(p, t);
                 t.putString("regimentBehavior",p.behavior.name());
                 t.putInt("formationColumns",p.formationColumns);
                 t.putString("deploymentDesignation",p.deploymentDesignation);
@@ -1882,30 +1891,16 @@ public final class PatrolManager {
      * their snapshots immediately through snapshot(player). */
     static boolean SKIP_UNCHANGED_SNAPSHOTS=true;
     static boolean FAST_VISIBILITY_MARKERS=true;
-    // F4 roster is also a full per-player packet. The 30s keepalive handles
-    // client reconnect/stale state without sending identical UUID arrays each refresh.
-    private static final Map<UUID,List<UUID>> LAST_F4_ROSTERS=new HashMap<>();
-    private static final Map<UUID,Long> LAST_F4_TICKS=new HashMap<>();
-    private static long f4PacketsSkipped,visibilityCandidatesSkipped;
-    private static void sendF4Roster(ServerPlayer player,List<UUID> ids,long now){
-        UUID viewer=player.getUUID();
-        Long last=LAST_F4_TICKS.get(viewer);
-        if(!RegimentPerformanceMath.shouldSendRoster(SKIP_UNCHANGED_SNAPSHOTS,
-            ids,LAST_F4_ROSTERS.get(viewer),last,now)){f4PacketsSkipped++;return;}
-        PacketDistributor.sendToPlayer(player,new MobF4SyncPayload(ids));
-        LAST_F4_ROSTERS.put(viewer,List.copyOf(ids));LAST_F4_TICKS.put(viewer,now);
-    }
+    private static long visibilityCandidatesSkipped;
     private static final Map<UUID,PatrolSnapshot> LAST_SENT_SNAPSHOTS=new HashMap<>();
     private static final Map<UUID,Long> LAST_SENT_SNAPSHOT_TICK=new HashMap<>();
     static void setSkipUnchangedSnapshots(boolean enabled){
         SKIP_UNCHANGED_SNAPSHOTS=enabled;
         LAST_SENT_SNAPSHOTS.clear();
         LAST_SENT_SNAPSHOT_TICK.clear();
-        LAST_F4_ROSTERS.clear();LAST_F4_TICKS.clear();
     }
     static String extraPerformanceStatus(){
-        return ",f4_packets_skipped="+f4PacketsSkipped
-            +",visibility_candidates_skipped="+visibilityCandidatesSkipped
+        return ",visibility_candidates_skipped="+visibilityCandidatesSkipped
             +",targeted_virtualizations="+targetedVirtualizations
             +",global_virtualization_sweeps_avoided="+globalVirtualizationSweepsAvoided;
     }
@@ -1932,6 +1927,16 @@ public final class PatrolManager {
             entries.add(new PatrolSnapshot.Entry(p.name,p.dimension,p.x,p.y,p.z,count(p),p.deployed,remaining,composition(p),inCombat(player.server,state(player.server),p),p.role.name(),p.order.name(),p.originX,p.originY,p.originZ,p.targetX,p.targetY,p.targetZ,combatInfo(player.server,state(player.server),p)));
         }
         List<PatrolSnapshot.Marker> markers=new ArrayList<>();
+        var dragon=com.bannerclaim.ascendancy.dragonborn.Dragonborn.loadedCompanion(player);
+        if(dragon!=null) {
+            String name=com.bannerclaim.ascendancy.dragonborn.Dragonborn.regimentName(dragon);
+            String dimension=dragon.level().dimension().location().toString();
+            var at=dragon.blockPosition();
+            entries.add(new PatrolSnapshot.Entry(name,dimension,at.getX(),at.getY(),at.getZ(),1,true,0,
+                    com.bannerclaim.ascendancy.dragonborn.Dragonborn.regimentGrowth(dragon),dragon.getTarget()!=null,"LINE",dragon.followingOwner()?"FOLLOW":"MOVE",at.getX(),at.getY(),at.getZ(),at.getX(),at.getY(),at.getZ(),"Dragon companion"));
+            markers.add(new PatrolSnapshot.Marker(name+" [DRAGON | "+(dragon.followingOwner()?"FOLLOW":"STAY")+"] (1)",dimension,at.getX(),at.getZ(),0xFF36D65A,
+                    "Company: "+name+"\nTroops: 1\nComposition: "+com.bannerclaim.ascendancy.dragonborn.Dragonborn.regimentGrowth(dragon)));
+        }
         State s=state(player.server);
         boolean reveal=revealAll(player);
         List<Patrol> ownedSpotters=new ArrayList<>();
@@ -2377,8 +2382,10 @@ public final class PatrolManager {
     }
 
     public static void action(ServerPlayer player, PatrolPacket packet) {
+        if (V25RouteModes.dispatchAttackWaypoint(player, packet)) return;
         State s=state(player.server);String name=packet.name().trim();
         if(packet.action().equals("list")) {snapshot(player);return;}
+        if(com.bannerclaim.ascendancy.dragonborn.Dragonborn.regimentOrder(player,packet)) return;
         if(packet.action().equals("battle_report")) {sendBattleReport(player,packet.name());return;}
         if(packet.action().equals("hold_found")){
             try{player.sendSystemMessage(Component.literal(PlayerHoldingConstruction.establish(player,name,
@@ -2633,9 +2640,16 @@ public final class PatrolManager {
         p.patrolRoute.add(new BlockPos(p.x,p.y,p.z));
         p.patrolRoute.add(destination);
         p.patrolIndex=1;p.patrolLoop=false;p.attackMove=attackMove;
+        V25RouteModes.begin(p, attackMove);
         setRouteDestination(server,p,destination);
     }
-    private static boolean routeCommand(MinecraftServer server,Patrol p,String action,BlockPos destination){
+    private static boolean routeCommand(MinecraftServer server, Patrol patrol, String action, BlockPos destination) {
+        boolean accepted = applyRouteCommand(server, patrol, action, destination);
+        V25RouteModes.afterCommand(patrol, action, accepted);
+        return accepted;
+    }
+
+    private static boolean applyRouteCommand(MinecraftServer server,Patrol p,String action,BlockPos destination){
         String verb=action.contains("@")?action.substring(0,action.indexOf('@')):action;
         if(verb.equals("patrol_close")){
             if(p.patrolRoute.size()<2
@@ -2675,10 +2689,13 @@ public final class PatrolManager {
         int next=RegimentRouteMath.next(p.patrolIndex,p.patrolRoute.size(),p.patrolLoop);
         if(next<0){
             p.marching=false;p.durationTicks=0;p.attackMove=false;
+            syncPhysicalAttackMove(p);
             state(server).setDirty();return;
         }
         p.patrolIndex=next;
+        V25RouteModes.apply(p);
         setRouteDestination(server,p,p.patrolRoute.get(next));
+        syncPhysicalAttackMove(p);
     }
     private static void advanceRouteIfArrived(MinecraftServer server,Patrol p){
         if(!p.marching||p.patrolRoute.size()<2)return;
@@ -2717,7 +2734,9 @@ public final class PatrolManager {
     static void cancelCommanderRoute(ServerPlayer player,UUID regiment){
         for(Patrol p:state(player.server).patrols)
             if(p.id.equals(regiment)&&p.owner.equals(player.getUUID())){
-                p.patrolRoute.clear();p.patrolIndex=-1;p.patrolLoop=false;p.attackMove=false;
+                p.patrolRoute.clear();
+                V25RouteModes.reset(p);
+                p.patrolIndex=-1;p.patrolLoop=false;p.attackMove=false;
                 BattalionManager.stopFollowingRegiment(player.server,p.id);
                 p.marching=false;p.durationTicks=0;p.targetX=p.x;p.targetY=p.y;p.targetZ=p.z;
                 state(player.server).setDirty();return;
@@ -3052,7 +3071,6 @@ public final class PatrolManager {
     private static long targetedVirtualizations,globalVirtualizationSweepsAvoided;
     private static void virtualize(MinecraftServer server,Patrol p) {
         boolean returningFromFight=BannerAI.pursuing("player:"+p.id);
-        MobUnitBridge.clearCompanyOrder(p.id);
         var regimentLevel=server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(p.dimension)));
         if(regimentLevel!=null)RegimentCommandBridge.detach(p.id,regimentLevel);
         BannerAI.unregister("player:"+p.id);
@@ -3742,22 +3760,6 @@ public final class PatrolManager {
         if(server.overworld().getGameTime()%100==0) notifyContacts(server,s);
         if(server.overworld().getGameTime()%100==0) {
             for(ServerPlayer player:server.getPlayerList().getPlayers()) {
-                // Synchronize only currently deployed recruited vanilla mob UUIDs to their owner.
-                // HYW F4 can render/select them locally without ever casting them to a HYW soldier.
-                List<UUID> playerMobIds=new ArrayList<>();
-                for(Patrol own:s.patrols) {
-                    if(!own.deployed||!own.owner.equals(player.getUUID())||playerMobIds.size()>=512)continue;
-                    var loc=ResourceLocation.tryParse(own.dimension);
-                    ServerLevel active=loc==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,loc));
-                    if(active==null||active!=player.serverLevel())continue;
-                    for(UUID id:own.active.values()){
-                        Entity recruited=active.getEntity(id);
-                        if(recruited instanceof Mob && player.getUUID().equals(MobUnitBridge.owner(recruited)))
-                            playerMobIds.add(id);
-                        if(playerMobIds.size()>=512)break;
-                    }
-                }
-                sendF4Roster(player,playerMobIds,server.overworld().getGameTime());
                 periodicSnapshot(player);
             }
         }

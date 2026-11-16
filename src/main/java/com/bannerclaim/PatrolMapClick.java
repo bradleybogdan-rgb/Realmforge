@@ -131,7 +131,7 @@ public final class PatrolMapClick {
             updateRouteMarker(name,action,tx,y,tz);
             sent++;
         }
-        if(mc.player!=null&&sent>0)mc.player.displayClientMessage(
+        if(mc.player!=null&&sent>0)V24Quiet.suppressLocalOrderToast(mc.player,
             Component.literal(sent+" regiment(s): "+action.replace('_',' ')),true);
         return sent>0;
     }
@@ -207,6 +207,7 @@ public final class PatrolMapClick {
      * Queued moves preserve their next target. A replacement move clears the
      * old chain. Never infer completion from the order click itself. */
     private static void updateRouteMarker(String name,String action,int x,int y,int z){
+        action = V25RouteModes.mapMarkerAction(action);
         if("patrol_close".equals(action)){
             patrolCircuits.add(name);
             removeDestination(name);
@@ -248,7 +249,7 @@ public final class PatrolMapClick {
         for(String name:List.copyOf(travelRoutes.keySet())){
             PatrolSnapshot.Entry entry=patrols.stream()
                 .filter(p->p.name().equals(name)).findFirst().orElse(null);
-            if(entry==null){
+            if(entry==null||"FOLLOW".equals(entry.order())){
                 removeDestination(name);
                 travelRoutes.remove(name);patrolCircuits.remove(name);
                 continue;

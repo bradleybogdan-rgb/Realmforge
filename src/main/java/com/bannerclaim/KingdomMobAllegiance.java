@@ -95,7 +95,7 @@ public final class KingdomMobAllegiance {
         return ka.equals(kb)?"ALLY":DiplomacyManager.kingdomStatus(server,ka,kb);
     }
 
-    static boolean allied(MinecraftServer server,Entity first,Entity second){
+    public static boolean allied(MinecraftServer server,Entity first,Entity second){
         return "ALLY".equals(relation(server,first,second));
     }
 

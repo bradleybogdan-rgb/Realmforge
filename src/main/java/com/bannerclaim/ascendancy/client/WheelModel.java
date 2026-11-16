@@ -4,6 +4,8 @@ import java.util.*;
 
 /** UI-only loadout state: an entry never grants a spell or an Ascendancy skill. */
 public final class WheelModel {
+    public static final List<String> DRAGON_POWERS = List.of("dragon_nests", "dragon_breath", "dragon_wings",
+            "dragon_scales", "dragon_claws", "dragon_shift", "dragon_bloodline");
     public static final List<String> LICH_POWERS=com.bannerclaim.ascendancy.lich.LichDesign.CATALOGUE.skills().stream()
             .map(com.bannerclaim.ascendancy.lich.LichDesign.Skill::key).toList();
     public static final int PER_PAGE = 8, PAGES = 3, CAPACITY = PER_PAGE * PAGES;
@@ -83,7 +85,7 @@ public final class WheelModel {
     public static boolean valid(String spec) {
         if(spec == null || spec.equals("empty")) return true;
         if(spec.length()>150) return false;
-        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6))||LYCANTHROPE_POWERS.contains(spec.substring(6))||LICH_POWERS.contains(spec.substring(6));
+        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6))||LYCANTHROPE_POWERS.contains(spec.substring(6))||LICH_POWERS.contains(spec.substring(6))||DRAGON_POWERS.contains(spec.substring(6));
         return spec.matches("spell:[a-z0-9_.-]+:[a-z0-9_./-]+");
     }
     public static boolean isClass(String spec) { return spec!=null && spec.startsWith("class:"); }
@@ -91,6 +93,12 @@ public final class WheelModel {
     public static String title(String spec) {
         if(!isClass(spec))return spec;
         String ability=spec.substring(6);
+        if (DRAGON_POWERS.contains(ability)) return switch (ability) {
+            case "dragon_shift" -> "Greater Shape";
+            case "dragon_bloodline" -> "Bloodline Gift";
+            default -> com.bannerclaim.ascendancy.dragonborn.DragonCodex.CHAPTERS
+                    .get(com.bannerclaim.ascendancy.dragonborn.DragonCodex.chapter(ability.substring(7))).gift();
+        };
         if(ability.startsWith("lich_")){
             var art=com.bannerclaim.ascendancy.lich.LichDesign.skill(ability.substring(5));
             return art==null?spec:art.title();
@@ -103,6 +111,7 @@ public final class WheelModel {
         if (!isClass(spec)) return true;
         String ability = spec.substring(6);
         if("lich".equals(primary))return LICH_POWERS.contains(ability)&&unlocked.contains(ability);
+        if("dragonborn".equals(primary))return DRAGON_POWERS.contains(ability)&&unlocked.contains(ability);
         if("lycanthrope".equals(primary))return LYCANTHROPE_POWERS.contains(ability)&&unlocked.contains(ability);
         return "vampire".equals(primary) && ("feed".equals(ability) || unlocked.contains(ability));
     }

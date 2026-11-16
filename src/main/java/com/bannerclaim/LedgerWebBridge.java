@@ -165,7 +165,7 @@ public final class LedgerWebBridge {
                     "/heraldry-studio.css", "/bloodweb-v2.js", "/bloodweb-v2.css", "/atlas-flow-data.js",
                     "/atlas-effects.js", "/faith.js", "/faith.css", "/callings.js", "/callings.css",
                     "/ledger-experience.js", "/ledger-experience.css", "/moon-ledger.js", "/moon-ledger.css",
-                    "/lich-ledger.js", "/lich-ledger.css").contains(path)) {
+                    "/lich-ledger.js", "/lich-ledger.css", "/dragon-codex.js", "/dragon-codex.css").contains(path)) {
                 Session current;
                 synchronized (lock) { current = session; }
                 if (current != null) current.pageRequested().set(true);
@@ -190,7 +190,8 @@ public final class LedgerWebBridge {
             if ("GET".equals(method) && (path.matches("^/ascendancy/[a-zA-Z0-9_-]+\\.png$")
                     || path.matches("^/faith-art/[a-z]+-(patron|intervention)\\.jpg$")
                     || Set.of("/calling-art/moonrange.png", "/calling-art/moon-rites.png", "/calling-art/moon-constellations-outline.png",
-                            "/calling-art/ossuary.png", "/calling-art/ossuary-plinths.png", "/calling-art/ossuary-objects.png").contains(path)
+                            "/calling-art/ossuary.png", "/calling-art/ossuary-plinths.png", "/calling-art/ossuary-objects.png",
+                            "/calling-art/dragon-codex.png", "/calling-art/dragon-plates.png").contains(path)
                     || path.matches("^/(calling-art|ledger-art)/[a-z]+\\.jpg$"))) {
                 String resource = "/assets/bannerclaim/web-ledger" + path;
                 try (InputStream stream = getClass().getResourceAsStream(resource)) {
@@ -437,10 +438,17 @@ public final class LedgerWebBridge {
         state.add("foreignRelations", foreignRelations(player.server, diplomacy));
         state.add("heraldryStudio",GSON.toJsonTree(HeraldryStudioRecipe.fromHeraldry(diplomacy.heraldry())));
         state.add("ascendancy",ascendancyState(player));
+        String bookmark=player.getPersistentData().getString("RealmforgeLedgerBookmark");
+        if(!bookmark.isEmpty()) state.add("ledgerBookmark",JsonParser.parseString(bookmark));
         state.add("lycanthrope",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.Lycanthrope.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
         state.add("lycanDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.LycanthropeDesign.CATALOGUE));
         state.add("lich",GSON.toJsonTree(com.bannerclaim.ascendancy.lich.Lich.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
         state.add("lichDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.lich.LichDesign.CATALOGUE));
+        state.add("dragonborn",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.Dragonborn.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
+        state.add("dragonDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.CHAPTERS));
+        state.add("dragonForms",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.FORMS));
+        state.add("dragonRefinements",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.REFINEMENT_NAMES));
+        state.add("dragonNotes",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.FIELD_NOTES));
         state.add("companies", PatrolManager.webCompanies(player));
         state.add("construction", PlayerHoldingConstruction.forWeb(player));
         state.add("pendingConquest",GSON.toJsonTree(ClaimEvents.pendingConquestForWeb(player)));
@@ -639,6 +647,17 @@ public final class LedgerWebBridge {
     private String action(Session expected, JsonObject data) {
         ServerPlayer player = requirePlayer(expected);
         String operation = string(data, "type", 32);
+        if(operation.equals("ledger_bookmark")) {
+            if(!data.has("bookmark")||!data.get("bookmark").isJsonObject()) throw new IllegalArgumentException("Invalid Ledger bookmark.");
+            String bookmark=GSON.toJson(data.getAsJsonObject("bookmark"));
+            if(bookmark.length()>2048) throw new IllegalArgumentException("Ledger bookmark too large.");
+            player.getPersistentData().putString("RealmforgeLedgerBookmark",bookmark);
+            return "{}";
+        }
+        if(operation.equals("dragon")) {
+            String message=com.bannerclaim.ascendancy.dragonborn.Dragonborn.manage(player,string(data,"operation",24),optional(data,"value",48),number(data,"choice"));
+            JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
+        }
         if(operation.equals("lich")){
             String message=com.bannerclaim.ascendancy.lich.Lich.manage(player,string(data,"operation",24),optional(data,"value",48),number(data,"choice"));
             JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);

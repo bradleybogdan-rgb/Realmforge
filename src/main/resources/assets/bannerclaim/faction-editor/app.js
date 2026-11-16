@@ -237,7 +237,7 @@ function renderCompanyDesigner(panel,w,company){
 function renderUnitDesigner(parent,company,slot){
  const u=company.units[slot];
  const heading=E('div',null,{className:'unit-header'});
- heading.append(E('h3',`Unit customizer · slot ${slot+1}`),E('p','Select a Hundred Years War troop or vanilla mob. Vanilla mobs retain their own appearance, attacks, and abilities. Mixed regiments mirror HYW squad move, hold, patrol, follow and attack orders. For direct mob commands, use a Hundred Years War command staff: click a recruited mob to select its regiment, then click the ground to move (sneak-click to hold) or a target to attack/follow. Pure-mob regiments also obey War Council routes. HYW F4 cannot directly select vanilla entities.'));
+ heading.append(E('h3',`Unit customizer · slot ${slot+1}`),E('p','Select a Hundred Years War troop or vanilla mob. Use Realmforge Commander to select and order deployed regiments. Vanilla mobs retain their own appearance, attacks, and abilities.'));
  parent.append(heading);
  const fields=E('div',null,{className:'grid unit-fields'});
  const troop=select(state.unitItems,u.item,x=>x.split(':').pop().replace(/^scroll_/,'').replaceAll('_',' '));

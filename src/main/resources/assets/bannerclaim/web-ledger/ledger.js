@@ -15,7 +15,7 @@ let mySub = 'kingdom', adminSub = 'overview', adminKingdom = '', adminIntel = 'e
 let selectedWarHolding = '';
 let pactCategory = 'callings', vampireAtlasOpen = false;
 const linkedCalling=new URLSearchParams(location.search).get('calling');
-if(['lycanthrope','lich'].includes(linkedCalling)){
+if(['lycanthrope','lich','dragonborn'].includes(linkedCalling)){
   activeTab='ascendancy';
   openCalling=linkedCalling;
 }
@@ -26,6 +26,59 @@ const titles = {
   ascendancy:['Pacts','OATHS AND TRADITIONS','Explore faiths and supernatural callings.'],
   chronicle:['Kingdom Chronicle','THE ROYAL ARCHIVES','Your discoveries, titles, and deeds in the world.']
 };
+const ledgerBookmarkKey='realmforge-ledger-bookmark';
+let ledgerRestored=false, ledgerBookmarkTimer, ledgerBookmarkPending='', ledgerBookmarkSaving=false;
+let ledgerRestoringScroll=false;
+function openPrimaryCalling(){
+  const primary=world?.ascendancy?.primary;
+  openCalling=callings.some(c=>c.id===primary)?primary:'';
+  vampireAtlasOpen=false;
+}
+function restoreLedgerBookmark(){
+  let bookmark=world.ledgerBookmark;
+  try { bookmark=JSON.parse(localStorage.getItem(ledgerBookmarkKey))||bookmark; } catch(_){}
+  if(!bookmark||typeof bookmark!=='object') bookmark={};
+  if(!linkedCalling){
+    if(Object.hasOwn(titles,bookmark.tab)) activeTab=bookmark.tab;
+    if(['callings','faith'].includes(bookmark.pacts)) pactCategory=bookmark.pacts;
+    if(typeof bookmark.calling==='string'&&(bookmark.calling===''||callings.some(c=>c.id===bookmark.calling)))
+      openCalling=bookmark.calling;
+    else if(activeTab==='ascendancy'&&pactCategory==='callings')openPrimaryCalling();
+    vampireAtlasOpen=openCalling==='vampire'&&bookmark.atlas===true;
+  }
+  if(typeof bookmark.holding==='string') selectedHolding=bookmark.holding;
+  if(typeof bookmark.faith==='string') openFaith=bookmark.faith;
+  if(typeof bookmark.kingdom==='string')mySub=bookmark.kingdom;
+  if(typeof bookmark.politics==='string')politicsSub=bookmark.politics;
+  if(typeof bookmark.admin==='string')adminSub=bookmark.admin;
+  if(Number.isInteger(bookmark.leaf)&&bookmark.leaf>=0&&bookmark.leaf<8)dragonLeaf=bookmark.leaf;
+  return bookmark;
+}
+function rememberLedger(){
+  if(!ledgerRestored||ledgerRestoringScroll||!world||world.paused)return;
+  const bookmark={tab:activeTab,pacts:pactCategory,calling:openCalling,atlas:vampireAtlasOpen,
+    holding:selectedHolding,faith:openFaith,kingdom:mySub,politics:politicsSub,admin:adminSub,leaf:dragonLeaf,
+    scroll:window.scrollY,recto:content.querySelector('.dragon-recto')?.scrollTop||0};
+  ledgerBookmarkPending=JSON.stringify(bookmark);
+  try{localStorage.setItem(ledgerBookmarkKey,ledgerBookmarkPending);}catch(_){}
+  clearTimeout(ledgerBookmarkTimer);
+  ledgerBookmarkTimer=setTimeout(saveLedgerBookmark,180);
+}
+async function saveLedgerBookmark(){
+  if(ledgerBookmarkSaving||!ledgerBookmarkPending)return;
+  const snapshot=ledgerBookmarkPending;
+  ledgerBookmarkPending='';
+  ledgerBookmarkSaving=true;
+  try{await request('/api/action',{type:'ledger_bookmark',bookmark:JSON.parse(snapshot)});}
+  catch(_){/* The browser retains its last position if the old session has closed. */}
+  finally{
+    ledgerBookmarkSaving=false;
+    if(ledgerBookmarkPending)saveLedgerBookmark();
+  }
+}
+window.addEventListener('scroll',rememberLedger,{passive:true});
+content.addEventListener('scroll',rememberLedger,{capture:true,passive:true});
+window.addEventListener('pagehide',saveLedgerBookmark);
 const E=(tag,cls='',text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;};
 function add(parent,...children){children.forEach(c=>{if(c!==null&&c!==undefined)parent.append(c)});return parent;}
 function btn(label,click,cls=''){const b=E('button','button '+cls,label);b.type='button';b.addEventListener('click',click);return b;}
@@ -57,12 +110,23 @@ async function refresh(silent=false,purchaseId=null){
   try{
     if(!silent)status('Updating the royal records…');
     world=await request('/api/state');
+    const restore=!ledgerRestored&&!world.paused?restoreLedgerBookmark():null;
+    if(restore){ledgerRestored=true;ledgerRestoringScroll=true;}
     byId('world-pill').textContent=world.diplomacy?.displayName||('Adventurer · '+(world.player||'Singleplayer'));
     byId('admin-tab').hidden=!canOpenAdmin();
     if(activeTab==='admin'&&!canOpenAdmin())activeTab='mykingdom';
     const holding=current();
     selectedHolding=holding?key(holding):'';
     if (!(purchaseId && vampireAtlasOpen && activeTab==='ascendancy' && window.bw2RefreshPurchase?.(world.ascendancy,purchaseId))) render();
+    if(restore) requestAnimationFrame(()=>{
+      if(!linkedCalling||restore.calling===linkedCalling){
+        window.scrollTo(0,Number(restore.scroll)||0);
+        const page=content.querySelector('.dragon-recto');
+        if(page)page.scrollTop=Number(restore.recto)||0;
+      }
+      ledgerRestoringScroll=false;
+      rememberLedger();
+    });
     status(world.paused?'World paused · showing the last available snapshot':'Connected to your world');
     // This handshake is intentionally sent only after the page loaded JS and rendered.
     // If WebGUI/Chromium is invisible or fails to load, the Java bridge can recover.
@@ -102,6 +166,7 @@ async function action(type,data={},confirmMessage=''){
   }catch(e){status(e.message,true);}
 }
 function render(){
+  queueMicrotask(rememberLedger);
   document.querySelectorAll('.tab').forEach(t=>{const selected=t.dataset.tab===activeTab;t.classList.toggle('selected',selected);t.setAttribute('aria-selected',String(selected));});
   const [title,sub,description]=titles[activeTab];
   pageTitle.textContent=title;eyebrow.textContent=sub;pageDescription.textContent=description;
@@ -110,17 +175,19 @@ function render(){
   const showingAtlas=activeTab==='ascendancy'&&vampireAtlasOpen;
   const showingMoon=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='lycanthrope'&&!showingAtlas;
   const showingLich=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='lich'&&!showingAtlas;
+  const showingDragon=activeTab==='ascendancy'&&pactCategory==='callings'&&openCalling==='dragonborn'&&!showingAtlas;
   document.body.classList.toggle('ascendancy-active',showingAtlas);
   document.body.classList.toggle('moon-ledger-active',showingMoon);
   document.body.classList.toggle('lich-ledger-active',showingLich);
+  document.body.classList.toggle('dragon-codex-active',showingDragon);
   cryptAudio.sync(showingLich);
   // The Bloodline Web uses a Realmforge identity without renaming unrelated tabs.
   const brandName=document.querySelector('.brand h1');
   const brandSubtitle=document.querySelector('.brand .overline');
   const brandMark=document.querySelector('.brand-mark');
   if(brandName)brandName.textContent=showingAtlas?'Realmforge':'Kingdom Ledger';
-  if(brandSubtitle)brandSubtitle.textContent=showingLich?'THE OSSUARY':showingMoon?'THE MOON LEDGER':showingAtlas?'THE BLOODLINE LEDGER':'BANNER CLAIMS · THE ROYAL ARCHIVES';
-  if(brandMark)brandMark.textContent=showingLich?'◇':showingMoon?'☾':showingAtlas?'✥':ledgerChapters[activeTab].mark;
+  if(brandSubtitle)brandSubtitle.textContent=showingDragon?'THE DRAGON CODEX':showingLich?'THE OSSUARY':showingMoon?'THE MOON LEDGER':showingAtlas?'THE BLOODLINE LEDGER':'BANNER CLAIMS · THE ROYAL ARCHIVES';
+  if(brandMark)brandMark.textContent=showingDragon?'▲':showingLich?'◇':showingMoon?'☾':showingAtlas?'✥':ledgerChapters[activeTab].mark;
   if(!showingAtlas&&typeof window.bw2Cleanup==='function'){window.bw2Cleanup();window.bw2Cleanup=null;}
   content.replaceChildren();
   if(!world){content.append(E('div','empty','Waiting for Minecraft world data…'));return;}
@@ -1093,6 +1160,7 @@ async function renderChronicle(){
 function selectTab(tab){
   if(!Object.hasOwn(titles,tab)||(tab==='admin'&&!canOpenAdmin()))return;
   const changed=activeTab!==tab;
+  if(changed&&tab==='ascendancy'&&pactCategory==='callings')openPrimaryCalling();
   activeTab=tab;
   render();
   if(changed)window.scrollTo(0,0);
@@ -1305,6 +1373,10 @@ const pactCategories = {
 };
 
 function renderPacts(){
+  if(pactCategory==='callings'&&openCalling==='dragonborn'&&!vampireAtlasOpen){
+    content.append(renderDragonCodex());
+    return;
+  }
   if(pactCategory==='callings'&&openCalling==='lich'&&!vampireAtlasOpen){
     content.append(renderLichLedger());
     return;
@@ -1329,6 +1401,7 @@ function renderPacts(){
   nav.setAttribute('aria-label','Pact categories');
   for(const [id,category] of Object.entries(pactCategories)){
     const choice=btn(category.name,()=>{
+      if(id==='callings'&&pactCategory!==id)openPrimaryCalling();
       pactCategory=id;
       render();
       content.querySelector('.pact-category[aria-pressed="true"]')?.focus();

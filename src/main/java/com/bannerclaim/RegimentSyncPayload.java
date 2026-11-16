@@ -17,7 +17,12 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record RegimentSyncPayload(List<Entry> companies) implements CustomPacketPayload {
     public record Entry(UUID id,String name,double x,double y,double z,int soldiers,boolean shared,
-        double heading,int columns,int rows,String role,String formation,String heraldry) {}
+        double heading,int columns,int rows,String role,String formation,String heraldry) {
+        boolean isDragon(){return formation.equals("dragon")||followingDragon();}
+        boolean followingDragon(){return formation.equals("dragon_follow");}
+        double bannerY(){return y+(isDragon()?2.25:5);}
+        double bannerAimY(){return bannerY()+(isDragon()?1.25:0);}
+    }
     public static final Type<RegimentSyncPayload> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"regiment_sync"));
     public static final StreamCodec<RegistryFriendlyByteBuf,RegimentSyncPayload> STREAM_CODEC=StreamCodec.of(
         (b,p)->{

@@ -1,8 +1,9 @@
 package com.bannerclaim;
 
 /**
- * Universal command-wheel layout: five main commands and the preexisting
- * eight-sector layout for its submenus. Dispatch is handled separately.
+ * Universal command wheel: six immediate orders in the main page, while the existing
+ * eight-sector grid is retained for the deeper Behavior, Formation, Battalion pages.
+ * No gameplay command dispatch changes: only layout and displayed entries.
  */
 public final class V251WheelLayout {
     private V251WheelLayout() {}

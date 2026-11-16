@@ -42,6 +42,10 @@ public final class RegimentWheelScreen extends Screen {
                 {"Defensive","behavior_defensive"},
                 {"Offensive (Default)","behavior_offensive"},
                 {"Back","back"}};
+            case "dragon" -> new String[][]{
+                {"Fly","dragon_fly"},{"Land","dragon_land"},{"Follow","dragon_follow"},
+                {"Hunt enemies","dragon_hunt_enemies"},{"Hunt neutral","dragon_hunt_neutral"},
+                {"Hunt both","dragon_hunt_both"},{"Back","back"}};
             case "battalions" -> new String[][]{
                 {BattalionClientData.label(BattalionClientData.activeSlot()),"slots"},
                 {"Set Battalion","set"},{"Regroup This","regroup"},
@@ -60,6 +64,11 @@ public final class RegimentWheelScreen extends Screen {
                 {"Regroup","regroup_all"},{"Battalions","battalions"},
                 {"Behavior","behavior"},{"Close","close"}};
         };
+        options = WheelV22Visual.adaptCommands(options, page);
+        if(page.equals("main")&&RegimentLabClient.hasSelectedDragon()){
+            options=java.util.Arrays.copyOf(options,options.length+1);
+            options[options.length-1]=new String[]{"Dragon orders","dragon"};
+        }
         int buttonWidth=page.equals("slots")?122:page.equals("battalions")?114:108;
         for(int i=0;i<options.length;i++){
             final String action=options[i][1];
@@ -71,7 +80,7 @@ public final class RegimentWheelScreen extends Screen {
                 if(action.equals("close"))onClose();
                 else if(action.equals("back"))open("main");
                 else if(action.equals("formations")||action.equals("battalions")
-                    ||action.equals("slots")||action.equals("behavior"))
+                    ||action.equals("slots")||action.equals("behavior")||action.equals("dragon"))
                     open(action);
                 else if(action.startsWith("slot")){
                     BattalionClientData.selectSlot(Integer.parseInt(action.substring(4)));
@@ -85,7 +94,7 @@ public final class RegimentWheelScreen extends Screen {
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick){
         int cx=width/2,cy=height/2;
-        g.fill(cx-192,cy-139,cx+192,cy+139,0xC0182925);
+        WheelV22Visual.drawBackground(g, cx, cy);
         g.fill(cx-79,cy-23,cx+79,cy+25,0xEB263B37);
         g.drawCenteredString(font,page.equals("main")?"ORDERS":page.toUpperCase(java.util.Locale.ROOT),
             cx,cy-10,0xFFE6B0);
@@ -93,12 +102,14 @@ public final class RegimentWheelScreen extends Screen {
             ?"Saved positions | Player-relative"
             :page.equals("main")?"Regiments: "+RegimentLabClient.selectedRegimentCount()
             :page.equals("behavior")?"Choose engagement behavior"
+            :page.equals("dragon")?"Flight and hunting"
             :"Choose formation";
         g.drawCenteredString(font,detail,cx,cy+6,0xD0E1DA);
         g.drawCenteredString(font,
             page.equals("main")?"RMB Move | Double RMB Attack Move | Ctrl RMB Patrol":"",
             cx,cy+47,0xE0E0E0);
         super.render(g,mouseX,mouseY,partialTick);
+        WheelV22Visual.paintSpecialBorders(g, children());
     }
     @Override public boolean isPauseScreen(){return false;}
 }

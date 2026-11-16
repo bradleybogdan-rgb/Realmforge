@@ -1,6 +1,6 @@
 # Realmforge v25.4 binary/source reconciliation — 2026-11-15
 
-**Status: BLOCKED. Not a source-backed v25.4 release.** This is a verified, read-only comparison. Do not publish a JAR built from the older source as a replacement for v25.4.
+This is the historical comparison against commit `216a60f`, before the v25.4 source import. For the active baseline and current results, see [the v25.4 source change record](change-records/2026-11-15-v254-source-baseline.md).
 
 ## Inputs
 - Supplied binary: Realmforge-v25.4-Riverstone-Holds-L1-L4-Castle-Surface-TEST(1).jar (137,399,786 bytes)

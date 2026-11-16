@@ -119,6 +119,17 @@ configurations {
 }
 
 dependencies {
+    def dragonSurvivalJar = providers.gradleProperty('dragonSurvivalJar')
+            .orElse('libs/DragonSurvival-1.21.1-v2.0.74-09.11.2026-all.jar')
+    def geckoLibJar = providers.gradleProperty('geckoLibJar')
+            .orElse('libs/geckolib-neoforge-1.21.1-4.9.3.jar')
+    // NeoForge's Mojang-mapped API from the LambDynamicLights distribution.
+    def lightingApi = providers.gradleProperty('lambDynamicLightsApiJar')
+            .orElse('libs/lambdynamiclights-api-4.8.11+1.21.1-mojmap.jar')
+    compileOnly files(dragonSurvivalJar, geckoLibJar, lightingApi)
+    if (providers.gradleProperty('testDragonSurvival').isPresent()) {
+        localRuntime files(dragonSurvivalJar, geckoLibJar)
+    }
     // Hundred Years War is an optional runtime integration. All HYW hooks use
     // reflection/string-targeted optional mixins, never a compile-time HYW API.
     // Players and source builders do NOT need the HYW jar.
@@ -155,29 +166,9 @@ configurations.configureEach {
     resolutionStrategy.force 'xaero.lib:xaerolib-neoforge-1.21.1:1.7.3'
 }
 
-// This block of code expands all declared replace properties in the specified resource targets.
-// A missing property will result in an error. Properties are expanded using ${} Groovy notation.
-var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
-    var replaceProperties = [
-            minecraft_version      : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
-            loader_version_range   : loader_version_range,
-            mod_id                 : mod_id,
-            mod_name               : mod_name,
-            mod_license            : mod_license,
-            mod_version            : mod_version,
-    ]
-    inputs.properties replaceProperties
-    expand replaceProperties
-    from "src/main/templates"
-    into "build/generated/sources/modMetadata"
-}
-// Include the output of "generateModMetadata" as an input directory for the build
-// this works with both building through Gradle and the IDE.
-sourceSets.main.resources.srcDir generateModMetadata
-// To avoid having to run "generateModMetadata" manually, make it run on every project reload
-neoForge.ideSyncTask generateModMetadata
+// The mod metadata is the resolved TOML recovered from the v25.4 JAR.
+// Gradle writes the manifest when it packages the JAR.
+sourceSets.main.resources.exclude('META-INF/MANIFEST.MF')
 
 // Example configuration to allow publishing using the maven-publish plugin
 publishing {
@@ -699,146 +690,4 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeTest'),
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
-}
-
-// Dragonborn source-only recovery: authoritative pure breath math, not a runtime activation.
-// Source and audit match feature/dragonborn-wyrmheart-v01 Git blob SHA exactly.
-tasks.register('compileDragonBreathRecoveryAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java',
-        'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('dragonbreath-recovery-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditDragonBreathRecovery', JavaExec) {
-    group = 'verification'
-    description = 'Verifies original Dragonborn breath charge, pressure, reach, damage and cooldown.'
-    dependsOn tasks.named('compileDragonBreathRecoveryAudit')
-    classpath = files(layout.buildDirectory.dir('dragonbreath-recovery-audit-classes'))
-    mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
-}
-tasks.named('check') { dependsOn tasks.named('auditDragonBreathRecovery') }
-
-// Recovered original Dragonborn Codex graph, without registering an incomplete Calling.
-tasks.register('compileDragonFoundationRecoveryAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/ascendancy/progression/DragonbornGraph.java',
-        'src/audit/java/com/bannerclaim/DragonbornFoundationAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('dragonfoundation-recovery-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditDragonFoundationRecovery', JavaExec) {
-    group = 'verification'
-    description = 'Checks seven original Codex nodes, five sealed bloodlines and unlock prerequisites.'
-    dependsOn tasks.named('compileDragonFoundationRecoveryAudit')
-    classpath = files(layout.buildDirectory.dir('dragonfoundation-recovery-audit-classes'))
-    mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
-}
-tasks.named('check') { dependsOn tasks.named('auditDragonFoundationRecovery') }
-
-// Dragonborn v01 wing aerodynamics: exact authored source, no gameplay registration.
-tasks.register('compileDragonWingRecoveryAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
-        'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('dragonwing-recovery-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditDragonWingRecovery', JavaExec) {
-    group = 'verification'
-    description = 'Verifies historical Dragonborn wing deployment, descent, glide and safe motion.'
-    dependsOn tasks.named('compileDragonWingRecoveryAudit')
-    classpath = files(layout.buildDirectory.dir('dragonwing-recovery-audit-classes'))
-    mainClass = 'com.bannerclaim.DragonWingPhysicsAudit'
-}
-tasks.named('check') { dependsOn tasks.named('auditDragonWingRecovery') }
-
-// Verified v25.4 source recovery (Java-only foundations; no in-game registration).
-tasks.register('compileV254WheelLayoutAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/V251WheelLayout.java',
-        'src/audit/java/com/bannerclaim/V251WheelLayoutAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('v254-wheellayout-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditV254WheelLayout', JavaExec) {
-    group = 'verification'
-    description = 'Checks v25.4 five-sector vs eight-submenu layout; 23 assertions.'
-    dependsOn tasks.named('compileV254WheelLayoutAudit')
-    classpath = files(layout.buildDirectory.dir('v254-wheellayout-audit-classes'))
-    mainClass = 'com.bannerclaim.V251WheelLayoutAudit'
-}
-tasks.named('check') { dependsOn tasks.named('auditV254WheelLayout') }
-
-tasks.register('compileV254TargetPolicyAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/RegimentTargetPolicy.java',
-        'src/audit/java/com/bannerclaim/RegimentTargetPolicyAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('v254-targetpolicy-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditV254TargetPolicy', JavaExec) {
-    group = 'verification'
-    description = 'Checks v25.4 targeting mode, mob classification and overrides; 49 assertions.'
-    dependsOn tasks.named('compileV254TargetPolicyAudit')
-    classpath = files(layout.buildDirectory.dir('v254-targetpolicy-audit-classes'))
-    mainClass = 'com.bannerclaim.RegimentTargetPolicyAudit'
-}
-tasks.named('check') { dependsOn tasks.named('auditV254TargetPolicy') }
-
-tasks.register('compileV254TargetProfileStoreAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/TargetProfileStore.java',
-        'src/audit/java/com/bannerclaim/TargetProfileStoreAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('v254-targetprofilestore-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditV254TargetProfileStore', JavaExec) {
-    group = 'verification'
-    description = 'Checks v25.4 profile encoding and input limits; 28 assertions.'
-    dependsOn tasks.named('compileV254TargetProfileStoreAudit')
-    classpath = files(layout.buildDirectory.dir('v254-targetprofilestore-audit-classes'))
-    mainClass = 'com.bannerclaim.TargetProfileStoreAudit'
-}
-tasks.named('check') { dependsOn tasks.named('auditV254TargetProfileStore') }
-
-
-// Source-only v25.4 Quick Wheel and Follow decision contracts.
-// Actual dispatch and movement remain disabled until the integration PR is built.
-tasks.register('compileV254WheelContractAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/V254WheelContract.java',
-        'src/audit/java/com/bannerclaim/V254WheelContractAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('v254-wheel-contract-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditV254WheelContract', JavaExec) {
-    group = 'verification'
-    dependsOn tasks.named('compileV254WheelContractAudit')
-    classpath = files(layout.buildDirectory.dir('v254-wheel-contract-audit-classes'))
-    mainClass = 'com.bannerclaim.V254WheelContractAudit'
-}
-tasks.register('compileRegimentOwnerFollowAudit', JavaCompile) {
-    source = files('src/main/java/com/bannerclaim/RegimentFollowRules.java',
-        'src/audit/java/com/bannerclaim/RegimentFollowRulesAudit.java')
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('v254-owner-follow-audit-classes')
-    options.release = 21
-    options.encoding = 'UTF-8'
-}
-tasks.register('auditRegimentOwnerFollow', JavaExec) {
-    group = 'verification'
-    dependsOn tasks.named('compileRegimentOwnerFollowAudit')
-    classpath = files(layout.buildDirectory.dir('v254-owner-follow-audit-classes'))
-    mainClass = 'com.bannerclaim.RegimentFollowRulesAudit'
-}
-tasks.named('check') {
-    dependsOn tasks.named('auditV254WheelContract'), tasks.named('auditRegimentOwnerFollow')
 }

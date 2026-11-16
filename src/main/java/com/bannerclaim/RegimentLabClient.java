@@ -96,7 +96,7 @@ public final class RegimentLabClient {
     private static final Set<UUID> selection=new LinkedHashSet<>();
     private static volatile List<RegimentSyncPayload.Entry> companies=List.of();
     private static BlockPos lastDestination;
-    static boolean enabled(){return enabled;}
+    public static boolean enabled(){return enabled;}
     static boolean commandTapPending(){
         return COMMAND_TAPS.shortPress(System.currentTimeMillis());
     }
@@ -107,6 +107,11 @@ public final class RegimentLabClient {
     }
     public static void receive(RegimentSyncPayload data){
         companies=List.copyOf(data.companies());
+        for(var company:companies)if(company.followingDragon()){
+            previewRoutes.remove(company.id());
+            patrolStartPoints.remove(company.id());
+            completedPatrolLoops.remove(company.id());
+        }
         trimReachedWaypoints();
         selection.removeIf(id->companies.stream().noneMatch(c->c.id().equals(id)));
         for(var group:controlGroups.values())group.removeIf(id->companies.stream().noneMatch(c->c.id().equals(id)));
@@ -151,7 +156,10 @@ public final class RegimentLabClient {
         List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
         if(!roster.isEmpty()){
             int step=event.getScrollDeltaY()>0?-1:1;
-            if(event.getScrollDeltaY()!=0)rosterIndex=Math.floorMod(rosterIndex+step,roster.size());
+            if (event.getScrollDeltaY() != 0) {
+                rosterIndex = Math.floorMod(rosterIndex + step, roster.size());
+                selectRosterEntry(roster.get(rosterIndex).id(), false);
+            }
         }
         event.setCanceled(true); // Don't swap hotbar slots while browsing regiments.
     }
@@ -162,20 +170,34 @@ public final class RegimentLabClient {
     }
     /** Selected physical company names are advisory only; the battalion
      * server validates each name against the player's saved roster. */
+    public static List<UUID> selectedIds() {
+        return List.copyOf(selection);
+    }
+
+    public static void setCommandView(boolean commandViewEnabled) {
+        enabled = commandViewEnabled;
+    }
+
     static List<String> selectedBattalionNames(){
         List<String> names=new ArrayList<>();
         for(var company:companies)if(selection.contains(company.id())
-            &&!company.name().startsWith("Hostile")){
+            &&!company.isDragon()&&!company.name().startsWith("Hostile")){
             names.add(company.name());
         }
         return names;
     }
     static int selectedRegimentCount(){return selection.size();}
+    static boolean hasSelectedDragon(){
+        return companies.stream().anyMatch(c->c.isDragon()&&selection.contains(c.id()));
+    }
     static void order(String command){
         if(selection.isEmpty())return;
         Minecraft mc=Minecraft.getInstance();
         BlockPos pos=mc.player==null?BlockPos.ZERO:mc.player.blockPosition();
-        for(UUID id:selection)PacketDistributor.sendToServer(new RegimentCommandPayload(id,command,pos));
+        for(var company:companies){
+            if(selection.contains(company.id())&&(!command.startsWith("dragon_")||company.isDragon()))
+                PacketDistributor.sendToServer(new RegimentCommandPayload(company.id(),command,pos));
+        }
     }
     public static void clear(){
         patrolStartPoints.clear();lastRightOrderSelection.clear();
@@ -183,11 +205,11 @@ public final class RegimentLabClient {
         ghostVisuals.clear();enabled=false;selected=null;selection.clear();companies=List.of();lastDestination=null;draggingLeft=draggingRight=draggingMiddle=false;dragAnchor=dragEnd=null;dragGhosts.clear();animatedRosterRow=-1;previewRoutes.clear();completedPatrolLoops.clear();RegimentHeraldryTextureCache.clear();SHAPE_CACHE.clear();groupOffsets.clear();lastMoveSelection.clear();controlGroups.clear();COMMAND_TAPS.reset();
         prevRight=prevMiddle=prevR=prevLeft=prevBrowse=false;
         middleBrowseHold=0;middleBrowseAll=false;}
-    private static RegimentSyncPayload.Entry lookAtBanner(Minecraft mc){
+    static RegimentSyncPayload.Entry lookAtBanner(Minecraft mc){
         Vec3 eye=mc.player.getEyePosition(),look=mc.player.getLookAngle();
         RegimentSyncPayload.Entry closest=null;double best=-1.0;
         for(var c:companies){
-            Vec3 delta=new Vec3(c.x(),c.y()+5.0,c.z()).subtract(eye);
+            Vec3 delta=new Vec3(c.x(),c.bannerAimY(),c.z()).subtract(eye);
             double d=delta.length();if(d<1||d>128)continue;
             double dot=look.dot(delta.scale(1/d));
             // A marker has an angular selection radius, wider at long range.
@@ -208,6 +230,8 @@ public final class RegimentLabClient {
         return mc.level.hasChunkAt(pos)?pos:null;
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event){
+        V24SingleSelect.tick();
+        UnifiedWheelQuick.tick();
         Minecraft mc=Minecraft.getInstance();if(mc.getWindow()==null)return;
         long window=mc.getWindow().getWindow();
         boolean toggleKey=RegimentCommanderKeys.toggleDown(window);
@@ -285,7 +309,7 @@ public final class RegimentLabClient {
                 if(middle && !ctrl && !browseKey && !draggingRight && !selection.isEmpty() && !middleCommandOpened){
                     if(++middleCommandHold>=9){
                         middleCommandOpened=true;
-                        mc.setScreen(new RegimentWheelScreen());
+                        mc.setScreen(new UnifiedWheelScreen());
                     }
                 }
                 if(!middle && prevMiddle && !ctrl && !browseKey && !draggingMiddle && !middleCommandOpened){
@@ -294,7 +318,6 @@ public final class RegimentLabClient {
                     selected=c==null?null:c.id();lastDestination=null;
                 }
                 if(!middle)middleCommandHold=0;
-                if(r&&!prevR && !draggingRight)mc.setScreen(new RegimentWheelScreen());
                 if(browseKey&&!prevBrowse){
                     List<RegimentSyncPayload.Entry> roster=orderedRoster(mc);
                     int found=-1;
@@ -466,7 +489,7 @@ public final class RegimentLabClient {
         Vec3 eye=mc.player.getEyePosition();
         for(var c:companies){
             if(c.name().toLowerCase(java.util.Locale.ROOT).contains("hostile"))continue;
-            Vec3 delta=new Vec3(c.x(),c.y()+5.0,c.z()).subtract(eye);
+            Vec3 delta=new Vec3(c.x(),c.bannerAimY(),c.z()).subtract(eye);
             if(delta.lengthSqr()>192*192)continue;
             double yaw=Math.atan2(delta.x,delta.z);
             double pitch=Math.asin(-delta.y/delta.length());
@@ -493,7 +516,7 @@ public final class RegimentLabClient {
         double scale=windowHeight(mc)/Math.max(.01,2*Math.tan(fov/2));
         for(var c:companies){
             if(c.name().startsWith("Hostile"))continue;
-            Vec3 delta=new Vec3(c.x(),c.y()+5,c.z()).subtract(eye);
+            Vec3 delta=new Vec3(c.x(),c.bannerAimY(),c.z()).subtract(eye);
             double depth=delta.dot(forward);if(depth<=.1||depth>192)continue;
             double x=mc.getWindow().getWidth()*.5+delta.dot(side)*scale/depth;
             double y=mc.getWindow().getHeight()*.5-delta.dot(up)*scale/depth;
@@ -671,7 +694,7 @@ public final class RegimentLabClient {
         boolean renderWorldBanners=!shaderSafeBanners();
         MultiBufferSource.BufferSource buffers=mc.renderBuffers().bufferSource();PoseStack pose=e.getPoseStack();
         for(var c:companies){
-            Vec3 at=new Vec3(c.x(),c.y()+5.0,c.z());
+            Vec3 at=new Vec3(c.x(),c.bannerY(),c.z());
             if(at.distanceToSqr(eye)>128*128)continue;
             pose.pushPose();pose.translate(at.x-eye.x,at.y-eye.y,at.z-eye.z);
             pose.mulPose(cam.rotation());
@@ -693,6 +716,8 @@ public final class RegimentLabClient {
                     // Connect from the *selection perimeter*, in the direction
                     // of the first waypoint, not from the banner in the middle.
                     BlockPos first=previewRoutes.get(c.id()).get(0);
+                    BlockPos patrolStart = patrolStartPoints.get(c.id());
+                    if (patrolStart != null) V254PatrolMarker.draw(patrolStart, route, routeOut);
                     Vec3 edge=routeEdge(c,first.getX()+.5,first.getZ()+.5);
                     float toX=(float)edge.x,toY=(float)edge.y,toZ=(float)edge.z;
                     for(BlockPos dest:previewRoutes.get(c.id())){
@@ -945,7 +970,7 @@ public final class RegimentLabClient {
         int gh=mc.getWindow().getGuiScaledHeight();
         for(var company:companies){
             Vec3 at=new Vec3(company.x(),
-                company.y()+5+BANNER_LIFT*BANNER_WORLD_SCALE,company.z());
+                company.bannerY()+BANNER_LIFT*BANNER_WORLD_SCALE,company.z());
             Vec3 delta=at.subtract(eye);
             double depth=delta.dot(forward);
             if(depth<.3||delta.lengthSqr()>128.0*128||depth>128)continue;
@@ -1051,7 +1076,7 @@ public final class RegimentLabClient {
         int y=RegimentGroundHeight.near(level,bx,bz,c.y()+previousRelativeY);
         return y==Integer.MIN_VALUE?previousRelativeY:(float)(y-c.y()+.21);
     }
-    private static void line(PoseStack pose,VertexConsumer out,float ax,float ay,float az,float bx,float by,float bz){
+    static void line(PoseStack pose,VertexConsumer out,float ax,float ay,float az,float bx,float by,float bz){
         var mat=pose.last();
         float dx=bx-ax,dy=by-ay,dz=bz-az;
         float inv=(float)(1.0/Math.max(0.00001,Math.sqrt(dx*dx+dy*dy+dz*dz)));

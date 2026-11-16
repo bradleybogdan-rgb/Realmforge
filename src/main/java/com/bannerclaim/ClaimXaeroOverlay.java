@@ -206,7 +206,7 @@ public final class ClaimXaeroOverlay {
     private static PatrolSnapshot.Marker marker(OverlayElement e) {
         PatrolSnapshot.Marker direct=markerInfo.get(markerKey(e.dimension(),(int)e.x(),(int)e.z(),e.label()));
         if(direct!=null)return direct;
-        for(PatrolSnapshot.Marker m:patrolMarkers)if(m.dimension().equals(e.dimension()) && m.name().equals(e.label()))return m;
+        for(PatrolSnapshot.Marker m:patrolMarkers)if(m.dimension().equals(e.dimension()) && V24MapFix.sameLocation(m, e))return m;
         return null;
     }
     private static boolean isConstructionMarker(OverlayElement e){
@@ -300,7 +300,7 @@ public final class ClaimXaeroOverlay {
     }
 
     // siegeState: 0=normal, 1=currently being captured (red), 2=already breached during an ongoing siege (orange).
-    private record OverlayElement(double x, double z, String label, String claimName, boolean chunkTile, boolean adminPoi, int siegeState, String ownerName, String liegeName, boolean vassalized, String outputs, long balance, String storedOutputs, String dimension, int coreX, int coreY, int coreZ, boolean viewerVassal, String holdingInfo) { }
+    record OverlayElement(double x, double z, String label, String claimName, boolean chunkTile, boolean adminPoi, int siegeState, String ownerName, String liegeName, boolean vassalized, String outputs, long balance, String storedOutputs, String dimension, int coreX, int coreY, int coreZ, boolean viewerVassal, String holdingInfo) { }
     private static final class OverlayContext { Iterator<OverlayElement> iterator = List.<OverlayElement>of().iterator(); }
 
     private static final class OverlayProvider extends ElementRenderProvider<OverlayElement, OverlayContext> {

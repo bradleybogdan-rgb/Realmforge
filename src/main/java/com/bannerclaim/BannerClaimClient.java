@@ -34,6 +34,7 @@ public class BannerClaimClient {
 
     @SubscribeEvent
     static void onWorldMapInit(ScreenEvent.Init.Post event) {
+        UnifiedWheelInventory.add(event);
         // Xaero's world map screen only; don't add controls to the minimap or other screens.
         String screenName = event.getScreen().getClass().getName();
         if (!screenName.startsWith("xaero.map.") || !screenName.contains("gui") || !screenName.toLowerCase(java.util.Locale.ROOT).contains("map")) return;
