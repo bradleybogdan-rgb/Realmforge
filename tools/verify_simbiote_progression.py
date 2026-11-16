@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static verification for the Simbiote evolutionary milestones II–IV.
+"""Static verification for the Simbiote evolutionary milestones II–V.
 
 Do not mistake source consistency for a successful Java 21 build or in-game test.
 """
@@ -19,6 +19,8 @@ research=source(JAVA/"ascendancy/simbiote/SimbioteResearch.java")
 runtime=source(JAVA/"ascendancy/simbiote/SimbioteSkillsRuntime.java")
 second=source(JAVA/"ascendancy/simbiote/SimbioteSecondSkills.java")
 third=source(JAVA/"ascendancy/simbiote/SimbioteThirdSkills.java")
+fourth=source(JAVA/"ascendancy/simbiote/SimbioteFourthSkills.java")
+stabilization=source(JAVA/"ascendancy/simbiote/SimbioteStabilization.java")
 tertiaries=source(JAVA/"ascendancy/simbiote/SimbioteTertiaryDesign.java")
 caller=source(JAVA/"ascendancy/simbiote/Simbiote.java")
 asc=source(JAVA/"ascendancy/Ascendancy.java")
@@ -29,18 +31,18 @@ ui=source(WEB/"simbiote-ledger.js")
 css=source(WEB/"simbiote-ledger.css")
 
 skills=re.findall(r'new Skill\("([a-z_]+)","[^"]+","([a-z_]+)"',rules)
-assert len(skills)==15 and len(set(skills))==15,"Require 15 unique implemented skills"
+assert len(skills)==20 and len(set(skills))==20,"Require 20 unique implemented skills"
 paths={"chimera","skinthief","virophage","the_extruded","the_unbound"}
 assert set(path for _,path in skills)==paths
-assert all(sum(1 for _,given in skills if given==p)==3 for p in paths), "Exactly three implemented skills per path"
+assert all(sum(1 for _,given in skills if given==p)==4 for p in paths), "Exactly four implemented skills per path"
 modes=re.findall(r'\bmode\("([a-z_]+)","[^"]+","[^"]+"\)',rules)
-assert len(modes)==45,"Expected 45 behavioral modes across fifteen implemented skills"
-assert len(set(modes))==45, "Use distinct names for implemented skill modes"
+assert len(modes)==60,"Expected 60 behavioral modes across twenty implemented skills"
+assert len(set(modes))==60, "Use distinct names for implemented skill modes"
 tracks=re.findall(r'new Family\("([a-z_]+)","([a-z_]+)",List\.of\(',tertiaries)
-assert len(tracks)==30 and len(set(tracks))==30,"Expected 30 unique tertiary families"
-assert len(re.findall(r'\bt\("[a-z_]+"',tertiaries))==180,"Expected 180 individually authored tertiary designs"
+assert len(tracks)==45 and len(set(tracks))==45,"Expected 45 unique tertiary families"
+assert len(re.findall(r'\bt\("[a-z_]+"',tertiaries))==270,"Expected 270 individually authored tertiary designs"
 for skill,_ in skills:
-    assert any(f'case "{skill}"' in body for body in (runtime,second,third)), f"Skill has no gameplay runtime: {skill}"
+    assert any(f'case "{skill}"' in body for body in (runtime,second,third,fourth)), f"Skill has no gameplay runtime: {skill}"
     assert f'"simbiote_{skill}"' in wheel,f"Skill missing from unified wheel: {skill}"
     assert "operation:\x27integrate\x27" in ui
 for op in ("observe","weave_begin","weave_rotate","weave_seal","evolve","integrate"):
@@ -55,17 +57,25 @@ assert 'other instanceof Enemy' in second and 'target instanceof Enemy' in secon
 assert "SimbioteSkillRules.SECOND_SKILLS.contains(skill)" in caller, "Second skill cast dispatch missing"
 assert "SimbioteSkillRules.THIRD_SKILLS.contains(skill)" in caller, "Third skill cast dispatch missing"
 assert "SimbioteThirdSkills.cast(player,operation)" in caller, "Third skill server cast missing"
+assert "SimbioteSkillRules.FOURTH_SKILLS.contains(skill)" in caller, "Fourth skill cast dispatch missing"
+assert "SimbioteFourthSkills.cast(player,operation)" in caller, "Fourth skill server cast missing"
 assert "Integrate your first evolutionary skill" in rules, "Second skill prerequisite missing"
 assert "Integrate your second biological skill" in rules, "Third skill prerequisite missing"
 assert "Stabilize two distinct Morphogenesis body plans" in rules, "Third skill must require advanced research"
+assert "Stabilize three distinct Morphogenesis body plans" in rules
+assert "sim_stability_" in rules, "Fourth skill requires three-stage biological stabilization"
 assert 'SimbioteSecondSkills.tick(player)' in asc and 'SimbioteSecondSkills.defend(player' in asc
 assert 'SimbioteThirdSkills.tick(player)' in asc and 'SimbioteThirdSkills.defend(player' in asc
+assert 'SimbioteFourthSkills.tick(player)' in asc and 'SimbioteFourthSkills.defend(player' in asc
 assert 'player.teleportTo(' not in second, "Second-tier traversal must respect movement collisions"
 assert 'player.teleportTo(' not in third, "Third-tier movement must respect real collision"
+assert 'player.teleportTo(' not in fourth, "Fourth-tier movement must not bypass terrain"
+assert 'entity instanceof Enemy' in fourth, "Fourth-tier infections and influence are hostile-only"
+assert 'SimbioteFourthSkills.clearTransient(tag)' in caller
 assert 'if(!(target instanceof Enemy)' in runtime and 'entity instanceof Enemy' in third
 assert 'SimbioteThirdSkills.clearTransient(tag)' in caller
 for forbidden in (".setBlock(", ".destroyBlock(", "TicketType."):
-    assert forbidden not in second and forbidden not in third, f"Skills must not edit or ticket terrain: {forbidden}"
+    assert forbidden not in second and forbidden not in third and forbidden not in fourth, f"Skills must not edit or ticket terrain: {forbidden}"
 assert "simSelectedSkill" in ui and "n.id.startsWith(" in ui, "Ledger must scope modifiers to the selected skill"
 for key in ("seedUntil","scentUntil","splitUntil","tendonUntil","marrowGuardUntil"):
     assert f'tag.putLong("{key}",0)' in caller, f"Temporary {key} missing lifecycle cleanup"
@@ -73,11 +83,13 @@ assert 'player.teleportTo(' not in runtime,"Slipform must remain on normal movem
 assert 'state.add("simbioteSkillNodes"' in bridge
 assert 'state.add("simbioteTertiaryDesign"' in bridge
 assert 'state.add("simbioteResearch"' in bridge
+assert 'state.add("simbioteStabilization"' in bridge
+assert 'progress.awardOnce("sim_stability_"+sample,1)' in stabilization
 assert 'SimbioteSkillsRuntime.onMelee(attacker,victim)' in asc
 assert 'SimbioteSkillsRuntime.tick(player)' in asc
 assert 'getString(ctx,"value")' in cmd or 'StringArgumentType.getString(ctx,"value")' in cmd
 assert 'DESIGN ONLY · NOT PURCHASABLE' in ui
 assert 'prefers-reduced-motion' in css
-print("Simbiote milestones II–IV static audit: PASS.")
-print("Verified: fifteen skills, 45 behavioral modes, 180 authored tertiary proposals, neural weaving, server-side choice and purchase gates.")
-print("Not verified: Java compilation, in-game mechanics, custom models, the remaining 10 skills or any tertiary runtime.")
+print("Simbiote milestones II–V static audit: PASS.")
+print("Verified: twenty skills, 60 behavioral modes, 270 authored tertiary proposals, three playable laboratory systems, server-side choice and purchase gates.")
+print("Not verified: Java compilation, in-game mechanics, custom models, the remaining 5 ultimate skills or any tertiary runtime.")
