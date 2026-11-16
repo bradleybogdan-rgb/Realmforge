@@ -46,6 +46,7 @@ public final class RegimentWheelScreen extends Screen {
                 {"Hostile Only","tg:set:hostile"},
                 {"Neutral Only","tg:set:neutral"},
                 {"Hostile + Neutral","tg:set:mixed"},
+                {"Custom Profiles","open_target_profiles"},
                 {"Back","back"}};
             case "battalions" -> new String[][]{
                 {BattalionClientData.label(BattalionClientData.activeSlot()),"slots"},
@@ -75,6 +76,7 @@ public final class RegimentWheelScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal(options[i][0]),b->{
                 if(action.equals("close"))onClose();
                 else if(action.equals("back"))open(page.equals("targets")?"behavior":"main");
+                else if(action.equals("open_target_profiles"))V254TargetsClient.openEditor(null);
                 else if(action.equals("formations")||action.equals("battalions")
                     ||action.equals("slots")||action.equals("behavior")||action.equals("targets"))
                     open(action);

@@ -717,3 +717,21 @@ tasks.register('auditV254TargetPolicy', JavaExec) {
     mainClass = 'com.bannerclaim.RegimentTargetPolicyAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditV254TargetPolicy') }
+
+// Client target-profile persistence audit is pure Java and requires no Minecraft classes.
+tasks.register('compileV254TargetProfileStoreAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/TargetProfileStore.java',
+        'src/audit/java/com/bannerclaim/TargetProfileStoreAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-target-profile-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetProfileStore', JavaExec) {
+    group = 'verification'
+    description = 'Checks v25.4 local target profile serialization, limits and corrupt data.'
+    dependsOn tasks.named('compileV254TargetProfileStoreAudit')
+    classpath = files(layout.buildDirectory.dir('v254-target-profile-audit-classes'))
+    mainClass = 'com.bannerclaim.TargetProfileStoreAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254TargetProfileStore') }
