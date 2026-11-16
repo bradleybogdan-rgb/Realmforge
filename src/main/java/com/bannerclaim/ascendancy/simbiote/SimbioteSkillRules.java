@@ -38,7 +38,7 @@ public final class SimbioteSkillRules {
                 mode("repulse","Repulse","Throw the target backward from your body."),
                 mode("vault","Vault","Use the connected limb to propel yourself toward the target."))),
         new Skill("slipform","Slipform","the_unbound",
-            "Liquefy the outer body for a fast collision-checked evasive translation.",
+            "Liquefy the outer body for a fast evasive burst through ordinary collision physics.",
             List.of(
                 mode("forward","Forward Slip","Flow directly ahead across clear ground."),
                 mode("backwash","Backwash","Flow backwards while facing your threat."),

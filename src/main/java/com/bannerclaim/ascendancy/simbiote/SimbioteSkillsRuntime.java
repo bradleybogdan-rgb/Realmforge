@@ -150,15 +150,12 @@ public final class SimbioteSkillsRuntime {
                     case "lateral"->new Vec3(-flat.z,0,flat.x);
                     default->flat;
                 };
-                Vec3 distance=movement.scale(3.25d);
-                for(int i=1;i<=7;i++)if(!player.level().noCollision(player,
-                        player.getBoundingBox().move(distance.scale(i/7d))))
-                    throw new IllegalArgumentException("Slipform cannot cross solid terrain, protected barriers or occupied space.");
-                Vec3 destination=player.position().add(distance);
-                player.teleportTo(destination.x,destination.y,destination.z);
-                player.fallDistance=0;
+                // Remain within normal collision/movement hooks; no teleport
+                // can bypass a claim wall or siege boundary.
+                Vec3 velocity=movement.scale(1.48d);
+                player.setDeltaMovement(velocity.x,Math.max(0,player.getDeltaMovement().y),velocity.z);
                 player.hurtMarked=true;
-                message="Your outer tissues flow into an adjacent unoccupied space.";
+                message="Outer tissue flows into a low, directional burst of movement.";
             }
             default -> throw new IllegalArgumentException("Unimplemented morphological technique.");
         }
@@ -197,7 +194,11 @@ public final class SimbioteSkillsRuntime {
         boolean disrupted="stillwater".equals(mask)&&player.getDeltaMovement().horizontalDistanceSqr()>.025d
             ||"ghost_scent".equals(mask)&&!player.isCrouching();
         if(disrupted){
-            player.removeEffect(MobEffects.INVISIBILITY);
+            // Do not clear another system's longer invisibility acquired during masking.
+            var current=player.getEffect(MobEffects.INVISIBILITY);
+            if(current!=null&&current.getAmplifier()==0
+                    &&current.getDuration()<=(int)(state.getLong("maskUntil")-now)+8)
+                player.removeEffect(MobEffects.INVISIBILITY);
             state.putLong("maskUntil",0);
             state.putString("maskMode","");
             save(player,state);
