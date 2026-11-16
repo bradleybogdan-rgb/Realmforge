@@ -31,6 +31,12 @@ public final class AscendancyCommands {
         }
     }
     private static void tell(net.minecraft.commands.CommandSourceStack s, String message) { s.sendSuccess(() -> Component.literal(message), false); }
+    private static int simbioteCommand(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx,String value)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        try {tell(ctx.getSource(),Simbiote.manage(ctx.getSource().getPlayerOrException(),
+            StringArgumentType.getString(ctx,"action"),value));return 1;}
+        catch(IllegalArgumentException ex){ctx.getSource().sendFailure(Component.literal(ex.getMessage()));return 0;}
+    }
     private static int dragon(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, String value, int choice)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         try {
@@ -150,7 +156,7 @@ public final class AscendancyCommands {
             if ("simbiote".equals(p.primary)) {
                 var v=Simbiote.view(ctx.getSource().getPlayerOrException());
                 tell(ctx.getSource(),"Simbiote · "+v.form()+" · biomass "+v.biomass()+"/100 · strain "+v.strain()+"/100.");
-                tell(ctx.getSource(),"Use /ascendancy simbiote carapace, talons, tendril, creep, retract, or recover. Open Pacts for the Living Laboratory.");
+                tell(ctx.getSource(),"Use /ascendancy simbiote carapace, talons, tendril, creep, retract, or recover. Use observe, weave_begin, weave_rotate <0..2>, weave_seal, evolve <path>, integrate <node>. Open Pacts for the Living Laboratory.");
                 return 1;
             }
             if (Dragonborn.CLASS.equals(p.primary)) {
@@ -248,11 +254,12 @@ public final class AscendancyCommands {
                 })));
         root.then(Commands.literal("simbiote").then(Commands.argument("action",StringArgumentType.word())
             .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(
-                java.util.List.of("choose","carapace","talons","tendril","creep","retract","recover"),b))
-            .executes(ctx->{
-                try{tell(ctx.getSource(),Simbiote.manage(ctx.getSource().getPlayerOrException(),StringArgumentType.getString(ctx,"action")));return 1;}
-                catch(IllegalArgumentException err){ctx.getSource().sendFailure(Component.literal(err.getMessage()));return 0;}
-            })));
+                java.util.List.of("choose","carapace","talons","tendril","creep","retract","recover",
+                        "observe","weave_begin","weave_rotate","weave_seal","evolve","integrate",
+                        "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform"),b))
+            .executes(ctx->simbioteCommand(ctx,""))
+            .then(Commands.argument("value",StringArgumentType.word())
+                .executes(ctx->simbioteCommand(ctx,StringArgumentType.getString(ctx,"value"))))));
         root.then(Commands.literal("lycan").then(Commands.argument("action",StringArgumentType.word())
             .then(Commands.argument("choice",StringArgumentType.word()).executes(ctx->lycan(ctx,0))
                 .then(Commands.argument("index",IntegerArgumentType.integer(0,5))

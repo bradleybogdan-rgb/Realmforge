@@ -59,7 +59,8 @@ public final class Simbiote {
         player.serverLevel().playSound(null,player.blockPosition(),SoundEvents.SLIME_BLOCK_PLACE,SoundSource.PLAYERS,.6f,pitch);
         player.serverLevel().sendParticles(ParticleTypes.MYCELIUM,player.getX(),player.getY()+1,player.getZ(),12,.35,.55,.35,.02);
     }
-    public static String manage(ServerPlayer player,String operation){
+    public static String manage(ServerPlayer player,String operation){return manage(player,operation,"");}
+    public static String manage(ServerPlayer player,String operation,String value){
         if("choose".equals(operation)){
             Progress p=Progress.load(player);
             if(!p.primary.isEmpty())throw new IllegalArgumentException("You have already chosen a primary Calling.");
@@ -70,6 +71,35 @@ public final class Simbiote {
             return "The Other Flesh awakens. Your body is no longer a fixed form.";
         }
         require(player);
+        if("observe".equals(operation))return SimbioteResearch.observe(player);
+        if("weave_begin".equals(operation))return SimbioteResearch.start(player);
+        if("weave_seal".equals(operation))return SimbioteResearch.seal(player);
+        if("weave_rotate".equals(operation)){
+            int gate;
+            try{gate=Integer.parseInt(value);}catch(NumberFormatException ex){throw new IllegalArgumentException("Specify neural gate 0, 1, or 2.");}
+            return SimbioteResearch.rotate(player,gate);
+        }
+        if("evolve".equals(operation)){
+            Progress p=Progress.load(player);
+            if(!p.archetype.isBlank())throw new IllegalArgumentException("This host has already chosen an evolution.");
+            if(!SimbioteResearch.canEvolve(player))throw new IllegalArgumentException("Complete two distinct neural imprints before evolving.");
+            if(SimbioteDesign.PATHS.stream().noneMatch(path->path.id().equals(value)))
+                throw new IllegalArgumentException("Unknown Simbiote evolution.");
+            p.archetype=value;
+            p.save(player);
+            ProgressSync.send(player);
+            cue(player,.52f);
+            return "Your biology commits to "+value.replace('_',' ')+". This evolution is exclusive.";
+        }
+        if("integrate".equals(operation)){
+            Progress p=Progress.load(player);
+            String message=SimbioteSkillRules.unlock(p,value);
+            p.save(player);
+            ProgressSync.send(player);
+            cue(player,.84f);
+            return message;
+        }
+        if(SimbioteSkillRules.skill(operation)!=null)return SimbioteSkillsRuntime.cast(player,operation);
         CompoundTag tag=read(player);
         long now=player.serverLevel().getGameTime();
         String message;

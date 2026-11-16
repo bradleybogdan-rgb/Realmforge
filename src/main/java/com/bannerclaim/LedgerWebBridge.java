@@ -443,6 +443,8 @@ public final class LedgerWebBridge {
         if(!bookmark.isEmpty()) state.add("ledgerBookmark",JsonParser.parseString(bookmark));
         state.add("simbiote",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.Simbiote.view(player)));
         state.add("simbioteDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteDesign.PATHS));
+        state.add("simbioteResearch",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteResearch.view(player)));
+        state.add("simbioteSkillNodes",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteSkillRules.view(com.bannerclaim.ascendancy.progression.Progress.load(player))));
         state.add("lycanthrope",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.Lycanthrope.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
         state.add("lycanDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.LycanthropeDesign.CATALOGUE));
         state.add("lich",GSON.toJsonTree(com.bannerclaim.ascendancy.lich.Lich.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));
@@ -658,7 +660,7 @@ public final class LedgerWebBridge {
             return "{}";
         }
         if(operation.equals("simbiote")) {
-            String message=com.bannerclaim.ascendancy.simbiote.Simbiote.manage(player,string(data,"operation",32));
+            String message=com.bannerclaim.ascendancy.simbiote.Simbiote.manage(player,string(data,"operation",32),optional(data,"value",80));
             JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
         }
         if(operation.equals("dragon")) {

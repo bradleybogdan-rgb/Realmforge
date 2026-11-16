@@ -5,6 +5,7 @@ import com.bannerclaim.ascendancy.lycanthrope.Lycanthrope;
 import com.bannerclaim.ascendancy.lich.Lich;
 import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
 import com.bannerclaim.ascendancy.simbiote.Simbiote;
+import com.bannerclaim.ascendancy.simbiote.SimbioteSkillsRuntime;
 import com.bannerclaim.ascendancy.dragonborn.DragonEntities;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
@@ -171,7 +172,10 @@ public final class Ascendancy {
                 e.getEntity() instanceof net.minecraft.world.entity.LivingEntity victim &&
                 victim != attacker) {
             VampireAdvanced.onStrike(attacker,victim);
-            if(e.getSource().getDirectEntity()==attacker)VampireAbilities.onMeleeDamage(attacker,victim);
+            if(e.getSource().getDirectEntity()==attacker){
+                VampireAbilities.onMeleeDamage(attacker,victim);
+                SimbioteSkillsRuntime.onMelee(attacker,victim);
+            }
         }
     }
     private void onTick(PlayerTickEvent.Post e) {
@@ -181,6 +185,7 @@ public final class Ascendancy {
         Lich.tick(player);
         Dragonborn.tick(player);
         Simbiote.tick(player);
+        SimbioteSkillsRuntime.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
         // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted

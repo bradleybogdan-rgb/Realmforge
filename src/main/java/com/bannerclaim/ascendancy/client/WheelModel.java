@@ -8,7 +8,9 @@ public final class WheelModel {
             "dragon_scales", "dragon_claws", "dragon_shift", "dragon_bloodline");
     public static final List<String> LICH_POWERS=com.bannerclaim.ascendancy.lich.LichDesign.CATALOGUE.skills().stream()
             .map(com.bannerclaim.ascendancy.lich.LichDesign.Skill::key).toList();
-    public static final List<String> SIMBIOTE_POWERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover");
+    public static final List<String> SIMBIOTE_STARTERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover");
+    public static final List<String> SIMBIOTE_POWERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover",
+        "simbiote_fleshshift","simbiote_borrowed_skin","simbiote_infectious_touch","simbiote_lurking_limb","simbiote_slipform");
     public static final int PER_PAGE = 8, PAGES = 3, CAPACITY = PER_PAGE * PAGES;
     public static final String COMBAT = "combat", TRAVEL = "travel";
     public static final List<String> VAMPIRE_POWERS = List.of(
@@ -107,6 +109,11 @@ public final class WheelModel {
             case "simbiote_creep"->"Sensory Creep";
             case "simbiote_retract"->"Full Retraction";
             case "simbiote_recover"->"Digestive Recovery";
+            case "simbiote_fleshshift"->"Fleshshift";
+            case "simbiote_borrowed_skin"->"Borrowed Skin";
+            case "simbiote_infectious_touch"->"Infectious Touch";
+            case "simbiote_lurking_limb"->"Lurking Limb";
+            case "simbiote_slipform"->"Slipform";
             default->ability;
         };
         if(ability.startsWith("lich_")){
@@ -120,7 +127,8 @@ public final class WheelModel {
     public static boolean unlocked(String spec, String primary, Collection<String> unlocked) {
         if (!isClass(spec)) return true;
         String ability = spec.substring(6);
-        if("simbiote".equals(primary))return SIMBIOTE_POWERS.contains(ability);
+        if("simbiote".equals(primary))return SIMBIOTE_STARTERS.contains(ability)
+            || SIMBIOTE_POWERS.contains(ability) && unlocked.contains("sim_skill_"+ability.substring("simbiote_".length()));
         if("lich".equals(primary))return LICH_POWERS.contains(ability)&&unlocked.contains(ability);
         if("dragonborn".equals(primary))return DRAGON_POWERS.contains(ability)&&unlocked.contains(ability);
         if("lycanthrope".equals(primary))return LYCANTHROPE_POWERS.contains(ability)&&unlocked.contains(ability);
