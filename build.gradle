@@ -755,3 +755,56 @@ tasks.register('auditDragonWingRecovery', JavaExec) {
     mainClass = 'com.bannerclaim.DragonWingPhysicsAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonWingRecovery') }
+
+// Verified v25.4 source recovery (Java-only foundations; no in-game registration).
+tasks.register('compileV254WheelLayoutAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/V251WheelLayout.java',
+        'src/audit/java/com/bannerclaim/V251WheelLayoutAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-wheellayout-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254WheelLayout', JavaExec) {
+    group = 'verification'
+    description = 'Checks v25.4 five-sector vs eight-submenu layout; 23 assertions.'
+    dependsOn tasks.named('compileV254WheelLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('v254-wheellayout-audit-classes'))
+    mainClass = 'com.bannerclaim.V251WheelLayoutAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254WheelLayout') }
+
+tasks.register('compileV254TargetPolicyAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentTargetPolicy.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetPolicyAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-targetpolicy-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetPolicy', JavaExec) {
+    group = 'verification'
+    description = 'Checks v25.4 targeting mode, mob classification and overrides; 49 assertions.'
+    dependsOn tasks.named('compileV254TargetPolicyAudit')
+    classpath = files(layout.buildDirectory.dir('v254-targetpolicy-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetPolicyAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254TargetPolicy') }
+
+tasks.register('compileV254TargetProfileStoreAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/TargetProfileStore.java',
+        'src/audit/java/com/bannerclaim/TargetProfileStoreAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-targetprofilestore-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetProfileStore', JavaExec) {
+    group = 'verification'
+    description = 'Checks v25.4 profile encoding and input limits; 28 assertions.'
+    dependsOn tasks.named('compileV254TargetProfileStoreAudit')
+    classpath = files(layout.buildDirectory.dir('v254-targetprofilestore-audit-classes'))
+    mainClass = 'com.bannerclaim.TargetProfileStoreAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254TargetProfileStore') }
+
