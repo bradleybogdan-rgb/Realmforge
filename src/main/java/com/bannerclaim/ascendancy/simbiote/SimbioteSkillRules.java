@@ -4,9 +4,9 @@ import com.bannerclaim.ascendancy.progression.Progress;
 import java.util.*;
 
 /**
- * Simbiote milestones II-III: three implemented skills in each exclusive path,
+ * Simbiote milestones II-III: four implemented skills in each exclusive path,
  * each with three mutually exclusive and mechanically different behavioral modes.
- * Remaining ten skills and all tertiary upgrades are not purchasable until coded and tested.
+ * Remaining five skills and all tertiary upgrades are not purchasable until coded and tested.
  */
 public final class SimbioteSkillRules {
     public record Mode(String id, String title, String effect) {}
@@ -110,14 +110,48 @@ public final class SimbioteSkillRules {
                 mode("shed_decoy","Shed Decoy","Abandon a transient false silhouette that distracts hostiles after line of sight breaks."),
                 mode("umbilical_anchor","Umbilical Anchor","Plant a temporary tendon anchor and later pull back toward it through ordinary physics.")))
     );
+    /** Fourth biological skill: in-world systems, no imitation of future ultimate abilities. */
+    public static final List<Skill> FOURTH_SKILLS=List.of(
+        new Skill("adaptive_organs","Adaptive Organs","chimera",
+            "Grow specialized organs responding to immediate environmental and physiological demands.",
+            List.of(
+                mode("echo_lung","Echo Lung","Release a pulse of tissue vibration to locate nearby living threats, including obscured movement."),
+                mode("thermal_mantle","Thermal Mantle","Grow insulating tissue that protects the body from heat and gives temporary breathing resilience."),
+                mode("emergency_molt","Emergency Molt","Trade food and biomass for a vulnerable stationary regeneration sequence."))),
+        new Skill("false_flesh","False Flesh","skinthief",
+            "Shed a short-lived imitation of yourself that exploits hostile creatures' tracking instincts.",
+            List.of(
+                mode("lure_husk","Lure Husk","Create a temporary biological silhouette that draws hostile pursuers after they lose sight of you."),
+                mode("false_footfalls","False Footfalls","Plant misleading footstep sensations that send nearby searching hostiles down a false route."),
+                mode("scent_masque","Scent Masque","Mask your immediate presence by confusing pursuing hostile creatures' scent detection."))),
+        new Skill("contagion","Contagion","virophage",
+            "Briefly distribute fictional parasitic signals between nearby susceptible hostile creatures.",
+            List.of(
+                mode("relay_strain","Relay Strain","Transfer a motor-inhibiting infection from one marked hostile to two visible nearby hostiles."),
+                mode("spore_burst","Spore Burst","Trigger a localized weakening cloud around an infected hostile, affecting enemies only."),
+                mode("antibody_harvest","Antibody Harvest","Withdraw an existing living infection to reclaim a small amount of biomass and heal tissue."))),
+        new Skill("creepweave","Creepweave","the_extruded",
+            "Lay a temporary sensory membrane across immediately surrounding solid terrain.",
+            List.of(
+                mode("nerve_mat","Nerve Mat","Read footsteps through a small creep membrane and notify the host of nearby hostile movement."),
+                mode("trip_tissue","Trip Tissue","Tighten the membrane to slow hostile creatures crossing its immediate surface."),
+                mode("rooted_guard","Rooted Guard","Brace your body against damage while standing on connected living tissue."))),
+        new Skill("inhabit","Inhabit","the_unbound",
+            "Establish a short-range neural link to a compatible hostile biological host; full remote body control is not yet available.",
+            List.of(
+                mode("sensory_link","Sensory Link","Read the linked creature's position and biological state without relocating the player's viewpoint."),
+                mode("motor_suggestion","Motor Suggestion","Temporarily steer a susceptible hostile creature toward a visible nearby point using its normal pathfinding."),
+                mode("rejection_reflex","Rejection Reflex","Force the linked hostile away as the parasite recoils toward its original host.")))
+    );
     public static final List<Skill> IMPLEMENTED_SKILLS;
     static {
         List<Skill> all=new ArrayList<>(FIRST_SKILLS);
         all.addAll(SECOND_SKILLS);
         all.addAll(THIRD_SKILLS);
+        all.addAll(FOURTH_SKILLS);
         IMPLEMENTED_SKILLS=List.copyOf(all);
-        if(IMPLEMENTED_SKILLS.size()!=15||IMPLEMENTED_SKILLS.stream().flatMap(skill->skill.modes().stream()).count()!=45)
-            throw new IllegalStateException("Simbiote needs 15 implemented skills with 45 authored modes");
+        if(IMPLEMENTED_SKILLS.size()!=20||IMPLEMENTED_SKILLS.stream().flatMap(skill->skill.modes().stream()).count()!=60)
+            throw new IllegalStateException("Simbiote needs 20 implemented skills with 60 authored modes");
     }
     public static final String SKILL_PREFIX="sim_skill_";
     public static final String MODE_PREFIX="sim_mode_";
@@ -150,6 +184,12 @@ public final class SimbioteSkillRules {
                 if(!owns(p,prerequisite))return "Integrate your second biological skill before developing this organ";
                 if(p.achievements.stream().filter(flag->flag.startsWith("sim_morph_")).count()<2)
                     return "Stabilize two distinct Morphogenesis body plans to develop this organ";
+            }
+            if(FOURTH_SKILLS.contains(skill)){
+                Skill prerequisite=THIRD_SKILLS.stream().filter(third->third.path().equals(skill.path())).findFirst().orElse(null);
+                if(!owns(p,prerequisite))return "Integrate your third biological skill before developing this organ";
+                if(p.achievements.stream().filter(flag->flag.startsWith("sim_morph_")).count()<3)
+                    return "Stabilize three distinct Morphogenesis body plans before growing this organ";
             }
             if(p.points<1)return "Requires one Ascendancy skill point";
             return "";
