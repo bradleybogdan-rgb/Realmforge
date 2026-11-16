@@ -6,7 +6,7 @@ import java.util.*;
 /**
  * Simbiote milestones II-III: four implemented skills in each exclusive path,
  * each with three mutually exclusive and mechanically different behavioral modes.
- * Remaining five skills and all tertiary upgrades are not purchasable until coded and tested.
+ * All 25 signature skills and 75 behavior modes are now authored; tertiary upgrades remain locked until implemented.
  */
 public final class SimbioteSkillRules {
     public record Mode(String id, String title, String effect) {}
@@ -143,15 +143,49 @@ public final class SimbioteSkillRules {
                 mode("motor_suggestion","Motor Suggestion","Temporarily steer a susceptible hostile creature toward a visible nearby point using its normal pathfinding."),
                 mode("rejection_reflex","Rejection Reflex","Force the linked hostile away as the parasite recoils toward its original host.")))
     );
+    /** Fifth/ultimate anatomical skill per Ascendancy; active modes never grant remote invulnerability. */
+    public static final List<Skill> ULTIMATE_SKILLS=List.of(
+        new Skill("apex_mutation","Apex Mutation","chimera",
+            "Unfurl an apex organism whose specialized structural organs alter physical combat and mobility.",
+            List.of(
+                mode("juggernaut","Juggernaut Morph","Grow a heavy braced carapace that absorbs impacts and sends enemies back on contact."),
+                mode("hunter","Hunter Morph","Reorganize skeletal leverage for powerful lunges and relentless target pursuit."),
+                mode("aerial","Aerial Morph","Grow a large gliding membrane that converts falls into controlled horizontal travel."))),
+        new Skill("perfect_impostor","Perfect Impostor","skinthief",
+            "Synchronize texture, scent and movement to confuse the biological recognition of hostile creatures.",
+            List.of(
+                mode("facsimile","Living Facsimile","Mimic a studied creature's presence while keeping the original player's vulnerable body."),
+                mode("mirrored_prey","Mirrored Prey","Leave a sequence of living afterimages to interrupt hostile pursuit."),
+                mode("stolen_instinct","Stolen Instinct","Anticipate a pursuing predator and counter its next physical lunge."))),
+        new Skill("host_assimilation","Host Assimilation","virophage",
+            "Temporarily digest an eligible infected enemy's unique physiology to aid the original host.",
+            List.of(
+                mode("devour","Voracious Devour","Drain a bounded amount of health from an infected hostile to regenerate the host."),
+                mode("nerve_crown","Nerve Crown","Interrupt the infected hostile and briefly stun a small group of eligible nearby enemies."),
+                mode("adapted_immunity","Adapted Immunity","Convert the infected host's tissue into short-lived healing and resistance."))),
+        new Skill("monstrous_emergence","Monstrous Emergence","the_extruded",
+            "Unfurl an enormous temporary mantle of externalized limbs centered on the original player.",
+            List.of(
+                mode("colossus","Colossus Limbs","Wield a short-lived set of heavy extruded forelimbs that repel close-range hostiles."),
+                mode("living_aegis","Living Aegis","Grow a mobile defensive canopy that intercepts the next several direct blows."),
+                mode("rootspine","Rootspine Emergence","Anchor a short-lived spine network to the ground that restrains approaching hostiles."))),
+        new Skill("reconstitution","Reconstitution","the_unbound",
+            "Reform the original biological vessel from retained tissue, without duplicating the player's identity.",
+            List.of(
+                mode("cocoon","Rebirth Cocoon","Grow an anchored temporary organ that can interrupt one otherwise fatal impact."),
+                mode("scatter","Scatter and Return","Disperse surface tissue into a short evasive state and reassemble without bypassing blocks."),
+                mode("recall","Somatic Recall","Store the last safe host position and pull toward it through ordinary momentum.")))
+    );
     public static final List<Skill> IMPLEMENTED_SKILLS;
     static {
         List<Skill> all=new ArrayList<>(FIRST_SKILLS);
         all.addAll(SECOND_SKILLS);
         all.addAll(THIRD_SKILLS);
         all.addAll(FOURTH_SKILLS);
+        all.addAll(ULTIMATE_SKILLS);
         IMPLEMENTED_SKILLS=List.copyOf(all);
-        if(IMPLEMENTED_SKILLS.size()!=20||IMPLEMENTED_SKILLS.stream().flatMap(skill->skill.modes().stream()).count()!=60)
-            throw new IllegalStateException("Simbiote needs 20 implemented skills with 60 authored modes");
+        if(IMPLEMENTED_SKILLS.size()!=25||IMPLEMENTED_SKILLS.stream().flatMap(skill->skill.modes().stream()).count()!=75)
+            throw new IllegalStateException("Simbiote needs 25 implemented skills with 75 authored modes");
     }
     public static final String SKILL_PREFIX="sim_skill_";
     public static final String MODE_PREFIX="sim_mode_";
@@ -192,6 +226,15 @@ public final class SimbioteSkillRules {
                     return "Stabilize three distinct Morphogenesis body plans before growing this organ";
                 if(p.achievements.stream().noneMatch(flag->flag.startsWith("sim_stability_")))
                     return "Complete one three-phase Mutation Stabilization stress test before developing this organ";
+            }
+            if(ULTIMATE_SKILLS.contains(skill)){
+                Skill prerequisite=FOURTH_SKILLS.stream()
+                    .filter(fourth->fourth.path().equals(skill.path())).findFirst().orElse(null);
+                if(!owns(p,prerequisite))return "Integrate your fourth biological skill before attempting this apex mutation";
+                if(p.achievements.stream().filter(flag->flag.startsWith("sim_morph_")).count()<4)
+                    return "Archive four different Morphogenesis body plans before unlocking this apex organ";
+                if(p.achievements.stream().filter(flag->flag.startsWith("sim_stability_")).count()<2)
+                    return "Survive two different Mutation Stabilization challenges before this final evolution";
             }
             if(p.points<1)return "Requires one Ascendancy skill point";
             return "";
