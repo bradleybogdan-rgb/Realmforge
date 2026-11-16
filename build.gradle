@@ -808,3 +808,37 @@ tasks.register('auditV254TargetProfileStore', JavaExec) {
 }
 tasks.named('check') { dependsOn tasks.named('auditV254TargetProfileStore') }
 
+
+// Source-only v25.4 Quick Wheel and Follow decision contracts.
+// Actual dispatch and movement remain disabled until the integration PR is built.
+tasks.register('compileV254WheelContractAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/V254WheelContract.java',
+        'src/audit/java/com/bannerclaim/V254WheelContractAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-wheel-contract-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254WheelContract', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileV254WheelContractAudit')
+    classpath = files(layout.buildDirectory.dir('v254-wheel-contract-audit-classes'))
+    mainClass = 'com.bannerclaim.V254WheelContractAudit'
+}
+tasks.register('compileRegimentOwnerFollowAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentFollowRules.java',
+        'src/audit/java/com/bannerclaim/RegimentFollowRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-owner-follow-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditRegimentOwnerFollow', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileRegimentOwnerFollowAudit')
+    classpath = files(layout.buildDirectory.dir('v254-owner-follow-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentFollowRulesAudit'
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditV254WheelContract'), tasks.named('auditRegimentOwnerFollow')
+}
