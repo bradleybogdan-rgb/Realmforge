@@ -251,6 +251,127 @@ public final class SimbioteTertiaryDesign {
             t("elastic_detach","Elastic Detach","Release a stored tether impulse as a small directional hop."),
             t("seam_breadcrumb","Seam Breadcrumb","Leave a visible trail back toward the original anchor before the line expires.")
         ))
+,
+        new Family("adaptive_organs","echo_lung",List.of(
+            t("stone_resonance","Stone Resonance","Transmit a low-frequency sensory pulse through nearby solid stone."),
+            t("motion_map","Motion Map","Build a fading directional map from multiple hostile footsteps."),
+            t("breath_held","Breath Held","Detect a nearby creature whose movement abruptly stops."),
+            t("hollow_ear","Hollow Ear","Hear air vibrations from an adjacent open cavern without revealing blocks."),
+            t("echo_return","Echo Return","Reflect a second pulse after the first detects a moving hostile."),
+            t("reflex_ringing","Reflex Ringing","Convert an approaching enemy's vibration into a brief defensive warning.")
+        )),
+        new Family("adaptive_organs","thermal_mantle",List.of(
+            t("ember_flakes","Ember Flakes","Shed heat-resistant tissue that breaks apart during exposure to fire."),
+            t("water_valve","Water Valve","Exchange membrane function immediately when the host enters water."),
+            t("heat_vent","Heat Vent","Open a temporary exhaust organ after crossing a source of extreme heat."),
+            t("insulated_grip","Insulated Grip","Maintain controlled tendon tension while grasping a hot surface."),
+            t("thermal_echo","Thermal Echo","Read the direction of a nearby heat source through a new organ."),
+            t("molt_cooling","Molt Cooling","Lower bodily strain by retracting the mantle after leaving a hazardous area.")
+        )),
+        new Family("adaptive_organs","emergency_molt",List.of(
+            t("rib_cocoon","Rib Cocoon","Fold a skeletal brace over the crouching host during tissue repair."),
+            t("growth_rhythm","Growth Rhythm","Synchronize organ regrowth with a timed pulse rather than continuous healing."),
+            t("suture_tendrils","Suture Tendrils","Draw detached tissue back toward the original wound as the cocoon closes."),
+            t("vulnerable_signal","Vulnerable Signal","Sense the approach of hostiles while the body remains immobilized."),
+            t("breakout","Breakout","Discharge stored tissue to spring free from a threatened cocoon."),
+            t("scar_memory","Scar Memory","Store the last repaired injury as a future anatomical adaptation clue.")
+        )),
+        new Family("false_flesh","lure_husk",List.of(
+            t("last_pose","Last Pose","Preserve the player's final posture in an abandoned biological outline."),
+            t("broken_stride","Broken Stride","Have the husk mimic a failing step to attract eligible hunters."),
+            t("scent_bait","Scent Bait","Add a fading trace that nearby tracking hostiles can investigate."),
+            t("blind_corner","Blind Corner","Release the false body on the far side of a normal world corner."),
+            t("sacrificial_shed","Sacrificial Shed","Collapse a decoy when a hostile creature attempts to strike it."),
+            t("soft_retreat","Soft Retreat","Quiet the real body's first footstep after shedding a husk.")
+        )),
+        new Family("false_flesh","false_footfalls",List.of(
+            t("crossing_echo","Crossing Echo","Create a false rhythm that leads across a visible side passage."),
+            t("second_route","Second Route","Split an investigated footprint trail into two plausible directions."),
+            t("staggered_steps","Staggered Steps","Delay a sequence of decoy footsteps until a predator approaches."),
+            t("false_jump","False Jump","Mimic the impact vibration of a creature landing nearby."),
+            t("wall_tapping","Wall Tapping","Carry false footfall vibrations across adjacent stone rather than loose air."),
+            t("quiet_return","Quiet Return","Silence the host's own movement while the fake trail draws attention.")
+        )),
+        new Family("false_flesh","scent_masque",List.of(
+            t("raincoat_skin","Raincoat Skin","Grow an outer layer that sheds accumulated biological scent."),
+            t("borrowed_odor","Borrowed Odor","Match the trace of a previously studied passive species."),
+            t("reverse_plume","Reverse Plume","Leave a decaying scent cloud behind the crouching host."),
+            t("temperature_mask","Temperature Mask","Balance outward skin temperature with a nearby natural surface."),
+            t("scent_break","Scent Break","Cut a tracked odor line when passing behind solid cover."),
+            t("late_detection","Late Detection","Warn the player when a nearby eligible hunter resumes tracking.")
+        )),
+        new Family("contagion","relay_strain",List.of(
+            t("handshake_spore","Handshake Spore","Transfer a fictional neural signal when two hostile bodies collide."),
+            t("staggered_bloom","Staggered Bloom","Delay the second infection pulse until the next creature begins to move."),
+            t("weak_vector","Weak Vector","Select a susceptible nearby hostile with an already impaired motor system."),
+            t("relay_anchor","Relay Anchor","Keep a transient link to the original host while the signal spreads."),
+            t("resistance_feedback","Resistance Feedback","Sense when a creature rejects a transferred biological pattern."),
+            t("strain_reclaim","Strain Reclaim","Retract unspent parasitic fibers after a transfer path fails.")
+        )),
+        new Family("contagion","spore_burst",List.of(
+            t("conical_release","Conical Release","Express a spore cloud as a focused directional spray rather than a sphere."),
+            t("falling_plume","Falling Plume","Carry the transient infection downward during a hostile creature's fall."),
+            t("airway_closure","Airway Closure","Close the parasite after a target becomes ineligible or protected."),
+            t("sickening_echo","Sickening Echo","Produce a short secondary pulse when affected hostiles cluster."),
+            t("thermal_trigger","Thermal Trigger","React to a carrier's abrupt exposure to strong environmental heat."),
+            t("spent_husk","Spent Husk","Make the final spore burst leave a rapidly dissolving visual afterimage.")
+        )),
+        new Family("contagion","antibody_harvest",List.of(
+            t("deep_extract","Deep Extract","Recover tissue from a live parasite before it finishes consuming its host."),
+            t("early_purge","Early Purge","Withdraw an infection to avoid wasting an incompatible biological signal."),
+            t("healing_loop","Healing Loop","Convert the recovered living filament into slow wound closure."),
+            t("immune_archive","Immune Archive","Record a successfully resisted infection as a research observation."),
+            t("double_suture","Double Suture","Recover two connected filaments using one controlled retraction."),
+            t("extraction_dash","Extraction Dash","Use recoil from a retreating infection to move away from its host.")
+        )),
+        new Family("creepweave","nerve_mat",List.of(
+            t("footstep_pattern","Footstep Pattern","Separate repeated footfall vibrations from environmental noise."),
+            t("living_compass","Living Compass","Show the direction, not just the number, of local hostile footsteps."),
+            t("edge_awareness","Edge Awareness","Sense which side of the tissue an approaching enemy crossed."),
+            t("quiet_root","Quiet Root","Reduce the sensory mat's visual intensity when the player is hiding."),
+            t("signal_decay","Signal Decay","Keep a fading memory of the last creature to leave the membrane."),
+            t("thread_recall","Thread Recall","Retract the mat into the player's feet when leaving its range.")
+        )),
+        new Family("creepweave","trip_tissue",List.of(
+            t("knee_snare","Knee Snare","Apply a short elastic snare around a susceptible hostile's leg."),
+            t("single_trigger","Single Trigger","Focus all tissue tension into one powerful first-contact trap."),
+            t("crossing_web","Crossing Web","Extend thin tendons between two adjacent permitted ground surfaces."),
+            t("safe_path","Safe Path","Leave a narrow path clear for cooperating creatures crossing the patch."),
+            t("rebound_fiber","Rebound Fiber","Use the target's forward motion to recoil the snare into a second position."),
+            t("decay_bloom","Decay Bloom","Release a brief sensory signal as the final trap strand decomposes.")
+        )),
+        new Family("creepweave","rooted_guard",List.of(
+            t("heel_anchor","Heel Anchor","Grow short rootlike supports around the player's planted heels."),
+            t("grounded_shield","Grounded Shield","Deflect part of a nearby blow through a temporary ground-linked rib."),
+            t("brace_direction","Brace Direction","Move the body's defensive structure toward the strongest detected footstep."),
+            t("root_release","Root Release","Break the stabilizing tendons into a short escape leap."),
+            t("impact_exchange","Impact Exchange","Transfer a small portion of incoming force into the surrounding membrane."),
+            t("vibration_counter","Vibration Counter","Warn of a charging hostile before the rooted guard receives contact.")
+        )),
+        new Family("inhabit","sensory_link",List.of(
+            t("foreign_vision","Foreign Vision","Reconstruct a coarse sensory impression from the linked creature's gaze, without camera transfer."),
+            t("heartbeat_count","Heartbeat Count","Perceive the linked host's vitality through its biological rhythms."),
+            t("danger_reflex","Danger Reflex","Warn the original body when the linked hostile begins to attack."),
+            t("trace_bond","Trace Bond","Retain a short fading directional signal after the remote neural link ends."),
+            t("pulse_translation","Pulse Translation","Interpret simple locomotion changes through the infected motor network."),
+            t("neural_release","Neural Release","Retract a sensory filament without triggering the linked host's alarm.")
+        )),
+        new Family("inhabit","motor_suggestion",List.of(
+            t("walking_hint","Walking Hint","Suggest a short navigable movement instead of a long route."),
+            t("turn_reflex","Turn Reflex","Bias a susceptible creature's next turn toward a chosen direction."),
+            t("hesitant_step","Hesitant Step","Interrupt the linked host's motion before giving another route cue."),
+            t("obstacle_memory","Obstacle Memory","Stop issuing a cue when a pathfinder reports repeated obstruction."),
+            t("cover_relay","Cover Relay","Direct the host toward a nearby visible piece of ordinary cover."),
+            t("gentle_sever","Gentle Sever","End motor influence immediately when the host becomes protected or ineligible.")
+        )),
+        new Family("inhabit","rejection_reflex",List.of(
+            t("backward_spasm","Backward Spasm","Reverse a hostile's lunging limb and drive its body away."),
+            t("neural_snap","Neural Snap","Retract a short parasitic filament in a single sudden movement."),
+            t("radial_recoil","Radial Recoil","Use expelled bioenergy to push the original body a short distance backward."),
+            t("stumble_signal","Stumble Signal","Cause a brief balance interruption after a successful expulsion."),
+            t("angle_reject","Angle Reject","Redirect the recoil away from an environmental obstacle."),
+            t("survivor_sense","Survivor Sense","Keep a momentary awareness of the rejected host's direction.")
+        ))
     );
     static {
         Set<String> ids=new HashSet<>();
@@ -259,9 +380,10 @@ public final class SimbioteTertiaryDesign {
             for(Tertiary t:f.tertiaries())if(!ids.add(f.skill()+":"+f.mode()+":"+t.id()))
                 throw new IllegalStateException("Duplicate genomic design: "+f.skill()+":"+f.mode()+":"+t.id());
         }
-        if(FAMILIES.size()!=30||ids.size()!=180)throw new IllegalStateException("Expected exactly 30 tertiary families / 180 unique designs");
+        if(FAMILIES.size()!=45||ids.size()!=270)throw new IllegalStateException("Expected exactly 45 tertiary families / 270 unique designs");
         for(SimbioteSkillRules.Skill skill:java.util.stream.Stream.concat(
-                SimbioteSkillRules.FIRST_SKILLS.stream(),SimbioteSkillRules.THIRD_SKILLS.stream()).toList())
+                java.util.stream.Stream.concat(SimbioteSkillRules.FIRST_SKILLS.stream(),
+                    SimbioteSkillRules.THIRD_SKILLS.stream()),SimbioteSkillRules.FOURTH_SKILLS.stream()).toList())
             for(SimbioteSkillRules.Mode mode:skill.modes())
                 if(FAMILIES.stream().filter(f->f.skill().equals(skill.id())&&f.mode().equals(mode.id())).count()!=1)
                     throw new IllegalStateException("Unmapped first-skill modifier: "+skill.id()+"/"+mode.id());
