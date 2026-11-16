@@ -46,7 +46,7 @@ for op in ("observe","weave_begin","weave_rotate","weave_seal","evolve","integra
 assert 'completed.contains(sample)' in research and 'completed.add(sample)' in research
 assert 'strings(tag(player),"completed").size()>=2' in research
 assert '!SimbioteResearch.canEvolve(player)' in caller
-assert 'player.hasLineOfSight(entity)' in research and 'entity instanceof Enemy' in runtime
+assert 'player.hasLineOfSight(entity)' in research and 'e instanceof Enemy' in runtime
 assert 'if(!(target instanceof Enemy)' in runtime,"Do not apply invasive effects to players or passive wildlife"
 assert 'player.teleportTo(' not in runtime,"Slipform must remain on normal movement collision"
 assert 'state.add("simbioteSkillNodes"' in bridge
