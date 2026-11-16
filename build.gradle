@@ -110,6 +110,29 @@ neoForge {
     }
 }
 
+// Compile-time Dragon Survival, GeckoLib, and LambDynamicLights APIs are pinned in
+// tools/fetch_build_dependencies.py and validated against SHA-256 checksums.
+// The JARs are deliberately not committed to source control. A normal
+// gradlew build must prepare them before compileJava resolves its classpath.
+tasks.register('fetchPinnedCompileDependencies', Exec) {
+    group = 'build setup'
+    description = 'Fetches checksum-verified pinned compile JARs used by Realmforge.'
+    def defaultPython = System.getProperty('os.name').toLowerCase().contains('windows')
+            ? 'python' : 'python3'
+    def pythonExecutable = providers.gradleProperty('pythonExecutable').orElse(defaultPython)
+    commandLine pythonExecutable.get(), 'tools/fetch_build_dependencies.py'
+    onlyIf {
+        // When all local JAR paths are supplied explicitly, do not fetch the
+        // pinned default JARs over the developer's chosen dependency set.
+        !['dragonSurvivalJar', 'geckoLibJar', 'lambDynamicLightsApiJar']
+                .every { name -> providers.gradleProperty(name).isPresent() }
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn tasks.named('fetchPinnedCompileDependencies')
+}
+
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
 // a dependency that will be present for runtime testing but that is

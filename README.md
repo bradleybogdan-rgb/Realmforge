@@ -6,12 +6,15 @@ The [v25.4 change record](docs/change-records/2026-11-15-v254-source-baseline.md
 
 ## Build
 
-Install JDK 21 and Python 3. From the repository root, fetch the pinned compile dependencies, then build and run the audits.
+Install **JDK 21 and Python 3**. From the repository root, build using the wrapper:
 
 ~~~powershell
-python tools/fetch_build_dependencies.py
 .\gradlew.bat build
 ~~~
+
+The `compileJava` task now automatically runs `tools/fetch_build_dependencies.py` first to populate `libs/` with the checksum-verified Dragon Survival, GeckoLib, and LambDynamicLights compile APIs. The script skips valid existing JARs. If Python is installed under another executable name, specify it with `-PpythonExecutable=py` or the correct Python command.
+
+For an explicit dependency check before the build, run `python tools/fetch_build_dependencies.py` manually. When supplying **all three** custom JAR paths via `-PdragonSurvivalJar`, `-PgeckoLibJar`, and `-PlambDynamicLightsApiJar`, the automatic default fetch is skipped.
 
 On Linux or macOS, use `python3` and `./gradlew build`. The build writes the mod to `build/libs/`. Existing local dependency files can be supplied with the Gradle properties `dragonSurvivalJar`, `geckoLibJar`, and `lambDynamicLightsApiJar`.
 
