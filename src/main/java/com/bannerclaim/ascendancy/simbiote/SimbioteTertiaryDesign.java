@@ -502,11 +502,7 @@ public final class SimbioteTertiaryDesign {
                 throw new IllegalStateException("Duplicate genomic design: "+f.skill()+":"+f.mode()+":"+t.id());
         }
         if(FAMILIES.size()!=60||ids.size()!=360)throw new IllegalStateException("Expected exactly 60 tertiary families / 360 unique designs");
-        for(SimbioteSkillRules.Skill skill:java.util.stream.Stream.concat(
-                java.util.stream.Stream.concat(java.util.stream.Stream.concat(SimbioteSkillRules.FIRST_SKILLS.stream(),
-                    SimbioteSkillRules.SECOND_SKILLS.stream()),
-                java.util.stream.Stream.concat(SimbioteSkillRules.THIRD_SKILLS.stream(),
-                    SimbioteSkillRules.FOURTH_SKILLS.stream())).toList())
+        for(SimbioteSkillRules.Skill skill:SimbioteSkillRules.IMPLEMENTED_SKILLS)
             for(SimbioteSkillRules.Mode mode:skill.modes())
                 if(FAMILIES.stream().filter(f->f.skill().equals(skill.id())&&f.mode().equals(mode.id())).count()!=1)
                     throw new IllegalStateException("Unmapped first-skill modifier: "+skill.id()+"/"+mode.id());
