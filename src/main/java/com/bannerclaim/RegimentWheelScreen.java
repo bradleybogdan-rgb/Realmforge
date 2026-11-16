@@ -41,6 +41,11 @@ public final class RegimentWheelScreen extends Screen {
                 {"Hold Position","behavior_hold"},
                 {"Defensive","behavior_defensive"},
                 {"Offensive (Default)","behavior_offensive"},
+                {"Target Policy","targets"},{"Back","back"}};
+            case "targets" -> new String[][]{
+                {"Hostile Only","tg:set:hostile"},
+                {"Neutral Only","tg:set:neutral"},
+                {"Hostile + Neutral","tg:set:mixed"},
                 {"Back","back"}};
             case "battalions" -> new String[][]{
                 {BattalionClientData.label(BattalionClientData.activeSlot()),"slots"},
@@ -69,9 +74,9 @@ public final class RegimentWheelScreen extends Screen {
             int y=cy+(int)Math.round(Math.sin(angle)*Math.min(111,height*.28))-12;
             addRenderableWidget(Button.builder(Component.literal(options[i][0]),b->{
                 if(action.equals("close"))onClose();
-                else if(action.equals("back"))open("main");
+                else if(action.equals("back"))open(page.equals("targets")?"behavior":"main");
                 else if(action.equals("formations")||action.equals("battalions")
-                    ||action.equals("slots")||action.equals("behavior"))
+                    ||action.equals("slots")||action.equals("behavior")||action.equals("targets"))
                     open(action);
                 else if(action.startsWith("slot")){
                     BattalionClientData.selectSlot(Integer.parseInt(action.substring(4)));
@@ -93,6 +98,7 @@ public final class RegimentWheelScreen extends Screen {
             ?"Saved positions | Player-relative"
             :page.equals("main")?"Regiments: "+RegimentLabClient.selectedRegimentCount()
             :page.equals("behavior")?"Choose engagement behavior"
+            :page.equals("targets")?"Choose automatic target policy"
             :"Choose formation";
         g.drawCenteredString(font,detail,cx,cy+6,0xD0E1DA);
         g.drawCenteredString(font,

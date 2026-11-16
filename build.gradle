@@ -842,3 +842,39 @@ tasks.register('auditRegimentOwnerFollow', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('auditV254WheelContract'), tasks.named('auditRegimentOwnerFollow')
 }
+
+// v25.4 active targeting security gate; dependency-free auth / capacity regression.
+// Supplements the already-merged 49-case RegimentTargetPolicyAudit.
+tasks.register('compileV254TargetOrderGateAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentTargetPolicy.java',
+        'src/main/java/com/bannerclaim/RegimentTargetOrderGate.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetOrderGateAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-target-order-gate-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetOrderGate', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileV254TargetOrderGateAudit')
+    classpath = files(layout.buildDirectory.dir('v254-target-order-gate-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetOrderGateAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254TargetOrderGate') }
+
+// Combat-hot-path target lookup regression: one roster index build per tick.
+tasks.register('compileV254TargetIndexAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentTargetIndex.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetIndexAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-target-index-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetIndex', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileV254TargetIndexAudit')
+    classpath = files(layout.buildDirectory.dir('v254-target-index-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetIndexAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254TargetIndex') }

@@ -22,6 +22,7 @@ public final class RegimentCommandBridge {
     static void clearSession(){}
     static void detach(UUID id,ServerLevel level){BannerAI.unregister("player:"+id);}
     static void command(ServerPlayer player,RegimentCommandPayload order){
+        if(PatrolManager.targetCommand(player,order))return;
         if(RegimentLab.tryCommand(player,order))return;
         String action=order.action();
         boolean movement=action.equals("move")||action.startsWith("move@")
