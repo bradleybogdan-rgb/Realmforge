@@ -372,6 +372,127 @@ public final class SimbioteTertiaryDesign {
             t("angle_reject","Angle Reject","Redirect the recoil away from an environmental obstacle."),
             t("survivor_sense","Survivor Sense","Keep a momentary awareness of the rejected host's direction.")
         ))
+,
+        new Family("bonecraft","spine_fan",List.of(
+            t("quill_hinge","Quill Hinge","Pivot living spines toward the most exposed flank during a close attack."),
+            t("dispersal_crown","Dispersal Crown","Break the original spine spread into staggered defensive bursts."),
+            t("bone_barrage","Bone Barrage","Release a second short barrage after a successful first-contact knockback."),
+            t("hollow_spurs","Hollow Spurs","Hollow outward spines to carry a faint sensory pulse on contact."),
+            t("interlocking_barbs","Interlocking Barbs","Entangle an eligible attacking limb with two crossing spurs before retracting."),
+            t("recycling_marrow","Recycling Marrow","Reabsorb any undamaged spines that miss their original target.")
+        )),
+        new Family("bonecraft","marrow_guard",List.of(
+            t("sternum_latch","Sternum Latch","Close additional ribs over the heart when a blow arrives from the front."),
+            t("kinetic_sleeve","Kinetic Sleeve","Distribute an incoming impact across a flexible outer skeleton."),
+            t("bone_pocket","Bone Pocket","Store a small defensive strut for one later incoming projectile."),
+            t("sacrifice_lattice","Sacrifice Lattice","Collapse expendable skeletal bracing instead of spending healthy body tissue."),
+            t("rebound_vertebrae","Rebound Vertebrae","Release accumulated compression as a grounded backward leap."),
+            t("hardened_repair","Hardened Repair","Regrow cracked support ribs after the guard absorbs its first direct blow.")
+        )),
+        new Family("bonecraft","wall_claws",List.of(
+            t("four_point_contact","Four-Point Contact","Maintain four simultaneous claw anchors on an irregular vertical surface."),
+            t("stone_toe","Stone Toe","Grow rigid toe hooks to preserve footing when a hand briefly detaches."),
+            t("corner_transition","Corner Transition","Swing around an exposed wall corner while remaining attached to solid faces."),
+            t("upward_sling","Upward Sling","Release claw tension into a steep but collision-safe vertical launch."),
+            t("claw_feedback","Claw Feedback","Sense an unstable surface before committing the host's full weight."),
+            t("bone_retract","Bone Retract","Retract the final support claws without taking a needless fall.")
+        )),
+        new Family("scentcraft","trail_read",List.of(
+            t("warm_print","Warm Print","Separate recently disturbed scent traces from older environmental odors."),
+            t("crosswind_read","Crosswind Read","Follow a curved air current toward a moving hostile trail."),
+            t("broken_trail","Broken Trail","Preserve the last known direction when a tracked target enters water."),
+            t("invisible_odor","Invisible Odor","Identify an unseen hostile by its lingering biological signature."),
+            t("hunt_pause","Hunt Pause","Detect when a previously moving hostile abruptly stops."),
+            t("trail_archive","Trail Archive","Record a creature's distinctive travel pattern for later biological study.")
+        )),
+        new Family("scentcraft","false_trail",List.of(
+            t("branching_odor","Branching Odor","Fork a false route into two short misleading scent branches."),
+            t("reversal_track","Reversal Track","Lead pursuers back across the direction the host first arrived from."),
+            t("spent_skin","Spent Skin","Leave a small shed membrane to anchor a false scent."),
+            t("resting_print","Resting Print","Imitate a stationary creature briefly resting at the end of the decoy."),
+            t("delayed_trail","Delayed Trail","Wait to release the strongest odor until a hunter approaches the false route."),
+            t("trail_collapse","Trail Collapse","Retract the decoy instantly when the actual host is sighted.")
+        )),
+        new Family("scentcraft","odorveil",List.of(
+            t("damp_membrane","Damp Membrane","Trap volatile scent under a layer of moist biological skin."),
+            t("cold_breath","Cold Breath","Suppress hot breath signatures while the player crouches."),
+            t("predator_blend","Predator Blend","Blend into the scent profile of a studied nearby hostile species."),
+            t("quiet_joint","Quiet Joint","Cushion a single crouched footstep through articulated skin."),
+            t("cover_shedding","Cover Shedding","Discard a faint scent trace when crossing behind solid cover."),
+            t("warning_taste","Warning Taste","Sense the return of a hostile scent-tracker before being rediscovered.")
+        )),
+        new Family("parasitic_seed","nerve_seed",List.of(
+            t("motor_nest","Motor Nest","Nest the seed around a susceptible creature's motion nerve cluster."),
+            t("reaction_stagger","Reaction Stagger","Delay the seed's pulse until the host begins a rapid lunge."),
+            t("peripheral_link","Peripheral Link","Extend a sensory filament to identify the infected host's direction."),
+            t("spent_synapse","Spent Synapse","Convert a broken seed connection into a final brief slowdown."),
+            t("pulse_limit","Pulse Limit","Throttle invasive activity to prevent wasting tissue on a resistant target."),
+            t("suture_release","Suture Release","Retract the neural filament harmlessly when its carrier ceases being eligible.")
+        )),
+        new Family("parasitic_seed","leech_seed",List.of(
+            t("micro_siphon","Micro Siphon","Draw multiple smaller vitality pulses instead of a single large extraction."),
+            t("heartline_tether","Heartline Tether","Follow the infected target's visible movement through a living vascular line."),
+            t("timed_feeding","Timed Feeding","Harvest only while the target remains within unobstructed tether range."),
+            t("wound_seal","Wound Seal","Redirect the final absorbed energy to repair a small host wound."),
+            t("inverse_flow","Inverse Flow","Reverse nutrient flow to release a parasite without harming the carrier."),
+            t("bloodless_purge","Bloodless Purge","Abort a siphon against an incompatible or protected creature before extracting energy.")
+        )),
+        new Family("parasitic_seed","lantern_seed",List.of(
+            t("vein_lantern","Vein Lantern","Light the carrier's peripheral nerves as a temporary moving silhouette."),
+            t("pulsed_glow","Pulsed Glow","Make the emitted light heartbeat in sync with creature movement."),
+            t("line_of_sight_echo","Line-of-Sight Echo","Maintain a fading last-seen direction after a marked creature disappears behind terrain."),
+            t("transparent_marker","Transparent Marker","Expose a small outline without illuminating unrelated surrounding creatures."),
+            t("beacon_split","Beacon Split","Send one brief directional signal to connected local sensory creep."),
+            t("dark_retraction","Dark Retraction","Remove the carrier's light immediately when the parasite is withdrawn.")
+        )),
+        new Family("sinew_harpoon","pendulum",List.of(
+            t("arc_memory","Arc Memory","Remember the last safe swing arc around a solid anchor."),
+            t("elastic_hinge","Elastic Hinge","Adjust the living tether's elasticity while changing travel direction."),
+            t("air_brake_sac","Air Brake Sac","Inflate a braking membrane before a pendulum swing reaches a wall."),
+            t("double_tension","Double Tension","Grow a second stabilizing filament during a long swing."),
+            t("release_spool","Release Spool","Store a small amount of tension for the moment of detachment."),
+            t("landing_thread","Landing Thread","Extend a soft thread to the ground just before a descending swing finishes.")
+        )),
+        new Family("sinew_harpoon","retrieval",List.of(
+            t("loose_grip","Loose Grip","Adapt a gripping tip to retrieve fragile dropped objects gently."),
+            t("clear_path","Clear Path","Probe a line of sight before committing the retrieval fiber to an item."),
+            t("quick_return","Quick Return","Wind the line faster when the item is about to despawn."),
+            t("cargo_sling","Cargo Sling","Shift the item's path around a nearby unobstructed corner."),
+            t("item_brace","Item Brace","Grow a soft catching organ at the end of the retrieval arc."),
+            t("spool_recovery","Spool Recovery","Reabsorb the retrieval filament after the item enters normal pickup range.")
+        )),
+        new Family("sinew_harpoon","winch",List.of(
+            t("anchor_knot","Anchor Knot","Tie a sturdier tendon knot around the selected solid surface."),
+            t("steady_pull","Steady Pull","Convert a sudden winch launch into smoother controlled acceleration."),
+            t("ledge_catch","Ledge Catch","Curl a claw over a ledge as the body nears the tether endpoint."),
+            t("side_pull","Side Pull","Use a stabilizing limb to shift a winch trajectory laterally."),
+            t("hard_stop","Hard Stop","Retract tension if a solid wall blocks the predicted arrival."),
+            t("fall_guard","Fall Guard","Keep an emergency filament connected briefly after a failed winch.")
+        )),
+        new Family("split_self","eyelet",List.of(
+            t("foveal_eye","Foveal Eye","Grow a focused sensory pit for movement farther beyond the original body."),
+            t("wide_pupil","Wide Pupil","Expand the eyelet's peripheral awareness without moving the host."),
+            t("blind_signal","Blind Signal","Send a faint pulse when a hostile enters the eyelet's blind side."),
+            t("wall_eye","Wall Eye","Orient a temporary sensor toward a nearby solid surface."),
+            t("eyelet_molt","Eyelet Molt","Detach and discard the organ when its visibility becomes compromised."),
+            t("return_imprint","Return Imprint","Store the last sensed direction before the eyelet retracts.")
+        )),
+        new Family("split_self","trip_flesh",List.of(
+            t("adhesive_thread","Adhesive Thread","Anchor the trip membrane to two adjacent solid ground faces."),
+            t("leg_wrap","Leg Wrap","Bind a hostile's first moving foot for a single short stumble."),
+            t("silent_trigger","Silent Trigger","Suppress visible tissue movement until the snare activates."),
+            t("recoil_trap","Recoil Trap","Convert the snare's sudden tension into a slight backward shove."),
+            t("friend_gap","Friend Gap","Retract the exposed strand before a friendly creature crosses it."),
+            t("spent_sensor","Spent Sensor","Send one final location signal when the trap dissolves.")
+        )),
+        new Family("split_self","recoil_thread",List.of(
+            t("tether_remember","Tether Remember","Retain the last placed anchor's direction in living neural tissue."),
+            t("reverse_spool","Reverse Spool","Change a return pull into a short controlled backward motion."),
+            t("swing_radius","Swing Radius","Extend the thread's lateral flexibility without phasing through blocks."),
+            t("ground_bite","Ground Bite","Secure the line to a more stable solid footing during a recoil."),
+            t("tissue_bumper","Tissue Bumper","Expand a small pad to soften the final return toward an anchor."),
+            t("spare_filament","Spare Filament","Preserve a reserve strand if the first return fiber snaps.")
+        ))
     );
     static {
         Set<String> ids=new HashSet<>();
@@ -380,10 +501,12 @@ public final class SimbioteTertiaryDesign {
             for(Tertiary t:f.tertiaries())if(!ids.add(f.skill()+":"+f.mode()+":"+t.id()))
                 throw new IllegalStateException("Duplicate genomic design: "+f.skill()+":"+f.mode()+":"+t.id());
         }
-        if(FAMILIES.size()!=45||ids.size()!=270)throw new IllegalStateException("Expected exactly 45 tertiary families / 270 unique designs");
+        if(FAMILIES.size()!=60||ids.size()!=360)throw new IllegalStateException("Expected exactly 60 tertiary families / 360 unique designs");
         for(SimbioteSkillRules.Skill skill:java.util.stream.Stream.concat(
-                java.util.stream.Stream.concat(SimbioteSkillRules.FIRST_SKILLS.stream(),
-                    SimbioteSkillRules.THIRD_SKILLS.stream()),SimbioteSkillRules.FOURTH_SKILLS.stream()).toList())
+                java.util.stream.Stream.concat(java.util.stream.Stream.concat(SimbioteSkillRules.FIRST_SKILLS.stream(),
+                    SimbioteSkillRules.SECOND_SKILLS.stream()),
+                java.util.stream.Stream.concat(SimbioteSkillRules.THIRD_SKILLS.stream(),
+                    SimbioteSkillRules.FOURTH_SKILLS.stream())).toList())
             for(SimbioteSkillRules.Mode mode:skill.modes())
                 if(FAMILIES.stream().filter(f->f.skill().equals(skill.id())&&f.mode().equals(mode.id())).count()!=1)
                     throw new IllegalStateException("Unmapped first-skill modifier: "+skill.id()+"/"+mode.id());
