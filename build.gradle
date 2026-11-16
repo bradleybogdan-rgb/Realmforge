@@ -861,3 +861,20 @@ tasks.register('auditV254TargetOrderGate', JavaExec) {
     mainClass = 'com.bannerclaim.RegimentTargetOrderGateAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditV254TargetOrderGate') }
+
+// Combat-hot-path target lookup regression: one roster index build per tick.
+tasks.register('compileV254TargetIndexAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentTargetIndex.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetIndexAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-target-index-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetIndex', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileV254TargetIndexAudit')
+    classpath = files(layout.buildDirectory.dir('v254-target-index-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetIndexAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254TargetIndex') }

@@ -45,3 +45,10 @@ Original live server/native AI patches from `recovery/v254-regiment-target-polic
 ## Rollback / removal
 
 Revert this integration PR's five runtime files, order authorization gate/test, Gradle gate task and record. Leave the already-promoted pure `RegimentTargetPolicy` and other source foundations intact. Old saves with absent target keys retain existing AI. If reverting while worlds contain new target keys, preserve backups and re-test legacy save downgrade behavior.
+
+
+## Performance follow-up — indexed live target lookup
+
+The initial server integration repeatedly scanned all saved player patrols for each mob target candidate. A bounded, transient `RegimentTargetIndex<Patrol>` now builds a UUID lookup once per server tick (or when the roster list size changes) and is used directly by `PatrolManager.targetPolicyDecision`. This preserves the existing diplomacy checks and policy decision semantics, while reducing the hot path from a linear patrol scan per candidate to a constant-time map lookup after that tick's index build. No index is saved to NBT, and the next tick rebuilds it from authoritative data. Same-tick same-size roster substitution requires explicit invalidation; index has `invalidate()` for that case, and a future gameplay test must verify any such lifecycle path.
+
+**PASS:** Original proposed index + Java 21 audit compiled and executed locally: **1017/1017 assertions**, including a 1000-regiment synthetic roster, 1000 lookups in the same tick with only one 1000-item scan, next-tick rebuilds, size changes, explicit same-tick invalidation, duplicate IDs and null entries. Original tested Git blobs after commit should be `333c2b4207043ca4633fdf7fe7d190033e3e1e73` (index) and `3ad743be9f707a603d479730353cd8e2000fb34b` (audit). Does not prove in-world frame-time or TPS parity; that remains a release gate.

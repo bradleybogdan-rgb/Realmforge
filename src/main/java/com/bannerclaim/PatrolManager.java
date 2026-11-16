@@ -120,19 +120,21 @@ public final class PatrolManager {
         UUID owner=MobUnitBridge.owner(actor);
         if(owner==null)return null;
         UUID patrolId=actor.getPersistentData().getUUID(ENTITY_PATROL);
-        for(Patrol patrol:state(level.getServer()).patrols){
-            if(!patrol.id.equals(patrolId) || !owner.equals(patrol.owner))continue;
-            if(!RegimentTargetPolicy.validMode(patrol.targetMode))return null;
-            if(enemy instanceof net.minecraft.world.entity.player.Player
-                || enemy instanceof net.minecraft.world.entity.OwnableEntity pet
-                   && pet.getOwnerUUID()!=null)return Boolean.FALSE;
-            ResourceLocation key=BuiltInRegistries.ENTITY_TYPE.getKey(enemy.getType());
-            boolean monster=enemy.getType().getCategory()==net.minecraft.world.entity.MobCategory.MONSTER;
-            boolean defending=actor.getLastHurtByMob()==enemy || actor.getLastHurtMob()==enemy;
-            return RegimentTargetPolicy.allows(patrol.targetMode,key.toString(),monster,
-                patrol.targetOverrides.getString(key.toString()),defending,false);
-        }
-        return null;
+        State saved=state(level.getServer());
+        // One saved-regiment index per server tick, not a full roster traversal
+        // for every candidate in every loaded soldier's combat scan.
+        Patrol patrol=saved.targetIndex.get(level.getServer().overworld().getGameTime(),
+            saved.patrols,entry->entry.id,patrolId);
+        if(patrol==null || !owner.equals(patrol.owner))return null;
+        if(!RegimentTargetPolicy.validMode(patrol.targetMode))return null;
+        if(enemy instanceof net.minecraft.world.entity.player.Player
+            || enemy instanceof net.minecraft.world.entity.OwnableEntity pet
+               && pet.getOwnerUUID()!=null)return Boolean.FALSE;
+        ResourceLocation key=BuiltInRegistries.ENTITY_TYPE.getKey(enemy.getType());
+        boolean monster=enemy.getType().getCategory()==net.minecraft.world.entity.MobCategory.MONSTER;
+        boolean defending=actor.getLastHurtByMob()==enemy || actor.getLastHurtMob()==enemy;
+        return RegimentTargetPolicy.allows(patrol.targetMode,key.toString(),monster,
+            patrol.targetOverrides.getString(key.toString()),defending,false);
     }
     /** Read-only player-owned company coordinates for Battalion creation.
      * The server is authoritative; client-supplied names never supply positions.
@@ -1632,6 +1634,8 @@ public final class PatrolManager {
 
     private static final class State extends SavedData {
         final List<Patrol> patrols = new ArrayList<>();
+        /** Transient index is NOT persisted; rebuilt lazily on the next combat tick. */
+        final RegimentTargetIndex<Patrol> targetIndex = new RegimentTargetIndex<>();
         final List<BattleZone> savedZones = new ArrayList<>();
         static State load(CompoundTag tag, HolderLookup.Provider registries) {
             State state = new State();
