@@ -4,9 +4,9 @@ import com.bannerclaim.ascendancy.progression.Progress;
 import java.util.*;
 
 /**
- * Simbiote milestone II: five fully addressed first skills (one per exclusive path),
- * each with three mutually exclusive behavioral modes.
- * The other twenty skills and all tertiary upgrades are NOT purchasable until implemented.
+ * Simbiote milestones II-III: two implemented skills in each exclusive path,
+ * each with three mutually exclusive and mechanically different behavioral modes.
+ * Remaining fifteen skills and all tertiary upgrades are not purchasable until coded and tested.
  */
 public final class SimbioteSkillRules {
     public record Mode(String id, String title, String effect) {}
@@ -44,10 +44,51 @@ public final class SimbioteSkillRules {
                 mode("backwash","Backwash","Flow backwards while facing your threat."),
                 mode("lateral","Lateral Slip","Flow to the side without rotating your gaze.")))
     );
+    /** Second authored skill per Ascendancy. Each mode changes real server-side behaviour. */
+    public static final List<Skill> SECOND_SKILLS=List.of(
+        new Skill("bonecraft","Bonecraft","chimera",
+            "Extrude skeletal tissue as a weapon, defensive brace, or climbing apparatus.",
+            List.of(
+                mode("spine_fan","Spine Fan","Unfurl a short-range radial spray of physical spines that repels hostile attackers."),
+                mode("marrow_guard","Marrow Guard","Thicken an internal skeletal cage that absorbs incoming impact for a short time."),
+                mode("wall_claws","Wall Claws","Grow articulated bone hooks and spring vertically from a nearby solid surface."))),
+        new Skill("scentcraft","Scentcraft","skinthief",
+            "Manipulate trace signals to track, distract and evade creature perception.",
+            List.of(
+                mode("trail_read","Trail Reader","Read an active nearby predator trail and briefly reveal its bearer."),
+                mode("false_trail","False Trail","Deposit a temporary scent decoy that misdirects hostile pursuers that lose sight of you."),
+                mode("odorveil","Odorveil","Suppress your biological trail while crouching to confuse sightless pursuit."))),
+        new Skill("parasitic_seed","Parasitic Seed","virophage",
+            "Attach a bounded parasite to one visible hostile host and observe its physiological response.",
+            List.of(
+                mode("nerve_seed","Nerve Seed","Pulse into a hostile target's movement nerves to interfere with locomotion."),
+                mode("leech_seed","Leech Seed","Draw a small amount of vitality from a tethered hostile target back into the host."),
+                mode("lantern_seed","Lantern Seed","Reveal the infected creature through living bioluminescence."))),
+        new Skill("sinew_harpoon","Sinew Harpoon","the_extruded",
+            "Anchor living fiber to surfaces and unattended objects, changing real momentum.",
+            List.of(
+                mode("pendulum","Pendulum","Maintain an elastic line to swing around a solid environmental anchor."),
+                mode("retrieval","Retrieval Tendon","Pull a dropped item through visible air toward your body; ordinary pickup rules still apply."),
+                mode("winch","Muscular Winch","Reel your body directly toward a visible surface without teleporting."))),
+        new Skill("split_self","Split Self","the_unbound",
+            "Shed a temporary sensory organ; full independent body control remains a later progression goal.",
+            List.of(
+                mode("eyelet","Eyelet","Leave an exposed sensory fragment that reports hostile movement from its temporary position."),
+                mode("trip_flesh","Trip Flesh","Leave a single-use living trip snare that retracts after touching a hostile."),
+                mode("recoil_thread","Recoil Thread","Leave an elastic anchor that can pull the body back across clear space.")))
+    );
+    public static final List<Skill> IMPLEMENTED_SKILLS;
+    static {
+        List<Skill> all=new ArrayList<>(FIRST_SKILLS);
+        all.addAll(SECOND_SKILLS);
+        IMPLEMENTED_SKILLS=List.copyOf(all);
+        if(IMPLEMENTED_SKILLS.size()!=10||IMPLEMENTED_SKILLS.stream().flatMap(skill->skill.modes().stream()).count()!=30)
+            throw new IllegalStateException("Simbiote needs 10 implemented skills with 30 authored modes");
+    }
     public static final String SKILL_PREFIX="sim_skill_";
     public static final String MODE_PREFIX="sim_mode_";
     public static Skill skill(String id){
-        return FIRST_SKILLS.stream().filter(s->s.id().equals(id)).findFirst().orElse(null);
+        return IMPLEMENTED_SKILLS.stream().filter(s->s.id().equals(id)).findFirst().orElse(null);
     }
     public static String key(Skill skill){return SKILL_PREFIX+skill.id();}
     public static String modeKey(Skill skill,Mode mode){return MODE_PREFIX+skill.id()+"_"+mode.id();}
@@ -64,10 +105,14 @@ public final class SimbioteSkillRules {
         if(skill!=null){
             if(!skill.path().equals(p.archetype))return "Choose the "+skill.path()+" evolution";
             if(owns(p,skill))return "Already integrated";
+            if(SECOND_SKILLS.contains(skill)){
+                Skill foundation=FIRST_SKILLS.stream().filter(first->first.path().equals(skill.path())).findFirst().orElse(null);
+                if(!owns(p,foundation))return "Integrate your first evolutionary skill before growing this organ";
+            }
             if(p.points<1)return "Requires one Ascendancy skill point";
             return "";
         }
-        for(Skill s:FIRST_SKILLS)for(Mode m:s.modes()){
+        for(Skill s:IMPLEMENTED_SKILLS)for(Mode m:s.modes()){
             if(!modeKey(s,m).equals(id))continue;
             if(!s.path().equals(p.archetype))return "Wrong evolutionary path";
             if(!owns(p,s))return "Integrate "+s.title()+" first";
@@ -88,7 +133,7 @@ public final class SimbioteSkillRules {
                        String reason,boolean owned,boolean implemented) {}
     public static List<Node> view(Progress p){
         List<Node> out=new ArrayList<>();
-        for(Skill skill:FIRST_SKILLS){
+        for(Skill skill:IMPLEMENTED_SKILLS){
             String id=key(skill);
             out.add(new Node(id,skill.title(),skill.path(),"skill",skill.effect(),check(p,id),p.unlocked.contains(id),true));
             for(Mode mode:skill.modes()){
