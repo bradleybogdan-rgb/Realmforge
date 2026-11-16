@@ -737,3 +737,21 @@ tasks.register('auditDragonFoundationRecovery', JavaExec) {
     mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonFoundationRecovery') }
+
+// Dragonborn v01 wing aerodynamics: exact authored source, no gameplay registration.
+tasks.register('compileDragonWingRecoveryAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
+        'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonwing-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonWingRecovery', JavaExec) {
+    group = 'verification'
+    description = 'Verifies historical Dragonborn wing deployment, descent, glide and safe motion.'
+    dependsOn tasks.named('compileDragonWingRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonwing-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonWingPhysicsAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonWingRecovery') }
