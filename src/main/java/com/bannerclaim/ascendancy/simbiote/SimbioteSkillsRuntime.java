@@ -181,6 +181,9 @@ public final class SimbioteSkillsRuntime {
         else if("fever".equals(mode))target.addEffect(new MobEffectInstance(MobEffects.POISON,75,0));
         else target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,110,1));
         state.putLong("infectionUntil",0);
+        state.putInt("carrierEntity",target.getId());
+        state.putLong("carrierUntil",now+120);
+        state.putString("carrierDimension",attacker.level().dimension().location().toString());
         save(attacker,state);
         cue(attacker,target.getX(),target.getY()+.6d,target.getZ(),16,.53f);
     }

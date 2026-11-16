@@ -258,7 +258,8 @@ public final class AscendancyCommands {
                         "observe","weave_begin","weave_rotate","weave_seal","morph_begin","morph_change","morph_test","morph_seal","evolve","integrate",
                         "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform",
                         "bonecraft","scentcraft","parasitic_seed","sinew_harpoon","split_self",
-                        "tendon_engine","mimic_anatomy","cellular_rewriting","bone_bloom","empty_husk"),b))
+                        "tendon_engine","mimic_anatomy","cellular_rewriting","bone_bloom","empty_husk",
+                        "adaptive_organs","false_flesh","contagion","creepweave","inhabit"),b))
             .executes(ctx->simbioteCommand(ctx,""))
             .then(Commands.argument("value",StringArgumentType.word())
                 .executes(ctx->simbioteCommand(ctx,StringArgumentType.getString(ctx,"value"))))));

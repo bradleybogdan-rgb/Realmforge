@@ -116,7 +116,7 @@ function renderSimbioteLedger(){
     const panel=E('section','sim-panel');
     add(panel,E('span','sim-overline','FIVE EXCLUSIVE EVOLUTIONS'),
         E('h4','','The evolving genome'),
-        E('p','sim-muted','Five different ways of inhabiting a biological body. Three skills per path now have server-side effects and three behavioral modes each. Ten further skills and all tertiary gameplay effects are still in development.'));
+        E('p','sim-muted','Five different ways of inhabiting a biological body. Four skills per path now have server-side effects and three behavioral modes each. Five ultimate skills and all tertiary gameplay effects remain in development.'));
     const chosenPath=genetic.currentPath||'';
     const progress=E('div','sim-progression');
     add(progress,E('span','sim-overline','BIOLOGICAL INTEGRATION'),

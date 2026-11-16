@@ -12,7 +12,8 @@ public final class WheelModel {
     public static final List<String> SIMBIOTE_POWERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover",
         "simbiote_fleshshift","simbiote_borrowed_skin","simbiote_infectious_touch","simbiote_lurking_limb","simbiote_slipform",
         "simbiote_bonecraft","simbiote_scentcraft","simbiote_parasitic_seed","simbiote_sinew_harpoon","simbiote_split_self",
-        "simbiote_tendon_engine","simbiote_mimic_anatomy","simbiote_cellular_rewriting","simbiote_bone_bloom","simbiote_empty_husk");
+        "simbiote_tendon_engine","simbiote_mimic_anatomy","simbiote_cellular_rewriting","simbiote_bone_bloom","simbiote_empty_husk",
+        "simbiote_adaptive_organs","simbiote_false_flesh","simbiote_contagion","simbiote_creepweave","simbiote_inhabit");
     public static final int PER_PAGE = 8, PAGES = 3, CAPACITY = PER_PAGE * PAGES;
     public static final String COMBAT = "combat", TRAVEL = "travel";
     public static final List<String> VAMPIRE_POWERS = List.of(
@@ -126,6 +127,11 @@ public final class WheelModel {
             case "simbiote_cellular_rewriting"->"Cellular Rewriting";
             case "simbiote_bone_bloom"->"Bone Bloom";
             case "simbiote_empty_husk"->"Empty Husk";
+            case "simbiote_adaptive_organs"->"Adaptive Organs";
+            case "simbiote_false_flesh"->"False Flesh";
+            case "simbiote_contagion"->"Contagion";
+            case "simbiote_creepweave"->"Creepweave";
+            case "simbiote_inhabit"->"Inhabit (Neural Link)";
             default->ability;
         };
         if(ability.startsWith("lich_")){
