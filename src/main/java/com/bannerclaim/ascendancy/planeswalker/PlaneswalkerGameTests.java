@@ -61,10 +61,10 @@ public final class PlaneswalkerGameTests {
             test.assertTrue(started.resources().charge() == 90, "Alignment start spent the wrong charge");
             test.assertTrue(PlanarAlignment.start(player) == 0, "Alignment start ignored its cooldown");
             var view = PlanarAlignment.view(player);
-            test.assertTrue(PlanarAlignment.interact(player, "turn", 0, view.id(), view.revision()).success(), "An eligible rotation failed");
-            test.assertTrue(!PlanarAlignment.interact(player, "turn", 0, view.id(), view.revision()).success(), "A stale rotation was replayed");
+            test.assertTrue(PlanarAlignment.shift(player, view.id(), view.chart().revision(), 1, 0, 0).success(), "An eligible shift failed");
+            test.assertTrue(!PlanarAlignment.shift(player, view.id(), view.chart().revision(), 1, 1, 0).success(), "A stale shift was replayed");
             test.setBlock(anchor, Blocks.AIR);
-            test.assertTrue(PlanarAlignment.seal(player) == 0, "Alignment sealed after its site disappeared");
+            test.assertTrue(PlanarAlignment.seal(player, "far") == 0, "Alignment sealed after its site disappeared");
             test.assertTrue(Progress.load(player).planar.equals(started), "A stale puzzle changed stored resources");
             test.succeed();
         } finally {
@@ -81,17 +81,17 @@ public final class PlaneswalkerGameTests {
         player.setXRot((float)Math.toDegrees(Math.atan2(-aim.y, aim.horizontalDistance())));
         test.assertTrue(Planeswalker.beginTrial(player), "Trial rejected a fresh player");
         try {
-            test.assertTrue(PlanarAlignment.interact(player, "start", 0, "", 0).success(), "Could not start Alignment");
-            var view = PlanarAlignment.view(player);
-            int[] turns = solve(view);
-            for (int ring = 0; ring < turns.length; ring++) {
-                for (int i = 0; i < turns[ring]; i++) {
-                    test.assertTrue(PlanarAlignment.interact(player, "turn", ring, view.id(), view.revision()).success(), "Valid turn lost");
-                    view = PlanarAlignment.view(player);
-                }
-            }
-            test.assertTrue(PlanarAlignment.interact(player, "seal", 0, view.id(), view.revision()).success(), "Correct puzzle rejected");
-            test.assertTrue(!PlanarAlignment.interact(player, "seal", 0, view.id(), view.revision()).success(), "Puzzle replay succeeded");
+            test.assertTrue(PlanarAlignment.startPuzzle(player).success(), "Could not start Alignment");
+            var initial = PlanarAlignment.view(player);
+            test.assertTrue(!PlanarAlignment.seal(player, initial.id(), initial.chart().revision(),
+                    AlignmentPuzzle.Crossing.NEAR).success(), "Unregistered chart was accepted");
+            var view = alignCharts(test, player);
+            test.assertTrue(PlanarAlignment.seal(player, view.id(), view.chart().revision(),
+                    AlignmentPuzzle.Crossing.NEAR).success(), "Correct chart rejected");
+            test.assertTrue(!PlanarAlignment.seal(player, view.id(), view.chart().revision(),
+                    AlignmentPuzzle.Crossing.NEAR).success(), "Puzzle replay succeeded");
+            test.assertTrue(Progress.load(player).planar.crossing() == AlignmentPuzzle.Crossing.NEAR,
+                    "The selected crossing was not persisted");
             test.assertTrue(Planeswalker.unlockRiftStep(player), "Alignment did not make Rift Step available");
             test.assertTrue(Progress.load(player).unlocked.contains(PlaneswalkerCatalog.RIFT_STEP), "Unlock did not persist");
             test.assertTrue(!Planeswalker.unlockRiftStep(player), "Rift Step could be unlocked twice");
@@ -101,16 +101,39 @@ public final class PlaneswalkerGameTests {
         }
     }
 
-    static int[] solve(PlanarAlignment.View view) {
-        var initial = new AlignmentPuzzle(view.inner(), view.middle(), view.outer(), view.turnsLeft());
-        for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) for (int c = 0; c < 4; c++) {
-            var candidate = initial;
-            for (int i = 0; i < a; i++) candidate = candidate.turn(0);
-            for (int i = 0; i < b; i++) candidate = candidate.turn(1);
-            for (int i = 0; i < c; i++) candidate = candidate.turn(2);
-            if (candidate.aligned()) return new int[]{a, b, c};
+    static PlanarAlignment.View alignCharts(GameTestHelper test, FakePlayer player) {
+        for (int sheet = 1; sheet <= 2; sheet++) {
+            var view = PlanarAlignment.view(player);
+            test.assertTrue(PlanarAlignment.shift(player, view.id(), view.chart().revision(), sheet, 0, 0).success(),
+                    "Valid chart shift was rejected");
         }
-        throw new AssertionError("No solution for the issued puzzle");
+        return PlanarAlignment.view(player);
+    }
+
+    @GameTest(template = "lycanthrope_trail_test")
+    public static void riftStepUsesTheStabilizedBank(GameTestHelper test) {
+        FakePlayer player = placePlayer(test);
+        test.setBlock(new BlockPos(2, 1, 3), Blocks.AIR);
+        test.setBlock(new BlockPos(2, 1, 4), Blocks.AIR);
+        test.assertTrue(Planeswalker.beginTrial(player), "Trial rejected a fresh player");
+        prepareRiftStep(test, player);
+
+        var origin = player.position();
+        var saved = Progress.load(player);
+        var initial = saved.planar;
+        saved.planar = initial.withCrossing(AlignmentPuzzle.Crossing.NEAR);
+        saved.save(player);
+        test.assertTrue(Planeswalker.castRiftStep(player), "Near Bank cast failed");
+        double nearDistance = player.position().distanceTo(origin);
+        test.assertTrue(nearDistance >= 4 && nearDistance <= 4.5, "Near Bank did not take the first safe footing");
+
+        player.teleportTo(origin.x, origin.y, origin.z);
+        saved = Progress.load(player);
+        saved.planar = initial.withCrossing(AlignmentPuzzle.Crossing.FAR);
+        saved.save(player);
+        test.assertTrue(Planeswalker.castRiftStep(player), "Far Bank cast failed");
+        test.assertTrue(player.position().distanceTo(origin) > nearDistance + 1, "Far Bank did not travel farther");
+        test.succeed();
     }
 
     private static void prepareRiftStep(GameTestHelper test, FakePlayer player) {

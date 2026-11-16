@@ -6,7 +6,7 @@ import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
 import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog.Node;
 
 import java.io.StringReader;
-import java.util.HashMap;
+import java.util.Random;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -41,18 +41,21 @@ public final class PlaneswalkerFoundationAudit {
         require(rupture.equals(new PlanarResources(88, 55, 300)), "Wrong rupture reset or lock");
         require(!rupture.canCast(299) && rupture.canCast(300), "Rupture lock boundary changed");
 
-        var solutionLengths = new HashMap<String, Integer>();
-        for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) for (int c = 0; c < 4; c++) {
-            var puzzle = new AlignmentPuzzle(0, 0, 0, AlignmentPuzzle.TURN_BUDGET);
-            for (int i = 0; i < a; i++) puzzle = puzzle.turn(0);
-            for (int i = 0; i < b; i++) puzzle = puzzle.turn(1);
-            for (int i = 0; i < c; i++) puzzle = puzzle.turn(2);
-            solutionLengths.merge(String.join("", puzzle.positions()), a + b + c, Math::min);
+        var random = new Random(42);
+        for (int trial = 0; trial < 128; trial++) {
+            var chart = AlignmentPuzzle.start(random);
+            require(!chart.aligned() && chart.revision() == 0, "A new chart is already solved");
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+                require(chart.shift(1, x, z).shift(2, 0, 0).aligned() == (x == 0 && z == 0),
+                        "Cairn could be registered from the wrong offset");
+                require(chart.shift(1, 0, 0).shift(2, x, z).aligned() == (x == 0 && z == 0),
+                        "Fracture could be registered from the wrong offset");
+            }
+            var solved = chart.shift(1, 0, 0).shift(2, 0, 0);
+            require(solved.revision() == 2 && solved.shift(2, 0, 0) == solved,
+                    "A chart revision did not track an actual shift");
         }
-        require(solutionLengths.size() == 64, "Some ring positions cannot be reached or solved");
-        require(solutionLengths.values().stream().allMatch(length -> length < AlignmentPuzzle.TURN_BUDGET),
-                "Some alignments exceed the game's turn budget");
-        System.out.println("Planeswalker audit passed: 5/25/75/450 authored nodes, resource and rupture rules, all 64 ring states.");
+        System.out.println("Planeswalker audit passed: authored nodes, resource and rupture rules, and 128 chart layouts.");
     }
 
     private static void require(boolean valid, String message) {

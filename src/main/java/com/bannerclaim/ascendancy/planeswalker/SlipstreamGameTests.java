@@ -37,15 +37,9 @@ public final class SlipstreamGameTests {
         String upgrade = Slipstream.Upgrade.SLIP_TURN.id;
         test.assertTrue(!Slipstream.configure(player, "learn_slipstream_node", upgrade).success(), "Accepted an unaffordable upgrade");
         test.assertTrue(PlanarAlignment.start(player) == 1, "Could not begin the post-study Alignment");
-        var puzzle = PlanarAlignment.view(player);
-        int[] turns = PlaneswalkerGameTests.solve(puzzle);
-        for (int ring = 0; ring < turns.length; ring++) {
-            for (int i = 0; i < turns[ring]; i++) {
-                test.assertTrue(PlanarAlignment.interact(player, "turn", ring, puzzle.id(), puzzle.revision()).success(), "Valid turn lost");
-                puzzle = PlanarAlignment.view(player);
-            }
-        }
-        test.assertTrue(PlanarAlignment.interact(player, "seal", 0, puzzle.id(), puzzle.revision()).success(), "Correct Alignment rejected");
+        var puzzle = PlaneswalkerGameTests.alignCharts(test, player);
+        test.assertTrue(PlanarAlignment.seal(player, puzzle.id(), puzzle.chart().revision(),
+                AlignmentPuzzle.Crossing.FAR).success(), "Correct Alignment rejected");
         test.assertTrue(Progress.load(player).planar.studyPoints() == 1, "Alignment did not award a study point");
         test.assertTrue(!Slipstream.configure(player, "learn_slipstream_node",
                 "planeswalker/farstrider/rift_step/needlepoint/edge_finder").success(), "Accepted a different branch");

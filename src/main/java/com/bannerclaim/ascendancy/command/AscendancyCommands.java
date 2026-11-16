@@ -118,9 +118,16 @@ public final class AscendancyCommands {
                     .executes(ctx -> slipstream(ctx, "learn_slipstream_node", Slipstream.ID + "/" + StringArgumentType.getString(ctx, "node"))))))
             .then(Commands.literal("align")
                 .then(Commands.literal("start").executes(ctx -> PlanarAlignment.start(ctx.getSource().getPlayerOrException())))
-                .then(Commands.literal("turn").then(Commands.argument("ring", IntegerArgumentType.integer(0, 2))
-                    .executes(ctx -> PlanarAlignment.turn(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "ring")))))
-                .then(Commands.literal("seal").executes(ctx -> PlanarAlignment.seal(ctx.getSource().getPlayerOrException())))));
+                .then(Commands.literal("show").executes(ctx -> PlanarAlignment.show(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("shift").then(Commands.argument("sheet", IntegerArgumentType.integer(1, 2))
+                    .then(Commands.argument("x", IntegerArgumentType.integer(-2, 2))
+                        .then(Commands.argument("z", IntegerArgumentType.integer(-2, 2))
+                            .executes(ctx -> PlanarAlignment.shift(ctx.getSource().getPlayerOrException(),
+                                    IntegerArgumentType.getInteger(ctx, "sheet"), IntegerArgumentType.getInteger(ctx, "x"),
+                                    IntegerArgumentType.getInteger(ctx, "z")))))))
+                .then(Commands.literal("seal").then(Commands.argument("bank", StringArgumentType.word())
+                    .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("near", "far"), builder))
+                    .executes(ctx -> PlanarAlignment.seal(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "bank")))))));
         root.then(Commands.literal("codex").executes(ctx -> {
             var p = ctx.getSource().getPlayerOrException();
             if (Dragonborn.CLASS.equals(Progress.load(p).primary) && com.bannerclaim.ClaimEvents.openDragonCodex(p)) return 1;

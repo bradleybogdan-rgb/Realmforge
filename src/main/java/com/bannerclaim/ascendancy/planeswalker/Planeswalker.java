@@ -78,11 +78,11 @@ public final class Planeswalker {
             display(player, progress, "Look toward a landing");
             return false;
         }
-        Landing landing = findArrival(level, player, origin, heading);
+        Landing landing = findArrival(level, player, origin, heading, state.crossing());
         if (landing == null || (chained && !landing.crossesGap())) {
             if (!chained) {
                 progress.planar = new PlanarState(state.resources(), now + REJECTED_STEP_DELAY,
-                        state.alignmentReadyAt(), state.studyPoints());
+                        state.alignmentReadyAt(), state.studyPoints(), state.crossing());
                 progress.save(player);
             }
             display(player, progress, chained ? "Chain Current needs a safe landing across open air" : "No safe unclaimed landing ahead");
@@ -91,7 +91,7 @@ public final class Planeswalker {
 
         PlanarResources next = state.resources().spendStep(now);
         progress.planar = new PlanarState(next, now + PlanarResources.STEP_COOLDOWN,
-                state.alignmentReadyAt(), state.studyPoints());
+                state.alignmentReadyAt(), state.studyPoints(), state.crossing());
         Vec3 arrival = landing.position();
         if (slipstream && !chained) {
             progress.save(player);
@@ -145,7 +145,8 @@ public final class Planeswalker {
                 && !player.isInWaterOrBubble() && !player.isInLava() && !player.isOnFire();
     }
 
-    private static Landing findArrival(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 heading) {
+    private static Landing findArrival(ServerLevel level, ServerPlayer player, Vec3 origin, Vec3 heading,
+                                       AlignmentPuzzle.Crossing crossing) {
         AABB start = player.getBoundingBox();
         if (!safeVolume(level, player, start)) return null;
         Landing arrival = null;
@@ -157,7 +158,10 @@ public final class Planeswalker {
             if (!safeVolume(level, player, volume)) break;
             Vec3 candidate = origin.add(offset);
             if (safeFooting(level, player, volume)) {
-                if (i >= 4) arrival = new Landing(candidate, crossedGap);
+                if (i >= 4) {
+                    arrival = new Landing(candidate, crossedGap);
+                    if (crossedGap && crossing == AlignmentPuzzle.Crossing.NEAR) return arrival;
+                }
             }
             if (hasFootSupport(level, volume)) gapSamples = 0;
             else if (++gapSamples >= 4) crossedGap = true;

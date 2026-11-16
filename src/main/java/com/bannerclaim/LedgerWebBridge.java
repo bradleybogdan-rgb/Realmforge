@@ -690,14 +690,13 @@ public final class LedgerWebBridge {
             }
             case "learn_slipstream", "equip_slipstream", "equip_base" -> Slipstream.configure(player, operation, "");
             case "learn_slipstream_node" -> Slipstream.configure(player, operation, string(data, "node", 96));
-            case "start" -> PlanarAlignment.interact(player, operation, 0, "", 0);
-            case "turn", "seal", "cancel" -> {
-                int ring = operation.equals("turn") ? number(data, "ring") : 0;
-                int revision = number(data, "revision");
-                if (ring < 0 || ring > 2 || revision < 0 || revision > 10)
-                    throw new IllegalArgumentException("Invalid Alignment input.");
-                yield PlanarAlignment.interact(player, operation, ring, string(data, "id", 36), revision);
-            }
+            case "practice" -> new PlanarAlignment.Result(true, "");
+            case "start" -> PlanarAlignment.startPuzzle(player);
+            case "shift" -> PlanarAlignment.shift(player, string(data, "id", 36), number(data, "revision"),
+                    number(data, "sheet"), number(data, "x"), number(data, "z"));
+            case "seal" -> PlanarAlignment.seal(player, string(data, "id", 36), number(data, "revision"),
+                    com.bannerclaim.ascendancy.planeswalker.AlignmentPuzzle.Crossing.fromId(string(data, "crossing", 4)));
+            case "cancel" -> PlanarAlignment.cancel(player, string(data, "id", 36), number(data, "revision"));
             default -> throw new IllegalArgumentException("Unknown Planeswalker operation.");
         };
 
@@ -712,6 +711,7 @@ public final class LedgerWebBridge {
         if (active) {
             var planar = progress.planar;
             view.addProperty("specialization", progress.archetype);
+            view.addProperty("crossing", planar.crossing().id());
             view.addProperty("riftStep", progress.unlocked.contains(PlaneswalkerCatalog.RIFT_STEP));
             view.addProperty("firstAlignment", progress.achievements.contains(Planeswalker.FIRST_ALIGNMENT));
             view.add("slipstream", GSON.toJsonTree(Slipstream.status(progress)));
@@ -722,6 +722,7 @@ public final class LedgerWebBridge {
             view.addProperty("alignmentTicks", Math.max(0, Math.max(planar.alignmentReadyAt(), planar.resources().lockUntil()) - now));
             view.add("puzzle", GSON.toJsonTree(PlanarAlignment.view(player)));
         }
+        if (operation.equals("practice")) response.add("practice", GSON.toJsonTree(PlanarAlignment.practice()));
         response.add("view", view);
         return GSON.toJson(response);
     }

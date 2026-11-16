@@ -2,11 +2,16 @@
 
 const planarAccents = ['#7de3db', '#bcabfd', '#eac187', '#88bfff', '#ff976e'];
 const planarGlyphs = ['◇', '◐', '⬡', '◈', '✦'];
-const planarCompass = ['N', 'E', 'S', 'W'];
-const planarRingNames = ['Inner', 'Middle', 'Outer'];
+const planarSheets = ['Overworld', 'Nether', 'End'];
+const planarBanks = {
+  near: {name:'Near Bank', description:'Take the first safe landing past an opening. Useful when you want to stop at nearby cover.'},
+  far: {name:'Far Bank', description:'Take the farthest safe landing within Rift Step range. Useful when you want to put distance behind you.'}
+};
+const planarChartSize = 11;
+const planarShiftLimit = 2;
 const planar = {
   page:'atlas', catalogue:null, view:null, branch:0, skill:0, modifier:0, star:0,
-  practice:null, result:null, busy:false, root:null, audio:null, muted:false, lastAngles:null
+  practice:null, result:null, busy:false, root:null, audio:null, muted:false, sheet:1, bank:null, readAt:0
 };
 
 function planarButton(label, handler, key, css='') {
@@ -63,6 +68,7 @@ async function loadPlanarCodex() {
     }
     const reply = await request('/api/action', {type:'planeswalker', operation:'view'});
     planar.view = reply.view;
+    planar.readAt = performance.now();
     planar.result = null;
   } catch (error) {
     planar.result = {message:error.message, success:false};
@@ -80,7 +86,13 @@ async function planarAction(operation, extra={}) {
   try {
     const response = await request('/api/action', {type:'planeswalker', operation, ...extra});
     planar.view = response.view;
+    planar.readAt = performance.now();
     planar.result = response;
+    if (response.practice) planar.practice = response.practice;
+    if (response.success && ['start','practice','seal','cancel'].includes(operation)) {
+      planar.sheet = 1;
+      planar.bank = null;
+    }
     if (response.success && operation === 'seal') planarSound(true);
   } catch (error) {
     planar.result = {message:error.message, success:false};
@@ -244,100 +256,227 @@ function drawPlanarAtlas() {
   return layout;
 }
 
-function planarPractice() {
-  const opening = [1,2,3].map(()=>Math.floor(Math.random()*4));
-  if(opening.every(value=>value===0))opening[0]=1;
-  planar.practice = {inner:opening[0],middle:opening[1],outer:opening[2],turnsLeft:10};
-  planar.result = null;
-  planarSound();
-  paintPlanarPage();
+function planarLandmark(layer, kind) {
+  const mark = layer.features.find(feature => feature.kind === kind);
+  return [mark.x + layer.offset.x, mark.z + layer.offset.z];
 }
-function turnPlanarRing(puzzle, ring) {
-  if(planar.practice){
-    const fields = ['inner','middle','outer'];
-    const next = {...puzzle, turnsLeft:puzzle.turnsLeft-1};
-    const neighbor = fields[(ring+1)%fields.length];
-    next[fields[ring]] = (puzzle[fields[ring]]+1)%4;
-    next[neighbor] = (puzzle[neighbor]+2)%4;
-    planar.practice=next;
+function planarMarksMatch(chart, first, second, kind) {
+  const left = planarLandmark(chart.layers[first], kind);
+  const right = planarLandmark(chart.layers[second], kind);
+  return left[0] === right[0] && left[1] === right[1];
+}
+function shiftPlanarSheet(chart, x, z) {
+  const sheet = planar.sheet;
+  const old = chart.layers[sheet].offset;
+  const clamp = value => Math.max(-planarShiftLimit, Math.min(planarShiftLimit, value));
+  const offset = {x:clamp(x), z:clamp(z)};
+  if (planar.busy || (offset.x === old.x && offset.z === old.z)) return;
+  planar.bank = null;
+  if (planar.practice) {
+    const layers = chart.layers.map((layer, index) => index === sheet ? {...layer, offset} : layer);
+    planar.practice = {...chart, layers, revision:chart.revision + 1};
     planarSound();
     paintPlanarPage();
   } else {
-    planarAction('turn',{id:puzzle.id,revision:puzzle.revision,ring});
+    planarAction('shift', {id:planar.view.puzzle.id, revision:chart.revision, sheet, ...offset});
   }
 }
-function sealPlanarRings(puzzle) {
+function sealPlanarChart(chart) {
   if (planar.practice) {
-    const solved = puzzle.inner === 0 && puzzle.middle === 0 && puzzle.outer === 0;
-    planar.result = {success:solved, message:solved?'All rings aligned. Practice complete.':'The rings were out of alignment. Try another practice round.'};
+    planar.result = {success:true, message:planarBanks[planar.bank].name+' stabilized. Practice complete.'};
     planar.practice = null;
-    planarSound(solved);
-    paintPlanarPage();
+    planar.bank = null;
+    planar.sheet = 1;
+    planarSound(true);
+    paintPlanarPage('practice');
   } else {
-    planarAction('seal',{id:puzzle.id,revision:puzzle.revision});
+    planarAction('seal', {id:planar.view.puzzle.id, revision:chart.revision, crossing:planar.bank});
   }
+}
+function positionPlanarFeature(node, x, z) {
+  node.style.left = ((x+.5)*100/planarChartSize)+'%';
+  node.style.top = ((z+.5)*100/planarChartSize)+'%';
+}
+function choosePlanarBank(bank) {
+  planar.bank = bank;
+  planarSound();
+  paintPlanarPage('bank-'+bank);
+}
+function drawPlanarChart(chart, aligned) {
+  const board = E('div','pw-map');
+  const sheets = chart.layers.map((layer, index) => {
+    const sheet = E('div','pw-map-sheet pw-map-sheet-'+index+(planar.sheet===index?' pw-map-current':''));
+    sheet.setAttribute('aria-hidden','true');
+    const {x,z} = layer.offset;
+    sheet.style.setProperty('--sheet-x', x*100/planarChartSize+'%');
+    sheet.style.setProperty('--sheet-z', z*100/planarChartSize+'%');
+    for (const feature of layer.features) {
+      const glyphs = {cairn:'◇', fracture:'╳', approach:'', gap:'', near:'●', far:'◆'};
+      const tile = E('span','pw-map-feature pw-feature-'+feature.kind,glyphs[feature.kind]);
+      positionPlanarFeature(tile,feature.x,feature.z);
+      sheet.append(tile);
+    }
+    board.append(sheet);
+    return sheet;
+  });
+  if (aligned) {
+    const {features,offset} = chart.layers[2];
+    for (const feature of features.filter(item => item.kind in planarBanks)) {
+      const pin = planarChoice(planarBanks[feature.kind].name, planar.bank===feature.kind,
+        ()=>choosePlanarBank(feature.kind),'pin-'+feature.kind,'pw-map-pin');
+      pin.disabled = planar.busy;
+      positionPlanarFeature(pin, feature.x + offset.x, feature.z + offset.z);
+      board.append(pin);
+    }
+  }
+  if (planar.busy) return board;
+  const offset = chart.layers[planar.sheet].offset;
+  const sheet = sheets[planar.sheet];
+  const move = (dx,dz)=>shiftPlanarSheet(chart,offset.x+dx,offset.z+dz);
+  board.tabIndex = 0;
+  board.dataset.planarKey = 'chart';
+  const coordinates = (index,kind)=>planarLandmark(chart.layers[index],kind).map(value=>value+1).join(', ');
+  const landmarks = planar.sheet === 1
+    ? ' Cairn at '+coordinates(1,'cairn')+'. Match Overworld at '+coordinates(0,'cairn')+'.'
+    : ' Fracture at '+coordinates(2,'fracture')+'. Match Nether at '+coordinates(1,'fracture')+'.';
+  board.setAttribute('role','group');
+  board.setAttribute('aria-label',planarSheets[planar.sheet]+' chart. Use arrow keys to shift the sheet.'+landmarks);
+  board.addEventListener('keydown', event=>{
+    if (event.target!==board) return;
+    const directions = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    move(...direction);
+  });
+  let drag = null;
+  board.addEventListener('pointerdown', event=>{
+    if (drag || event.button!==0 || event.target.closest('button')) return;
+    board.focus({preventScroll:true});
+    board.setPointerCapture(event.pointerId);
+    drag = {id:event.pointerId,x:event.clientX,z:event.clientY,size:board.clientWidth/planarChartSize};
+    board.classList.add('pw-map-dragging');
+  });
+  const dragPosition = event=>{
+    const delta = (axis, value)=>Math.max(-planarShiftLimit-offset[axis], Math.min(planarShiftLimit-offset[axis], value));
+    return [delta('x',(event.clientX-drag.x)/drag.size),delta('z',(event.clientY-drag.z)/drag.size)];
+  };
+  board.addEventListener('pointermove', event=>{
+    if (drag?.id!==event.pointerId) return;
+    const [x,z] = dragPosition(event);
+    sheet.style.setProperty('--drag-x',x*drag.size+'px');
+    sheet.style.setProperty('--drag-z',z*drag.size+'px');
+  });
+  const stop = event=>{
+    if (drag?.id!==event.pointerId) return;
+    const [x,z] = event.type==='pointerup' ? dragPosition(event) : [0,0];
+    drag = null;
+    board.classList.remove('pw-map-dragging');
+    sheet.style.removeProperty('--drag-x');
+    sheet.style.removeProperty('--drag-z');
+    move(Math.round(x),Math.round(z));
+  };
+  board.addEventListener('pointerup',stop);
+  board.addEventListener('pointercancel',stop);
+  board.addEventListener('lostpointercapture',stop);
+  return board;
+}
+function tickPlanarReading(node, ticks, update) {
+  const received = planar.readAt;
+  const step = () => {
+    if (!node.isConnected) return;
+    const seconds = Math.max(0, Math.ceil((ticks*50 - (performance.now()-received))/1000));
+    update(seconds);
+    if (seconds) setTimeout(step, 250);
+  };
+  queueMicrotask(step);
 }
 function drawPlanarAlignment() {
   const section = E('section','pw-alignment');
-  const dial = E('div','pw-align-dial');
-  dial.setAttribute('aria-hidden','true');
-  dial.append(E('div','pw-north','N'),E('div','pw-needle','◈'));
-  const puzzle = planar.practice || planar.view?.puzzle;
-  const angles = puzzle ? [puzzle.inner,puzzle.middle,puzzle.outer] : [2,3,1];
-  const oldAngles = planar.lastAngles;
-  planar.lastAngles = angles;
-  angles.forEach((angle,index)=>{
-    const ring = E('div','pw-align-ring');
-    ring.style.setProperty('--align-inset',(33-index*11)+'%');
-    ring.style.setProperty('--angle',(angle*90)+'deg');
-    const advance = oldAngles ? (angle-oldAngles[index]+4)%4 : 0;
-    ring.style.setProperty('--previous-angle',((angle-advance)*90)+'deg');
-    ring.classList.toggle('pw-aligned',angle===0);
-    ring.append(E('span','pw-ring-gem','◆'));
-    dial.append(ring);
-  });
-  if (puzzle && !planar.busy && puzzle.turnsLeft > 0) {
-    dial.classList.add('pw-clickable');
-    dial.addEventListener('click', event => {
-      const bounds = dial.getBoundingClientRect();
-      const radius = Math.hypot(event.clientX - bounds.left - bounds.width / 2,
-        event.clientY - bounds.top - bounds.height / 2) / bounds.width;
-      const ring = [.17, .28, .39].findIndex(target => Math.abs(target - radius) < .052);
-      if (ring >= 0) turnPlanarRing(puzzle, ring);
-    });
-  }
+  const chart = planar.practice || planar.view?.puzzle?.chart;
   const controls = E('div','pw-align-controls');
-  controls.append(E('div','pw-kicker',planar.practice ? 'Practice' : 'Ground Instability'),
-    E('h3','','Planar Alignment'),
-    E('p','','Turn all three rings north. Each turn rotates the next ring two positions.'));
-  if(puzzle){
-    controls.append(E('strong','pw-turn-budget',puzzle.turnsLeft+' turns remaining'));
-    const buttons = E('div','pw-rings');
-    angles.forEach((angle,index)=>{
-      const button = planarButton(planarRingNames[index]+' · '+planarCompass[angle],
-        ()=>turnPlanarRing(puzzle,index),'turn'+index);
-      button.disabled=planar.busy||puzzle.turnsLeft<=0;
-      button.setAttribute('aria-label','Turn '+planarRingNames[index]+' ring clockwise. Currently '+planarCompass[angle]);
-      buttons.append(button);
-    });
-    controls.append(buttons);
-    const seal = planarButton('Seal alignment',()=>sealPlanarRings(puzzle),'seal','pw-primary');
-    const leave = planarButton('End session',()=>{
-      if(planar.practice){planar.practice=null;paintPlanarPage();}
-      else planarAction('cancel',{id:puzzle.id,revision:puzzle.revision});
+  controls.append(E('h3','','Planar Alignment'));
+  if (chart) {
+    const cairn = planarMarksMatch(chart,0,1,'cairn');
+    const fracture = planarMarksMatch(chart,1,2,'fracture');
+    const aligned = cairn && fracture;
+    const workbench = E('div','pw-chart-workbench');
+    const sheets = E('div','pw-sheet-picker');
+    sheets.append(E('span','pw-fixed-sheet','Overworld · fixed'));
+    for (const index of [1,2]) {
+      const tab = planarChoice(planarSheets[index],planar.sheet===index,()=>{
+        planar.sheet=index;
+        paintPlanarPage();
+      },'sheet-'+index,'pw-sheet-button');
+      tab.disabled = planar.busy;
+      sheets.append(tab);
+    }
+    workbench.append(sheets,drawPlanarChart(chart,aligned));
+    const guide = E('div','pw-map-guide');
+    guide.append(E('span','', '▰ Approach'),E('span','', '▒ Open gap'),E('span','', '◆ Landing'));
+    workbench.append(guide);
+    section.append(workbench);
+    controls.append(E('p','', aligned ? 'The approaches and landings connect. Choose the bank Rift Step should aim for.'
+      : 'Slide the Nether chart to match the Overworld cairn. Then slide the End chart to match the Nether fracture.'));
+    const checklist = E('ul','pw-matches');
+    checklist.append(E('li',cairn?'pw-matched':'','◇ Cairn · '+(cairn?'matched':'Overworld / Nether')),
+      E('li',fracture?'pw-matched':'','╳ Fracture · '+(fracture?'matched':'Nether / End')));
+    controls.append(checklist);
+    if (!planar.practice) {
+      const time = E('p','pw-align-time');
+      controls.append(time);
+      tickPlanarReading(time, planar.view.puzzle.ticksLeft, seconds=>{
+        time.textContent = seconds ? seconds+'s remaining' : 'Time elapsed · refresh readings';
+      });
+    }
+    const arrows = E('div','pw-nudges');
+    const offset = chart.layers[planar.sheet].offset;
+    for (const [symbol,label,x,z] of [['←','left',-1,0],['↑','up',0,-1],['↓','down',0,1],['→','right',1,0]]) {
+      const arrow = planarButton(symbol,()=>shiftPlanarSheet(chart,offset.x+x,offset.z+z),'shift-'+label);
+      arrow.setAttribute('aria-label','Shift '+planarSheets[planar.sheet]+' '+label);
+      arrow.disabled = planar.busy || Math.abs(offset.x+x)>planarShiftLimit || Math.abs(offset.z+z)>planarShiftLimit;
+      arrows.append(arrow);
+    }
+    controls.append(arrows);
+    if (aligned) {
+      const banks = E('div','pw-banks');
+      for (const [key,bank] of Object.entries(planarBanks)) {
+        const button = planarChoice(bank.name,planar.bank===key,()=>choosePlanarBank(key),'bank-'+key);
+        button.disabled = planar.busy;
+        banks.append(button);
+      }
+      controls.append(banks);
+      if (planar.bank) controls.append(E('p','pw-bank-detail',planarBanks[planar.bank].description));
+    }
+    const seal = planarButton('Stabilize crossing',()=>sealPlanarChart(chart),'seal','pw-primary');
+    seal.disabled = planar.busy || !aligned || !planar.bank;
+    const leave = planarButton(planar.practice?'End practice':'End session',()=>{
+      if (planar.practice) {
+        planar.practice=null;
+        planar.bank=null;
+        planar.sheet=1;
+        paintPlanarPage('practice');
+      } else planarAction('cancel',{id:planar.view.puzzle.id,revision:chart.revision});
     },'cancel');
-    seal.disabled=leave.disabled=planar.busy;
+    leave.disabled=planar.busy;
     controls.append(seal,leave);
-  }else{
-    controls.append(E('p','','For a live alignment, look at a lodestone in the wilderness before opening the Ledger. Starting costs 10 Planar Charge.'));
-    const start=planarButton(planar.view?.alignmentTicks ? 'Alignment cooling down' : 'Start at lodestone',
-      ()=>planarAction('start'),'start','pw-primary');
+  } else {
+    controls.append(E('p','','Overlay the Overworld, Nether, and End charts to trace a crossing. At a wilderness lodestone, Alignment costs 10 Planar Charge and has a 60-second window.'));
+    const bank = planarBanks[planar.view?.crossing];
+    if (planar.view?.firstAlignment && bank) controls.append(E('p','pw-bank-detail','Stabilized · '+bank.name+'. '+bank.description));
+    const start=planarButton('Start at lodestone',()=>planarAction('start'),'start','pw-primary');
     start.disabled=planar.busy||!planar.view?.active||planar.view.alignmentTicks>0;
-    const practice=planarButton('Practice rings',planarPractice,'practice');
+    if (planar.view?.alignmentTicks) {
+      tickPlanarReading(start, planar.view.alignmentTicks, seconds=>{
+        start.textContent = seconds ? 'Alignment ready in '+seconds+'s' : 'Start at lodestone';
+        start.disabled = planar.busy || seconds>0;
+      });
+    }
+    const practice=planarButton('Practice chart alignment',()=>planarAction('practice'),'practice');
     practice.disabled=planar.busy;
     controls.append(start,practice);
   }
-  section.append(dial,controls);
+  section.append(controls);
   return section;
 }
 function drawPlanarCodex(root) {
@@ -347,7 +486,7 @@ function drawPlanarCodex(root) {
   const back = planarButton('← Callings',()=>{openCalling='';render();},'back','pw-back');
   const header = E('div','pw-heading');
   header.append(E('div','pw-kicker','The Planar Atlas'), E('h2','','Planeswalker'),
-    E('p','','Trace the five Ascendancy paths. Read the seams between worlds, then put the atlas to work at the astrolabe.'));
+    E('p','','Trace the five Ascendancy paths. Read the seams between worlds and align their charts at a lodestone.'));
   hero.append(back,header);
   const tabs = E('nav','pw-tabs');
   tabs.setAttribute('aria-label','Planeswalker pages');
