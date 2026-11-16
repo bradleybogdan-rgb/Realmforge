@@ -446,6 +446,9 @@ public final class LedgerWebBridge {
         state.add("simbioteResearch",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteResearch.view(player)));
         state.add("simbioteMorphogenesis",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteMorphogenesis.view(player)));
         state.add("simbioteStabilization",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteStabilization.view(player)));
+        state.add("simbioteMimicry",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteMimicryCalibration.view(player)));
+        state.add("simbioteInvasion",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteInvasion.view(player)));
+        state.add("simbioteReconstruction",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteReconstruction.view(player)));
         state.add("simbioteSkillNodes",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteSkillRules.view(com.bannerclaim.ascendancy.progression.Progress.load(player))));
         state.add("simbioteTertiaryDesign",GSON.toJsonTree(com.bannerclaim.ascendancy.simbiote.SimbioteTertiaryDesign.FAMILIES));
         state.add("lycanthrope",GSON.toJsonTree(com.bannerclaim.ascendancy.lycanthrope.Lycanthrope.view(player,com.bannerclaim.ascendancy.progression.Progress.load(player))));

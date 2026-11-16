@@ -71,6 +71,27 @@ public final class Simbiote {
             return "The Other Flesh awakens. Your body is no longer a fixed form.";
         }
         require(player);
+        if("mimic_begin".equals(operation))return SimbioteMimicryCalibration.begin(player);
+        if("mimic_cancel".equals(operation))return SimbioteMimicryCalibration.cancel(player);
+        if("invasion_begin".equals(operation))return SimbioteInvasion.begin(player);
+        if("invasion_cancel".equals(operation))return SimbioteInvasion.cancel(player);
+        if("invasion_choose".equals(operation)){
+            int tactic;
+            try{tactic=Integer.parseInt(value);}catch(NumberFormatException ex){
+                throw new IllegalArgumentException("Choose laboratory probe 0, 1 or 2.");
+            }
+            return SimbioteInvasion.choose(player,tactic);
+        }
+        if("recon_begin".equals(operation))return SimbioteReconstruction.begin(player);
+        if("recon_cancel".equals(operation))return SimbioteReconstruction.cancel(player);
+        if("recon_seal".equals(operation))return SimbioteReconstruction.seal(player);
+        if("recon_intervene".equals(operation)){
+            int procedure;
+            try{procedure=Integer.parseInt(value);}catch(NumberFormatException ex){
+                throw new IllegalArgumentException("Choose reconstruction intervention 0, 1 or 2.");
+            }
+            return SimbioteReconstruction.intervene(player,procedure);
+        }
         if("stability_begin".equals(operation))return SimbioteStabilization.begin(player);
         if("stability_advance".equals(operation))return SimbioteStabilization.advance(player);
         if("stability_tune".equals(operation)){

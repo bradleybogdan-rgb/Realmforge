@@ -10,6 +10,7 @@ import com.bannerclaim.ascendancy.simbiote.SimbioteSecondSkills;
 import com.bannerclaim.ascendancy.simbiote.SimbioteThirdSkills;
 import com.bannerclaim.ascendancy.simbiote.SimbioteFourthSkills;
 import com.bannerclaim.ascendancy.simbiote.SimbioteUltimateSkills;
+import com.bannerclaim.ascendancy.simbiote.SimbioteMimicryCalibration;
 import com.bannerclaim.ascendancy.dragonborn.DragonEntities;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
@@ -200,6 +201,7 @@ public final class Ascendancy {
         SimbioteThirdSkills.tick(player);
         SimbioteFourthSkills.tick(player);
         SimbioteUltimateSkills.tick(player);
+        SimbioteMimicryCalibration.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
         // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted

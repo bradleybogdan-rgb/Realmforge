@@ -255,7 +255,11 @@ public final class AscendancyCommands {
         root.then(Commands.literal("simbiote").then(Commands.argument("action",StringArgumentType.word())
             .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(
                 java.util.List.of("choose","carapace","talons","tendril","creep","retract","recover",
-                        "observe","weave_begin","weave_rotate","weave_seal","morph_begin","morph_change","morph_test","morph_seal","stability_begin","stability_tune","stability_advance","evolve","integrate",
+                        "observe","weave_begin","weave_rotate","weave_seal","morph_begin","morph_change","morph_test","morph_seal","stability_begin","stability_tune","stability_advance",
+                        "mimic_begin","mimic_cancel",
+                        "invasion_begin","invasion_choose","invasion_cancel",
+                        "recon_begin","recon_intervene","recon_seal","recon_cancel",
+                        "evolve","integrate",
                         "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform",
                         "bonecraft","scentcraft","parasitic_seed","sinew_harpoon","split_self",
                         "tendon_engine","mimic_anatomy","cellular_rewriting","bone_bloom","empty_husk",
