@@ -139,6 +139,8 @@ public final class PatrolManager {
         for(Patrol p:saved.patrols)if(p.id.equals(regiment)
             && player.getUUID().equals(p.owner) && count(p)>0
             && p.dimension.equals(player.serverLevel().dimension().location().toString())){
+            // Live battle groups retain authority over movement and retreat.
+            if(inCombat(player.server,saved,p))return false;
             if(p.deployed)refreshPhysicalPosition(player.server,p);
             else position(player.server,p);
             BattalionManager.stopFollowingRegiment(player.server,p.id);
