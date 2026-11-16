@@ -223,7 +223,7 @@ public final class SimbioteUltimateSkills {
         state.putInt("biomass",Math.max(0,state.getInt("biomass")-price(id)));
         state.putInt("strain",Math.min(100,state.getInt("strain")+22));
         save(player,state);
-        cue(player,player.position().add(0,1d,0),35,.46f);
+        SimbioteApexFX.emerge(player,id,behavior);
         return text;
     }
     /** Incoming damage is already validated by the event that invokes this hook. */
@@ -281,6 +281,7 @@ public final class SimbioteUltimateSkills {
             clearTransient(state);save(player,state);return;
         }
         String skill=state.getString("ultimateSkill"),mode=state.getString("ultimateMode");
+        SimbioteApexFX.sustain(player,skill,mode);
         // Sustained apex organs require maintenance and cannot remain active at zero biomass.
         if(player.tickCount%40==0){
             if(state.getInt("biomass")<2){clearTransient(state);save(player,state);
