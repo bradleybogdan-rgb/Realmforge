@@ -772,3 +772,23 @@ tasks.register('auditV254WheelContract', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('auditV254WheelLayout'), tasks.named('auditV254WheelContract')
 }
+
+
+// Follow uses saved patrol routes and BannerAI; prove the deadband decisions
+// independently of Minecraft / NeoForge class loading.
+tasks.register('compileRegimentOwnerFollowAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentFollowRules.java',
+        'src/audit/java/com/bannerclaim/RegimentFollowRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('regiment-owner-follow-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditRegimentOwnerFollow', JavaExec) {
+    group = 'verification'
+    description = 'Verifies saved-owner-follow deadband, teleport, logout and dimension safety.'
+    dependsOn tasks.named('compileRegimentOwnerFollowAudit')
+    classpath = files(layout.buildDirectory.dir('regiment-owner-follow-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentFollowRulesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditRegimentOwnerFollow') }
