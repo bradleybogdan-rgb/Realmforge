@@ -12,8 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 public record RegimentCommandPayload(UUID company, String action, BlockPos destination) implements CustomPacketPayload {
     public static final Type<RegimentCommandPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(BannerClaim.MODID,"regiment_command"));
     public static final StreamCodec<RegistryFriendlyByteBuf,RegimentCommandPayload> STREAM_CODEC = StreamCodec.of(
-        (b,p)->{b.writeUUID(p.company());b.writeUtf(p.action(),24);b.writeBlockPos(p.destination());},
-        b->new RegimentCommandPayload(b.readUUID(),b.readUtf(24),b.readBlockPos()));
+        (b,p)->{b.writeUUID(p.company());b.writeUtf(p.action(),192);b.writeBlockPos(p.destination());},
+        b->new RegimentCommandPayload(b.readUUID(),b.readUtf(192),b.readBlockPos()));
     @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
     public static void handle(ServerPlayer player,RegimentCommandPayload p){RegimentCommandBridge.command(player,p);}
 }

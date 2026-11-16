@@ -700,3 +700,20 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+// Recovered v25.4 target policy: pure-Java audit in normal check pipeline.
+tasks.register('compileV254TargetPolicyAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentTargetPolicy.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetPolicyAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-target-policy-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetPolicy', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileV254TargetPolicyAudit')
+    classpath = files(layout.buildDirectory.dir('v254-target-policy-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetPolicyAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV254TargetPolicy') }
