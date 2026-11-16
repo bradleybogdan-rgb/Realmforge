@@ -7,6 +7,7 @@ import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
 import com.bannerclaim.ascendancy.simbiote.Simbiote;
 import com.bannerclaim.ascendancy.simbiote.SimbioteSkillsRuntime;
 import com.bannerclaim.ascendancy.simbiote.SimbioteSecondSkills;
+import com.bannerclaim.ascendancy.simbiote.SimbioteThirdSkills;
 import com.bannerclaim.ascendancy.dragonborn.DragonEntities;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
@@ -152,6 +153,7 @@ public final class Ascendancy {
             e.setNewDamage(Lich.incoming(player,e.getSource().getEntity(),e.getNewDamage()));
             e.setNewDamage(Simbiote.mitigate(player,e.getNewDamage()));
             e.setNewDamage(SimbioteSecondSkills.defend(player,e.getNewDamage()));
+            e.setNewDamage(SimbioteThirdSkills.defend(player,e.getNewDamage()));
             e.setNewDamage(com.bannerclaim.ascendancy.ability.VampireBloodwebRuntime
                     .mitigateGuardDamage(player,e.getSource().getEntity(),e.getNewDamage()));
         }
@@ -189,6 +191,7 @@ public final class Ascendancy {
         Simbiote.tick(player);
         SimbioteSkillsRuntime.tick(player);
         SimbioteSecondSkills.tick(player);
+        SimbioteThirdSkills.tick(player);
         WallLatchRuntime.tick(player);
         VampireSurvival.tick(player);
         // A small 10-tick heartbeat covers timeouts, Veil expiry and interrupted

@@ -257,7 +257,8 @@ public final class AscendancyCommands {
                 java.util.List.of("choose","carapace","talons","tendril","creep","retract","recover",
                         "observe","weave_begin","weave_rotate","weave_seal","morph_begin","morph_change","morph_test","morph_seal","evolve","integrate",
                         "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform",
-                        "bonecraft","scentcraft","parasitic_seed","sinew_harpoon","split_self"),b))
+                        "bonecraft","scentcraft","parasitic_seed","sinew_harpoon","split_self",
+                        "tendon_engine","mimic_anatomy","cellular_rewriting","bone_bloom","empty_husk"),b))
             .executes(ctx->simbioteCommand(ctx,""))
             .then(Commands.argument("value",StringArgumentType.word())
                 .executes(ctx->simbioteCommand(ctx,StringArgumentType.getString(ctx,"value"))))));

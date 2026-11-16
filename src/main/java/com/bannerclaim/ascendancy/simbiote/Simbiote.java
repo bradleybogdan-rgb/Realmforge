@@ -109,6 +109,7 @@ public final class Simbiote {
         }
         if(SimbioteSkillRules.skill(operation)!=null){
             var skill=SimbioteSkillRules.skill(operation);
+            if(SimbioteSkillRules.THIRD_SKILLS.contains(skill))return SimbioteThirdSkills.cast(player,operation);
             return SimbioteSkillRules.SECOND_SKILLS.contains(skill)
                 ?SimbioteSecondSkills.cast(player,operation):SimbioteSkillsRuntime.cast(player,operation);
         }
@@ -266,6 +267,7 @@ public final class Simbiote {
         tag.putLong("seedUntil",0);tag.putInt("seedEntity",0);tag.putString("seedMode","");
         tag.putLong("tendonUntil",0);tag.putInt("tendonItem",0);tag.putString("tendonMode","");
         tag.putLong("splitUntil",0);tag.putString("splitMode","");
+        SimbioteThirdSkills.clearTransient(tag);
         write(player,tag);
     }
     public static void copy(ServerPlayer original,ServerPlayer replacement) {

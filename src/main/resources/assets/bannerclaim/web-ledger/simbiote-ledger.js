@@ -115,7 +115,7 @@ function renderSimbioteLedger(){
     const panel=E('section','sim-panel');
     add(panel,E('span','sim-overline','FIVE EXCLUSIVE EVOLUTIONS'),
         E('h4','','The evolving genome'),
-        E('p','sim-muted','Five different ways of inhabiting a biological body. The first two skills of each path have server-side effects and three alternative behavioral modes each. The remaining 15 skills and all tertiary nodes are not yet implemented.'));
+        E('p','sim-muted','Five different ways of inhabiting a biological body. Three skills per path now have server-side effects and three behavioral modes each. Ten further skills and all tertiary gameplay effects are still in development.'));
     const chosenPath=genetic.currentPath||'';
     const progress=E('div','sim-progression');
     add(progress,E('span','sim-overline','BIOLOGICAL INTEGRATION'),
@@ -210,7 +210,7 @@ function renderSimbioteLedger(){
           }
         }
         panel.append(modes);
-        panel.append(E('p','sim-caption','The first five skills have 90 individually authored tertiary proposals available for inspection. Second-skill tertiaries are being designed; no tertiary powers are purchasable until their world mechanics pass validation.'));
+        panel.append(E('p','sim-caption','The first five skills have 90 individually authored tertiary proposals available for inspection. Third-generation gameplay is active; further tertiary design and implementation remain in development.'));
       }
     }
     root.append(panel);

@@ -11,7 +11,8 @@ public final class WheelModel {
     public static final List<String> SIMBIOTE_STARTERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover");
     public static final List<String> SIMBIOTE_POWERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover",
         "simbiote_fleshshift","simbiote_borrowed_skin","simbiote_infectious_touch","simbiote_lurking_limb","simbiote_slipform",
-        "simbiote_bonecraft","simbiote_scentcraft","simbiote_parasitic_seed","simbiote_sinew_harpoon","simbiote_split_self");
+        "simbiote_bonecraft","simbiote_scentcraft","simbiote_parasitic_seed","simbiote_sinew_harpoon","simbiote_split_self",
+        "simbiote_tendon_engine","simbiote_mimic_anatomy","simbiote_cellular_rewriting","simbiote_bone_bloom","simbiote_empty_husk");
     public static final int PER_PAGE = 8, PAGES = 3, CAPACITY = PER_PAGE * PAGES;
     public static final String COMBAT = "combat", TRAVEL = "travel";
     public static final List<String> VAMPIRE_POWERS = List.of(
@@ -120,6 +121,11 @@ public final class WheelModel {
             case "simbiote_parasitic_seed"->"Parasitic Seed";
             case "simbiote_sinew_harpoon"->"Sinew Harpoon";
             case "simbiote_split_self"->"Split Self";
+            case "simbiote_tendon_engine"->"Tendon Engine";
+            case "simbiote_mimic_anatomy"->"Mimic Anatomy";
+            case "simbiote_cellular_rewriting"->"Cellular Rewriting";
+            case "simbiote_bone_bloom"->"Bone Bloom";
+            case "simbiote_empty_husk"->"Empty Husk";
             default->ability;
         };
         if(ability.startsWith("lich_")){
