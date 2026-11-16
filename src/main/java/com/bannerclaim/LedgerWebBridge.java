@@ -166,7 +166,7 @@ public final class LedgerWebBridge {
                     "/atlas-effects.js", "/faith.js", "/faith.css", "/callings.js", "/callings.css",
                     "/ledger-experience.js", "/ledger-experience.css", "/moon-ledger.js", "/moon-ledger.css",
                     "/lich-ledger.js", "/lich-ledger.css", "/dragon-codex.js", "/dragon-codex.css",
-                    "/simbiote-ledger.js", "/simbiote-ledger.css").contains(path)) {
+                    "/simbiote-ledger.js", "/simbiote-ledger.css", "/simbiote-advanced-labs.js").contains(path)) {
                 Session current;
                 synchronized (lock) { current = session; }
                 if (current != null) current.pageRequested().set(true);

@@ -35,6 +35,9 @@ function renderSimbioteLedger(){
   const genetic=world?.simbioteResearch||{};
   const morph=world?.simbioteMorphogenesis||{};
   const stability=world?.simbioteStabilization||{};
+  const mimic=world?.simbioteMimicry||{};
+  const invasion=world?.simbioteInvasion||{};
+  const reconstruction=world?.simbioteReconstruction||{};
   const tertiaryDesign=Array.isArray(world?.simbioteTertiaryDesign)?world.simbioteTertiaryDesign:[];
   const root=E('section','sim-lab');
   root.append(btn('← All Callings',()=>{openCalling='';render();},'sim-back'));
@@ -369,11 +372,12 @@ function renderSimbioteLedger(){
         'Adjust the three valves until all demands are met under the strain limit.'));
     }
     panel.append(stabilizer);
+    panel.append(renderSimbioteAdvancedLabs(active,mimic,invasion,reconstruction));
     const other=E('section','sim-future-research');
-    add(other,E('span','sim-overline','FUTURE RESEARCH DISCIPLINES'),E('p','sim-muted','Mimicry Calibration, Parasitic Invasion and Host Reconstruction remain planned. Neural Weaving, Morphogenesis and Mutation Stabilization are active research experiences.'));
+    add(other,E('span','sim-overline','FUTURE RESEARCH DISCIPLINES'),E('p','sim-muted','All six biological research experiences now have server-side rules. Live Mimicry exercises require moving your actual character; the original host remains vulnerable during the laboratory.'));
     panel.append(other);
     root.append(panel);
   }
-  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. Three interactive research minigames and five skills per Ascendancy now have source implementations; tertiary gameplay remains in development.'));
+  root.append(E('p','sim-footnote','No permanent creep claims, block conversion, hive empire, companion personality, or uncontrolled infection. All six research experiences and five skills per Ascendancy now have source implementations; 450 tertiary designs are complete but their gameplay upgrades remain in development.'));
   return root;
 }
