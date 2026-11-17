@@ -9,13 +9,13 @@ import static com.bannerclaim.HoldLayoutPlan.*;
 final class HoldPhysicalPlan {
     static final int VERSION=1;
     static final byte AIR=0, FOUNDATION=1, ROAD=2, MASONRY=3, DECK=4, TRIM=5,
-        FLOOR=6, NORTH=7, EAST=8, SOUTH=9, WEST=10, GROUND=11, YARD=12, ROOF=13, POST=14, GLASS=15;
+        FLOOR=6, NORTH=7, EAST=8, SOUTH=9, WEST=10, GROUND=11, YARD=12, ROOF=13, POST=14, GLASS=15, BARREL=16, CRAFT=17, FURNACE=18, BLAST=19, SMOKER=20, SMITHING=21, LOOM=22, BOOKS=23, HAY=24, WOOL=25, CARTOGRAPHY=26, FLETCHING=27, MAX_BLOCK=FLETCHING;
     record Mesh(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Plan culture,int width,int height,byte[] blocks,
                 BitSet wallBand,BitSet towerBand,int stairBlocks,int battlementBlocks,int gatehouses,int roofedTowers,int roofedGates,int piers,int stringers,BitSet pierEdits,int shellBlocks,int roofBlocks,int windowBlocks) {
         int at(int x,int y,int z){return (y*width+z)*width+x;}
         byte get(int x,int y,int z){return blocks[at(x,y,z)];}
         String state(byte kind){var p=culture.palette();return "minecraft:"+switch(kind){
-            case AIR->"air";case GLASS->"glass";case ROOF->p.roof();case POST->p.post();case GROUND->"grass_block";case YARD->"coarse_dirt";case FOUNDATION,MASONRY->p.masonry();case ROAD->p.paving();case DECK,TRIM->p.trim();case FLOOR->p.timber();
+            case BARREL->"barrel[facing=up,open=false]";case CRAFT->"crafting_table";case FURNACE->"furnace[facing=north,lit=false]";case BLAST->"blast_furnace[facing=north,lit=false]";case SMOKER->"smoker[facing=north,lit=false]";case SMITHING->"smithing_table";case LOOM->"loom[facing=north]";case BOOKS->"bookshelf";case HAY->"hay_block[axis=y]";case WOOL->"white_wool";case CARTOGRAPHY->"cartography_table";case FLETCHING->"fletching_table";case AIR->"air";case GLASS->"glass";case ROOF->p.roof();case POST->p.post();case GROUND->"grass_block";case YARD->"coarse_dirt";case FOUNDATION,MASONRY->p.masonry();case ROAD->p.paving();case DECK,TRIM->p.trim();case FLOOR->p.timber();
             case NORTH,EAST,SOUTH,WEST->p.masonryStair()+"[facing="+switch(kind){case NORTH->"north";case EAST->"east";case SOUTH->"south";default->"west";}+",half=bottom,shape=straight,waterlogged=false]";
             default->throw new IllegalArgumentException("Unknown block kind "+kind);};}
     }
