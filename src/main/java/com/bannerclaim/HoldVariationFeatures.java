@@ -119,7 +119,7 @@ final class HoldVariationFeatures {
             // or next to claim markers; only narrow crests with two exposed sides qualify.
             int top=h-1;
             while(top>=0&&open(original[at(x,top,z,w,d)]))top--;
-            if(top>=Math.max(6,cy-2)&&top+3<h
+            if(top>=(HoldVariationPlan.clearance(name)?Math.max(6,cy+3):Math.max(6,cy-2))&&top+3<h
                 && masonry.contains(original[at(x,top,z,w,d)].getBlock())
                 && masonry.contains(original[at(x,top-1,z,w,d)].getBlock())){
                 int exposed=0;

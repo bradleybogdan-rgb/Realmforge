@@ -85,10 +85,15 @@ final class NpcHoldTower {
             Template base=loadTemplate(level,HoldVariationPlan.resourceBase(name));
             if(base==null)return null;
             try{
+                BlockState[] authored=base.cells;int cx=base.cx,cy=base.cy,cz=base.cz;
+                if(HoldVariationPlan.clearance(name)){
+                    HoldClearanceBlocks.Prepared prepared=HoldClearanceBlocks.prepare(base.w,base.h,base.d,authored,HoldVariationPlan.seed(name));
+                    authored=prepared.cells();cx=prepared.cx();cy=prepared.cy();cz=prepared.cz();
+                }
                 HoldVariationFeatures.Result generated=HoldVariationFeatures.generate(name,base.w,base.h,base.d,
-                    base.cx,base.cy,base.cz,base.cells,base.flags);
-                HoldArchitectureBlocks.Result structural=HoldArchitectureBlocks.apply(name,base.w,base.h,base.d,base.cx,base.cz,base.cells,base.flags,generated);
-                Template variant=new Template(base.w,structural.height(),base.d,base.cx,base.cy,base.cz,structural.cells(),generated.flags());
+                    cx,cy,cz,authored,base.flags);
+                HoldArchitectureBlocks.Result structural=HoldArchitectureBlocks.apply(name,base.w,base.h,base.d,cx,cz,authored,base.flags,generated);
+                Template variant=new Template(base.w,structural.height(),base.d,cx,cy,cz,structural.cells(),generated.flags());
                 VARIANTS.put(name,variant);
                 BannerClaim.LOGGER.info("Procedural hold {}: rotation={}, crests={}, trim={}, structural features={}, composition={}",name,generated.rotation(),generated.crests(),generated.trim(),structural.features(),structural.composition());
                 return variant;

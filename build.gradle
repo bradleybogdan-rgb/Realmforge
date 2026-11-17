@@ -711,8 +711,10 @@ tasks.named('check') { dependsOn tasks.named('auditHoldVariation') }
 tasks.register('compileHoldArchitectureAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/HoldArchitecturePlan.java',
         'src/main/java/com/bannerclaim/HoldCompositionPlan.java',
+        'src/main/java/com/bannerclaim/HoldClearancePlan.java',
         'src/audit/java/com/bannerclaim/HoldArchitectureAudit.java',
-        'src/audit/java/com/bannerclaim/HoldCompositionAudit.java')
+        'src/audit/java/com/bannerclaim/HoldCompositionAudit.java',
+        'src/audit/java/com/bannerclaim/HoldClearanceAudit.java')
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('hold-architecture-audit-classes')
 }
@@ -732,3 +734,12 @@ tasks.register('auditHoldComposition', JavaExec) {
     args file('src/main/resources/data/bannerclaim/structure').absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldComposition') }
+
+
+tasks.register('auditHoldClearance', JavaExec) {
+    dependsOn tasks.named('compileHoldArchitectureAudit')
+    classpath = files(layout.buildDirectory.dir('hold-architecture-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldClearanceAudit'
+    args file('src/main/resources/data/bannerclaim/structure').absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldClearance') }
