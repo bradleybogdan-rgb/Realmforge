@@ -27,7 +27,10 @@ import java.util.Map;
 /** Vanilla-only NBT outpost pool. No dependency on Valarian Conquest or its entity types. */
 final class NpcHoldTower {
     private NpcHoldTower() {}
-    static final int REVISION=11;
+    static final int REVISION=12;
+    // Preserve authored directional shapes and prevent neighbor cascades/drops
+    // while a complete schematic is installed or restored.
+    private static final int COPY_FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
     private static final String LEGACY="npc_stone_tower";
     /** The eight cultural suites are used for newly constructed NPC holdings. */
     private static final Map<String,Template> CACHE=new HashMap<>();
@@ -98,6 +101,8 @@ final class NpcHoldTower {
                 HoldVariationFeatures.Result generated=HoldVariationFeatures.generate(name,base.w,base.h,base.d,
                     cx,cy,cz,authored,base.flags);
                 HoldArchitectureBlocks.Result structural=HoldArchitectureBlocks.apply(name,base.w,base.h,base.d,cx,cz,authored,base.flags,generated);
+                if(HoldVariationPlan.landings(name))
+                    addWallLandings(structural.cells(),base.w,structural.height(),base.d,generated.rotation());
                 Template variant=new Template(base.w,structural.height(),base.d,cx,cy,cz,structural.cells(),generated.flags(),HoldVariationPlan.navigation(name));
                 if(variant.navigation!=null)BannerClaim.LOGGER.info("Hold navigation {}: {}",name,variant.navigation);
                 VARIANTS.put(name,variant);
@@ -217,6 +222,66 @@ final class NpcHoldTower {
             ||name.contains("hanging_sign")||name.contains("vine")||name.contains("rail")
             ||name.contains("carpet")||name.contains("flower_pot")||name.contains("bed");
     }
+    private static int landingIndex(int w,int d,int rotation,int x,int y,int z){
+        return (y*d+HoldVariationPlan.z(x,z,d,rotation))*w+HoldVariationPlan.x(x,z,w,rotation);
+    }
+    /** Copy the adjacent cultural walkway block into the actual one-block void.
+     * Leave two clear head blocks and preserve the entire existing stair flight. */
+    private static void addWallLandings(BlockState[] cells,int w,int h,int d,int rotation){
+        if(h!=96)return;
+        for(var p:HoldWallLandingPlan.cells(w,d)){
+            int at=landingIndex(w,d,rotation,p.x(),p.y(),p.z());
+            int wall=landingIndex(w,d,rotation,p.wallX(),p.y(),p.z());
+            int stair=landingIndex(w,d,rotation,p.stairX(),p.y(),p.z());
+            if(HoldClearanceBlocks.empty(cells[at])&&cells[wall].isSolid()&&cells[stair].isSolid()
+                &&HoldClearanceBlocks.empty(cells[at+w*d])&&HoldClearanceBlocks.empty(cells[at+2*w*d]))
+                cells[at]=cells[wall];
+        }
+    }
+    private static boolean sameType(BlockState current,BlockState expected){
+        return current.isAir()&&expected.isAir()||current.getBlock()==expected.getBlock();
+    }
+    private static boolean hasContents(ServerLevel level,BlockPos at){
+        var be=level.getBlockEntity(at);
+        return be instanceof net.minecraft.world.Container c&&!c.isEmpty()
+            ||be instanceof net.minecraft.world.level.block.entity.LecternBlockEntity lectern&&lectern.hasBook();
+    }
+    private static boolean protectedEntity(BlockState s){
+        return s.hasBlockEntity()&&!(s.getBlock() instanceof BannerBlock)&&!(s.getBlock() instanceof WallBannerBlock);
+    }
+    /** Exact pre-attempt state, separate from the pre-construction terrain snapshot.
+     * A staged build may have a scaffold and a registered banner already in the volume. */
+    private record Attempt(int[] ids,Palette palette,Map<Integer,CompoundTag> entities){}
+    private static Attempt captureAttempt(ServerLevel level,NpcKingdomManager.Territory t,Template m){
+        int[] ids=new int[m.cells.length];java.util.Arrays.fill(ids,-1);
+        Palette palette=new Palette();Map<Integer,CompoundTag> entities=new HashMap<>();
+        for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
+            if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
+            int i=m.index(x,y,z);BlockPos at=pos(t,m,x,y,z);
+            ids[i]=palette.id(level.getBlockState(at));
+            var entity=level.getBlockEntity(at);
+            if(entity!=null)entities.put(i,entity.saveWithFullMetadata(level.registryAccess()));
+        }
+        return new Attempt(ids,palette,entities);
+    }
+    private static boolean restoreAttempt(ServerLevel level,NpcKingdomManager.Territory t,Template m,Attempt a){
+        List<BlockState> states=readPalette(level,a.palette.tags);
+        for(int pass=0;pass<2;pass++)for(int i=0;i<a.ids.length;i++){
+            if(a.ids[i]<0)continue;
+            BlockState state=states.get(a.ids[i]);if((pass==0&&attachment(state))||(pass==1&&!attachment(state)))continue;
+            BlockPos at=pos(t,m,i%m.w,i/(m.w*m.d),i/m.w%m.d);
+            if(!level.getBlockState(at).equals(state))level.setBlock(at,state,COPY_FLAGS);
+        }
+        for(var e:a.entities.entrySet()){
+            int i=e.getKey();var entity=level.getBlockEntity(pos(t,m,i%m.w,i/(m.w*m.d),i/m.w%m.d));
+            if(entity!=null){entity.loadWithComponents(e.getValue(),level.registryAccess());entity.setChanged();}
+        }
+        int mismatches=0;
+        for(int i=0;i<a.ids.length;i++)if(a.ids[i]>=0&&!sameType(
+            level.getBlockState(pos(t,m,i%m.w,i/(m.w*m.d),i/m.w%m.d)),states.get(a.ids[i])))mismatches++;
+        if(mismatches!=0)BannerClaim.LOGGER.error("NPC hold {} rollback incomplete: {} cells could not be restored",t.name,mismatches);
+        return mismatches==0;
+    }
     private static boolean place(ServerLevel level,NpcKingdomManager.Territory t,Template m){
         // Clear only explicitly defined schematic cells. Sparse ring templates
         // leave courtyards and natural terrain untouched (STRUCTURE_VOID).
@@ -224,21 +289,35 @@ final class NpcHoldTower {
         for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
             BlockPos at=pos(t,m,x,y,z);
             if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
-            if(!level.getBlockState(at).isAir())level.setBlock(at,Blocks.AIR.defaultBlockState(),2);
+            BlockState current=level.getBlockState(at),target=m.cell(x,y,z);
+            // Retain identical block types, in particular existing generated furniture.
+            if(!current.isAir()&&!sameType(current,target))level.setBlock(at,Blocks.AIR.defaultBlockState(),COPY_FLAGS);
         }
         for(int pass=0;pass<2;pass++)for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
             BlockState target=m.cell(x,y,z);
             if(target.isAir()||target.is(Blocks.STRUCTURE_VOID))continue;
             if((pass==0&&attachment(target))||(pass==1&&!attachment(target)))continue;
-            level.setBlock(pos(t,m,x,y,z),target,2);
+            BlockPos at=pos(t,m,x,y,z);
+            if(!level.getBlockState(at).equals(target))level.setBlock(at,target,COPY_FLAGS);
         }
         // The white claim core is authoritative: ensure it survives attachment updates.
         BlockPos core=pos(t,m,m.cx,m.cy,m.cz);
         if(!level.getBlockState(core.below()).isSolid())
-            level.setBlock(core.below(),Blocks.STONE_BRICKS.defaultBlockState(),2);
+            level.setBlock(core.below(),Blocks.STONE_BRICKS.defaultBlockState(),COPY_FLAGS);
         if(!level.getBlockState(core).is(Blocks.WHITE_BANNER))
-            level.setBlock(core,Blocks.WHITE_BANNER.defaultBlockState(),3);
-        return level.getBlockState(core).is(Blocks.WHITE_BANNER);
+            level.setBlock(core,Blocks.WHITE_BANNER.defaultBlockState(),COPY_FLAGS);
+        int missing=0,expected=0;BlockPos first=null;
+        for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
+            BlockState target=m.cell(x,y,z);
+            if(target.is(Blocks.STRUCTURE_VOID))continue;
+            BlockPos at=pos(t,m,x,y,z);
+            if(at.equals(core)||at.equals(core.below())&&!target.isSolid())continue;
+            expected++;
+            if(!sameType(level.getBlockState(at),target)){missing++;if(first==null)first=at;}
+        }
+        if(missing>0)BannerClaim.LOGGER.error("NPC hold {} placement incomplete: {} of {} defined cells differ, first at {}",
+            t.name,missing,expected,first);
+        return missing==0&&level.getBlockState(core).is(Blocks.WHITE_BANNER);
     }
     /** Real-world representation of an *unclaimed* project. Its economy clock
      * runs independently of chunks; only already loaded footprints receive work.
@@ -350,6 +429,10 @@ final class NpcHoldTower {
      * The stage ledger is cleared only after a successful final placement. */
     static boolean build(ServerLevel level,NpcKingdomManager.Territory t,String kingdom,
                          NpcKingdomManager.ConstructionSite staged){
+        return buildAt(level,t,kingdom,staged,null);
+    }
+    private static boolean buildAt(ServerLevel level,NpcKingdomManager.Territory t,String kingdom,
+                         NpcKingdomManager.ConstructionSite staged,Integer fixedY){
         if(t.towerPlaced){if(staged!=null)discardStaging(staged);return true;}
         if(t.towerTemplate.isEmpty())return false;
         Template m=template(level,t);
@@ -365,7 +448,7 @@ final class NpcHoldTower {
             ground.add(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,xx,zz)-1);
         }
         ground.sort(Integer::compareTo);
-        t.towerBaseY=staged!=null&&staged.baseY!=0?staged.baseY:ground.get(ground.size()/2);
+        t.towerBaseY=fixedY!=null?fixedY:staged!=null&&staged.baseY!=0?staged.baseY:ground.get(ground.size()/2);
         int basementDepth=verticalOffsetForRiverstoneHold(m.h);
         if(t.towerBaseY-basementDepth<level.getMinBuildHeight()+3||t.towerBaseY-basementDepth+m.h>=level.getMaxBuildHeight()-1){
             BannerClaim.LOGGER.warn("NPC hold {} cannot build {}: height {} outside build limits",t.name,t.towerTemplate,t.towerBaseY);
@@ -410,23 +493,20 @@ final class NpcHoldTower {
             if(old.is(Blocks.WHITE_BANNER))old=Blocks.AIR.defaultBlockState();
             before[index]=oldPalette.id(old);
         }
+        Attempt attempt=captureAttempt(level,t,m);
+        int previousRevision=t.towerBuildRevision;
+        CompoundTag previousSnapshot=t.towerSnapshot;ListTag previousSupports=t.towerSupports;
+        ListTag supports=new ListTag();
+        boolean committed=false;
+        try{
         if(!place(level,t,m)){
-            BannerClaim.LOGGER.error("Failed to build NPC outpost {} from {} at {},{},{}: white core could not be placed",
+            BannerClaim.LOGGER.error("Failed to build NPC outpost {} from {} at {},{},{}: incomplete structure or missing core",
                 t.name,t.towerTemplate,t.x,t.towerBaseY,t.z);
-            // Restore the exact preconstruction blocks on failure, rather than leaving
-            // a partial structure with towerPlaced=false.
-            List<BlockState> restore=readPalette(level,oldPalette.tags);
-            for(int y=m.h-1;y>=0;y--)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
-                int idx=m.index(x,y,z);
-                if(!m.cells[idx].is(Blocks.STRUCTURE_VOID))level.setBlock(pos(t,m,x,y,z),restore.get(before[idx]),2);
-            }
             return false;
         }
         t.towerPlaced=true;t.towerBuildRevision=REVISION;
-        if(staged!=null)discardStaging(staged);
         refreshBanners(level,t,kingdom);
         // Optional sparse supports beneath the structure's footprint, with exact restoration data.
-        ListTag supports=new ListTag();
         for(int x=0;x<m.w;x+=Math.max(1,m.w/4))for(int z=0;z<m.d;z+=Math.max(1,m.d/4)){
             if(m.cell(x,0,z).is(Blocks.STRUCTURE_VOID)||m.cell(x,0,z).isAir())continue;
             BlockPos foot=pos(t,m,x,0,z).below();
@@ -435,7 +515,8 @@ final class NpcHoldTower {
                 BlockState previous=level.getBlockState(at);
                 if(!previous.isAir()&&!previous.canBeReplaced())break;
                 CompoundTag entry=new CompoundTag();entry.putLong("pos",at.asLong());entry.put("old",NbtUtils.writeBlockState(previous));
-                level.setBlock(at,Blocks.STONE_BRICKS.defaultBlockState(),3);supports.add(entry);
+                supports.add(entry);
+                level.setBlock(at,Blocks.STONE_BRICKS.defaultBlockState(),COPY_FLAGS);
             }
         }
         for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++)
@@ -445,7 +526,18 @@ final class NpcHoldTower {
         snapshot.put("afterPalette",newPalette.tags);snapshot.putIntArray("beforeIds",before);
         snapshot.putIntArray("afterIds",after);t.towerSnapshot=snapshot;t.towerSupports=supports;
         BannerClaim.LOGGER.info("Built NPC hold {} using {} ({}x{}x{})",t.name,t.towerTemplate,m.w,m.h,m.d);
-        return true;
+        if(staged!=null)discardStaging(staged);
+        committed=true;return true;
+        }catch(RuntimeException e){
+            BannerClaim.LOGGER.error("NPC hold placement exception "+t.name,e);return false;
+        }finally{
+            if(!committed){
+                t.towerPlaced=false;t.towerBuildRevision=previousRevision;t.towerSnapshot=previousSnapshot;t.towerSupports=previousSupports;
+                for(Tag tag:supports)if(tag instanceof CompoundTag entry)
+                    level.setBlock(BlockPos.of(entry.getLong("pos")),NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),entry.getCompound("old")),COPY_FLAGS);
+                restoreAttempt(level,t,m,attempt);
+            }
+        }
     }
     private static void discardStaging(NpcKingdomManager.ConstructionSite staged){
         staged.writtenIndices.clear();staged.originalIds.clear();staged.writtenLookup.clear();
@@ -460,13 +552,13 @@ final class NpcHoldTower {
         // Earlier builds could mark the tower as placed despite having no visible
         // building. Check actual structural blocks rather than trusting saved flags.
         int sampled=0,matching=0;
-        int stride=Math.max(1,m.cells.length/300);
+        int stride=Math.max(1,m.cells.length/2048);
         for(int idx=0;idx<m.cells.length;idx+=stride){
             BlockState expected=m.cells[idx];
             if(expected.isAir()||expected.is(Blocks.STRUCTURE_VOID)||isAccentFabric(expected)||expected.getBlock() instanceof BannerBlock||expected.getBlock() instanceof WallBannerBlock)continue;
             int x=idx%m.w,z=(idx/m.w)%m.d,y=idx/(m.w*m.d);
             sampled++;
-            if(level.getBlockState(pos(t,m,x,y,z)).equals(expected))matching++;
+            if(sameType(level.getBlockState(pos(t,m,x,y,z)),expected))matching++;
         }
         if(sampled>=10 && matching*4<sampled){
             BannerClaim.LOGGER.warn("NPC outpost {} marked built but only {}/{} sample blocks match {}; rebuilding missing structure",
@@ -474,20 +566,27 @@ final class NpcHoldTower {
             // The original before-snapshot is preserved; update only the after-snapshot
             // so later hold removal still restores the terrain from before construction.
             CompoundTag snapshot=t.towerSnapshot;
-            if(snapshot.getIntArray("beforeIds").length!=m.cells.length){
+            Restoration restored=restoration(level,t,m);
+            if(restored==null){
                 BannerClaim.LOGGER.error("NPC outpost {} has no valid terrain snapshot; cannot safely auto-rebuild",t.name);
                 return false;
             }
             for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
                 if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
                 BlockPos at=pos(t,m,x,y,z);BlockState state=level.getBlockState(at);
-                if(state.hasBlockEntity() && !(state.getBlock() instanceof BannerBlock)
-                    && !(state.getBlock() instanceof WallBannerBlock)){
-                    BannerClaim.LOGGER.warn("NPC outpost {} repair blocked by block entity {} at {}",t.name,state.getBlock(),at);
+                int i=m.index(x,y,z);
+                BlockState expected=m.cell(x,y,z);
+                if(protectedEntity(state)&&!sameType(state,expected)
+                    ||!state.isAir()&&!sameType(state,expected)&&!ownedPlaced(m,x,y,z,restored.built.get(restored.after[i]),state)
+                    &&!state.equals(restored.old.get(restored.before[i]))){
+                    BannerClaim.LOGGER.warn("NPC outpost {} repair blocked by foreign modification {} at {}",t.name,state.getBlock(),at);
                     return false;
                 }
             }
-            if(!place(level,t,m))return false;
+            Attempt attempt=captureAttempt(level,t,m);
+            boolean placedOk=false;
+            try{placedOk=place(level,t,m);}catch(RuntimeException e){BannerClaim.LOGGER.error("NPC hold repair exception "+t.name,e);}
+            if(!placedOk){restoreAttempt(level,t,m,attempt);return false;}
             refreshBanners(level,t,kingdom);
             Palette afterPalette=new Palette();int[] after=new int[m.cells.length];
             for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
@@ -499,9 +598,38 @@ final class NpcHoldTower {
             snapshot.putIntArray("afterIds",after);
             t.towerSnapshot=snapshot;
         }
+        if(HoldVariationPlan.riverstoneAlias(t.towerTemplate)&&m.w==149&&m.h==96)
+            repairWallLandings(level,t,m);
         t.towerBuildRevision=REVISION;
         refreshBanners(level,t,kingdom);
         return true;
+    }
+    /** Safe in-place revision for existing dense L3 holds; keep original design ID
+     * and add the bridge to afterIds so later demolition also restores its terrain. */
+    private static void repairWallLandings(ServerLevel level,NpcKingdomManager.Territory t,Template m){
+        Restoration r=restoration(level,t,m);if(r==null)return;
+        int rotation=HoldVariationPlan.procedural(t.towerTemplate)
+            ?HoldVariationPlan.rotation(HoldVariationPlan.seed(t.towerTemplate),m.w,m.d,m.cx,m.cz):0;
+        Palette palette=new Palette();
+        for(BlockState b:r.built)palette.id(b);
+        // Preserve original IDs even if a historic palette had duplicate states.
+        int[] after=new int[r.after.length];
+        for(int i=0;i<after.length;i++)after[i]=palette.id(r.built.get(r.after[i]));
+        boolean changed=false;
+        for(var p:HoldWallLandingPlan.cells(m.w,m.d)){
+            int x=HoldVariationPlan.x(p.x(),p.z(),m.w,rotation),z=HoldVariationPlan.z(p.x(),p.z(),m.d,rotation);
+            int wx=HoldVariationPlan.x(p.wallX(),p.z(),m.w,rotation),wz=HoldVariationPlan.z(p.wallX(),p.z(),m.d,rotation);
+            int sx=HoldVariationPlan.x(p.stairX(),p.z(),m.w,rotation),sz=HoldVariationPlan.z(p.stairX(),p.z(),m.d,rotation);
+            BlockPos at=pos(t,m,x,p.y(),z);BlockState deck=level.getBlockState(pos(t,m,wx,p.y(),wz));
+            if(m.cell(x,p.y(),z).is(Blocks.STRUCTURE_VOID)||!level.getBlockState(at).isAir()||!deck.isSolid()
+                ||!level.getBlockState(pos(t,m,sx,p.y(),sz)).isSolid()
+                ||!level.getBlockState(at.above()).isAir()||!level.getBlockState(at.above(2)).isAir())continue;
+            if(level.setBlock(at,deck,COPY_FLAGS)){after[m.index(x,p.y(),z)]=palette.id(deck);changed=true;}
+        }
+        if(changed){
+            t.towerSnapshot.put("afterPalette",palette.tags);t.towerSnapshot.putIntArray("afterIds",after);
+            BannerClaim.LOGGER.info("NPC hold {}: repaired L3 wall walk landings",t.name);
+        }
     }
     // Match the Xaero, admin and battle-report palette exactly, including
     // unique Quickstart assignments and legacy kingdom name fallbacks.
@@ -556,7 +684,7 @@ final class NpcHoldTower {
             boolean carpet=blockName.endsWith("_carpet");
             if(!carpet&&!blockName.endsWith("_wool"))continue;
             BlockState target=coloredFabric(kingdom,carpet).defaultBlockState();
-            if(!current.equals(target))level.setBlock(at,target,3);
+            if(!current.equals(target))level.setBlock(at,target,COPY_FLAGS);
         }
         for(int i=0;i+2<m.flags.length;i+=3){
             int x=m.flags[i],y=m.flags[i+1],z=m.flags[i+2];
@@ -566,47 +694,154 @@ final class NpcHoldTower {
             if(wall && source.hasProperty(WallBannerBlock.FACING))
                 target=target.setValue(WallBannerBlock.FACING,source.getValue(WallBannerBlock.FACING));
             BlockPos at=pos(t,m,x,y,z);
-            if(!level.getBlockState(at).equals(target))level.setBlock(at,target,3);
+            if(at.equals(pos(t,m,m.cx,m.cy,m.cz)))continue;
+            if(target.canSurvive(level,at)&&!level.getBlockState(at).equals(target))level.setBlock(at,target,COPY_FLAGS);
         }
     }
     private static boolean flag(Template m,int x,int y,int z){
         for(int i=0;i+2<m.flags.length;i+=3)if(m.flags[i]==x&&m.flags[i+1]==y&&m.flags[i+2]==z)return true;
         return false;
     }
+    private static boolean ownedPlaced(Template m,int x,int y,int z,BlockState built,BlockState current){
+        // Connection/shape/open/lit changes must not strand old stairs, fences,
+        // doors or furniture. Do not confuse an unrelated replacement block with ours.
+        String name=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(current.getBlock()).getPath();
+        return sameType(current,built)
+            ||isAccentFabric(m.cell(x,y,z))&&(name.endsWith("_wool")||name.endsWith("_carpet"))
+            ||flag(m,x,y,z)&&(current.getBlock() instanceof BannerBlock||current.getBlock() instanceof WallBannerBlock)
+            ||x==m.cx&&y==m.cy&&z==m.cz&&current.is(Blocks.WHITE_BANNER);
+    }
+    private record Restoration(Template template,int[] before,int[] after,List<BlockState> old,List<BlockState> built){}
+    private static Restoration restoration(ServerLevel level,NpcKingdomManager.Territory t,Template m){
+        CompoundTag snapshot=t.towerSnapshot;
+        int[] before=snapshot.getIntArray("beforeIds"),after=snapshot.getIntArray("afterIds");
+        if(before.length!=m.cells.length||after.length!=m.cells.length)return null;
+        List<BlockState> old=readPalette(level,snapshot.getList("beforePalette",Tag.TAG_COMPOUND));
+        List<BlockState> built=readPalette(level,snapshot.getList("afterPalette",Tag.TAG_COMPOUND));
+        for(int i=0;i<before.length;i++)if(before[i]<0||before[i]>=old.size()||after[i]<0||after[i]>=built.size())return null;
+        return new Restoration(m,before,after,old,built);
+    }
+    private static boolean willRestore(Restoration r,int x,int y,int z,BlockState current){
+        Template m=r.template;
+        if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))return false;
+        int i=m.index(x,y,z);BlockState previous=r.old.get(r.before[i]),built=r.built.get(r.after[i]);
+        return !previous.equals(built)&&ownedPlaced(m,x,y,z,built,current);
+    }
+    private static int localX(NpcKingdomManager.Territory t,Template m,BlockPos at){return at.getX()-t.x+m.w/2;}
+    private static int localY(NpcKingdomManager.Territory t,Template m,BlockPos at){return at.getY()-t.towerBaseY+verticalOffsetForRiverstoneHold(m.h);}
+    private static int localZ(NpcKingdomManager.Territory t,Template m,BlockPos at){return at.getZ()-t.z+m.d/2;}
+    private static boolean inside(Template m,int x,int y,int z){return x>=0&&x<m.w&&y>=0&&y<m.h&&z>=0&&z<m.d;}
+    /** Keep the old hold intact unless the full replacement is feasible.
+     * Journal only cells removal may change, then roll them back if build fails. */
+    static boolean replace(ServerLevel level,NpcKingdomManager.Territory t,String kingdom,String desired){
+        if(!t.towerPlaced||t.towerTemplate.equals(desired))return false;
+        Template old=template(level,t);
+        if(old==null||!footprintLoaded(level,t))return false;
+        Restoration r=restoration(level,t,old);
+        if(r==null){BannerClaim.LOGGER.error("NPC hold {} upgrade blocked: invalid old snapshot",t.name);return false;}
+        NpcKingdomManager.Territory probe=new NpcKingdomManager.Territory(t.name,t.dimension,t.x,t.z);
+        probe.towerTemplate=desired;probe.towerBaseY=t.towerBaseY;
+        if(!footprintLoaded(level,probe))return false;
+        Template next=template(level,probe);
+        if(next==null||!constructionAreaClear(level,probe,next,kingdom))return false;
+        int baseY=t.towerBaseY,depth=verticalOffsetForRiverstoneHold(next.h);
+        if(baseY-depth<level.getMinBuildHeight()+3||baseY-depth+next.h>=level.getMaxBuildHeight()-1){
+            BannerClaim.LOGGER.warn("NPC hold {} upgrade blocked: replacement exceeds world height at {}",t.name,baseY);
+            return false;
+        }
+        // Evaluate the actual replacement volume and predicted post-removal state.
+        // Generated old furniture may be removed, but foreign/stocked containers may not.
+        for(int y=0;y<next.h;y++)for(int z=0;z<next.d;z++)for(int x=0;x<next.w;x++){
+            if(next.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
+            BlockPos at=pos(probe,next,x,y,z);BlockState current=level.getBlockState(at);
+            if(!protectedEntity(current))continue;
+            int ox=localX(t,old,at),oy=localY(t,old,at),oz=localZ(t,old,at);
+            if(!inside(old,ox,oy,oz)||!willRestore(r,ox,oy,oz,current)
+                ||protectedEntity(r.old.get(r.before[old.index(ox,oy,oz)]))||hasContents(level,at)){
+                BannerClaim.LOGGER.warn("NPC hold {} upgrade postponed: protected or stocked block entity {} at {}",t.name,current.getBlock(),at);
+                return false;
+            }
+        }
+        BlockState[] journal=new BlockState[old.cells.length];
+        Map<Integer,CompoundTag> entities=new HashMap<>();
+        for(int y=0;y<old.h;y++)for(int z=0;z<old.d;z++)for(int x=0;x<old.w;x++){
+            int i=old.index(x,y,z);BlockPos at=pos(t,old,x,y,z);BlockState current=level.getBlockState(at);
+            boolean core=x==old.cx&&y==old.cy&&z==old.cz&&current.is(Blocks.WHITE_BANNER);
+            if(!willRestore(r,x,y,z,current)&&!core)continue;
+            if(hasContents(level,at)){BannerClaim.LOGGER.warn("NPC hold {} upgrade postponed: stocked furniture at {}",t.name,at);return false;}
+            journal[i]=current;
+            var entity=level.getBlockEntity(at);
+            if(entity!=null)entities.put(i,entity.saveWithFullMetadata(level.registryAccess()));
+        }
+        String oldId=t.towerTemplate;int oldRev=t.towerBuildRevision;
+        CompoundTag oldSnapshot=t.towerSnapshot;ListTag oldSupports=t.towerSupports;
+        Map<BlockPos,BlockState> supportJournal=new HashMap<>();
+        for(Tag tag:oldSupports)if(tag instanceof CompoundTag e){
+            BlockPos at=BlockPos.of(e.getLong("pos"));supportJournal.put(at,level.getBlockState(at));
+        }
+        boolean success=false;
+        try{
+            if(!remove(level,t))return false;
+            t.towerTemplate=desired;t.pending=true;
+            success=buildAt(level,t,kingdom,null,baseY);
+            return success;
+        }finally{
+            if(!success){
+                t.towerTemplate=oldId;t.towerBaseY=baseY;t.towerBuildRevision=oldRev;
+                t.towerSnapshot=oldSnapshot;t.towerSupports=oldSupports;t.towerPlaced=true;
+                for(var e:supportJournal.entrySet())level.setBlock(e.getKey(),e.getValue(),COPY_FLAGS);
+                for(int pass=0;pass<2;pass++)for(int i=0;i<journal.length;i++){
+                    BlockState state=journal[i];if(state==null||(pass==0&&attachment(state))||(pass==1&&!attachment(state)))continue;
+                    int x=i%old.w,z=i/old.w%old.d,y=i/(old.w*old.d);
+                    level.setBlock(pos(t,old,x,y,z),state,COPY_FLAGS);
+                }
+                for(var e:entities.entrySet()){
+                    int i=e.getKey();var entity=level.getBlockEntity(pos(t,old,i%old.w,i/(old.w*old.d),i/old.w%old.d));
+                    if(entity!=null){entity.loadWithComponents(e.getValue(),level.registryAccess());entity.setChanged();}
+                }
+                int remaining=0;for(int i=0;i<journal.length;i++)if(journal[i]!=null&&!sameType(
+                    level.getBlockState(pos(t,old,i%old.w,i/(old.w*old.d),i/old.w%old.d)),journal[i]))remaining++;
+                if(remaining==0)BannerClaim.LOGGER.warn("NPC hold {} replacement not committed; prior hold restored",t.name);
+                else{
+                    t.towerBuildRevision=0;
+                    BannerClaim.LOGGER.error("NPC hold {} replacement rollback incomplete ({} cells); retained original restoration data",t.name,remaining);
+                }
+            }
+        }
+    }
+    private static boolean stateMatchesAfterWrite(ServerLevel level,BlockPos at,BlockState previous){
+        if(!level.getBlockState(at).equals(previous))level.setBlock(at,previous,COPY_FLAGS);
+        return sameType(level.getBlockState(at),previous);
+    }
     static boolean remove(ServerLevel level,NpcKingdomManager.Territory t){
         if(!t.towerPlaced)return true;
         Template m=template(level,t);
         if(m==null||!footprintLoaded(level,t))return false;
-        CompoundTag snapshot=t.towerSnapshot;
-        int[] original=snapshot.getIntArray("beforeIds"),placed=snapshot.getIntArray("afterIds");
-        if(original.length!=m.cells.length||placed.length!=m.cells.length){
-            BannerClaim.LOGGER.error("NPC outpost {} has invalid restoration snapshot; preserving blocks",t.name);return false;
-        }
-        List<BlockState> old=readPalette(level,snapshot.getList("beforePalette",Tag.TAG_COMPOUND));
-        List<BlockState> after=readPalette(level,snapshot.getList("afterPalette",Tag.TAG_COMPOUND));
+        Restoration r=restoration(level,t,m);
+        if(r==null){BannerClaim.LOGGER.error("NPC outpost {} has invalid restoration snapshot; preserving blocks",t.name);return false;}
+        // Protect contents rather than destroying an occupied container during an upgrade.
         for(int y=m.h-1;y>=0;y--)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
-            if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
-            int index=m.index(x,y,z),a=original[index],b=placed[index];
-            if(a<0||a>=old.size()||b<0||b>=after.size())continue;
-            BlockState previous=old.get(a),built=after.get(b),current=level.getBlockState(pos(t,m,x,y,z));
-            if(previous.equals(built))continue;
-            if(current.equals(built)
-                // Recolored heraldic wool/carpet must also restore on tier upgrades.
-                ||(isAccentFabric(m.cell(x,y,z))
-                    &&(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(current.getBlock()).getPath().endsWith("_wool")
-                    ||net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(current.getBlock()).getPath().endsWith("_carpet")))
-                ||(flag(m,x,y,z)&&current.getBlock() instanceof BannerBlock)
-                ||(flag(m,x,y,z)&&current.getBlock() instanceof WallBannerBlock)
-                ||(x==m.cx&&y==m.cy&&z==m.cz&&current.is(Blocks.WHITE_BANNER)))
-                level.setBlock(pos(t,m,x,y,z),previous,2);
+            BlockPos at=pos(t,m,x,y,z);BlockState current=level.getBlockState(at);
+            if(protectedEntity(current)&&willRestore(r,x,y,z,current)&&hasContents(level,at)){
+                BannerClaim.LOGGER.warn("NPC hold {} removal blocked by stocked furniture at {}",t.name,at);return false;
+            }
         }
-        // Cleanup any original roof banner even if its block state differs from the snapshot.
+        for(int y=m.h-1;y>=0;y--)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
+            BlockPos at=pos(t,m,x,y,z);BlockState current=level.getBlockState(at);
+            if(willRestore(r,x,y,z,current)){
+                BlockState previous=r.old.get(r.before[m.index(x,y,z)]);
+                if(!stateMatchesAfterWrite(level,at,previous)){
+                    BannerClaim.LOGGER.warn("NPC hold {} restoration blocked at {}; retaining saved snapshot",t.name,at);
+                    return false;
+                }
+            }
+        }
         BlockPos at=core(level,t);
-        if(level.getBlockState(at).is(Blocks.WHITE_BANNER))level.setBlock(at,Blocks.AIR.defaultBlockState(),3);
+        if(level.getBlockState(at).is(Blocks.WHITE_BANNER))level.setBlock(at,Blocks.AIR.defaultBlockState(),COPY_FLAGS);
         for(Tag tag:t.towerSupports)if(tag instanceof CompoundTag entry){
             BlockPos foot=BlockPos.of(entry.getLong("pos"));
             if(level.getBlockState(foot).is(Blocks.STONE_BRICKS))
-                level.setBlock(foot,NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),entry.getCompound("old")),3);
+                level.setBlock(foot,NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),entry.getCompound("old")),COPY_FLAGS);
         }
         t.towerPlaced=false;t.towerSnapshot=new CompoundTag();t.towerSupports=new ListTag();
         return true;
