@@ -795,6 +795,9 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/main/java/com/bannerclaim/HoldCulturalArchitecture.java',
         'src/main/java/com/bannerclaim/HoldPhysicalPlan.java',
         'src/main/java/com/bannerclaim/HoldArchitecturalRefinement.java',
+        'src/main/java/com/bannerclaim/HoldFunctionalArchitecture.java',
+        'src/main/java/com/bannerclaim/HoldTowerLevels.java',
+        'src/audit/java/com/bannerclaim/HoldFunctionalAudit.java',
         'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
@@ -1006,3 +1009,38 @@ tasks.register('exportHoldDesignV3', JavaExec) {
          providers.gradleProperty('holdRegion').getOrElse('COLD')
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldRefinement') }
+
+
+// V7C.4 opt-in room-purpose furnishings and reachable extra watchtower levels.
+tasks.register('auditHoldFunctional', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldFunctionalAudit'
+    maxHeapSize = '1g'
+}
+tasks.register('exportHoldFunctional', JavaExec) {
+    group = 'verification'
+    description = 'Audit and export V7C.4 functional fortress samples with room, fixture and tower manifests.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldFunctionalAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-functional').get().asFile.absolutePath
+}
+tasks.register('exportHoldDesignV4', JavaExec) {
+    group = 'verification'
+    description = 'Export a configurable V7C.4 functional fortress schematic.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldFunctionalAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-functional-custom').get().asFile.absolutePath,
+         providers.gradleProperty('holdCulture').getOrElse('rohan'),
+         providers.gradleProperty('holdTier').getOrElse('4'),
+         providers.gradleProperty('holdSeed').getOrElse('2026'),
+         providers.gradleProperty('holdType').getOrElse('HYBRID'),
+         providers.gradleProperty('holdPurpose').getOrElse('MILITARY'),
+         providers.gradleProperty('holdRegion').getOrElse('COLD')
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldFunctional') }
