@@ -181,12 +181,26 @@ public final class HoldArchitectureFirstAudit {
                     if(!keep&&!terrace&&y>m.spatial().storey()+2)for(int vz=-4;vz<=4;vz++)for(int ux=-4;ux<=4;ux++)require(HoldLayoutPlan.contains(l.perimeter(),x+ux,z+vz),"tall primary roof breaches exterior setback");
                 }
                 if(!keep){max=Math.max(max,top);require(top<=keepRoof-4,"subordinate roof exceeds keep hierarchy");if(core)area+=box.w()*box.d();}
-                if(keep&&core)require(top==keepRoof,"keep crown height lost");
+if(keep&&core)require(top==keepRoof||top==keepRoof+4,"keep crown height lost");
                 heights.append(mass.role()).append(',').append(core?"CORE":terrace?"TERRACE":"WING").append(',').append(box.x()).append(',').append(box.z()).append(',').append(box.w()).append(',').append(box.d()).append(',').append(top).append('\n');
             }
         }
         Files.writeString(dir.resolve("primary-buildings.csv"),heights.toString());
         return "cottages="+a.cottages().size()+", residences="+houses+", workshops="+workshops+", storehouses="+stores+", bakeries="+bakeries+", feed stables="+stables+", party wall cells="+(parties/2)+", primary non-keep area="+area+", subordinate roof max="+max+", defense-first="+(a.bailey()!=null&&a.bailey().defenseFirst());
+}
+static String monumentAudit(HoldFortAssembly.Result fort,HoldGateAssembly.Design gate,Path dir)throws Exception{
+var m=fort.quality().mesh();int deck=3*m.spatial().storey();var f=gate.frame();int columns=0;
+for(int u:new int[]{-4,4})for(int v:new int[]{-2,2}){var q=f.at(u,v);for(int y=0;y<=gate.deck()+6;y++)require(m.get(q.x(),y,q.z())==HoldPhysicalPlan.MASONRY||m.get(q.x(),y,q.z())==HoldPhysicalPlan.FOUNDATION||m.get(q.x(),y,q.z())==HoldPhysicalPlan.TRIM,"gate crown bearing gap");columns++;}
+for(int u=-5;u<=5;u++)for(int v=-3;v<=3;v++){var q=f.at(u,v);require(m.get(q.x(),gate.deck()+6,q.z())==HoldPhysicalPlan.MASONRY,"gate crown deck gap");require(m.get(q.x(),gate.deck()+7,q.z())==HoldPhysicalPlan.TRIM,"gate crown roof gap");boolean edge=Math.abs(u)==5||Math.abs(v)==3;if(edge)require(m.get(q.x(),gate.deck()+8,q.z())==HoldPhysicalPlan.TRIM,"gate crown parapet gap");}
+for(int u=-5;u<=5;u++)for(int y=gate.deck()+1;y<=gate.deck()+5;y++){var q=f.at(u,-3);byte kind=y==gate.deck()+2&&Math.abs(u)==1?HoldPhysicalPlan.GLASS:HoldPhysicalPlan.MASONRY;require(m.get(q.x(),y,q.z())==kind,"gate masonry front interrupted");}
+StringBuilder csv=new StringBuilder("x,z,sx,sz,deck,sides\n");int turrets=0;
+for(var p:fort.probes())if(p.id().startsWith("turret-")){
+String[] parts=p.id().split("-");int x=Integer.parseInt(parts[1]),z=Integer.parseInt(parts[2]),sx=parts[3].equals("P")?1:-1,sz=parts[4].equals("P")?1:-1,sides=Integer.parseInt(parts[5]);require(sides>=1&&sides<=3,"turret ground bearing missing");
+for(int side=0;side<2;side++)if((sides&(1<<side))!=0)for(int t=0;t<=2;t++){int xx=x+sx*(side==0?-1:t),zz=z+sz*(side==0?t:-1);for(int y=0;y<=deck+5;y++)require(m.get(xx,y,zz)==HoldPhysicalPlan.MASONRY||m.get(xx,y,zz)==HoldPhysicalPlan.TRIM,"turret footing gap");}
+for(int u=0;u<=4;u++)for(int v=0;v<=4;v++){int xx=x+sx*u,zz=z+sz*v;require(m.get(xx,deck+4,zz)==HoldPhysicalPlan.MASONRY,"turret roof gap");if(u==0||v==0||u==4||v==4){if(u==4&&v==2){require(m.get(xx,deck+1,zz)==HoldPhysicalPlan.AIR&&m.get(xx,deck+2,zz)==HoldPhysicalPlan.AIR,"turret entry blocked");}else for(int y=deck+1;y<=deck+3;y++)require(!HoldConstructionQuality.pass(m.get(xx,y,zz)),"turret wall hole");}}
+require(HoldConstructionQuality.reachable(m).get(m.at(p.support().x(),p.support().y(),p.support().z())),"turret watch station inaccessible");csv.append(x).append(',').append(z).append(',').append(sx).append(',').append(sz).append(',').append(deck).append(',').append(sides).append('\n');turrets++;
+}
+Files.writeString(dir.resolve("turrets.csv"),csv.toString());Files.writeString(dir.resolve("gate-crown.csv"),"x,z,dx,dz,deck\n"+f.threshold().x()+","+f.threshold().z()+","+f.dx()+","+f.dz()+","+gate.deck()+"\n");return "masonry crown, bearings="+columns+", keep turrets="+turrets;
     }
 static String archetypeAudit(HoldFortAssembly.Result fort,Path dir)throws Exception{
 var m=fort.quality().mesh();var l=m.spatial().composition().circulation().layout();var type=archetype(l);var intent=intendedArchetype(l.seed());var q=l.courtyard();
@@ -259,7 +273,7 @@ Files.writeString(dir.resolve("archetype.csv"),data+"\n");return "intent="+inten
                 stage="compound-architecture";String compound=compoundAudit(fort,dir);
                 stage="bailey-architecture";String bailey=baileyAudit(fort,dir);String shared=sharedAudit(fort,dir);
                 stage="compact-town";String town=townAudit(fort,dir);
-stage="archetype";String profile=archetypeAudit(fort,dir);
+stage="archetype";String profile=archetypeAudit(fort,dir)+" | "+monumentAudit(fort,gate.design(),dir);
                 stage="export";HoldFortVariationAudit.export(new HoldFortVariationAudit.Candidate(seed,l.seed(),gate,hall,fort),dir);
 passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig+" | "+compound+" | "+bailey+" | "+shared+" | "+town+" | "+profile)+"\n");
             }catch(IllegalStateException|AssertionError e){

@@ -87,6 +87,35 @@ final class HoldGateAssembly {
                 replace(u,y,-3,panel);
             }
             for(int u=-2;u<=2;u++)for(int v=-3;v<=1;v++)for(int y=1;y<=3;y++)clear(u,y,v);
+if(m.spatial().composition().circulation().layout().authored()!=null)fortifiedCrown();
+}
+void fortifiedCrown(){
+for(int u=-5;u<=5;u++)for(int y=rise+1;y<=rise+3;y++){
+int k=key(u,y,-3);byte old=writes.getOrDefault(k,m.blocks()[k]);
+if(old!=AIR&&old!=POST&&old!=MASONRY&&old!=TRIM&&old!=GLASS)throw new IllegalStateException("gate front wall collision");
+replace(u,y,-3,y==rise+2&&Math.abs(u)==1?GLASS:MASONRY);
+}
+for(int u:new int[]{-4,4})for(int v:new int[]{-2,2}){
+int foot=key(u,0,v);replace(u,0,v,FOUNDATION);bearing.set(foot);
+for(int y=1;y<=rise+3;y++){
+int k=key(u,y,v);byte old=writes.getOrDefault(k,m.blocks()[k]);
+if(old!=MASONRY&&old!=TRIM&&old!=POST&&old!=DECK)throw new IllegalStateException("gate crown column lacks foundation");
+replace(u,y,v,y==rise?TRIM:MASONRY);bearing.set(k);
+}
+}
+for(int u=-5;u<=5;u++)for(int v=-3;v<=3;v++)for(int y=rise+4;y<=rise+9;y++){
+int k=key(u,y,v);byte old=m.blocks()[k];
+if(old!=AIR&&old!=ROOF&&old!=POST&&old!=MASONRY&&old!=TRIM)throw new IllegalStateException("gate crown outside reserved volume");
+boolean column=Math.abs(u)==4&&Math.abs(v)==2;
+byte kind=AIR;
+if(y<rise+6&&(column||v==-3))kind=MASONRY;
+if(y==rise+6)kind=MASONRY;
+if(y==rise+7)kind=TRIM;
+if(y==rise+8&&(Math.abs(u)==5||Math.abs(v)==3))kind=TRIM;
+if(y==rise+9&&(Math.abs(u)==5||Math.abs(v)==3)&&Math.floorMod(Math.abs(u)==5?v:u,4)<2)kind=MASONRY;
+replace(u,y,v,kind);
+if(column&&y<rise+6)bearing.set(k);
+}
         }
         Position pos(int u,int y,int v){Point p=f.at(u,v);return new Position(p.x(),y,p.z());}
         void room(){int a=4,b=4+span;int v0=3,v1=depth;int doorV=6;

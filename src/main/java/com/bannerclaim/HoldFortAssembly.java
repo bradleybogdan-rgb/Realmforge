@@ -334,8 +334,55 @@ probes.removeLast();System.arraycopy(before,0,b,0,b.length);
    if(a.bailey()!=null){var ward=a.bailey();var p0=ward.point(0,-5*ward.keepSide());var p1=ward.point(0,5*ward.keepSide());var start=new Position(p0.x(),0,p0.z());var end=new Position(p1.x(),0,p1.z());var gate=ward.gate();var deck=new Position(gate.x(),rise,gate.z());
     routes.add(new Route("bailey-approach",path(out,root,start,false)));routes.add(new Route("inner-bailey-gate",path(out,start,end,true)));routes.add(new Route("inner-wallwalk-access",path(out,end,deck,false)));routes.add(new Route("bailey-return",path(out,deck,root,false)));}
   }
+void keepTurrets(){
+var l=m.spatial().composition().circulation().layout();if(l.authored()==null)return;
+var keep=m.spatial().composition().masses().stream().filter(q->q.role()==HoldCompositionV2.Room.KEEP).findFirst().orElseThrow();Box core=keep.original();int deck=3*rise;
+for(int[] corner:new int[][]{{1,1},{-1,-1},{1,-1},{-1,1}}){
+int sx=corner[0],sz=corner[1],x=sx==1?core.x():core.endX()-1,z=sz==1?core.z():core.endZ()-1;
+if(probes.stream().filter(q->q.id().startsWith("turret-")).count()>=2)break;
+boolean good=true;
+for(int u=0;u<=4;u++)for(int v=0;v<=4;v++){
+int xx=x+sx*u,zz=z+sz*v;
+if(b[k(xx,deck,zz)]==AIR)good=false;
+for(int y=deck+1;y<=deck+6;y++)if(preserve.get(k(xx,y,zz))||b[k(xx,y,zz)]!=AIR&&b[k(xx,y,zz)]!=TRIM&&b[k(xx,y,zz)]!=MASONRY)good=false;
+}
+int sides=0;
+for(int side=0;side<2;side++){
+boolean clear=true;
+for(int t=0;t<=2;t++){
+int xx=x+sx*(side==0?-1:t),zz=z+sz*(side==0?t:-1);
+if(!in(xx,zz)||owner[zz*n+xx]!=0||safe.get(zz*n+xx)||galleryReserved(xx,zz)||m.wallBand().get(zz*n+xx)||m.towerBand().get(zz*n+xx)||b[k(xx,0,zz)]==AIR){clear=false;continue;}
+for(int y=1;y<=deck+5;y++)if(preserve.get(k(xx,y,zz))||b[k(xx,y,zz)]!=AIR&&b[k(xx,y,zz)]!=MASONRY&&b[k(xx,y,zz)]!=TRIM)clear=false;
+}
+if(clear)sides|=1<<side;
+}
+if(!good||sides==0)continue;byte[] before=b.clone();
+for(int side=0;side<2;side++)if((sides&(1<<side))!=0)for(int t=0;t<=2;t++){
+int xx=x+sx*(side==0?-1:t),zz=z+sz*(side==0?t:-1);
+for(int y=0;y<=deck+5;y++)b[k(xx,y,zz)]=y==deck+5||y==deck||y==rise||y==2*rise?TRIM:MASONRY;
+}
+for(int u=0;u<=4;u++)for(int v=0;v<=4;v++){
+int xx=x+sx*u,zz=z+sz*v;boolean edge=u==0||u==4||v==0||v==4;
+boolean entry=u==4&&v==2;
+for(int y=deck+1;y<=deck+6;y++){
+byte kind=AIR;
+if(y<=deck+3&&edge&&!entry)kind=y==deck+2&&(u==0&&v==3||v==0&&u==3)?GLASS:MASONRY;
+if(entry&&y==deck+3)kind=MASONRY;
+if(y==deck+4)kind=MASONRY;
+if(y==deck+5&&edge)kind=TRIM;
+if(y==deck+6&&edge&&(u%2==0&&v%2==0))kind=MASONRY;
+b[k(xx,y,zz)]=kind;
+}
+}
+int fx=x+sx, fz=z+sz*2, ax=x+sx*2,az=fz; b[k(fx,deck+1,fz)]=BARREL;
+var probe=new Probe("turret-"+x+"-"+z+"-"+(sx==1?"P":"N")+"-"+(sz==1?"P":"N")+"-"+sides,new Position(ax,deck,az),new Position(fx,deck+1,fz),BARREL);
+probes.add(probe);
+if(anchorOK(mesh())&&stand(mesh(),k(x+sx*5,deck,z+sz*2))){continue;}
+probes.removeLast();System.arraycopy(before,0,b,0,b.length);
+}
+}
   Result build(){for(var mass:m.spatial().composition().masses())if(mass.id()!=hall.mass()){int a=probes.size(),c=beds.size(),d=lanterns.size();byte[] prior=b.clone();shell(mass);reserveGalleryLanding(mass);sharedRoom(mass);if(mass.role()==HoldCompositionV2.Room.KEEP||mass.role()==HoldCompositionV2.Room.CHAMBERS)privateRoom(mass);furnish(mass);int changes=0;for(int i=0;i<b.length;i++)if(b[i]!=prior[i])changes++;var pr=profiles.getLast();buildings.add(new Building(mass.id(),mass.role().name(),mass.original(),mass.wings(),pr.eaveY(),pr.ridgeY(),changes,List.copyOf(probes.subList(a,probes.size())),List.copyOf(beds.subList(c,beds.size())),List.copyOf(lanterns.subList(d,lanterns.size()))));}
-defensive();cottages();courts();bailey();districtYards();civicShelter();gallery();Mesh out=mesh();additionalRoutes(out);if(!anchorOK(out))fail("final route lost");var r=new HoldConstructionQuality.Result(out,List.copyOf(doors),base.filledHoles(),base.stairFill(),base.groundedStairs(),base.omittedFixtures(),HoldConstructionQuality.reachable(out).cardinality(),base.checkedFacadeCells());var root=m.spatial().composition().circulation().layout().courtyard().center();Position cursor=new Position(root.x(),0,root.z());for(var q:probes){routes.add(new Route(q.id(),path(out,cursor,q.support(),false)));cursor=q.support();}for(var q:beds){routes.add(new Route("bed-"+q.foot().x()+"-"+q.foot().z(),path(out,cursor,q.access(),false)));cursor=q.access();}routes.add(new Route("return-court",path(out,cursor,new Position(root.x(),0,root.z()),false)));var delta=new LinkedHashMap<Integer,Byte>();for(int i=0;i<b.length;i++)if(b[i]!=m.blocks()[i])delta.put(i,b[i]);var result=new Result(r,List.copyOf(buildings),List.copyOf(probes),List.copyOf(beds),List.copyOf(lanterns),List.copyOf(routes),Map.copyOf(delta),wallDetails,towerDetails,courtDetails,List.copyOf(canopies),List.copyOf(privateRooms));check(r,result);return result;}
+defensive();cottages();courts();bailey();districtYards();civicShelter();keepTurrets();gallery();Mesh out=mesh();additionalRoutes(out);if(!anchorOK(out))fail("final route lost");var r=new HoldConstructionQuality.Result(out,List.copyOf(doors),base.filledHoles(),base.stairFill(),base.groundedStairs(),base.omittedFixtures(),HoldConstructionQuality.reachable(out).cardinality(),base.checkedFacadeCells());var root=m.spatial().composition().circulation().layout().courtyard().center();Position cursor=new Position(root.x(),0,root.z());for(var q:probes){routes.add(new Route(q.id(),path(out,cursor,q.support(),false)));cursor=q.support();}for(var q:beds){routes.add(new Route("bed-"+q.foot().x()+"-"+q.foot().z(),path(out,cursor,q.access(),false)));cursor=q.access();}routes.add(new Route("return-court",path(out,cursor,new Position(root.x(),0,root.z()),false)));var delta=new LinkedHashMap<Integer,Byte>();for(int i=0;i<b.length;i++)if(b[i]!=m.blocks()[i])delta.put(i,b[i]);var result=new Result(r,List.copyOf(buildings),List.copyOf(probes),List.copyOf(beds),List.copyOf(lanterns),List.copyOf(routes),Map.copyOf(delta),wallDetails,towerDetails,courtDetails,List.copyOf(canopies),List.copyOf(privateRooms));check(r,result);return result;}
  }
  static void check(HoldConstructionQuality.Result r,Result d){Mesh m=r.mesh();for(var e:d.writes().entrySet())if(m.blocks()[e.getKey()]!=e.getValue())throw new IllegalStateException("authored cell mismatch "+e.getKey());var seen=HoldConstructionQuality.reachable(m);for(var q:d.probes()){var a=q.support();var f=q.fixture();if(!seen.get(m.at(a.x(),a.y(),a.z()))||m.get(f.x(),f.y(),f.z())!=q.expected())throw new IllegalStateException("fixture "+q.id());}for(var q:d.beds()){var a=q.access();var f=q.foot();var t=q.head();if(!seen.get(m.at(a.x(),a.y(),a.z()))||m.get(f.x(),f.y(),f.z())!=q.footKind()||m.get(t.x(),t.y(),t.z())!=q.headKind()||m.get(f.x(),f.y()-1,f.z())==AIR||m.get(t.x(),t.y()-1,t.z())==AIR)throw new IllegalStateException("bed pair");}for(var t:d.canopies()){for(var a:t.posts())if(m.get(a.x(),a.y(),a.z())!=POST||m.get(a.x(),a.y()-1,a.z())==AIR)throw new IllegalStateException("canopy post");for(var a:t.roof())if(m.get(a.x(),a.y(),a.z())==AIR||m.get(a.x(),a.y()-1,a.z())==AIR)throw new IllegalStateException("canopy roof");}for(var l:d.lanterns())if(m.get(l.x(),l.y(),l.z())!=LANTERN||m.get(l.x(),l.y()+1,l.z())==AIR)throw new IllegalStateException("lantern support");}
 }
