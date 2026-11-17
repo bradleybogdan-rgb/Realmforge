@@ -105,6 +105,7 @@ final class HoldCompositionV2 {
                 Box frame=new Box(threshold.x()-(ix==0?9:5),threshold.z()-(ix==0?5:9),ix==0?19:11,ix==0?11:19);
                 mark(reserved,frame);mark(noOverhead,frame);
                 mark(reserved,a.courtExtension());mark(noOverhead,a.courtExtension());
+                if(a.gallery()!=null){mark(reserved,padded(a.gallery().span(),1));mark(noOverhead,a.gallery().span());}
                 // Unowned annex reservation guards it until the hall receives its ID.
                 if(a.annex()!=null)mark(reserved,padded(a.annex(),1));
             }
@@ -133,6 +134,15 @@ final class HoldCompositionV2 {
                 Plot hall=free.stream().filter(q->q.bounds().equals(l.authored().hall())).findFirst().orElseThrow();
                 free.remove(hall);addMass(Room.GREAT_HALL,hall);assigned.put(Room.GREAT_HALL,hall.bounds().center());
                 roles=Arrays.stream(roles).filter(q->q!=Room.GREAT_HALL).toArray(Room[]::new);
+            }
+            if(l.authored()!=null&&l.authored().gallery()!=null){
+                var g=l.authored().gallery();int i=0;
+                for(Box endpoint:List.of(g.a(),g.b()))if(!endpoint.equals(keep.bounds())){
+                    Plot chosen=free.stream().filter(q->q.bounds().equals(endpoint)).findFirst().orElseThrow();
+                    Room role=i++==0?Room.BARRACKS:Room.CHAMBERS;
+                    free.remove(chosen);addMass(role,chosen);assigned.put(role,chosen.bounds().center());
+                    roles=Arrays.stream(roles).filter(q->q!=role).toArray(Room[]::new);
+                }
             }
             for(Room role:roles){Plot best=null;long score=Long.MAX_VALUE;for(Plot p:free){long s=assignment(role,p,keep.bounds().center(),assigned);if(s<score){best=p;score=s;}}free.remove(best);addMass(role,best);assigned.put(role,best.bounds().center());}
         }
@@ -254,6 +264,7 @@ final class HoldCompositionV2 {
         Plan build(){initialize();base();reserveCourts();for(int id=1;id<=masses.size();id++)grow(id);join();
             long groundLinks=links.stream().filter(k->!k.wall).count(),wallLinks=links.stream().filter(Connection::wall).count();
             if(type==Type.WALL_INTEGRATED&&wallLinks==0||type==Type.HYBRID&&groundLinks+wallLinks==0||type==Type.MONOLITHIC&&java.util.stream.IntStream.rangeClosed(1,masses.size()).anyMatch(i->root(i)!=root(1))||type==Type.MULTI_COMPOUND&&(groundLinks==0||java.util.stream.IntStream.rangeClosed(1,masses.size()).allMatch(i->root(i)==root(1))))return null;
+            if(l.authored()!=null&&l.authored().gallery()!=null){var g=l.authored().gallery();int a=masses.stream().filter(m->m.original().equals(g.a())).findFirst().orElseThrow().id(),b=masses.stream().filter(m->m.original().equals(g.b())).findFirst().orElseThrow().id();union(a,b);}
             for(int i=0;i<masses.size();i++){Mass m=masses.get(i);masses.set(i,new Mass(m.id,m.role,m.ward,m.floors,m.original,m.wings,root(m.id)));}
             assignYards();int built=0,used=0;for(int i=0;i<owner.length;i++)if(domain.get(i)){if(owner[i]>0)built++;if(owner[i]>0||yard[i]>=0&&yard[i]!=Yard.LANDSCAPE.ordinal()||wall.get(i)||tower.get(i))used++;}
             Point keep=masses.getFirst().original.center(),gate=l.gates().getFirst().threshold();

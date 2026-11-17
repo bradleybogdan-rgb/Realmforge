@@ -33,6 +33,12 @@ public final class HoldArchitectureFirstAudit {
         require(c.connections().stream().anyMatch(HoldCompositionV2.Connection::wall),"no defensive wall connection");
         require(c.courts().stream().anyMatch(q->q.bounds().equals(a.courtExtension())),"court extension lost");
         int[] owner=c.owner();
+        if(a.gallery()!=null){var g=a.gallery();var span=mask(g.span(),n);for(int i=span.nextSetBit(0);i>=0;i=span.nextSetBit(i+1))require(owner[i]==0,"gallery footprint occupied before assembly");
+            for(Point pier:g.piers())require(!roads.get(pier.z()*n+pier.x()),"road crosses gallery bearing");
+            var aa=c.masses().stream().filter(q->q.original().equals(g.a())).findFirst().orElseThrow();var bb=c.masses().stream().filter(q->q.original().equals(g.b())).findFirst().orElseThrow();
+            require(aa.complex()==bb.complex()&&aa.floors()>=2&&bb.floors()>=2,"gallery complex membership lost");
+            require(r.anchors().stream().anyMatch(q->q.role()==HoldCirculationPlan.Role.GALLERY_FOOT&&g.span().contains(q.point().x(),q.point().z())),"no reserved undercroft access");
+        }
         for(int i=guard.nextSetBit(0);i>=0;i=guard.nextSetBit(i+1))require(owner[i]==0,"guard already occupied");
         BitSet court=mask(a.courtExtension(),n);
         for(int i=court.nextSetBit(0);i>=0;i=court.nextSetBit(i+1))require(owner[i]==0,"court built over");
@@ -83,6 +89,40 @@ public final class HoldArchitectureFirstAudit {
         }
         return "outer="+outer.cardinality()+", merlons="+merlons+", crenels="+crenels+", canopy bearings="+bearings+", keep floors="+floors+", keep rim="+rim+", raised towers="+raised+", tower bearing columns="+piers;
     }
+    static boolean bearing(byte b){return b==HoldPhysicalPlan.MASONRY||b==HoldPhysicalPlan.FOUNDATION||b==HoldPhysicalPlan.TRIM||b==HoldPhysicalPlan.POST||b==HoldPhysicalPlan.FLOOR||b==HoldPhysicalPlan.DECK;}
+    static String compoundAudit(HoldFortAssembly.Result fort,Path dir)throws Exception{
+        var m=fort.quality().mesh();var c=m.spatial().composition();var l=c.circulation().layout();var g=l.authored().gallery();
+        if(g==null){Files.writeString(dir.resolve("gallery-audit.txt"),"standalone: no compatible reserved interface\n");return "standalone";}
+        int rise=m.spatial().storey(),dx=g.dx(),dz=g.dz(),len=Math.abs(g.to().x()-g.from().x())+Math.abs(g.to().z()-g.from().z())-1;
+        var seen=HoldConstructionQuality.reachable(m);List<Point> supports=new ArrayList<>();int endBearings=0;
+        for(Point q:List.of(g.from(),g.to())){
+            int count=0;for(int side=-2;side<=2;side++){int x=q.x()-side*dz,z=q.z()+side*dx;boolean solid=true;
+                for(int y=0;y<=rise;y++)if(!bearing(m.get(x,y,z)))solid=false;
+                if(solid){count++;supports.add(new Point(x,z));}
+            }require(count>=2,"gallery end lacks two structural bearings");endBearings+=count;
+            require(fort.quality().doors().stream().anyMatch(d->d.use().equals("COMPOUND_GALLERY")&&d.x()==q.x()&&d.z()==q.z()&&d.y()==rise),"unregistered compound door");
+        }
+        for(Point pier:g.piers()){require(bearing(m.get(pier.x(),0,pier.z()))||m.get(pier.x(),0,pier.z())!=HoldPhysicalPlan.AIR,"pier ground missing");
+            for(int y=1;y<rise;y++)require(m.get(pier.x(),y,pier.z())==HoldPhysicalPlan.MASONRY,"gallery bearing not continuous");supports.add(pier);
+        }
+        int deck=0,maxSpan=0;for(int j=1;j<=len;j++)for(int side=-2;side<=2;side++){
+            int x=g.from().x()+j*dx-side*dz,z=g.from().z()+j*dz+side*dx,roof=rise+4+(2-Math.abs(side));
+            require(bearing(m.get(x,rise,z)),"gallery deck missing");require(m.get(x,roof,z)!=HoldPhysicalPlan.AIR&&m.get(x,roof-1,z)!=HoldPhysicalPlan.AIR,"gallery roof hole");
+            if(Math.abs(side)<2){for(int y=rise+1;y<=rise+2;y++)require(m.get(x,y,z)==HoldPhysicalPlan.AIR,"gallery passage not three-wide");}
+            else require(!HoldConstructionQuality.pass(m.get(x,rise+1,z)),"gallery falls unprotected");
+            int distance=supports.stream().mapToInt(q->Math.abs(q.x()-x)+Math.abs(q.z()-z)).min().orElseThrow();maxSpan=Math.max(maxSpan,distance);require(distance<=5,"gallery unsupported deck span");deck++;
+        }
+        var direct=fort.routes().stream().filter(q->q.segment().equals("compound-gallery")).findFirst().orElseThrow();require(direct.steps().size()==len+4,"gallery connection length");
+        for(var q:direct.steps())require(seen.get(m.at(q.x(),q.y(),q.z())),"gallery route inaccessible");
+        for(int j=1;j<=len;j++){int x=g.from().x()+j*dx,z=g.from().z()+j*dz;require(seen.get(m.at(x,0,z)),"gallery ground passage inaccessible");}
+        var foot=c.circulation().anchors().stream().filter(q->q.role()==HoldCirculationPlan.Role.GALLERY_FOOT).findFirst().orElseThrow().point();
+        require(seen.get(m.at(foot.x(),0,foot.z())),"reserved ground access lost");
+        String text="compound length="+len+", deck="+deck+", end bearings="+endBearings+", masonry piers="+g.piers().size()+", max support distance="+maxSpan+", ground access="+foot;
+        Files.writeString(dir.resolve("gallery-audit.txt"),text+"\n");
+        Files.writeString(dir.resolve("gallery.csv"),"from_x,from_z,to_x,to_z,level,span,ground_x,ground_z\n"+g.from().x()+","+g.from().z()+","+g.to().x()+","+g.to().z()+","+rise+","+len+","+foot.x()+","+foot.z()+"\n");
+        StringBuilder piers=new StringBuilder("x,z\n");for(Point q:g.piers())piers.append(q.x()).append(',').append(q.z()).append('\n');Files.writeString(dir.resolve("gallery-piers.csv"),piers);
+        return text;
+    }
     static String signature(Plan l){
         // A topology signature, excluding seed, location, materials and furnishing.
         // Coordinates relative to the gate are retained so distinct court/building arrangements count.
@@ -91,7 +131,7 @@ public final class HoldArchitectureFirstAudit {
             int x=p.x()-g.threshold().x(),z=p.z()-g.threshold().z();
             return (x*dz-z*dx)+":"+(x*dx+z*dz);
         };
-        return l.family()+"|"+a.guardSide()+"|"+a.guardSpan()+"|"+rel.apply(l.courtyard().center())+"|"+rel.apply(a.courtExtension().center())+"|"+l.plots().stream().map(q->q.role()+":"+rel.apply(q.bounds().center())+":"+q.bounds().w()+"x"+q.bounds().d()).toList()+"|"+(a.annex()!=null);
+        return l.family()+"|"+a.guardSide()+"|"+a.guardSpan()+"|"+rel.apply(l.courtyard().center())+"|"+rel.apply(a.courtExtension().center())+"|"+l.plots().stream().map(q->q.role()+":"+rel.apply(q.bounds().center())+":"+q.bounds().w()+"x"+q.bounds().d()).toList()+"|"+(a.annex()!=null)+"|gallery="+(a.gallery()==null?"none":rel.apply(a.gallery().from())+"/"+rel.apply(a.gallery().to()));
     }
     static String csv(String s){return "\""+s.replace("\n"," ").replace("\"","\"\"")+"\"";}
     public static void main(String[] args)throws Exception{
@@ -132,8 +172,9 @@ public final class HoldArchitectureFirstAudit {
                 HoldFortAssembly.check(quality,fort);
                 require(fort.beds().size()==7&&fort.probes().size()>=15,"required garrison program incomplete");
                 stage="defensive-architecture";String defense=defenseAudit(quality);Files.writeString(dir.resolve("defense-audit.txt"),defense+"\n");
+                stage="compound-architecture";String compound=compoundAudit(fort,dir);
                 stage="export";HoldFortVariationAudit.export(new HoldFortVariationAudit.Candidate(seed,l.seed(),gate,hall,fort),dir);
-                passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig)+"\n");
+                passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig+" | "+compound)+"\n");
             }catch(IllegalStateException|AssertionError e){
                 String message=String.valueOf(e.getMessage());failures.merge(stage,1,Integer::sum);
                 System.out.println("REJECT "+seed+" "+family+" "+stage+": "+message);

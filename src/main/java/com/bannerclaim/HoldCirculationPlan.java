@@ -5,7 +5,7 @@ import java.util.*;
 /** V7B schematic-space reservations. No block writes, elevations or live pathfinding. */
 final class HoldCirculationPlan {
     static final int VERSION=1, MAIN=5, SECONDARY=3;
-    enum Role { COURT, MAIN_GATE, WARD_GATE, STAIR_FOOT, BUILDING_ENTRY }
+    enum Role { COURT, MAIN_GATE, WARD_GATE, STAIR_FOOT, BUILDING_ENTRY, GALLERY_FOOT }
     record Anchor(Role role, int ordinal, HoldLayoutPlan.Point point) {}
     record Link(Anchor target,int width,List<HoldLayoutPlan.Point> centerline) {}
     record WallWalk(int index,boolean inner,int width,List<HoldLayoutPlan.Point> vertices,List<Integer> stairs,List<Integer> gates,List<Integer> towers) {}
@@ -60,6 +60,7 @@ final class HoldCirculationPlan {
             var authored=layout.authored();
             if(authored!=null){
                 box(plots,authored.guard());
+if(authored.gallery()!=null)for(var pier:authored.gallery().piers())architectureObstacles.set(at(pier.x(),pier.z()));
                 for(var g:layout.gates()){
                     var t=g.threshold();int ix=Integer.signum(g.approach().x()-t.x()),iz=Integer.signum(g.approach().z()-t.z());
                     for(int u=-6;u<=6;u++)if(Math.abs(u)>=3)for(int v=-3;v<=3;v++){
@@ -154,7 +155,17 @@ final class HoldCirculationPlan {
             }
             for(int i=0;i<layout.stairs().size();i++)if(!link(new Anchor(Role.STAIR_FOOT,i,layout.stairs().get(i).foot()),SECONDARY,narrow))return null;
             for(int i=0;i<layout.plots().size();i++){var p=landing(layout.plots().get(i),narrow);if(p==null||!link(new Anchor(Role.BUILDING_ENTRY,i,p),SECONDARY,narrow))return null;}
-            var walks=walks();if(walks.isEmpty())return null;
+            if(layout.authored()!=null&&layout.authored().gallery()!=null){
+    var g=layout.authored().gallery();var mid=g.span().center();
+    // Pick a reachable three-wide crossing inside the reserved span.
+    HoldLayoutPlan.Point chosen=null;int cost=Integer.MAX_VALUE;
+    for(int z=g.span().z();z<g.span().endZ();z++)for(int x=g.span().x();x<g.span().endX();x++){
+        if((x-mid.x())*g.dz()!=(z-mid.z())*g.dx()||narrow[at(x,z)]<0)continue;
+        int d=Math.abs(x-mid.x())+Math.abs(z-mid.z());if(d<cost){cost=d;chosen=new HoldLayoutPlan.Point(x,z);}
+    }
+    if(chosen==null||!link(new Anchor(Role.GALLERY_FOOT,0,chosen),SECONDARY,narrow))return null;
+}
+var walks=walks();if(walks.isEmpty())return null;
             secondary.andNot(main);return new Plan(layout,List.copyOf(anchors),List.copyOf(links),walks,main,secondary,gate,stair);
         }
     }

@@ -1,0 +1,13 @@
+
+# V7D.7 — interconnected castle compounds
+
+Base: b242df7cf58ca0b75551a1521bac8625675cc349. Opt-in Woodland Ranger L2 Royal/ARID authored fortress path only.
+
+- Reserve a five-wide gallery volume between two compatible existing original building plots, ranked by interface length, keep adjacency and lane alignment. At most 64 local geometry choices may be checked for width-preserving route feasibility; never substitute a seed or retry final block construction. If no compatible interface passes routing, retain a standalone fortress and report it explicitly.
+- Reserve piers and a three-wide ground-access landing before final circulation; block building growth into the gallery; reserve the upper-floor landings from stair selection and furnishing. Assign linked endpoints compatible room programs and a common complex ID.
+- Emit a roofed three-wide upper corridor with two registered doors, a solid deck and enclosed sides; shorter links use two continuous bearing columns minimum at either end, longer links use paired masonry pier rows. Keep the route underneath open.
+- Final audit checks the actual emitted block supports, roof, fall protection, upper route, doors, ground access and previous defense and furnishing contracts.
+
+Local Java 21 compilation and full audit of seeds 1–61: 55 composition passes; 54 full-fort passes, exactly matching V7D.6 accepted count, 45 interconnected and 9 standalone. 34 of 45 links attach to the keep. 36 spans of three blocks, 9 spans of five blocks; 765 deck cells, 352 end bearing columns, 36 masonry piers, 90 new doors and 333 direct route points. Maximum Manhattan support distance 4. Independent Sponge schematic readback passed all 54 exports, all 45 galleries and 378 bed pairs. 3-wide ground landing clear in readback. Families OFFSET 10, COURTYARD 10, RIDGE 9, GATEHOUSE 9, STEPPED 8, POLYGON 8. Rejected 17/24/28/51 circulation, 29/53 packing, 50 base enclosure; no failed exports. Legacy 32 meshes 2,440,821 assertions; seed31 SHA-256 851bf342c70d5df863bc286f47abffa79cc874d919d2d126d6669f7618773579 unchanged.
+
+Seed4 retains original plots, with barracks/chambers connected across three-block gap. Seed6 five-block gallery on four masonry columns. Seed13 keep connection with four masonry columns. Comparisons use identical camera scale and global origin. No physically adjacent shared-wall assemblies, true defensive subdivision or secondary gate added yet; maximum audited gallery span is five blocks, despite broader candidate search. Real Minecraft collision/pathfinding, NPC integration and NeoForge compilation remain outstanding. Main unchanged. Standalone source and tests distributed separately.

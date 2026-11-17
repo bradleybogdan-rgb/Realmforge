@@ -29,7 +29,15 @@ final class HoldLayoutPlan {
     }
     // The guard envelope includes the recessed entry projection. The annex is optional;
     // both it and the main hall are solid building reservations before routing.
-    record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension) {}
+    record Gallery(Box a,Box b,Point from,Point to,Box span,List<Point> piers) {
+    int dx(){return Integer.signum(to.x()-from.x());}int dz(){return Integer.signum(to.z()-from.z());}
+    boolean landing(Box box,int x,int z){Point endpoint=box.equals(a)?from:box.equals(b)?to:null;if(endpoint==null)return false;
+        int side=box.equals(a)?-1:1;
+        for(int j=1;j<=3;j++)if(Math.abs(x-endpoint.x()-side*dx()*j)<=1&&Math.abs(z-endpoint.z()-side*dz()*j)<=1)return box.contains(x,z)&&((x-endpoint.x())*dx()+(z-endpoint.z())*dz())*side>=1;
+        return false;
+    }
+}
+record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension,Gallery gallery) {}
     static boolean overlaps(Box a,Box b){
         return a.x()<b.endX()&&b.x()<a.endX()&&a.z()<b.endZ()&&b.z()<a.endZ();
     }
@@ -38,8 +46,14 @@ final class HoldLayoutPlan {
         Family[] choices={Family.COURTYARD,Family.RIDGE,Family.POLYGON,Family.OFFSET,Family.GATEHOUSE,Family.STEPPED};
         Family family=choices[new Random(mix(seed^0x765d5L)).nextInt(choices.length)];
         // One outline and one packing pass, not a search over completed forts.
-        var p=new Builder("woodland_ranger",2,seed,family,mix(seed),6,true).build();
+        var builder=new Builder("woodland_ranger",2,seed,family,mix(seed),6,true);var p=builder.build();
         if(p==null)throw new IllegalStateException("architecture packing failed: "+family);
+        // Try local interface positions, not alternate seeds or full block-generation attempts.
+        // An unsuitable site retains the original standalone plan rather than a fake bridge.
+        for(Gallery gallery:builder.galleryCandidates()){
+            var a=p.authored();var candidate=new Plan(p.version(),p.culture(),p.tier(),p.seed(),p.family(),p.size(),p.perimeter(),p.walls(),p.gates(),p.stairs(),p.towers(),p.courtyard(),p.plots(),p.wards(),new Authored(a.guardSide(),a.guardSpan(),a.guard(),a.hall(),a.annex(),a.courtExtension(),gallery));
+            var shifted=defensiveMargin(candidate);if(HoldCirculationPlan.connect(shifted)!=null)return shifted;
+        }
         return defensiveMargin(p);
     }
     // The 89-block authored design area stays centered at the same world origin.
@@ -47,8 +61,9 @@ final class HoldLayoutPlan {
     // tower, exterior battlements and gate apron are never clipped by the volume.
     static Point shift(Point p,int d){return new Point(p.x()+d,p.z()+d);}
     static Box shift(Box b,int d){return b==null?null:new Box(b.x()+d,b.z()+d,b.w(),b.d());}
-    static Plan defensiveMargin(Plan p){
-        int d=8;var a=p.authored();var authored=new Authored(a.guardSide(),a.guardSpan(),shift(a.guard(),d),shift(a.hall(),d),shift(a.annex(),d),shift(a.courtExtension(),d));
+    static Gallery shift(Gallery g,int d){return g==null?null:new Gallery(shift(g.a(),d),shift(g.b(),d),shift(g.from(),d),shift(g.to(),d),shift(g.span(),d),g.piers().stream().map(p->shift(p,d)).toList());}
+static Plan defensiveMargin(Plan p){
+        int d=8;var a=p.authored();var authored=new Authored(a.guardSide(),a.guardSpan(),shift(a.guard(),d),shift(a.hall(),d),shift(a.annex(),d),shift(a.courtExtension(),d),shift(a.gallery(),d));
         return new Plan(p.version(),p.culture(),p.tier(),p.seed(),p.family(),p.size()+2*d,
             p.perimeter().stream().map(q->shift(q,d)).toList(),p.walls().stream().map(w->new Wall(shift(w.a(),d),shift(w.b(),d),w.inner())).toList(),
             p.gates().stream().map(g->new Gate(shift(g.threshold(),d),shift(g.approach(),d),shift(g.otherSide(),d),g.inner(),g.width(),shift(g.reserve(),d),shift(g.otherReserve(),d))).toList(),
@@ -276,7 +291,39 @@ final class HoldLayoutPlan {
             for(Box q:options)if(fit(q,-1)){courtExtension=q;reserve(q,1);return true;}
             return false;
         }
-        Plan build(){
+        record RankedGallery(Gallery gallery,int cost){}
+List<Gallery> galleryCandidates(){
+    List<RankedGallery> candidates=new ArrayList<>();
+    for(Plot a:plots)for(Plot b:plots){
+        if(a==b||a.role()==Role.GREAT_HALL||b.role()==Role.GREAT_HALL)continue;
+        Box q=a.bounds(),v=b.bounds();
+        for(int axis=0;axis<2;axis++){
+            int end=axis==0?q.endX():q.endZ(),start=axis==0?v.x():v.z(),gap=start-end;
+            if(gap<3||gap>11)continue;
+            int lo=Math.max(axis==0?q.z():q.x(),axis==0?v.z():v.x())+3;
+            int hi=Math.min(axis==0?q.endZ():q.endX(),axis==0?v.endZ():v.endX())-4;
+            for(int lane=lo;lane<=hi;lane++){
+                Box span=axis==0?new Box(end,lane-2,gap,5):new Box(lane-2,end,5,gap);
+                if(overlaps(span,court)||overlaps(span,courtExtension)||overlaps(span,padded(guardEnvelope,2))||hallAnnex!=null&&overlaps(span,padded(hallAnnex,1)))continue;
+                boolean ok=true;for(Plot other:plots)if(other!=a&&other!=b&&overlaps(padded(span,1),other.bounds())||overlaps(span,other.landing()))ok=false;
+                for(Stair stair:stairs)if(overlaps(padded(span,2),stair.reserve()))ok=false;
+                for(Gate gate:gates)if(overlaps(padded(span,5),gate.reserve()))ok=false;
+                for(int z=span.z();z<span.endZ();z++)for(int x=span.x();x<span.endX();x++)if(!perimeterSafe(x,z))ok=false;
+                if(!ok)continue;
+                Point from=axis==0?p(end-1,lane):p(lane,end-1),to=axis==0?p(start,lane):p(lane,start);
+                List<Point> piers=new ArrayList<>();
+                // Keep a three-wide ground crossing between the bearing pairs.
+                int[] bearingRows=gap==3?new int[]{}:gap<=7?new int[]{0,gap-1}:new int[]{0,gap/2,gap-1};
+                for(int j:bearingRows)for(int side:new int[]{-2,2})piers.add(axis==0?p(end+j,lane+side):p(lane+side,end+j));
+                int preferredGap=(mix(seed^0x87d7L)&1)==0?3:7;
+                int cost=Math.abs(gap-preferredGap)*4+Math.abs(lane-(axis==0?q.center().z():q.center().x()))+Math.abs(lane-(axis==0?v.center().z():v.center().x()))+(a.role()==Role.KEEP||b.role()==Role.KEEP?0:20);
+                candidates.add(new RankedGallery(new Gallery(q,v,from,to,span,List.copyOf(piers)),cost));
+            }
+        }
+    }
+    return candidates.stream().sorted(Comparator.comparingInt(RankedGallery::cost)).limit(64).map(RankedGallery::gallery).toList();
+}
+Plan build(){
             poly=outline();ring(poly,false);
             for(int z=0;z<n;z++)for(int x=0;x<n;x++)inside[at(x,z)]=contains(poly,x,z);
             for(int z=0;z<n;z++)for(int x=0;x<n;x++)blocked[at(x,z)]=!perimeterSafe(x,z);
@@ -332,7 +379,7 @@ final class HoldLayoutPlan {
                 }
             }
             if(plots.size()<required+1)return null;
-            Authored reservation=authored?new Authored(guardSide,guardSpan,guardEnvelope,hallMain,hallAnnex,courtExtension):null;
+            Authored reservation=authored?new Authored(guardSide,guardSpan,guardEnvelope,hallMain,hallAnnex,courtExtension,null):null;
             return new Plan(VERSION,culture,tier,seed,family,n,List.copyOf(poly),List.copyOf(walls),List.copyOf(gates),List.copyOf(stairs),List.copyOf(towers),court,List.copyOf(plots),wards,reservation);
         }
     }
