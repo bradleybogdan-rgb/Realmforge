@@ -800,6 +800,8 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/audit/java/com/bannerclaim/HoldFunctionalAudit.java',
         'src/main/java/com/bannerclaim/HoldConstructionQuality.java',
         'src/audit/java/com/bannerclaim/HoldQualityAudit.java',
+        'src/main/java/com/bannerclaim/HoldGateAssembly.java',
+        'src/audit/java/com/bannerclaim/HoldGateBenchmark.java',
         'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
@@ -1066,3 +1068,18 @@ tasks.register('exportHoldQuality', JavaExec) {
     args layout.buildDirectory.dir('reports/realmforge/hold-quality').get().asFile.absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldQuality') }
+
+
+// V7D.0: isolated controlled architectural assembly benchmark.
+tasks.register('exportHoldGateBenchmark', JavaExec) {
+    group = 'verification'
+    description = 'Regenerate a fixed L2 baseline and compare authored gate-wing assembly candidates.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldGateBenchmark'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-gate-benchmark').get().asFile.absolutePath,
+         providers.gradleProperty('holdCulture').getOrElse('woodland_ranger'),
+         providers.gradleProperty('holdSeed').getOrElse('31'),
+         providers.gradleProperty('holdRegion').getOrElse('ARID')
+}
