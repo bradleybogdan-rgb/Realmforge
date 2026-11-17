@@ -351,8 +351,8 @@ final class NpcHoldTower {
         }
         ground.sort(Integer::compareTo);
         t.towerBaseY=staged!=null&&staged.baseY!=0?staged.baseY:ground.get(ground.size()/2);
-        int depth=verticalOffsetForRiverstoneHold(m.h);
-        if(t.towerBaseY-depth<level.getMinBuildHeight()+3||t.towerBaseY-depth+m.h>=level.getMaxBuildHeight()-1){
+        int basementDepth=verticalOffsetForRiverstoneHold(m.h);
+        if(t.towerBaseY-basementDepth<level.getMinBuildHeight()+3||t.towerBaseY-basementDepth+m.h>=level.getMaxBuildHeight()-1){
             BannerClaim.LOGGER.warn("NPC hold {} cannot build {}: height {} outside build limits",t.name,t.towerTemplate,t.towerBaseY);
             return false;
         }
