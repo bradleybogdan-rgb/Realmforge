@@ -159,6 +159,10 @@ final class HoldArchitectureBlocks {
         HoldClearancePlan.Grid view=clearance?unrotated(circulation,w,h,d,rotation):null;
         if(clearance&&!HoldClearancePlan.paths(view,ground,cx,cz).ok())
             throw new IllegalStateException("V4 cultural detailing disconnected an authored path");
+        boolean navigation=HoldVariationPlan.navigation(name);
+        byte[] navFlags=navigation?HoldNavigationBlocks.flags(cells):null;
+        HoldNavigationPlan.Result route=navigation?HoldNavigationPlan.scan(navFlags,w,h,d,cx,ground+1,cz,ground,true):null;
+        if(navigation&&route.total()==0)throw new IllegalStateException("V5 navigation has no supported courtyard root");
         // Validate feature projections in authored coordinates, then the actual rotated ground graph.
         for(var feature:features){
             if(clearance){
@@ -175,17 +179,40 @@ final class HoldArchitectureBlocks {
                 int idx=index(x,cell.y(),z,w,d);
                 if(clearance)before[k++]=cells[idx];
                 cells[idx]=states[cell.kind().ordinal()].rotate(turn);
+                if(navigation)navFlags[idx]=HoldNavigationBlocks.classify(cells[idx]);
             }
             if(clearance){
                 // The gate may face any cardinal direction after rotation. Use an
                 // unrotated view for the circulation test without copying the grid.
-                if(!HoldClearancePlan.paths(view,ground,cx,cz).ok()){
+                boolean connected=HoldClearancePlan.paths(view,ground,cx,cz).ok();
+                HoldNavigationPlan.Result next=null;
+                if(navigation&&connected){
+                    next=HoldNavigationPlan.scan(navFlags,w,h,d,cx,ground+1,cz,ground,true);
+                    connected=next.total()>0&&next.preserves(route);
+                    // Courtyard modules must have a reachable interior, not merely an open perimeter.
+                    if(connected&&!feature.type().startsWith("tower")&&!feature.type().equals("gatehouse")){
+                        int x0=w,x1=-1,z0=d,z1=-1;
+                        for(var cell:feature.cells()){
+                            x0=Math.min(x0,cell.x());x1=Math.max(x1,cell.x());
+                            z0=Math.min(z0,cell.z());z1=Math.max(z1,cell.z());
+                        }
+                        connected=false;
+                        for(int z=z0+2;z<=z1-2;z++)for(int x=x0+2;x<=x1-2;x++){
+                            int xx=HoldVariationPlan.x(x,z,w,rotation),zz=HoldVariationPlan.z(x,z,d,rotation);
+                            if(next.reached().get(index(xx,ground+1,zz,w,d)))connected=true;
+                        }
+                    }
+                }
+                if(!connected){
                     k=0;for(var cell:feature.cells()){
                         int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
-                        cells[index(x,cell.y(),z,w,d)]=before[k++];
+                        int idx=index(x,cell.y(),z,w,d);
+                        cells[idx]=before[k++];
+                        if(navigation)navFlags[idx]=HoldNavigationBlocks.classify(cells[idx]);
                     }
                     continue;
                 }
+                if(navigation)route=next;
             }
             accepted++;
         }

@@ -41,14 +41,19 @@ final class NpcHoldTower {
         final BlockState[] cells;
         final int[] flags;
         final List<int[]> inside=new ArrayList<>(), upper=new ArrayList<>(), accents=new ArrayList<>();
+        final HoldNavigationBlocks.Summary navigation;
         Template(int w,int h,int d,int cx,int cy,int cz,BlockState[] cells,int[] flags){
+            this(w,h,d,cx,cy,cz,cells,flags,false);
+        }
+        Template(int w,int h,int d,int cx,int cy,int cz,BlockState[] cells,int[] flags,boolean navigable){
             this.w=w;this.h=h;this.d=d;this.cx=cx;this.cy=cy;this.cz=cz;
             this.cells=cells;this.flags=flags;
             // Cache heraldic wool/carpet coordinates once instead of scanning an
             // entire castle schematic every time a loaded holding is reconciled.
             for(int y=0;y<h;y++)for(int z=0;z<d;z++)for(int x=0;x<w;x++)
                 if(isAccentFabric(cell(x,y,z)))accents.add(new int[]{x,y,z});
-            for(int y=2;y<h-1;y++)for(int z=2;z<d-2;z++)for(int x=2;x<w-2;x++){
+            navigation=navigable?HoldNavigationBlocks.populateSpawns(cells,w,h,d,cx,cy,cz,inside,upper):null;
+            if(!navigable)for(int y=2;y<h-1;y++)for(int z=2;z<d-2;z++)for(int x=2;x<w-2;x++){
                 if(x==cx&&z==cz&&Math.abs(y-cy)<2)continue;
                 BlockState foot=cell(x,y-1,z),body=cell(x,y,z),head=cell(x,y+1,z);
                 if(!body.isAir()||!head.isAir()||foot.isAir()||!foot.isSolid())continue;
@@ -93,7 +98,8 @@ final class NpcHoldTower {
                 HoldVariationFeatures.Result generated=HoldVariationFeatures.generate(name,base.w,base.h,base.d,
                     cx,cy,cz,authored,base.flags);
                 HoldArchitectureBlocks.Result structural=HoldArchitectureBlocks.apply(name,base.w,base.h,base.d,cx,cz,authored,base.flags,generated);
-                Template variant=new Template(base.w,structural.height(),base.d,cx,cy,cz,structural.cells(),generated.flags());
+                Template variant=new Template(base.w,structural.height(),base.d,cx,cy,cz,structural.cells(),generated.flags(),HoldVariationPlan.navigation(name));
+                if(variant.navigation!=null)BannerClaim.LOGGER.info("Hold navigation {}: {}",name,variant.navigation);
                 VARIANTS.put(name,variant);
                 BannerClaim.LOGGER.info("Procedural hold {}: rotation={}, crests={}, trim={}, structural features={}, composition={}",name,generated.rotation(),generated.crests(),generated.trim(),structural.features(),structural.composition());
                 return variant;
@@ -161,8 +167,9 @@ final class NpcHoldTower {
     static boolean footprintLoadedFor(ServerLevel level,NpcKingdomManager.Territory t,String name,String kingdom){
         NpcKingdomManager.Territory probe=new NpcKingdomManager.Territory(t.name,t.dimension,t.x,t.z);
         probe.towerTemplate=name;
+        if(!footprintLoaded(level,probe))return false;
         Template m=template(level,probe);
-        return m!=null&&footprintLoaded(level,probe)&&constructionAreaClear(level,probe,m,kingdom);
+        return m!=null&&constructionAreaClear(level,probe,m,kingdom);
     }
     /** Authored Riverstone forts exceed some legacy claim sizes. Never overwrite
      * another saved claim or cross the world border, even outside our plot. */
@@ -609,7 +616,8 @@ final class NpcHoldTower {
         if(m==null)return "template missing/unreadable (see latest.log)";
         if(!footprintLoaded(level,t))return "waiting for footprint chunks "+Arrays.toString(chunkBounds(level,t));
         if(t.towerPlaced)return "built="+t.towerTemplate+" revision="+t.towerBuildRevision
-            +" core="+core(level,t)+" banner="+(findClaimBanner(level,t)!=null);
+            +" core="+core(level,t)+" banner="+(findClaimBanner(level,t)!=null)
+            +(m.navigation==null?"":" navigation {"+m.navigation+"}");
         int[] bounds=chunkBounds(level,t);
         int estimatedBase=t.towerBaseY;
         if(estimatedBase==0){
@@ -631,6 +639,20 @@ final class NpcHoldTower {
         Template m=template(level,t);
         if(m==null)return new BlockPos(t.x,t.towerBaseY+3,t.z);
         List<int[]> candidates=(slot%4==0&&!m.upper.isEmpty())?m.upper:(!m.inside.isEmpty()?m.inside:m.upper);
+        if(m.navigation!=null){
+            // A blocked or damaged floor must not spawn an infantryman in midair.
+            // Try connected elevated candidates first, then a connected lower one.
+            for(List<int[]> group:java.util.List.of(candidates,m.inside)){
+                int limit=Math.min(16,group.size());
+                for(int j=0;j<limit;j++){
+                    int[] xyz=group.get(Math.floorMod(slot*17+slot/3+j,group.size()));
+                    BlockPos at=pos(t,m,xyz[0],xyz[1],xyz[2]);
+                    if(level.hasChunkAt(at)&&level.getBlockState(at).isAir()&&level.getBlockState(at.above()).isAir()
+                        &&level.getBlockState(at.below()).isSolid())return at;
+                }
+            }
+            return null;
+        }
         if(candidates.isEmpty())return new BlockPos(t.x,t.towerBaseY+3,t.z);
         int[] xyz=candidates.get(Math.floorMod(slot*17+slot/3,candidates.size()));
         return pos(t,m,xyz[0],xyz[1],xyz[2]);
