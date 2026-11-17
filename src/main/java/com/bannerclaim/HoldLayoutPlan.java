@@ -40,7 +40,20 @@ final class HoldLayoutPlan {
         // One outline and one packing pass, not a search over completed forts.
         var p=new Builder("woodland_ranger",2,seed,family,mix(seed),6,true).build();
         if(p==null)throw new IllegalStateException("architecture packing failed: "+family);
-        return p;
+        return defensiveMargin(p);
+    }
+    // The 89-block authored design area stays centered at the same world origin.
+    // Export a symmetric eight-block construction margin around it so the full
+    // tower, exterior battlements and gate apron are never clipped by the volume.
+    static Point shift(Point p,int d){return new Point(p.x()+d,p.z()+d);}
+    static Box shift(Box b,int d){return b==null?null:new Box(b.x()+d,b.z()+d,b.w(),b.d());}
+    static Plan defensiveMargin(Plan p){
+        int d=8;var a=p.authored();var authored=new Authored(a.guardSide(),a.guardSpan(),shift(a.guard(),d),shift(a.hall(),d),shift(a.annex(),d),shift(a.courtExtension(),d));
+        return new Plan(p.version(),p.culture(),p.tier(),p.seed(),p.family(),p.size()+2*d,
+            p.perimeter().stream().map(q->shift(q,d)).toList(),p.walls().stream().map(w->new Wall(shift(w.a(),d),shift(w.b(),d),w.inner())).toList(),
+            p.gates().stream().map(g->new Gate(shift(g.threshold(),d),shift(g.approach(),d),shift(g.otherSide(),d),g.inner(),g.width(),shift(g.reserve(),d),shift(g.otherReserve(),d))).toList(),
+            p.stairs().stream().map(s->new Stair(shift(s.wall(),d),shift(s.foot(),d),shift(s.reserve(),d))).toList(),p.towers().stream().map(q->shift(q,d)).toList(),shift(p.courtyard(),d),
+            p.plots().stream().map(q->new Plot(q.role(),shift(q.bounds(),d),q.ward(),shift(q.entrance(),d),shift(q.landing(),d),q.floors())).toList(),p.wards(),authored);
     }
     static List<Family> families(int tier){return switch(tier){
         case 1->List.of(Family.WATCHPOST,Family.COURTYARD,Family.RIDGE,Family.GATEHOUSE,Family.POLYGON);

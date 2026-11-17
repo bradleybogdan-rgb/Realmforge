@@ -40,6 +40,49 @@ public final class HoldArchitectureFirstAudit {
         if(a.annex()!=null)hallCells.or(mask(a.annex(),n));
         for(int i=hallCells.nextSetBit(0);i>=0;i=hallCells.nextSetBit(i+1))require(owner[i]==hall.id(),"hall ownership interrupted");
     }
+    // New acceptance rules operate on the final blocks, after gate/hall/fort writes.
+    static String defenseAudit(HoldConstructionQuality.Result quality){
+        var m=quality.mesh();var sp=m.spatial();var c=sp.composition();var l=c.circulation().layout();int n=m.width(),rise=sp.storey();
+        var band=(BitSet)m.wallBand().clone();band.or(m.towerBand());var outer=new BitSet(n*n);
+        for(int i=band.nextSetBit(0);i>=0;i=band.nextSetBit(i+1)){
+            int x=i%n,z=i/n;for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];
+                require(xx>=0&&zz>=0&&xx<n&&zz<n,"clipped defensive footprint");int j=zz*n+xx;
+                if(!band.get(j)&&HoldPhysicalPlan.Builder.exterior(l,xx,zz))outer.set(j);
+            }
+        }
+        int merlons=0,crenels=0,bearings=0;for(int i=outer.nextSetBit(0);i>=0;i=outer.nextSetBit(i+1)){
+            int x=i%n,z=i/n;for(int y=0;y<=rise+1;y++)require(m.get(x,y,z)!=HoldPhysicalPlan.AIR,"missing outward parapet "+x+","+y+","+z);
+            boolean expected=HoldPhysicalPlan.Builder.merlon(l,x,z);byte cap=m.get(x,rise+2,z);
+            boolean bearing=true;for(int y=rise+1;y<=rise+4;y++){byte v=m.get(x,y,z);if(v!=HoldPhysicalPlan.POST&&v!=HoldPhysicalPlan.MASONRY)bearing=false;}
+            if(bearing){bearings++;continue;} // structural canopy column replaces the crenel/merlon.
+            require(expected?cap==HoldPhysicalPlan.MASONRY:cap==HoldPhysicalPlan.AIR,"outer battlement rhythm "+x+","+z+" cap="+cap);
+            if(expected)merlons++;else crenels++;
+        }
+        require(merlons>0&&crenels>0,"no exterior battlement rhythm");
+        var keep=c.masses().stream().filter(q->q.role()==HoldCompositionV2.Room.KEEP).findFirst().orElseThrow();var core=keep.original();int roof=3*rise;
+        var seen=HoldConstructionQuality.reachable(m);int floors=0;for(var a:sp.anchors())if(a.role()==HoldSpatialPlan.Role.FLOOR&&a.id()==keep.id()){
+            var t=a.cell();require(seen.get(m.at(t.x(),t.y(),t.z())),"keep floor inaccessible");floors++;
+        }
+        require(floors==4,"keep must have three floors and a roof terrace");
+        int rim=0;for(int z=core.z();z<core.endZ();z++)for(int x=core.x();x<core.endX();x++){
+            boolean edge=x==core.x()||x==core.endX()-1||z==core.z()||z==core.endZ()-1;
+            if(edge){for(int y=roof;y<=roof+1;y++)require(m.get(x,y,z)!=HoldPhysicalPlan.AIR,"keep parapet interruption "+x+","+z);rim++;}
+        }
+        int raised=0,piers=0;for(var a:sp.anchors())if(a.role()==HoldSpatialPlan.Role.FLOOR&&a.id()<0){
+            int id=-a.id()-1;var tower=l.towers().get(id);int top=a.cell().y();List<Point> bearing=new ArrayList<>();
+            for(int z=tower.z()-4;z<=tower.z()+4;z++)for(int x=tower.x()-4;x<=tower.x()+4;x++){
+                boolean solid=m.get(x,top,z)!=HoldPhysicalPlan.AIR;
+                for(int y=rise+1;y<top;y++)if(m.get(x,y,z)!=HoldPhysicalPlan.MASONRY)solid=false;
+                if(solid)bearing.add(new Point(x,z));
+            }
+            require(bearing.size()>=4,"raised crown missing independent masonry bearings");
+            for(int z=tower.z()-4;z<=tower.z()+4;z++)for(int x=tower.x()-4;x<=tower.x()+4;x++)if(m.get(x,top,z)!=HoldPhysicalPlan.AIR){
+                int xx=x,zz=z;require(bearing.stream().anyMatch(q->Math.abs(q.x()-xx)+Math.abs(q.z()-zz)<=5),"raised crown unsupported span");
+            }
+            raised++;piers+=bearing.size();
+        }
+        return "outer="+outer.cardinality()+", merlons="+merlons+", crenels="+crenels+", canopy bearings="+bearings+", keep floors="+floors+", keep rim="+rim+", raised towers="+raised+", tower bearing columns="+piers;
+    }
     static String signature(Plan l){
         // A topology signature, excluding seed, location, materials and furnishing.
         // Coordinates relative to the gate are retained so distinct court/building arrangements count.
@@ -69,7 +112,7 @@ public final class HoldArchitectureFirstAudit {
                 stage="composition";var c=HoldCompositionV2.composeArchitectureFirst(r);
                 auditReservations(l,r,c);planned++;String sig=signature(l);layouts.add(sig);
                 Path dir=root.resolve("seed-"+seed);Files.createDirectories(dir);
-                Files.writeString(dir.resolve("reservations.txt"),"seed="+seed+"\nfamily="+family+"\norigin=(-44,0,-44)\nperimeter="+l.perimeter()+"\ngates="+l.gates()+"\nstairs="+l.stairs()+"\narchitecture="+l.authored()+"\nplots="+l.plots()+"\nwall joins="+c.connections()+"\n");
+                Files.writeString(dir.resolve("reservations.txt"),"seed="+seed+"\nfamily="+family+"\norigin=("+(-l.size()/2)+",0,"+(-l.size()/2)+")\nperimeter="+l.perimeter()+"\ngates="+l.gates()+"\nstairs="+l.stairs()+"\narchitecture="+l.authored()+"\nplots="+l.plots()+"\nwall joins="+c.connections()+"\n");
                 if(planOnly){log.append(seed+","+family+",composition,PLAN_PASS,"+csv(sig)+"\n");continue;}
                 stage="spatial";var sp=HoldSpatialPlan.solve(c,6);
                 var guard=mask(l.authored().guard(),l.size());
@@ -88,6 +131,7 @@ public final class HoldArchitectureFirstAudit {
                 HoldHallAssembly.check(quality,hall.design());HoldHallAssembly.route(new HoldHallAssembly.Result(quality,hall.design()));
                 HoldFortAssembly.check(quality,fort);
                 require(fort.beds().size()==7&&fort.probes().size()>=15,"required garrison program incomplete");
+                stage="defensive-architecture";String defense=defenseAudit(quality);Files.writeString(dir.resolve("defense-audit.txt"),defense+"\n");
                 stage="export";HoldFortVariationAudit.export(new HoldFortVariationAudit.Candidate(seed,l.seed(),gate,hall,fort),dir);
                 passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig)+"\n");
             }catch(IllegalStateException|AssertionError e){

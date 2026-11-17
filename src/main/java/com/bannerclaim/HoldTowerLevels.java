@@ -54,6 +54,33 @@ final class HoldTowerLevels {
         // tower cells, attached to its deck and outside the reserved passage.
         int merlons=0;BitSet edge=new BitSet(p);for(int i=newS[top].nextSetBit(0);i>=0;i=newS[top].nextSetBit(i+1))for(var d:HoldSpatialPlan.DIR){int x=i%n+d[0],z=i/n+d[1];if(box.contains(x,z)&&!newS[top].get(z*n+x)&&!newA[top].get(z*n+x))edge.set(z*n+x);}
         for(int i=edge.nextSetBit(0);i>=0;i=edge.nextSetBit(i+1)){int y=top;boolean free=true;for(int k=y;k<=y+2;k++)if(blocks[k*p+i]!=AIR||newA[k].get(i)||air.get(k).get(i)||support.get(k).get(i))free=false;if(!free)continue;blocks[y*p+i]=DECK;blocks[(y+1)*p+i]=TRIM;merlons++;if((i%n+i/n)%2==0){blocks[(y+2)*p+i]=MASONRY;merlons++;}}
+        if(layout.authored()!=null){
+            // A raised lookout must have a real bearing frame, not just a deck
+            // connected sideways to the stair. Try symmetric, masonry shafts.
+            BitSet piers=new BitSet(p);boolean frame=false;
+            for(int[] dims:new int[][]{{3,1},{1,3},{3,2},{2,3},{2,2}}){
+                List<Integer> trialPiers=new ArrayList<>();boolean good=true;
+                for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1}){
+                    int cell=(t.z()+sz*dims[1])*n+t.x()+sx*dims[0];
+                    if(blocks[top*p+cell]==AIR||blocks[level*p+cell]==AIR)good=false;
+                    for(int y=level+1;y<top;y++)if(newA[y].get(cell)||newS[y].get(cell)||support.get(y).get(cell)||blocks[y*p+cell]!=AIR)good=false;
+                    trialPiers.add(cell);
+                }
+                if(!good)continue;
+                for(int cell:trialPiers)piers.set(cell);
+                frame=true;break;
+            }
+            if(!frame)return null;
+            // The roof/deck may span between the posts, but not cantilever far
+            // beyond them. Stair stringers do not count as independent pillars.
+            for(int z=box.z();z<box.endZ();z++)for(int x=box.x();x<box.endX();x++)if(blocks[top*p+z*n+x]!=AIR){
+                int dist=99;for(int cell=piers.nextSetBit(0);cell>=0;cell=piers.nextSetBit(cell+1))dist=Math.min(dist,Math.abs(cell%n-x)+Math.abs(cell/n-z));
+                if(dist>5)return null;
+            }
+            for(int cell=piers.nextSetBit(0);cell>=0;cell=piers.nextSetBit(cell+1))for(int y=level+1;y<top;y++){
+                blocks[y*p+cell]=MASONRY;if(air.get(y).get(cell))edits.set(y*p+cell);
+            }
+        }
         for(int y=0;y<h;y++){support.get(y).or(newS[y]);air.get(y).or(newA[y]);}
         for(Cell a:steps)centers.get(a.y()).set(a.z()*n+a.x());for(Cell a:upper)centers.get(top).set(a.z()*n+a.x());
         ArrayDeque<Integer> queue=new ArrayDeque<>();BitSet seenTop=new BitSet(p);int startTop=end.z()*n+end.x();queue.add(startTop);seenTop.set(startTop);

@@ -43,7 +43,7 @@ final class HoldSpatialPlan {
         List<Point> line(Point a,Point b){List<Point> out=new ArrayList<>();int x=a.x(),z=a.z(),dx=Math.abs(b.x()-x),dz=-Math.abs(b.z()-z),sx=Integer.signum(b.x()-x),sz=Integer.signum(b.z()-z),e=dx+dz;while(true){out.add(new Point(x,z));if(x==b.x()&&z==b.z())return out;int t=2*e;if(t>=dz){e+=dz;x+=sx;}if(t<=dx){e+=dx;z+=sz;}}}
         Cell cell(Point a,int y){return new Cell(a.x(),y,a.z());}
         void init(){allowed[0].or(groundRoad);allowed[0].or(gate);box(allowed[0],l.courtyard());for(var g:l.gates()){box(allowed[0],g.reserve());if(g.otherReserve()!=null)box(allowed[0],g.otherReserve());}for(var q:l.plots())box(allowed[0],q.landing());for(int i=0;i<p;i++)if(owner[i]>0)allowed[0].set(i);
-            for(var m:c.masses())for(int f=1;f<floors[m.id()];f++){box(allowed[f*rise],m.original());for(var w:m.wings())box(allowed[f*rise],w);}
+            for(var m:c.masses())for(int f=1;f<floors[m.id()];f++){box(allowed[f*rise],m.original());if(l.authored()==null||m.role()!=HoldCompositionV2.Room.KEEP||f==1)for(var w:m.wings())box(allowed[f*rise],w);}
             // Supercover at diagonal corners: support both cardinal transitions, not diagonal jumps.
             for(var w:l.walls()){Point prev=null;for(Point q:line(w.a(),w.b())){square(wall,q,1);if(prev!=null&&prev.x()!=q.x()&&prev.z()!=q.z())square(wall,new Point(q.x(),prev.z()),1);prev=q;}}
             allowed[rise].or(wall);for(var q:l.towers())square(allowed[rise],q,l.tier()==1?2:4);
@@ -65,7 +65,8 @@ final class HoldSpatialPlan {
                 Point entry=plot.entrance();int edx=entry.x()<b.x()?1:entry.x()>=b.endX()?-1:0,edz=entry.z()<b.z()?1:entry.z()>=b.endZ()?-1:0;
                 for(var dir:DIR){int dx=dir[0],dz=dir[1];int along=dx==0?b.d():b.w(),across=dx==0?b.w():b.d();if(along<rise+5)continue;
                     for(int off=2;off<=across-3&&!placed;off++){
-                        int x=dx>0?b.x()+1:dx<0?b.endX()-2:b.x()+off,z=dz>0?b.z()+1:dz<0?b.endZ()-2:b.z()+off;
+                        int inset=l.authored()!=null&&m.role()==HoldCompositionV2.Room.KEEP?2:1;
+                        int x=dx>0?b.x()+inset:dx<0?b.endX()-1-inset:b.x()+off,z=dz>0?b.z()+inset:dz<0?b.endZ()-1-inset:b.z()+off;
                         var trial=new ArrayList<List<Cell>>();boolean ok=true;for(int k=0;k<f-1;k++){var s=steps(new Cell(x,k*rise,z),dx,dz,rise+2);if(!fits(s,dx,dz,false,b)){ok=false;break;}
                             if(l.authored()!=null&&k==0){for(var step:s)if(step.y()>0)for(int q=-1;q<=1;q++)for(int j=0;j<=4;j++){
                                 int sx=step.x()-dz*q,sz=step.z()+dx*q;

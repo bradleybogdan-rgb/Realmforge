@@ -26,24 +26,37 @@ final class HoldFortAssembly {
   Mesh mesh(){var old=m.culture();var rp=new ArrayList<>(roofs);var mp=new ArrayList<>(profiles);Set<Integer> changed=new HashSet<>();for(var a:profiles)changed.add(a.id());for(var r:old.roofs())if(!changed.contains(r.mass()))rp.add(r);for(var r:old.masses())if(mp.stream().noneMatch(q->q.id()==r.id()))mp.add(r);var c=new HoldCulturalArchitecture.Plan(old.style(),old.region(),old.palette(),rp,old.crowns(),mp,old.portal());return new Mesh(m.spatial(),c,n,h,b,m.wallBand(),m.towerBand(),m.stairBlocks(),m.battlementBlocks(),m.gatehouses(),m.roofedTowers(),m.roofedGates(),m.piers(),m.stringers(),m.pierEdits(),m.shellBlocks(),m.roofBlocks(),m.windowBlocks());}
   // Height hierarchy is tied to the role and actual room schedule, not the palette.
   Box part(HoldCompositionV2.Mass mass,int x,int z){if(mass.original().contains(x,z))return mass.original();return mass.wings().stream().filter(q->q.contains(x,z)).findFirst().orElse(null);}
+  boolean fortified(HoldCompositionV2.Mass mass){return m.spatial().composition().circulation().layout().authored()!=null&&mass.role()==HoldCompositionV2.Room.KEEP;}
+  boolean coreEdge(Box q,int x,int z){return x==q.x()||x==q.endX()-1||z==q.z()||z==q.endZ()-1;}
+  int roofWingAt(HoldCompositionV2.Mass mass,int x,int z){int limit=rise+3;for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!mass.original().contains(xx,zz)&&own(mass.id(),xx,zz))limit=Math.max(limit,roof(mass,xx,zz)+1);}return limit;}
   boolean axisX(Box q){return q.w()>=q.d();}
-  int roof(HoldCompositionV2.Mass mass,int x,int z){Box q=part(mass,x,z);if(q==null)return m.culture().roofs().stream().filter(r->r.mass()==mass.id()&&r.x()==x&&r.z()==z).mapToInt(HoldCulturalArchitecture.RoofCell::y).findFirst().orElse(rise+3);boolean main=q.equals(mass.original());int e=main?switch(mass.role()){case KEEP->rise+8;case BARRACKS->rise+4;case CHAMBERS->rise+5;case KITCHEN->5;default->rise+3;}:mass.floors()>1?rise+3:5;int cross=axisX(q)?Math.min(z-q.z(),q.endZ()-1-z):Math.min(x-q.x(),q.endX()-1-x);return Math.min(h-2,e+cross);}
+  int roof(HoldCompositionV2.Mass mass,int x,int z){Box q=part(mass,x,z);if(q==null)return m.culture().roofs().stream().filter(r->r.mass()==mass.id()&&r.x()==x&&r.z()==z).mapToInt(HoldCulturalArchitecture.RoofCell::y).findFirst().orElse(rise+3);boolean main=q.equals(mass.original());if(main&&fortified(mass))return 3*rise;int e=main?switch(mass.role()){case KEEP->rise+8;case BARRACKS->rise+4;case CHAMBERS->rise+5;case KITCHEN->5;default->rise+3;}:mass.floors()>1?rise+3:5;int cross=axisX(q)?Math.min(z-q.z(),q.endZ()-1-z):Math.min(x-q.x(),q.endX()-1-x);return Math.min(h-2,e+cross);}
   byte slope(Box q,int x,int z){if(axisX(q)){int a=z-q.z(),c=q.endZ()-1-z;return a==c?FLOOR:roofStair(0,a<c?1:-1);}int a=x-q.x(),c=q.endX()-1-x;return a==c?FLOOR:roofStair(a<c?1:-1,0);}
   boolean anchorOK(Mesh out){var seen=HoldConstructionQuality.reachable(out);for(var a:m.spatial().anchors()){var t=a.cell();if(!seen.get(k(t.x(),t.y(),t.z())))return false;}for(var q:probes){var t=q.support();if(!seen.get(k(t.x(),t.y(),t.z())))return false;}for(var q:beds){var t=q.access();if(!seen.get(k(t.x(),t.y(),t.z())))return false;}return true;}
   void shell(HoldCompositionV2.Mass mass){int id=mass.id(),max=0,min=h;Box main=mass.original();for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(own(id,x,z)){
-    Box q=part(mass,x,z);int top=roof(mass,x,z);if(q==null){for(int y=0;y<h;y++)mark(x,y,z);for(var rr:m.culture().roofs())if(rr.mass()==id&&rr.x()==x&&rr.z()==z)roofs.add(rr);continue;}if(top+1>=h)fail("roof exceeds height");max=Math.max(max,top);min=Math.min(min,top);roofs.add(new HoldCulturalArchitecture.RoofCell(x,top,z,id));boolean ext=edge(id,x,z),multi=mass.floors()>1;
-    for(int y=1;y<h;y++)put(x,y,z,AIR);put(x,0,z,ext?FOUNDATION:FLOOR);if(multi)put(x,rise,z,FLOOR);
+    Box q=part(mass,x,z);int top=roof(mass,x,z);if(q==null){for(int y=0;y<h;y++)mark(x,y,z);for(var rr:m.culture().roofs())if(rr.mass()==id&&rr.x()==x&&rr.z()==z)roofs.add(rr);continue;}if(top+1>=h)fail("roof exceeds height");max=Math.max(max,top);min=Math.min(min,top);roofs.add(new HoldCulturalArchitecture.RoofCell(x,top,z,id));boolean ext=edge(id,x,z),multi=mass.floors()>1;boolean donjon=fortified(mass)&&q.equals(main);
+    for(int y=1;y<h;y++)put(x,y,z,AIR);put(x,0,z,ext?FOUNDATION:FLOOR);if(multi)put(x,rise,z,FLOOR);if(donjon)put(x,2*rise,z,FLOOR);
     boolean gable=axisX(q)?x==q.x()||x==q.endX()-1:z==q.z()||z==q.endZ()-1;int bay=axisX(q)==gable?z-q.z():x-q.x();if(!axisX(q))bay=gable?x-q.x():z-q.z();else bay=gable?z-q.z():x-q.x();int period=mass.role()==HoldCompositionV2.Room.KEEP?5:4;boolean pier=Math.floorMod(bay,period)==0||x==q.x()&&z==q.z()||x==q.endX()-1&&z==q.endZ()-1;
-    if(ext)for(int y=1;y<top;y++){int floor=multi&&y>rise?rise:0,rel=y-floor;boolean beam=y==4||multi&&y==rise||y==top-1;boolean window=!pier&&Math.floorMod(bay,period)==2&&(rel==2||rel==3);boolean brace=gable&&y>=(multi?rise+4:4)&&(Math.abs(axisX(q)?z-q.center().z():x-q.center().x())==Math.max(0,top-y));byte v=beam||pier||brace?POST:rel<=2&&floor==0?MASONRY:FLOOR;if(window)v=GLASS;if(mass.role()==HoldCompositionV2.Room.KEEP&&floor==0&&!beam&&!pier&&!window)v=MASONRY;put(x,y,z,v);}
+    if(donjon){
+      boolean boundary=coreEdge(main,x,z);
+      for(int y=1;y<top;y++)if(boundary&&(ext||y>=roofWingAt(mass,x,z))){
+        int bayo=(x==main.x()||x==main.endX()-1)?z-main.z():x-main.x();
+        boolean slit=bayo%5==2&&y%rise>=2&&y%rise<=3;
+        put(x,y,z,slit?GLASS:y%rise==0||y==top-1?TRIM:MASONRY);
+      }
+    }else if(ext)for(int y=1;y<top;y++){int floor=multi&&y>rise?rise:0,rel=y-floor;boolean beam=y==4||multi&&y==rise||y==top-1;boolean window=!pier&&Math.floorMod(bay,period)==2&&(rel==2||rel==3);boolean brace=gable&&y>=(multi?rise+4:4)&&(Math.abs(axisX(q)?z-q.center().z():x-q.center().x())==Math.max(0,top-y));byte v=beam||pier||brace?POST:rel<=2&&floor==0?MASONRY:FLOOR;if(window)v=GLASS;if(mass.role()==HoldCompositionV2.Room.KEEP&&floor==0&&!beam&&!pier&&!window)v=MASONRY;put(x,y,z,v);}
     // Partition the original ground-floor program at the already-registered room door.
     for(var d:base.doors())if(d.use().equals("ROOM")&&own(id,d.x(),d.z())&&main.contains(x,z)&&(d.dx()!=0?x==d.x():z==d.z()))for(int y=1;y<(multi?rise:5);y++)put(x,y,z,y==(multi?rise:5)-1?POST:MASONRY);
     // Weather-tight abutment: close the vertical step on the higher roof's side. No through-wall holes.
-    for(var d:HoldSpatialPlan.DIR)if(own(id,x+d[0],z+d[1])){int low=roof(mass,x+d[0],z+d[1]);if(low<top-1)for(int y=low+1;y<top-1;y++)put(x,y,z,FLOOR);}
-    put(x,top-1,z,FLOOR);put(x,top,z,slope(q,x,z));
+    for(var d:HoldSpatialPlan.DIR)if(own(id,x+d[0],z+d[1])){int low=roof(mass,x+d[0],z+d[1]);if(!donjon&&low<top-1)for(int y=low+1;y<top-1;y++)put(x,y,z,FLOOR);}
+    if(donjon){put(x,top,z,DECK);if(coreEdge(main,x,z)){
+      put(x,top+1,z,TRIM);int along=x==main.x()||x==main.endX()-1?z-main.z():x-main.x();
+      if(along%4<2||(x==main.x()||x==main.endX()-1)&&(z==main.z()||z==main.endZ()-1))put(x,top+2,z,MASONRY);
+    }}else{put(x,top-1,z,FLOOR);put(x,top,z,slope(q,x,z));}
    }
    profiles.add(new HoldCulturalArchitecture.MassProfile(id,min,max,HoldCulturalArchitecture.Roof.LONG_GABLE,4,2));
    // Project wall framing and overhanging roof eaves only into clear, non-reserved neighboring space.
-   for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(own(id,x,z)&&edge(id,x,z)){Box q=part(mass,x,z);if(q==null)continue;int top=roof(mass,x,z);for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!in(xx,zz)||owner[zz*n+xx]!=0||m.wallBand().get(zz*n+xx)||m.towerBand().get(zz*n+xx))continue;int yt=top-(axisX(q)?d[1]!=0?1:0:d[0]!=0?1:0);if(yt>=2&&!preserve.get(k(xx,yt,zz))&&b[k(xx,yt,zz)]==AIR&&b[k(xx,yt-1,zz)]==AIR&&!preserve.get(k(xx,yt-1,zz))){put(xx,yt-1,zz,FLOOR);put(xx,yt,zz,slope(q,x,z));}
+   for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(own(id,x,z)&&edge(id,x,z)){Box q=part(mass,x,z);if(q==null||fortified(mass)&&q.equals(main))continue;int top=roof(mass,x,z);for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!in(xx,zz)||owner[zz*n+xx]!=0||m.wallBand().get(zz*n+xx)||m.towerBand().get(zz*n+xx))continue;int yt=top-(axisX(q)?d[1]!=0?1:0:d[0]!=0?1:0);if(yt>=2&&!preserve.get(k(xx,yt,zz))&&b[k(xx,yt,zz)]==AIR&&b[k(xx,yt-1,zz)]==AIR&&!preserve.get(k(xx,yt-1,zz))){put(xx,yt-1,zz,FLOOR);put(xx,yt,zz,slope(q,x,z));}
      if(!safe.get(zz*n+xx)&&Math.floorMod(axisX(q)?x-q.x():z-q.z(),4)==0){boolean clear=true;for(int y=1;y<=3;y++)if(preserve.get(k(xx,y,zz))||b[k(xx,y,zz)]!=AIR)clear=false;if(clear&&b[k(xx,0,zz)]!=AIR){put(xx,1,zz,MASONRY);put(xx,2,zz,POST);put(xx,3,zz,POST);put(x,3,z,POST);}}
    }}
    // Entry brow; keep the actual door swing and threshold clear.
@@ -60,7 +73,7 @@ final class HoldFortAssembly {
   }}
   Box sleepingBox(HoldCompositionV2.Mass m){return privateRooms.stream().filter(r->r.mass()==m.id()).map(PrivateRoom::bounds).findFirst().orElse(m.original());}
   void furnish(HoldCompositionV2.Mass mass){int id=mass.id();Box q=mass.original();switch(mass.role()){
-    case KEEP->{required(id,"keep-command-map",CARTOGRAPHY,q,0);required(id,"keep-armory",SMITHING,q,0);required(id,"keep-treasury",BARREL,q,rise);required(id,"keep-records",BOOKS,q,rise);for(Box w:mass.wings())required(id,"keep-wing-supplies-"+w.x()+"-"+w.z(),BARREL,w,0);if(!bed(id,sleepingBox(mass),rise))fail("keep bed");}
+    case KEEP->{required(id,"keep-command-map",CARTOGRAPHY,q,0);required(id,"keep-armory",SMITHING,q,0);required(id,"keep-treasury",BARREL,q,rise);required(id,"keep-records",BOOKS,q,rise);for(Box w:mass.wings())required(id,"keep-wing-supplies-"+w.x()+"-"+w.z(),BARREL,w,0);if(!bed(id,sleepingBox(mass),rise))fail("keep bed");if(fortified(mass)){required(id,"keep-upper-armory",FLETCHING,q,2*rise);required(id,"keep-roof-watch",BARREL,q,3*rise);}}
     case BARRACKS->{required(id,"barracks-armory",SMITHING,q,0);required(id,"barracks-equipment",BARREL,q,0);required(id,"barracks-fletching",FLETCHING,q,0);for(int i=0;i<4;i++)if(!bed(id,q,rise))fail("barracks bed "+i);for(Box w:mass.wings())if(w.w()>=5&&w.d()>=5)required(id,"barracks-wing-rack-"+w.z(),BARREL,w,0);}
     case KITCHEN->{required(id,"kitchen-hearth",FURNACE,q,0);required(id,"kitchen-smoker",SMOKER,q,0);required(id,"kitchen-prep",CRAFT,q,0);required(id,"kitchen-pantry",BARREL,q,0);required(id,"kitchen-grain",HAY,q,0);}
     case CHAMBERS->{required(id,"chambers-linen",LOOM,q,0);required(id,"chambers-books",BOOKS,q,0);required(id,"chambers-personal-storage",BARREL,q,rise);for(int i=0;i<2;i++)if(!bed(id,i==0?sleepingBox(mass):q,rise))fail("chamber bed");for(Box w:mass.wings())required(id,"chambers-wing-"+w.z(),BOOKS,w,0);}

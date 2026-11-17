@@ -136,7 +136,7 @@ final class HoldCompositionV2 {
             }
             for(Room role:roles){Plot best=null;long score=Long.MAX_VALUE;for(Plot p:free){long s=assignment(role,p,keep.bounds().center(),assigned);if(s<score){best=p;score=s;}}free.remove(best);addMass(role,best);assigned.put(role,best.bounds().center());}
         }
-        void addMass(Room role,Plot p){int id=masses.size()+1;int floors=role==Room.KEEP?tier:role==Room.BARRACKS||role==Room.CHAMBERS||role==Room.GREAT_HALL?Math.min(2,tier):1;List<Box> wings=l.authored()!=null&&role==Room.GREAT_HALL&&l.authored().annex()!=null?List.of(l.authored().annex()):List.of();
+        void addMass(Room role,Plot p){int id=masses.size()+1;int floors=role==Room.KEEP?(l.authored()!=null?4:tier):role==Room.BARRACKS||role==Room.CHAMBERS||role==Room.GREAT_HALL?Math.min(2,tier):1;List<Box> wings=l.authored()!=null&&role==Room.GREAT_HALL&&l.authored().annex()!=null?List.of(l.authored().annex()):List.of();
             masses.add(new Mass(id,role,p.ward(),floors,p.bounds(),wings,id));fill(p.bounds(),id);for(Box w:wings)fill(w,id);}
         void fill(Box b,int id){for(int z=b.z();z<b.endZ();z++)for(int x=b.x();x<b.endX();x++)owner[at(x,z)]=id;}
         boolean fit(Box b,int id,boolean attach){if(b.x()<0||b.z()<0||b.endX()>n||b.endZ()>n)return false;

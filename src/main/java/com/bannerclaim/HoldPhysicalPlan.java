@@ -91,10 +91,32 @@ final class HoldPhysicalPlan {
         boolean columnFree(int i){if(owner[i]>0||protectedColumns.get(i)||walls.get(i)||towers.get(i))return false;for(int y=1;y<=rise+2;y++)if(clear(i,y)||reserved(i,y))return false;return true;}
         void parapet(int i,boolean merlon){if(!columnFree(i))return;place(i,0,FOUNDATION);for(int y=1;y<=rise;y++)place(i,y,MASONRY);place(i,rise+1,TRIM);battlements++;if(merlon){place(i,rise+2,MASONRY);battlements++;}}
         boolean crownShape(int x,int z,int rad){return switch(style.style().tower()){case SQUARE->Math.max(Math.abs(x),Math.abs(z))<=rad;case ROUND->x*x+z*z<=rad*rad+1;case OCTAGONAL->Math.abs(x)+Math.abs(z)<=rad+rad/2;case D_SHAPED->z<=0||x*x+z*z<=rad*rad+1;};}
+        // Exterior defensive edge is based on the emitted wall/tower footprint,
+        // not merely the polygon line or whichever adjacent cells happen to fit.
+        static boolean gateShoulder(Plan layout,int x,int z){for(var g:layout.gates()){
+            var t=g.threshold();int dx=Integer.signum(g.approach().x()-t.x()),dz=Integer.signum(g.approach().z()-t.z());
+            int u=(x-t.x())*dz-(z-t.z())*dx,v=(x-t.x())*dx+(z-t.z())*dz;
+            if(Math.abs(u)<=6&&Math.abs(v)<=5)return true;
+        }return false;}
+        static boolean exterior(Plan layout,int x,int z){return !contains(layout.perimeter(),x,z)&&!gateShoulder(layout,x,z);}
+        static boolean merlon(Plan layout,int x,int z){
+            for(Point t:layout.towers())if(Math.max(Math.abs(x-t.x()),Math.abs(z-t.z()))<=5){
+                int along=Math.abs(x-t.x())>=Math.abs(z-t.z())?z-t.z():x-t.x();return Math.floorMod(along,4)<2;
+            }
+            // Use the dominant along-wall coordinate. x+z aliases to a
+            // constant on negative-slope diagonals, erasing their crenels.
+            Wall best=null;double distance=Double.POSITIVE_INFINITY;
+            for(Wall w:layout.walls())if(!w.inner()){
+                double dx=w.b().x()-w.a().x(),dz=w.b().z()-w.a().z(),t=Math.clamp(((x-w.a().x())*dx+(z-w.a().z())*dz)/(dx*dx+dz*dz),0.,1.);
+                double d=Math.hypot(x-w.a().x()-t*dx,z-w.a().z()-t*dz);if(d<distance){distance=d;best=w;}
+            }
+            return Math.floorMod(Math.abs(best.b().x()-best.a().x())>=Math.abs(best.b().z()-best.a().z())?x:z,4)<2;
+        }
         void parapets(){BitSet band=(BitSet)walls.clone();band.or(towers);BitSet outside=new BitSet(p);
             for(int i=band.nextSetBit(0);i>=0;i=band.nextSetBit(i+1)){int x=i%n,z=i/n;for(int[] a:HoldSpatialPlan.DIR){int xx=x+a[0],zz=z+a[1];if(in(xx,zz)&&!band.get(at(xx,zz)))outside.set(at(xx,zz));}}
             int rad=l.tier()==1?3:5;for(int i=outside.nextSetBit(0);i>=0;i=outside.nextSetBit(i+1)){int x=i%n,z=i/n;boolean near=false,shape=false;for(Point t:l.towers()){int dx=x-t.x(),dz=z-t.z();if(Math.max(Math.abs(dx),Math.abs(dz))<=rad){near=true;shape|=crownShape(dx,dz,rad);}}
-                if(!near||shape)parapet(i,(x+z)%style.style().pierSpacing()<2);
+                if(l.authored()!=null&&exterior(l,x,z))parapet(i,merlon(l,x,z));
+                else if(!near||shape)parapet(i,(x+z)%style.style().pierSpacing()<2);
             }
         }
         // Gatehouses have a continuous accessible deck over a five-wide clear
