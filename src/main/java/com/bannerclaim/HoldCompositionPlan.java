@@ -135,7 +135,11 @@ final class HoldCompositionPlan {
             for(int y=wall+1;y<wall+1+rise;y++)if(f==1||end)edits.put(pos(x,z,dx,dz,f,q,y),Kind.WALL);
             edits.put(pos(x,z,dx,dz,f,q,wall+1+rise),roof);
         }
-        if(tall){for(int y=1;y<=5;y++)edits.put(pos(x,z,dx,dz,2,-r+1,y),facing(dz,-dx,true));}
+        if(tall)for(int y=1;y<=5;y++){
+            // A continuous solid post behind the ladder keeps glazing out of its support column.
+            edits.put(pos(x,z,dx,dz,2,-r,y),Kind.POST);
+            edits.put(pos(x,z,dx,dz,2,-r+1,y),facing(dz,-dx,true));
+        }
         if(r>1)edits.put(pos(x,z,dx,dz,l-1,r-1,1),tall?Kind.HAY:Kind.WORKBENCH);
         if(l>=6)edits.put(pos(x,z,dx,dz,l-2,r-1,1),Kind.BENCH);
         List<Edit> result=new ArrayList<>();for(var e:edits.entrySet())result.add(new Edit(e.getKey(),e.getValue()));
