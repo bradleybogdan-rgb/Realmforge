@@ -789,7 +789,9 @@ tasks.named('check') { dependsOn tasks.named('auditHoldWallLandings') }
 // V7A is a pure-Java, read-only fortress composition prototype and visual lab.
 tasks.register('compileHoldLayoutAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/HoldLayoutPlan.java',
-        'src/audit/java/com/bannerclaim/HoldLayoutAudit.java')
+        'src/main/java/com/bannerclaim/HoldCirculationPlan.java',
+        'src/audit/java/com/bannerclaim/HoldLayoutAudit.java',
+        'src/audit/java/com/bannerclaim/HoldCirculationAudit.java')
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('hold-layout-audit-classes')
     options.release = 21
@@ -810,3 +812,21 @@ tasks.register('previewHoldLayouts', JavaExec) {
     args layout.buildDirectory.file('reports/realmforge/hold-layout-gallery.html').get().asFile.absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldLayouts') }
+
+
+// V7B topology-aware reserved routes; still no world mutation.
+tasks.register('auditHoldCirculation', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldCirculationAudit'
+}
+tasks.register('previewHoldCirculation', JavaExec) {
+    group = 'verification'
+    description = 'Validate and render the V7B fortress circulation gallery.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldCirculationAudit'
+    args layout.buildDirectory.file('reports/realmforge/hold-circulation-gallery.html').get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldCirculation') }
