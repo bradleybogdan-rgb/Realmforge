@@ -15,3 +15,8 @@ This is deliberately a first structural variation pass, not a new freeform castl
 ## Validation and rollback
 
 Inspect source diff, run standalone `auditHoldVariation`, then `gradlew build` and test fresh NPC founding/upgrade L1 through L4 for multiple cultures. Verify gates, marker position, banner recolor, physical spawn, construction cancellation, deletion, restart and older saves. No in-game claims changed by this source commit. Reverting after worlds have saved procedural IDs requires a matching world backup or preserving the v1 decoder in the rollback; never open saved procedural worlds with a build that cannot resolve those IDs.
+
+## Executed checks
+
+- Java 21 standalone policy audit: 1,009 assertions passed. Both local Java files matched the committed Git blob hashes. This tests deterministic identity, legacy pinning, rotation bijections, and crest choice diversity, not Minecraft runtime behavior.
+- Inspected the 32 bundled NBT files from the v25.4 test JAR, including dimensions, palette entries, marker coordinates and exposed masonry crest eligibility. No replacement of these NBTs was performed.
