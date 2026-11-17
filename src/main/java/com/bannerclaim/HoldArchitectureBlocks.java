@@ -156,6 +156,9 @@ final class HoldArchitectureBlocks {
         boolean clearance=HoldVariationPlan.clearance(name);
         HoldClearancePlan.Grid circulation=clearance?HoldClearanceBlocks.grid(w,h,d,cells):null;
         int ground=HoldClearancePlan.ground(tier);
+        HoldClearancePlan.Grid view=clearance?unrotated(circulation,w,h,d,rotation):null;
+        if(clearance&&!HoldClearancePlan.paths(view,ground,cx,cz).ok())
+            throw new IllegalStateException("V4 cultural detailing disconnected an authored path");
         // Validate feature projections in authored coordinates, then the actual rotated ground graph.
         for(var feature:features){
             if(clearance){
@@ -176,7 +179,20 @@ final class HoldArchitectureBlocks {
             if(clearance){
                 // The gate may face any cardinal direction after rotation. Use an
                 // unrotated view for the circulation test without copying the grid.
-                HoldClearancePlan.Grid view=new HoldClearancePlan.Grid(){
+                if(!HoldClearancePlan.paths(view,ground,cx,cz).ok()){
+                    k=0;for(var cell:feature.cells()){
+                        int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
+                        cells[index(x,cell.y(),z,w,d)]=before[k++];
+                    }
+                    continue;
+                }
+            }
+            accepted++;
+        }
+        return new Result(cells,h,accepted,composition);
+    }
+    private static HoldClearancePlan.Grid unrotated(HoldClearancePlan.Grid circulation,int w,int h,int d,int rotation){
+        return new HoldClearancePlan.Grid(){
                     int x(int x,int z){return HoldVariationPlan.x(x,z,w,rotation);}
                     int z(int x,int z){return HoldVariationPlan.z(x,z,d,rotation);}
                     public int w(){return w;}public int h(){return h;}public int d(){return d;}
@@ -189,16 +205,5 @@ final class HoldArchitectureBlocks {
                     public void move(int x0,int x1,int z0,int z1,int firstY,int dx,int dz){throw new UnsupportedOperationException();}
                     public void moveOutpostTower(){throw new UnsupportedOperationException();}
                 };
-                if(!HoldClearancePlan.paths(view,ground,cx,cz).ok()){
-                    k=0;for(var cell:feature.cells()){
-                        int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
-                        cells[index(x,cell.y(),z,w,d)]=before[k++];
-                    }
-                    continue;
-                }
-            }
-            accepted++;
-        }
-        return new Result(cells,h,accepted,composition);
     }
 }

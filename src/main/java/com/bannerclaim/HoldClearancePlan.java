@@ -17,8 +17,8 @@ final class HoldClearancePlan {
         void move(int x0,int x1,int z0,int z1,int firstY,int dx,int dz);
         void moveOutpostTower();
     }
-    record Paths(boolean core,boolean gate,int doors,int reached,int reachable) {
-        boolean ok(){return core&&gate&&doors==reached;}
+    record Paths(boolean core,boolean gate,boolean cottages,int doors,int reached,int reachable) {
+        boolean ok(){return core&&gate&&cottages&&doors==reached;}
     }
     private HoldClearancePlan(){}
     static int tier(int width){return switch(width){case 41->1;case 129->2;case 149->3;case 209->4;default->0;};}
@@ -29,6 +29,8 @@ final class HoldClearancePlan {
             // The rear tower shares its original roof projection with the back curtain.
             // Its upper roof is moved independently; the curtain masonry remains.
             a.moveOutpostTower();
+            // Old courtyard lamps occupy the new optional southern roof envelopes.
+            for(int x:new int[]{13,27})for(int y=1;y<=2;y++)a.clear(x,y,31);
             cottage(a,7,21+(int)(seed&1L),true,seed);
             cottage(a,25,21+(int)((seed>>>1)&1L),false,seed>>>2);
         }else if(tier==3){
@@ -82,7 +84,7 @@ final class HoldClearancePlan {
             walk[z*w+x]=a.floor(x,g,z)&&a.walkThrough(x,g+1,z)&&a.walkThrough(x,g+2,z);
             if(a.door(x,g+1,z))doors++;
         }
-        int start=cz*w+cx;if(!walk[start])return new Paths(false,false,doors,0,0);
+        int start=cz*w+cx;if(!walk[start])return new Paths(false,false,false,doors,0,0);
         int[] queue=new int[w*d];int head=0,tail=0;queue[tail++]=start;seen[start]=true;
         while(head<tail){
             int i=queue[head++],x=i%w,z=i/w;
@@ -93,7 +95,8 @@ final class HoldClearancePlan {
             if(seen[z*w+x]&&a.door(x,g+1,z))reached++;
         // The authored gate faces south. Demand a three-wide entry at the inner threshold.
         int gate=(d-2)*w+w/2;
-        return new Paths(true,seen[gate-1]&&seen[gate]&&seen[gate+1],doors,reached,tail);
+        boolean cottages=w!=41||(seen[26*w+11]&&seen[26*w+29]);
+        return new Paths(true,seen[gate-1]&&seen[gate]&&seen[gate+1],cottages,doors,reached,tail);
     }
 
     /** Projection of actual roofs AND walls, not only ground occupancy. */
@@ -111,6 +114,23 @@ final class HoldClearancePlan {
             }
         }
         return ids;
+    }
+    /** Check authored detached building masses. Narrow L3 wall access stairs
+     * (59 projected cells each) are intentional defensive infrastructure. */
+    static boolean baselineClear(Grid a,int tier){
+        int w=a.w(),d=a.d();int[] ids=components(a,ground(tier)),counts=new int[w*d+1];
+        for(int id:ids)if(id!=0)counts[id]++;
+        int masses=0;
+        for(int n:counts)if(n>=60)masses++;
+        if(masses!=new int[]{0,4,8,8,9}[tier])return false;
+        for(int z=0;z<d;z++)for(int x=0;x<w;x++){
+            int id=ids[z*w+x];if(id==0||counts[id]<60)continue;
+            for(int zz=Math.max(0,z-GAP);zz<=Math.min(d-1,z+GAP);zz++)
+                for(int xx=Math.max(0,x-GAP);xx<=Math.min(w-1,x+GAP);xx++){
+                    int other=ids[zz*w+xx];if(other!=0&&other!=id&&counts[other]>=60)return false;
+                }
+        }
+        return true;
     }
     /** Detached structures must leave GAP blocks between all neighboring roof projections.
      * A crown can touch its own single wall/tower component, not a second component. */

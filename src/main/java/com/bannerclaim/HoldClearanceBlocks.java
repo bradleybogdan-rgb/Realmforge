@@ -18,6 +18,7 @@ final class HoldClearanceBlocks {
         HoldClearancePlan.Grid grid=grid(w,h,d,cells);
         HoldClearancePlan.rework(grid,tier,seed);
         int g=HoldClearancePlan.ground(tier);
+        if(!HoldClearancePlan.baselineClear(grid,tier))throw new IllegalStateException("V4 authored building clearance failed");
         HoldClearancePlan.Paths paths=HoldClearancePlan.paths(grid,g,w/2,d/2);
         if(!paths.ok())throw new IllegalStateException("V4 ground circulation failed: "+paths);
         return new Prepared(cells,w/2,g+1,d/2);
@@ -37,7 +38,7 @@ final class HoldClearanceBlocks {
             public int w(){return w;}public int h(){return h;}public int d(){return d;}
             public boolean empty(int x,int y,int z){return HoldClearanceBlocks.empty(get(x,y,z));}
             public boolean walkThrough(int x,int y,int z){return passable(get(x,y,z));}
-            public boolean floor(int x,int y,int z){BlockState b=get(x,y,z);return !passable(b);}
+            public boolean floor(int x,int y,int z){BlockState b=get(x,y,z);return b.isSolid()&&!passable(b);}
             public boolean door(int x,int y,int z){return HoldClearanceBlocks.door(get(x,y,z));}
             public void clear(int x,int y,int z){cells[at(x,y,z)]=AIR;}
             public void put(int x,int y,int z,HoldClearancePlan.Kind k){
