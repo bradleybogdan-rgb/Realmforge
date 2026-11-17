@@ -2,9 +2,10 @@ package com.bannerclaim;
 
 /** Save-stable, versioned procedural hold decisions. Never change v1 math for an existing ID. */
 final class HoldVariationPlan {
-    private static final String MARK = "_proc1_", STRUCTURAL = "_proc2_", COMPOSITION = "_proc3_", CLEARANCE = "_proc4_", NAVIGATION = "_proc5_";
-    private static int marker(String id){return Math.max(id.lastIndexOf(NAVIGATION),Math.max(id.lastIndexOf(CLEARANCE),Math.max(id.lastIndexOf(COMPOSITION),Math.max(id.lastIndexOf(MARK),id.lastIndexOf(STRUCTURAL)))));}
-    static boolean navigation(String id){return procedural(id)&&id.lastIndexOf(NAVIGATION)==marker(id);}
+    private static final String MARK = "_proc1_", STRUCTURAL = "_proc2_", COMPOSITION = "_proc3_", CLEARANCE = "_proc4_", NAVIGATION = "_proc5_", ACCESS = "_proc6_";
+    private static int marker(String id){return Math.max(id.lastIndexOf(ACCESS),Math.max(id.lastIndexOf(NAVIGATION),Math.max(id.lastIndexOf(CLEARANCE),Math.max(id.lastIndexOf(COMPOSITION),Math.max(id.lastIndexOf(MARK),id.lastIndexOf(STRUCTURAL))))));}
+    static boolean accessRepair(String id){return procedural(id)&&id.lastIndexOf(ACCESS)==marker(id);}
+    static boolean navigation(String id){return accessRepair(id)||(procedural(id)&&id.lastIndexOf(NAVIGATION)==marker(id));}
     static boolean clearance(String id){return navigation(id)||(procedural(id)&&id.lastIndexOf(CLEARANCE)==marker(id));}
     static boolean composition(String id){return procedural(id)&&id.lastIndexOf(COMPOSITION)==marker(id);}
     static boolean structural(String id){return clearance(id)||composition(id)||(procedural(id)&&id.lastIndexOf(STRUCTURAL)==marker(id));}
@@ -38,7 +39,7 @@ final class HoldVariationPlan {
         if(requestedBase.equals(base(current))) return current;
         long loc=((long)x<<32) ^ (z&0xffffffffL);
         long seed=mix(loc ^ mix(dimension.hashCode()) ^ mix(requestedBase.hashCode()));
-        return requestedBase+(riverstoneAlias(requestedBase)?NAVIGATION:MARK)+Long.toUnsignedString(seed,16);
+        return requestedBase+(riverstoneAlias(requestedBase)?ACCESS:MARK)+Long.toUnsignedString(seed,16);
     }
     static int rotation(long seed,int w,int d,int cx,int cz) {
         // Do not displace an off-center claim core or change the footprint.

@@ -216,6 +216,13 @@ final class HoldArchitectureBlocks {
             }
             accepted++;
         }
+        if(HoldVariationPlan.accessRepair(name)){
+            HoldAccessRepair.Report repair=HoldAccessBlocks.apply(cells,w,h,d,cx,ground+1,cz,detail.flags(),
+                tier,rotation,state(materials(culture).stairs),view);
+            BannerClaim.LOGGER.info("V6 hold access {}: doors {} -> {}, elevated {} -> {}, arches {}, stairs {}, ladders {}",
+                name,repair.doorsBefore(),repair.doorsAfter(),repair.upperBefore(),repair.upperAfter(),
+                repair.arches(),repair.stairs(),repair.ladders());
+        }
         return new Result(cells,h,accepted,composition);
     }
     private static HoldClearancePlan.Grid unrotated(HoldClearancePlan.Grid circulation,int w,int h,int d,int rotation){
