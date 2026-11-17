@@ -152,10 +152,53 @@ final class HoldArchitectureBlocks {
         };
         List<HoldArchitecturePlan.Feature> features=HoldArchitecturePlan.generate(grid,w,h,d,tier,culture,HoldVariationPlan.seed(name));
         BlockState[] states=materialStates(culture);
-        for(var feature:features)for(var cell:feature.cells()){
-            int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
-            cells[index(x,cell.y(),z,w,d)]=states[cell.kind().ordinal()].rotate(turn);
+        int accepted=0;
+        boolean clearance=HoldVariationPlan.clearance(name);
+        HoldClearancePlan.Grid circulation=clearance?HoldClearanceBlocks.grid(w,h,d,cells):null;
+        int ground=HoldClearancePlan.ground(tier);
+        // Validate feature projections in authored coordinates, then the actual rotated ground graph.
+        for(var feature:features){
+            if(clearance){
+                int[] physical=HoldClearancePlan.components(circulation,ground);
+                int[] authoredProjection=new int[w*d];
+                for(int z=0;z<d;z++)for(int x=0;x<w;x++)
+                    authoredProjection[z*w+x]=physical[HoldVariationPlan.z(x,z,d,rotation)*w+HoldVariationPlan.x(x,z,w,rotation)];
+                boolean crown=feature.type().startsWith("tower")||feature.type().equals("gatehouse");
+                if(!HoldClearancePlan.featureClear(feature.cells(),authoredProjection,w,d,crown))continue;
+            }
+            BlockState[] before=clearance?new BlockState[feature.cells().size()]:null;int k=0;
+            for(var cell:feature.cells()){
+                int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
+                int idx=index(x,cell.y(),z,w,d);
+                if(clearance)before[k++]=cells[idx];
+                cells[idx]=states[cell.kind().ordinal()].rotate(turn);
+            }
+            if(clearance){
+                // The gate may face any cardinal direction after rotation. Use an
+                // unrotated view for the circulation test without copying the grid.
+                HoldClearancePlan.Grid view=new HoldClearancePlan.Grid(){
+                    int x(int x,int z){return HoldVariationPlan.x(x,z,w,rotation);}
+                    int z(int x,int z){return HoldVariationPlan.z(x,z,d,rotation);}
+                    public int w(){return w;}public int h(){return h;}public int d(){return d;}
+                    public boolean empty(int x,int y,int z){return circulation.empty(x(x,z),y,z(x,z));}
+                    public boolean walkThrough(int x,int y,int z){return circulation.walkThrough(x(x,z),y,z(x,z));}
+                    public boolean floor(int x,int y,int z){return circulation.floor(x(x,z),y,z(x,z));}
+                    public boolean door(int x,int y,int z){return circulation.door(x(x,z),y,z(x,z));}
+                    public void clear(int x,int y,int z){throw new UnsupportedOperationException();}
+                    public void put(int x,int y,int z,HoldClearancePlan.Kind kind){throw new UnsupportedOperationException();}
+                    public void move(int x0,int x1,int z0,int z1,int firstY,int dx,int dz){throw new UnsupportedOperationException();}
+                    public void moveOutpostTower(){throw new UnsupportedOperationException();}
+                };
+                if(!HoldClearancePlan.paths(view,ground,cx,cz).ok()){
+                    k=0;for(var cell:feature.cells()){
+                        int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
+                        cells[index(x,cell.y(),z,w,d)]=before[k++];
+                    }
+                    continue;
+                }
+            }
+            accepted++;
         }
-        return new Result(cells,h,features.size(),composition);
+        return new Result(cells,h,accepted,composition);
     }
 }

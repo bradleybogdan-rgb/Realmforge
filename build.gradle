@@ -711,6 +711,7 @@ tasks.named('check') { dependsOn tasks.named('auditHoldVariation') }
 tasks.register('compileHoldArchitectureAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/HoldArchitecturePlan.java',
         'src/main/java/com/bannerclaim/HoldCompositionPlan.java',
+        'src/main/java/com/bannerclaim/HoldClearancePlan.java',
         'src/audit/java/com/bannerclaim/HoldArchitectureAudit.java',
         'src/audit/java/com/bannerclaim/HoldCompositionAudit.java')
     classpath = files()
