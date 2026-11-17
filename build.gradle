@@ -791,9 +791,11 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/HoldLayoutPlan.java',
         'src/main/java/com/bannerclaim/HoldCirculationPlan.java',
         'src/main/java/com/bannerclaim/HoldCompositionV2.java',
+        'src/main/java/com/bannerclaim/HoldSpatialPlan.java',
         'src/audit/java/com/bannerclaim/HoldLayoutAudit.java',
         'src/audit/java/com/bannerclaim/HoldCirculationAudit.java',
-        'src/audit/java/com/bannerclaim/HoldCompositionV2Audit.java')
+        'src/audit/java/com/bannerclaim/HoldCompositionV2Audit.java',
+        'src/audit/java/com/bannerclaim/HoldSpatialAudit.java')
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('hold-layout-audit-classes')
     options.release = 21
@@ -852,3 +854,23 @@ tasks.register('previewHoldCompositionV2', JavaExec) {
     args layout.buildDirectory.file('reports/realmforge/hold-composition-gallery.html').get().asFile.absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldCompositionV2') }
+
+
+// V7B.3 three-dimensional design-space route reservations. No live block writes.
+tasks.register('auditHoldSpatial', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldSpatialAudit'
+    maxHeapSize = '1g'
+}
+tasks.register('previewHoldSpatial', JavaExec) {
+    group = 'verification'
+    description = 'Validate and render the V7B.3 spatial navigation gallery.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldSpatialAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.file('reports/realmforge/hold-spatial-gallery.html').get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldSpatial') }
