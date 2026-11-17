@@ -56,12 +56,13 @@ final class HoldCompositionV2 {
         int choice=new Random(seed^0x33faL).nextInt(total);for(int i=0;i<weights.length;i++){choice-=weights[i];if(choice<0)return generate(culture,tier,seed,choices.get(i),purpose,climate);}
         throw new AssertionError();
     }
-    static Plan generate(String culture,int tier,long seed,Type type,Purpose purpose,Climate climate){
+    static Plan generate(String culture,int tier,long seed,Type type,Purpose purpose,Climate climate){return generate(culture,tier,seed,type,purpose,climate,4);}
+    static Plan generate(String culture,int tier,long seed,Type type,Purpose purpose,Climate climate,int rise){
         if(!types(tier).contains(type))throw new IllegalArgumentException("Composition not available for tier");
         Plan best=null;
         for(int i=0;i<24;i++){
             long s=seed+i*0x9e3779b97f4a7c15L;
-            try{var route=HoldCirculationPlan.generate(culture,tier,s);
+            try{var route=HoldCirculationPlan.generate(culture,tier,s,rise);
                 if(type==Type.MONOLITHIC&&route.layout().wards()>1)continue;
                 Plan p=new Builder(route,type,purpose,climate).build();
                 if(p!=null&&(best==null||p.score>best.score))best=p;

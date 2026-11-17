@@ -18,11 +18,12 @@ final class HoldCirculationPlan {
         @Override public BitSet stairApproaches(){return (BitSet)stairApproaches.clone();}
     }
     private HoldCirculationPlan(){}
-    static Plan generate(String culture,int tier,long seed,HoldLayoutPlan.Family family){
+    static Plan generate(String culture,int tier,long seed,HoldLayoutPlan.Family family){return generate(culture,tier,seed,family,4);}
+    static Plan generate(String culture,int tier,long seed,HoldLayoutPlan.Family family,int rise){
         // Retain the selected topology. Failed paths trigger a new plan, never a smaller road.
         for(int i=0;i<32;i++){
             long variant=i==0?seed:seed+0x9e3779b97f4a7c15L*i;
-            try {Plan result=connect(HoldLayoutPlan.generate(culture,tier,variant,family));if(result!=null)return result;}
+            try {Plan result=connect(HoldLayoutPlan.generate(culture,tier,variant,family,rise));if(result!=null)return result;}
             catch(IllegalStateException rejected){ /* bounded layout retry */ }
         }
         throw new IllegalStateException("No connected plan for "+tier+" "+family+" seed="+seed);
@@ -30,6 +31,7 @@ final class HoldCirculationPlan {
     static Plan generate(String culture,int tier,long seed){
         return generate(culture,tier,seed,HoldLayoutPlan.generate(culture,tier,seed).family());
     }
+    static Plan generate(String culture,int tier,long seed,int rise){return generate(culture,tier,seed,HoldLayoutPlan.generate(culture,tier,seed).family(),rise);}
     static Plan connect(HoldLayoutPlan.Plan layout){return new Router(layout).build();}
     private static final class Router {
         final HoldLayoutPlan.Plan layout;final int n;final BitSet walls,plots,towers,domain,gate=new BitSet(),stair=new BitSet(),main=new BitSet(),secondary=new BitSet();

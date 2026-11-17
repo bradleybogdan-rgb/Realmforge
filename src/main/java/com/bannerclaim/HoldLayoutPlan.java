@@ -42,10 +42,11 @@ final class HoldLayoutPlan {
         int draw=r.nextInt(n);for(Family f:choices){draw-=weight(culture,f);if(draw<0)return generate(culture,tier,seed,f);}
         throw new AssertionError();
     }
-    static Plan generate(String culture,int tier,long seed,Family family){
+    static Plan generate(String culture,int tier,long seed,Family family){return generate(culture,tier,seed,family,4);}
+    static Plan generate(String culture,int tier,long seed,Family family,int rise){
         if(!families(tier).contains(family))throw new IllegalArgumentException("Family not available at tier");
         for(int attempt=0;attempt<16;attempt++){
-            Builder b=new Builder(culture,tier,seed,family,mix(seed+attempt*0x9e3779b97f4a7c15L));
+            Builder b=new Builder(culture,tier,seed,family,mix(seed+attempt*0x9e3779b97f4a7c15L),rise);
             Plan p=b.build();if(p!=null)return p;
         }
         throw new IllegalStateException("No valid abstract layout: "+tier+" "+family+" seed="+seed);
@@ -58,12 +59,12 @@ final class HoldLayoutPlan {
         }return in;
     }
     private static final class Builder {
-        final String culture;final int tier,n,c;final long seed;final Family family;final Random r;
+        final String culture;final int tier,n,c,rise;final long seed;final Family family;final Random r;
         final boolean[] blocked,inside;final int[] zone;
         final List<Wall> walls=new ArrayList<>();final List<Gate> gates=new ArrayList<>();
         final List<Stair> stairs=new ArrayList<>();final List<Point> towers=new ArrayList<>();final List<Plot> plots=new ArrayList<>();
         List<Point> poly;Box court;int wards=1;
-        Builder(String culture,int tier,long seed,Family family,long attempt){this.culture=culture;this.tier=tier;this.seed=seed;this.family=family;
+        Builder(String culture,int tier,long seed,Family family,long attempt,int rise){this.rise=rise;this.culture=culture;this.tier=tier;this.seed=seed;this.family=family;
             n=new int[]{0,41,89,137,185}[tier];c=n/2;r=new Random(attempt);blocked=new boolean[n*n];inside=new boolean[n*n];zone=new int[n*n];}
         int at(int x,int z){return z*n+x;}
         boolean bounds(int x,int z){return x>=0&&z>=0&&x<n&&z<n;}
@@ -100,9 +101,17 @@ final class HoldLayoutPlan {
             int dx=Integer.signum(wall.b.x-wall.a.x),dz=Integer.signum(wall.b.z-wall.a.z),len=Math.abs(wall.b.x-wall.a.x)+Math.abs(wall.b.z-wall.a.z);
             if(dx!=0&&dz!=0||len<15)return false;
             for(int offset:new int[]{len/3,2*len/3, len/2}){
-                Point a=p(wall.a.x+dx*offset,wall.a.z+dz*offset),foot=p(a.x-dz*(wall.inner?8:6),a.z+dx*(wall.inner?8:6));
+                Point a=p(wall.a.x+dx*offset,wall.a.z+dz*offset),foot=p(a.x-dz*(Math.max(wall.inner?8:6,rise+2)),a.z+dx*(Math.max(wall.inner?8:6,rise+2)));
                 Box pad=centered(foot,dx==0?7:5,dx==0?5:7);
                 if(!fit(pad,-1))continue;
+                if(rise>4){
+                    int lenRun=Math.abs(a.x-foot.x)+Math.abs(a.z-foot.z);
+                    boolean clear=true;for(int j=0;j<lenRun-4;j++)for(int k=-2;k<=2;k++){
+                        int x=foot.x+dz*j+dx*k,z=foot.z-dx*j+dz*k;
+                        if(!bounds(x,z)||blocked[at(x,z)])clear=false;
+                    }if(!clear)continue;
+                    for(int j=0;j<lenRun-3;j++)reserve(centered(p(foot.x+dz*j,foot.z-dx*j),5,5),0);
+                }
                 stairs.add(new Stair(a,foot,pad));reserve(pad,1);return true;
             }return false;
         }

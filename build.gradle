@@ -795,6 +795,7 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/main/java/com/bannerclaim/HoldCulturalArchitecture.java',
         'src/main/java/com/bannerclaim/HoldPhysicalPlan.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
+        'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
         'src/audit/java/com/bannerclaim/HoldCultureAudit.java',
         'src/audit/java/com/bannerclaim/HoldLayoutAudit.java',
         'src/audit/java/com/bannerclaim/HoldCirculationAudit.java',
@@ -933,3 +934,38 @@ tasks.register('exportHoldDesign', JavaExec) {
          providers.gradleProperty('holdRegion').getOrElse('COLD')
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldPhysical') }
+
+
+// V7C.2 opt-in taller defenses and physical building envelopes.
+tasks.register('auditHoldPhysicalV2', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldPhysicalV2Audit'
+    maxHeapSize = '1g'
+}
+tasks.register('exportHoldPhysicalV2', JavaExec) {
+    group = 'verification'
+    description = 'Audit and export one physical V7C.2 sample per tier/composition.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldPhysicalV2Audit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-physical-v2').get().asFile.absolutePath
+}
+tasks.register('exportHoldDesignV2', JavaExec) {
+    group = 'verification'
+    description = 'Export a configurable V7C.2 physical hold schematic.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldPhysicalV2Audit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-physical-v2-custom').get().asFile.absolutePath,
+         providers.gradleProperty('holdCulture').getOrElse('rohan'),
+         providers.gradleProperty('holdTier').getOrElse('4'),
+         providers.gradleProperty('holdSeed').getOrElse('2026'),
+         providers.gradleProperty('holdType').getOrElse('HYBRID'),
+         providers.gradleProperty('holdPurpose').getOrElse('MILITARY'),
+         providers.gradleProperty('holdRegion').getOrElse('COLD')
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldPhysicalV2') }
