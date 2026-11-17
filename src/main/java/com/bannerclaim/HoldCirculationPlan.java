@@ -56,6 +56,11 @@ final class HoldCirculationPlan {
             for(var w:layout.walls())band(walls,w.a(),w.b(),1);
             for(var t:layout.towers())paint(towers,t.x(),t.z(),layout.tier()==1?2:4,true);
             for(var p:layout.plots())box(plots,p.bounds());
+            var authored=layout.authored();
+            if(authored!=null){
+                box(plots,authored.guard());
+                if(authored.annex()!=null)box(plots,authored.annex());
+            }
             for(var g:layout.gates()){
                 // Opening is a 5-wide strip, from the interior landing through the
                 // actual wall; for outer gates only reserve the in-envelope exterior part.

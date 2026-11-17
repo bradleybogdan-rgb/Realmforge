@@ -20,7 +20,28 @@ final class HoldLayoutPlan {
     record Plot(Role role,Box bounds,int ward,Point entrance,Box landing,int floors) {}
     record Plan(int version,String culture,int tier,long seed,Family family,int size,List<Point> perimeter,
                 List<Wall> walls,List<Gate> gates,List<Stair> stairs,List<Point> towers,Box courtyard,
-                List<Plot> plots,int wards) {}
+                List<Plot> plots,int wards,Authored authored) {
+        Plan(int version,String culture,int tier,long seed,Family family,int size,List<Point> perimeter,
+             List<Wall> walls,List<Gate> gates,List<Stair> stairs,List<Point> towers,Box courtyard,
+             List<Plot> plots,int wards){
+            this(version,culture,tier,seed,family,size,perimeter,walls,gates,stairs,towers,courtyard,plots,wards,null);
+        }
+    }
+    // The guard envelope includes the recessed entry projection. The annex is optional;
+    // both it and the main hall are solid building reservations before routing.
+    record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension) {}
+    static boolean overlaps(Box a,Box b){
+        return a.x()<b.endX()&&b.x()<a.endX()&&a.z()<b.endZ()&&b.z()<a.endZ();
+    }
+    static Box padded(Box a,int p){return new Box(a.x()-p,a.z()-p,a.w()+2*p,a.d()+2*p);}
+    static Plan generateArchitectureFirst(long seed){
+        Family[] choices={Family.COURTYARD,Family.RIDGE,Family.POLYGON,Family.OFFSET,Family.GATEHOUSE,Family.STEPPED};
+        Family family=choices[new Random(mix(seed^0x765d5L)).nextInt(choices.length)];
+        // One outline and one packing pass, not a search over completed forts.
+        var p=new Builder("woodland_ranger",2,seed,family,mix(seed),6,true).build();
+        if(p==null)throw new IllegalStateException("architecture packing failed: "+family);
+        return p;
+    }
     static List<Family> families(int tier){return switch(tier){
         case 1->List.of(Family.WATCHPOST,Family.COURTYARD,Family.RIDGE,Family.GATEHOUSE,Family.POLYGON);
         case 2->List.of(Family.COURTYARD,Family.RIDGE,Family.GATEHOUSE,Family.OFFSET,Family.POLYGON,Family.SPLIT_WARD);
@@ -64,7 +85,13 @@ final class HoldLayoutPlan {
         final List<Wall> walls=new ArrayList<>();final List<Gate> gates=new ArrayList<>();
         final List<Stair> stairs=new ArrayList<>();final List<Point> towers=new ArrayList<>();final List<Plot> plots=new ArrayList<>();
         List<Point> poly;Box court;int wards=1;
-        Builder(String culture,int tier,long seed,Family family,long attempt,int rise){this.rise=rise;this.culture=culture;this.tier=tier;this.seed=seed;this.family=family;
+        final boolean authored;
+        Box guardEnvelope,hallMain,hallAnnex,courtExtension;
+        int guardSide,guardSpan;
+        Builder(String culture,int tier,long seed,Family family,long attempt,int rise){
+            this(culture,tier,seed,family,attempt,rise,false);
+        }
+        Builder(String culture,int tier,long seed,Family family,long attempt,int rise,boolean authored){this.authored=authored;this.rise=rise;this.culture=culture;this.tier=tier;this.seed=seed;this.family=family;
             n=new int[]{0,41,89,137,185}[tier];c=n/2;r=new Random(attempt);blocked=new boolean[n*n];inside=new boolean[n*n];zone=new int[n*n];}
         int at(int x,int z){return z*n+x;}
         boolean bounds(int x,int z){return x>=0&&z>=0&&x<n&&z<n;}
@@ -87,6 +114,23 @@ final class HoldLayoutPlan {
         void addWall(Point a,Point b,boolean inner){walls.add(new Wall(a,b,inner));}
         void ring(List<Point> ps,boolean inner){for(int i=0;i<ps.size();i++)addWall(ps.get(i),ps.get((i+1)%ps.size()),inner);}
         boolean perimeterSafe(int x,int z){for(int dz=-GAP;dz<=GAP;dz++)for(int dx=-GAP;dx<=GAP;dx++)if(!bounds(x+dx,z+dz)||!inside[at(x+dx,z+dz)])return false;return true;}
+        Box guardBox(Point threshold,int ix,int iz,int side,int span){
+            Point a=p(threshold.x()+iz*side*3+ix*3,threshold.z()-ix*side*3+iz*3);
+            Point b=p(threshold.x()+iz*side*(4+span)+ix*9,threshold.z()-ix*side*(4+span)+iz*9);
+            return new Box(Math.min(a.x(),b.x()),Math.min(a.z(),b.z()),Math.abs(a.x()-b.x())+1,Math.abs(a.z()-b.z())+1);
+        }
+        boolean guardFits(Box b,Point threshold,int ix,int iz){
+            for(int z=b.z();z<b.endZ();z++)for(int x=b.x();x<b.endX();x++){
+                if(!bounds(x,z)||!inside[at(x,z)])return false;
+                int v=(x-threshold.x())*ix+(z-threshold.z())*iz;
+                // The first interior row is allowed next to the curtain on either
+                // orientation; still exclude every tower, court and its buffer.
+                if(blocked[at(x,z)]&&(v!=3||perimeterSafe(x,z)))return false;
+                for(Point t:towers)if(Math.abs(t.x()-x)<=6&&Math.abs(t.z()-z)<=6)return false;
+                if(padded(court,1).contains(x,z)||courtExtension!=null&&padded(courtExtension,1).contains(x,z))return false;
+            }
+            return true;
+        }
         boolean gate(Wall wall){
             int dx=Integer.signum(wall.b.x-wall.a.x),dz=Integer.signum(wall.b.z-wall.a.z),len=Math.abs(wall.b.x-wall.a.x)+Math.abs(wall.b.z-wall.a.z);
             if(dx!=0&&dz!=0||len<17)return false;
@@ -94,6 +138,22 @@ final class HoldLayoutPlan {
             Point threshold=p(wall.a.x+dx*offset,wall.a.z+dz*offset),approach=p(threshold.x-dz*6,threshold.z+dx*6),other=p(threshold.x+dz*6,threshold.z-dx*6);
             Box pad=centered(approach,5,5),otherPad=wall.inner?centered(other,5,5):null;
             if(!fit(pad,-1)||otherPad!=null&&!fit(otherPad,-1))return false;
+            if(authored&&!wall.inner){
+                if(offset<12||len-offset<12)return false;
+                int preferred=(mix(seed^0x735L)&1)==0?1:-1;
+                Box chosen=null;
+                for(int side:new int[]{preferred,-preferred}){
+                    for(int span:new int[]{10,8,7,6,5}){
+                        Box candidate=guardBox(threshold,-dz,dx,side,span);
+                        if(guardFits(candidate,threshold,-dz,dx)){
+                            chosen=candidate;guardSide=side;guardSpan=span;break;
+                        }
+                    }
+                    if(chosen!=null)break;
+                }
+                if(chosen==null)return false;
+                guardEnvelope=chosen;reserve(chosen,2);
+            }
             gates.add(new Gate(threshold,approach,other,wall.inner,5,pad,otherPad));reserve(pad,1);
             if(otherPad!=null)reserve(otherPad,1);return true;
         }
@@ -140,19 +200,21 @@ final class HoldLayoutPlan {
             // Prefer the side facing the central court, but require an actual clear floor reservation.
             Box best=null;int dist=Integer.MAX_VALUE;
             for(int side=0;side<4;side++){Box pad=entry(b,side);if(!fit(pad,ward))continue;Point q=pad.center();
-                int score=Math.abs(q.x-c)+Math.abs(q.z-c);if(score<dist){dist=score;best=pad;}}
+                Point goal=authored?court.center():p(c,c);
+                int score=Math.abs(q.x-goal.x)+Math.abs(q.z-goal.z);if(score<dist){dist=score;best=pad;}}
             return best;
         }
         Plot plot(Role role,int ward,Point target,int[] dims,int floors){
             Box best=null,bestLanding=null;long bestScore=Long.MAX_VALUE;int bw=dims[0],bd=dims[1];
-            if(r.nextBoolean()){int tmp=bw;bw=bd;bd=tmp;}
+            boolean fixedHall=authored&&role==Role.GREAT_HALL;
+            if(!fixedHall&&r.nextBoolean()){int tmp=bw;bw=bd;bd=tmp;}
             // A summed-area table makes searching every candidate plot cheap and deterministic.
             int stride=n+1;int[] sums=new int[stride*stride];
             for(int z=0;z<n;z++)for(int x=0;x<n;x++){
                 int i=(z+1)*stride+x+1;
                 sums[i]=sums[i-1]+sums[i-stride]-sums[i-stride-1]+(blocked[at(x,z)]||ward>=0&&zone[at(x,z)]!=ward?1:0);
             }
-            for(int orient=0;orient<2;orient++){
+            for(int orient=0;orient<(fixedHall?1:2);orient++){
                 int ww=orient==0?bw:bd,dd=orient==0?bd:bw;
                 for(int z=0;z+dd<=n;z+=2)for(int x=0;x+ww<=n;x+=2){
                     int a=z*stride+x,b=(z+dd)*stride+x+ww;
@@ -164,7 +226,30 @@ final class HoldLayoutPlan {
             }
             if(best==null)return null;
             Point mid=best.center();Point entrance=bestLanding.center();
+            if(fixedHall){
+                hallMain=best;
+                // Reserve a lower service wing against a gable before the hall's
+                // separation buffer is painted. Never cover its registered entry.
+                if((mix(seed^0x51aL)&1)==0)for(int side:new int[]{1,-1}){
+                    Box wing=new Box(side>0?best.endX():best.x()-7,best.center().z()-3,7,7);
+                    if(fit(wing,ward)&&!overlaps(padded(wing,1),bestLanding)){
+                        hallAnnex=wing;reserve(wing,GAP);break;
+                    }
+                }
+            }
             reserve(best,GAP);Plot p=new Plot(role,best,zone[at(mid.x,mid.z)],entrance,bestLanding,floors);plots.add(p);return p;
+        }
+        boolean reserveCourtExtension(){
+            // An attached offset yard makes an L-shaped open court; route generation
+            // can use its floor, but building packing cannot.
+            List<Box> options=new ArrayList<>(List.of(
+                new Box(court.endX(),court.z()+3,7,5),
+                new Box(court.x()-7,court.z()+1,7,5),
+                new Box(court.x()+3,court.endZ(),5,7),
+                new Box(court.x()+1,court.z()-7,5,7)));
+            Collections.shuffle(options,r);
+            for(Box q:options)if(fit(q,-1)){courtExtension=q;reserve(q,1);return true;}
+            return false;
         }
         Plan build(){
             poly=outline();ring(poly,false);
@@ -173,7 +258,15 @@ final class HoldLayoutPlan {
             // Tower reservations use the actual footprint corners, including diagonal ones.
             for(Point v:poly){towers.add(v);reserve(centered(v,tier==1?5:9,tier==1?5:9),1);}
             int courtSize=new int[]{0,5,9,13,17}[tier];court=centered(p(c,c),courtSize,courtSize);
-            if(!fit(court,-1))return null;reserve(court,1);
+            if(authored){
+                int shift=6+r.nextInt(3),sign=r.nextBoolean()?1:-1;
+                Point off=r.nextBoolean()?p(c+sign*shift,c):p(c,c+sign*shift);
+                Box shifted=centered(off,courtSize,courtSize);
+                if(fit(shifted,-1))court=shifted;
+            }
+            if(!fit(court,-1))return null;
+            if(authored&&!reserveCourtExtension())return null;
+            reserve(court,1);
             int outer=walls.size();List<Wall> sides=new ArrayList<>(walls);Collections.shuffle(sides,r);
             boolean gate=false;for(Wall w:sides)if(gate(w)){gate=true;break;}if(!gate)return null;
             internal();if(wards==2&&gates.stream().noneMatch(Gate::inner))return null;
@@ -188,21 +281,34 @@ final class HoldLayoutPlan {
             int[] keep=switch(tier){case 1->new int[]{7,9};case 2->new int[]{17,21};case 3->new int[]{23,29};default->new int[]{31,37};};
             keep[0]+=2*r.nextInt(tier==1?2:3);keep[1]+=2*r.nextInt(tier==1?2:3);
             int kw=family==Family.CONCENTRIC?1:family==Family.SPLIT_WARD?0:-1;
+            Plot reservedHall=null;
+            if(authored){
+                // Place the long hall on a court edge first. Reserve its full room
+                // schedule before the keep or smaller service buildings are packed.
+                Point cc=court.center();
+                int hx=r.nextBoolean()?1:-1,hz=r.nextBoolean()?1:-1;
+                reservedHall=plot(Role.GREAT_HALL,-1,p(cc.x()+hx*14,cc.z()+hz*14),new int[]{23,13},2);
+                if(reservedHall==null)return null;
+                plots.removeLast(); // keep remains plot zero, as required by downstream planners
+            }
             if(plot(Role.KEEP,kw,target,keep,tier)==null)return null;
+            if(authored)plots.add(reservedHall);
             Role[] roles={Role.BARRACKS,Role.WORKSHOP,Role.STOREHOUSE,Role.STABLE,Role.GREAT_HALL,Role.ARMORY,Role.MARKET,Role.TRAINING_YARD};
             int count=new int[]{0,2,4,6,8}[tier],required=new int[]{0,1,3,5,7}[tier];
+            if(authored)count=3;
             for(int i=0;i<count;i++){
                 Role role=roles[i];int[] sizes=switch(tier){case 1->new int[]{7,7};case 2->new int[]{11,13};case 3->new int[]{15,19};default->new int[]{19,23};};
                 if(tier>1){sizes[0]+=2*r.nextInt(3);sizes[1]+=2*r.nextInt(3);if(role==Role.GREAT_HALL){sizes[0]+=4;sizes[1]+=6;}else if(role==Role.STABLE||role==Role.STOREHOUSE){sizes[1]+=4;}else if(role==Role.TRAINING_YARD){sizes[0]+=4;sizes[1]+=4;}}
                 Point seek=p(c+(r.nextBoolean()?1:-1)*(n/5+r.nextInt(n/5)),c+(r.nextBoolean()?1:-1)*(n/5+r.nextInt(n/5)));
                 int ward=wards==2?(family==Family.CONCENTRIC?0:i%2):-1;
                 if(plot(role,ward,seek,sizes,role==Role.GREAT_HALL||role==Role.BARRACKS&&tier>=3?2:1)==null){
-                    if(tier==1&&i==0)return null;
+                    if(authored||tier==1&&i==0)return null;
                     if(ward>=0)plot(role,-1,seek,sizes,1);
                 }
             }
             if(plots.size()<required+1)return null;
-            return new Plan(VERSION,culture,tier,seed,family,n,List.copyOf(poly),List.copyOf(walls),List.copyOf(gates),List.copyOf(stairs),List.copyOf(towers),court,List.copyOf(plots),wards);
+            Authored reservation=authored?new Authored(guardSide,guardSpan,guardEnvelope,hallMain,hallAnnex,courtExtension):null;
+            return new Plan(VERSION,culture,tier,seed,family,n,List.copyOf(poly),List.copyOf(walls),List.copyOf(gates),List.copyOf(stairs),List.copyOf(towers),court,List.copyOf(plots),wards,reservation);
         }
     }
 }

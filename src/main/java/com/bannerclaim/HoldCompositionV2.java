@@ -72,6 +72,12 @@ final class HoldCompositionV2 {
         if(best==null)throw new IllegalStateException("No valid composition "+tier+" "+type+" "+seed);
         return best;
     }
+    static Plan composeArchitectureFirst(HoldCirculationPlan.Plan route){
+        if(route.layout().authored()==null)throw new IllegalArgumentException("missing architectural reservations");
+        Plan plan=new Builder(route,Type.WALL_INTEGRATED,Purpose.ROYAL,Climate.TEMPERATE).build();
+        if(plan==null)throw new IllegalStateException("no supported defensive wall interface");
+        return plan;
+    }
     private static final class Builder {
         final HoldCirculationPlan.Plan route;final HoldLayoutPlan.Plan l;final Type type;final Purpose purpose;final Climate climate;
         final int n,tier;final Random r;final int[] owner,yard,parent;final BitSet domain=new BitSet(),wall=new BitSet(),reserved=new BitSet(),tower=new BitSet(),contacts=new BitSet(),overhead=new BitSet(),noOverhead=new BitSet();
@@ -91,6 +97,13 @@ final class HoldCompositionV2 {
             reserved.or(route.main());reserved.or(route.secondary());reserved.or(route.gatePassages());reserved.or(route.stairApproaches());mark(reserved,l.courtyard());
             for(Gate g:l.gates()){mark(reserved,g.reserve());mark(noOverhead,g.reserve());if(g.otherReserve()!=null){mark(reserved,g.otherReserve());mark(noOverhead,g.otherReserve());}}
             for(Stair s:l.stairs()){mark(reserved,s.reserve());mark(noOverhead,s.reserve());}for(Plot p:l.plots())mark(reserved,p.landing());
+            var a=l.authored();
+            if(a!=null){
+                mark(reserved,padded(a.guard(),2));mark(noOverhead,padded(a.guard(),2));
+                mark(reserved,a.courtExtension());mark(noOverhead,a.courtExtension());
+                // Unowned annex reservation guards it until the hall receives its ID.
+                if(a.annex()!=null)mark(reserved,padded(a.annex(),1));
+            }
         }
         Room[] program(int count){Room[] base=switch(purpose){
             case FRONTIER,MILITARY->new Room[]{Room.BARRACKS,Room.STABLE,Room.ARMORY,Room.SMITHY,Room.GRANARY,Room.GUARDROOM,Room.STOREHOUSE,Room.KITCHEN};
@@ -111,15 +124,24 @@ final class HoldCompositionV2 {
         }
         void base(){
             Plot keep=l.plots().getFirst();addMass(Room.KEEP,keep);List<Plot> free=new ArrayList<>(l.plots().subList(1,l.plots().size()));Map<Room,Point> assigned=new EnumMap<>(Room.class);assigned.put(Room.KEEP,keep.bounds().center());
-            for(Room role:program(free.size())){Plot best=null;long score=Long.MAX_VALUE;for(Plot p:free){long s=assignment(role,p,keep.bounds().center(),assigned);if(s<score){best=p;score=s;}}free.remove(best);addMass(role,best);assigned.put(role,best.bounds().center());}
+            Room[] roles=program(free.size());
+            if(l.authored()!=null){
+                Plot hall=free.stream().filter(q->q.bounds().equals(l.authored().hall())).findFirst().orElseThrow();
+                free.remove(hall);addMass(Room.GREAT_HALL,hall);assigned.put(Room.GREAT_HALL,hall.bounds().center());
+                roles=Arrays.stream(roles).filter(q->q!=Room.GREAT_HALL).toArray(Room[]::new);
+            }
+            for(Room role:roles){Plot best=null;long score=Long.MAX_VALUE;for(Plot p:free){long s=assignment(role,p,keep.bounds().center(),assigned);if(s<score){best=p;score=s;}}free.remove(best);addMass(role,best);assigned.put(role,best.bounds().center());}
         }
-        void addMass(Room role,Plot p){int id=masses.size()+1;int floors=role==Room.KEEP?tier:role==Room.BARRACKS||role==Room.CHAMBERS||role==Room.GREAT_HALL?Math.min(2,tier):1;masses.add(new Mass(id,role,p.ward(),floors,p.bounds(),List.of(),id));fill(p.bounds(),id);}
+        void addMass(Room role,Plot p){int id=masses.size()+1;int floors=role==Room.KEEP?tier:role==Room.BARRACKS||role==Room.CHAMBERS||role==Room.GREAT_HALL?Math.min(2,tier):1;List<Box> wings=l.authored()!=null&&role==Room.GREAT_HALL&&l.authored().annex()!=null?List.of(l.authored().annex()):List.of();
+            masses.add(new Mass(id,role,p.ward(),floors,p.bounds(),wings,id));fill(p.bounds(),id);for(Box w:wings)fill(w,id);}
         void fill(Box b,int id){for(int z=b.z();z<b.endZ();z++)for(int x=b.x();x<b.endX();x++)owner[at(x,z)]=id;}
         boolean fit(Box b,int id,boolean attach){if(b.x()<0||b.z()<0||b.endX()>n||b.endZ()>n)return false;
             for(int z=b.z();z<b.endZ();z++)for(int x=b.x();x<b.endX();x++){int i=at(x,z);if(!domain.get(i)||reserved.get(i)||tower.get(i)||wall.get(i)||owner[i]!=0)return false;
                 for(int dz=-3;dz<=3;dz++)for(int dx=-3;dx<=3;dx++){if(!in(x+dx,z+dz))return false;int j=at(x+dx,z+dz);if(owner[j]!=0&&root(owner[j])!=root(id))return false;if(!attach&&wall.get(j))return false;}}
             return true;}
-        void grow(int id){Mass m=masses.get(id-1);Box b=m.original();int span=Math.min(b.w(),b.d());int width=switch(l.culture()){case "dwarven","orcish"->Math.max(5,span-2);case "elvish","undead"->Math.max(5,span/2+1);default->Math.max(5,span*3/4);};int dep=tier==1?3:5+r.nextInt(tier*2+1);
+        void grow(int id){Mass m=masses.get(id-1);
+            if(l.authored()!=null&&m.role()==Room.GREAT_HALL)return; // exact authored geometry
+            Box b=m.original();int span=Math.min(b.w(),b.d());int width=switch(l.culture()){case "dwarven","orcish"->Math.max(5,span-2);case "elvish","undead"->Math.max(5,span/2+1);default->Math.max(5,span*3/4);};int dep=tier==1?3:5+r.nextInt(tier*2+1);
             if(tier>=3&&(l.culture().equals("dwarven")||l.culture().equals("demon")))dep+=2;List<Box> candidates=new ArrayList<>();
             for(int q=0;q<4;q++){int along=q<2?b.d():b.w();int ww=Math.min(width,along);for(int offset:new int[]{0,(along-ww)/2,along-ww}){
                 Box wing=switch(q){case 0->new Box(b.x()-dep,b.z()+offset,dep,ww);case 1->new Box(b.endX(),b.z()+offset,dep,ww);case 2->new Box(b.x()+offset,b.z()-dep,ww,dep);default->new Box(b.x()+offset,b.endZ(),ww,dep);};candidates.add(wing);}}
@@ -181,7 +203,7 @@ final class HoldCompositionV2 {
         void join(){
             if(type==Type.DETACHED)return;
             int max=tier==1?1:tier==2?2:tier;
-            if(type==Type.WALL_INTEGRATED||type==Type.HYBRID){int count=0;for(int id=1;id<=masses.size();id++)if(count<max&&(wallWing(id)||connect(id,0,true)))count++;}
+            if(type==Type.WALL_INTEGRATED||type==Type.HYBRID){int count=0;for(int id=1;id<=masses.size();id++)if(count<max&&(l.authored()==null||masses.get(id-1).role()!=Room.GREAT_HALL)&&(wallWing(id)||connect(id,0,true)))count++;}
             if(type==Type.HYBRID||type==Type.MONOLITHIC||type==Type.MULTI_COMPOUND){
                 for(int a=1;a<=masses.size();a++){if(type==Type.HYBRID&&a!=1)break;for(int b=2;b<=masses.size();b++){
                     if(a==b||root(a)==root(b)||masses.get(a-1).ward!=masses.get(b-1).ward)continue;
@@ -195,6 +217,7 @@ final class HoldCompositionV2 {
         }
         void reserveCourts(){
             courts.add(new Court(purpose==Purpose.ROYAL?Yard.CEREMONIAL:Yard.REFUGE,l.courtyard()));
+            if(l.authored()!=null)courts.add(new Court(Yard.SERVICE,l.authored().courtExtension()));
             if(tier<2)return;
             List<Yard> desired=new ArrayList<>(List.of(Yard.DRILL,Yard.SERVICE));
             if(tier>=3)desired.add(purpose==Purpose.ROYAL?Yard.GARDEN:purpose==Purpose.TRADE?Yard.MARKET_SQUARE:Yard.STABLE_YARD);

@@ -807,6 +807,7 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/main/java/com/bannerclaim/HoldFortAssembly.java',
         'src/audit/java/com/bannerclaim/HoldFortBenchmark.java',
         'src/audit/java/com/bannerclaim/HoldFortVariationAudit.java',
+        'src/audit/java/com/bannerclaim/HoldArchitectureFirstAudit.java',
         'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
@@ -1130,4 +1131,19 @@ tasks.register('exportHoldFortVariation', JavaExec) {
         providers.gradleProperty('holdRegion').getOrElse('ARID'),
         providers.gradleProperty('holdSeed').getOrElse('31'),
         providers.gradleProperty('holdAttempts').getOrElse('1')
+}
+
+ 
+// V7D.5: architecture-first, opt-in, one complete candidate per requested seed.
+tasks.register('exportHoldArchitectureFirst', JavaExec) {
+    group = 'verification'
+    description = 'Reserve authored geometry, route it, audit each complete fort and export accepted schematics.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldArchitectureFirstAudit'
+    maxHeapSize = '2g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-architecture-first').get().asFile.absolutePath,
+        providers.gradleProperty('holdRegion').getOrElse('ARID'),
+        providers.gradleProperty('holdSeed').getOrElse('1'),
+        providers.gradleProperty('holdAttempts').getOrElse('61')
 }

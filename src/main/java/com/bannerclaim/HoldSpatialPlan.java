@@ -24,7 +24,8 @@ final class HoldSpatialPlan {
         catch(IllegalStateException e){reason=e.getMessage();}
         throw new IllegalStateException("No spatial plan: "+tier+" "+type+" "+reason);
     }
-    static Plan solve(HoldCompositionV2.Plan c){return new Builder(c,STOREY).build();}
+    static Plan solve(HoldCompositionV2.Plan c){return solve(c,STOREY);}
+    static Plan solve(HoldCompositionV2.Plan c,int rise){return new Builder(c,rise).build();}
     static final int[][] DIR={{1,0},{-1,0},{0,1},{0,-1}};
     private static final class Builder {
         final HoldCompositionV2.Plan c;final HoldCirculationPlan.Plan r;final HoldLayoutPlan.Plan l;final int n,p,h,rise;
