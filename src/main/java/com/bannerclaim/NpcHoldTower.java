@@ -87,9 +87,10 @@ final class NpcHoldTower {
             try{
                 HoldVariationFeatures.Result generated=HoldVariationFeatures.generate(name,base.w,base.h,base.d,
                     base.cx,base.cy,base.cz,base.cells,base.flags);
-                Template variant=new Template(base.w,base.h,base.d,base.cx,base.cy,base.cz,generated.cells(),generated.flags());
+                HoldArchitectureBlocks.Result structural=HoldArchitectureBlocks.apply(name,base.w,base.h,base.d,base.cx,base.cz,base.cells,base.flags,generated);
+                Template variant=new Template(base.w,structural.height(),base.d,base.cx,base.cy,base.cz,structural.cells(),generated.flags());
                 VARIANTS.put(name,variant);
-                BannerClaim.LOGGER.debug("Procedural hold {}: rotation={}, crests={}, trim={}",name,generated.rotation(),generated.crests(),generated.trim());
+                BannerClaim.LOGGER.info("Procedural hold {}: rotation={}, crests={}, trim={}, structural features={}",name,generated.rotation(),generated.crests(),generated.trim(),structural.features());
                 return variant;
             }catch(RuntimeException e){BannerClaim.LOGGER.error("Unable to reproduce procedural NPC hold {}",name,e);return null;}
         }
@@ -144,7 +145,9 @@ final class NpcHoldTower {
     }
 
     static int[] chunkBounds(ServerLevel level,NpcKingdomManager.Territory t){
-        Template m=template(level,t);
+        // X/Z footprint never changes. Avoid building full variants for unloaded holds.
+        String name=t.towerTemplate.isEmpty()?LEGACY:t.towerTemplate;
+        Template m=loadTemplate(level,HoldVariationPlan.resourceBase(name));
         if(m==null)return new int[]{t.x>>4,t.x>>4,t.z>>4,t.z>>4};
         return new int[]{(t.x-m.w/2)>>4,(t.x-m.w/2+m.w-1)>>4,
             (t.z-m.d/2)>>4,(t.z-m.d/2+m.d-1)>>4};
