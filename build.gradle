@@ -798,6 +798,8 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/main/java/com/bannerclaim/HoldFunctionalArchitecture.java',
         'src/main/java/com/bannerclaim/HoldTowerLevels.java',
         'src/audit/java/com/bannerclaim/HoldFunctionalAudit.java',
+        'src/main/java/com/bannerclaim/HoldConstructionQuality.java',
+        'src/audit/java/com/bannerclaim/HoldQualityAudit.java',
         'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
@@ -1044,3 +1046,23 @@ tasks.register('exportHoldDesignV4', JavaExec) {
          providers.gradleProperty('holdRegion').getOrElse('COLD')
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldFunctional') }
+
+
+// V7C.5 strict building enclosure, wooden doors and structural quality.
+tasks.register('auditHoldQuality', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldQualityAudit'
+    maxHeapSize = '1g'
+}
+tasks.register('exportHoldQuality', JavaExec) {
+    group = 'verification'
+    description = 'Generate audited construction-quality prototype schematics.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldQualityAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-quality').get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldQuality') }
