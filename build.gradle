@@ -793,6 +793,8 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/main/java/com/bannerclaim/HoldCompositionV2.java',
         'src/main/java/com/bannerclaim/HoldSpatialPlan.java',
         'src/main/java/com/bannerclaim/HoldCulturalArchitecture.java',
+        'src/main/java/com/bannerclaim/HoldPhysicalPlan.java',
+        'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldCultureAudit.java',
         'src/audit/java/com/bannerclaim/HoldLayoutAudit.java',
         'src/audit/java/com/bannerclaim/HoldCirculationAudit.java',
@@ -896,3 +898,38 @@ tasks.register('previewHoldCulture', JavaExec) {
     args layout.buildDirectory.file('reports/realmforge/hold-cultural-gallery.html').get().asFile.absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldCulture') }
+
+
+// V7C.1: physical block-state mesh, isolated schematic exports, no world writes.
+tasks.register('auditHoldPhysical', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldPhysicalAudit'
+    maxHeapSize = '1g'
+}
+tasks.register('exportHoldPhysical', JavaExec) {
+    group = 'verification'
+    description = 'Audit physical blocks and export eight Sponge schematic previews.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldPhysicalAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-physical').get().asFile.absolutePath
+}
+tasks.register('exportHoldDesign', JavaExec) {
+    group = 'verification'
+    description = 'Generate and validate one configurable physical hold schematic.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldPhysicalAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-physical-custom').get().asFile.absolutePath,
+         providers.gradleProperty('holdCulture').getOrElse('rohan'),
+         providers.gradleProperty('holdTier').getOrElse('4'),
+         providers.gradleProperty('holdSeed').getOrElse('2026'),
+         providers.gradleProperty('holdType').getOrElse('HYBRID'),
+         providers.gradleProperty('holdPurpose').getOrElse('MILITARY'),
+         providers.gradleProperty('holdRegion').getOrElse('COLD')
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldPhysical') }
