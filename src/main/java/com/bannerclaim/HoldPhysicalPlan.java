@@ -21,6 +21,7 @@ final class HoldPhysicalPlan {
     }
     static Mesh build(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,false).build();}
     static Mesh buildEnclosed(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,true).build();}
+    static Mesh buildRefined(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,true,true).build();}
     /** Six-neighbor structural attachment test. Not a real structural engineering simulation. */
     static BitSet grounded(Mesh m){int n=m.width(),p=n*n;byte[] b=m.blocks();BitSet seen=new BitSet(b.length);int[] q=new int[b.length];int head=0,tail=0;
         for(int i=0;i<p;i++)if(b[i]!=AIR){seen.set(i);q[tail++]=i;}
@@ -50,7 +51,8 @@ final class HoldPhysicalPlan {
         final HoldCulturalArchitecture.Plan style;final int n,p,h,rise;final byte[] blocks;final List<BitSet> support,air;
         final int[] owner,yard;final BitSet walls=new BitSet(),towers=new BitSet(),footprint=new BitSet(),road,gate,protectedColumns=new BitSet();
         int stairs,battlements,gatehouses,roofedTowers,roofedGates,piers,stringers,shellBlocks,roofBlocks,windowBlocks;final boolean enclosed;final BitSet pierEdits=new BitSet();
-        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed){this.enclosed=enclosed;this.s=s;rise=s.storey();c=s.composition();r=c.circulation();l=r.layout();n=l.size();p=n*n;support=s.support();air=s.clearance();style=HoldCulturalArchitecture.design(s,l.culture(),region,seed);h=Math.max(Math.max(12,support.size()),1+Math.max(style.crowns().stream().mapToInt(HoldCulturalArchitecture.TowerCell::y).max().orElse(0),enclosed?style.roofs().stream().mapToInt(HoldCulturalArchitecture.RoofCell::y).max().orElse(0):0));blocks=new byte[p*h];owner=c.owner();yard=c.yard();road=r.main();road.or(r.secondary());gate=r.gatePassages();protectedColumns.or(road);protectedColumns.or(gate);protectedColumns.or(r.stairApproaches());}
+        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed){this(s,region,seed,enclosed,false);}
+        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed,boolean refined){this.enclosed=enclosed;this.s=s;rise=s.storey();c=s.composition();r=c.circulation();l=r.layout();n=l.size();p=n*n;support=s.support();air=s.clearance();style=refined?HoldArchitecturalRefinement.geometry(s,l.culture(),region,seed):HoldCulturalArchitecture.design(s,l.culture(),region,seed);h=Math.max(Math.max(12,support.size()),1+Math.max(style.crowns().stream().mapToInt(HoldCulturalArchitecture.TowerCell::y).max().orElse(0),enclosed?style.roofs().stream().mapToInt(HoldCulturalArchitecture.RoofCell::y).max().orElse(0):0));blocks=new byte[p*h];owner=c.owner();yard=c.yard();road=r.main();road.or(r.secondary());gate=r.gatePassages();protectedColumns.or(road);protectedColumns.or(gate);protectedColumns.or(r.stairApproaches());}
         int at(int x,int z){return z*n+x;}boolean in(int x,int z){return x>=0&&z>=0&&x<n&&z<n;}
         byte get(int i,int y){return blocks[y*p+i];}
         boolean clear(int i,int y){return y<air.size()&&air.get(y).get(i);}

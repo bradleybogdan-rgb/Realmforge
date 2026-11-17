@@ -1,0 +1,18 @@
+# V7C.3 — Architectural refinement and ground-floor divisions
+
+Opt-in version, retaining V7C.1 and V7C.2. No live-world placement, main merge, claim or saved hold changes. Standing priorities: purposeful and defensible positioning, genuine castle composition variety, culture identified by geometry rather than a predetermined material palette. This increment refines the physical building envelopes; it does not replace the existing perimeter/ward or plot composition algorithm.
+
+## Features
+- New culture-dependent roof hierarchy computed independently from biome: each principal mass and wing uses its own roof orientation and eave based on its required navigation headroom. Keeps and selected halls receive additional prominence; oversized roof pitch is capped. Existing access and floor reservation masks preserved.
+- Tower crown height targets differ based on gate proximity and tower index. Actual canopies still use the supported optional canopy placement rules; planned height variation is not a guarantee of successful crown installation on every tower. Defensive deck elevation remains unchanged.
+- Culture-dependent solid facade buttresses project one block into unused space only if supported and clear of unrelated masses, roads, courts and stair reservations. Decorative cornices replace safe masonry; no support or protected anchor changes.
+- Paired projecting gate piers, two cells deep, added only if the pair fits, preserve five-wide gate passage, deck and access. Gates remain physically open, no operable gates or new combat logic.
+- Ground-floor original mass divisions (L2+ with sufficient space) span the full base plot width at a selected cross section, with a 3x3 portal, role-based proposed secondary use and two reachable side markers. Reject trial if routes fail or it cuts required stair or anchor headroom. This is a sectional division, not an independently sealed or security-certified room: attached wings can create alternate routes; upper floor partitions, furniture, functional inventory/crafting, balconies, accessible higher tower floors and roof stair detailing are outstanding. Export CSV lists mass ID, primary program, proposed secondary program and portal/side coordinates.
+
+## Actual verification
+Local Java 21 standalone compile and V7C.3 audit: 32 meshes across 16 tier/composition combinations, 5,616,950 assertions, 2,015,966 grounded solid blocks, 219,031 connected retained route centers, 164 flights, 4,128 stair blocks, 33 gates and sealed-ground-boundary checks, 182 ground-floor divisions, 570 facade buttresses, 56 gate piers, 25,631 cornice blocks, 17,823 roof step edges, 26 L2+ plans with varied planned crown peaks, two mesh retries. All original required anchors and room-side markers remain reachable under the block graph. Independent Sponge v2 NBT and six-neighbor solid connectivity readback passed all 16 exported samples. V7C.2 legacy audit reran with identical 32-mesh, 5,527,667-check aggregate. Exact tested source hashes verified through Git blobs. Full NeoForge build, live Minecraft import, actual collision/pathfinding and furnishing not tested. Flat-site schematic previews only; use disposable empty superflat testing sites.
+
+## Commands
+`gradlew auditHoldRefinement`; `gradlew exportHoldRefinement` (build/reports/realmforge/hold-refinement); `gradlew exportHoldDesignV3 -PholdCulture=rohan -PholdTier=4 -PholdSeed=2026 -PholdType=HYBRID -PholdPurpose=MILITARY -PholdRegion=COLD`.
+
+Next: detailed functional interior programs, more purposeful clustered architectural masses and irregular ward geometry, independent storey/deck heights, actual tower floor access and roof blocks, operate gates and validate in Minecraft before any NPC deployment.
