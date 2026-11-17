@@ -712,6 +712,9 @@ tasks.register('compileHoldArchitectureAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/HoldArchitecturePlan.java',
         'src/main/java/com/bannerclaim/HoldCompositionPlan.java',
         'src/main/java/com/bannerclaim/HoldClearancePlan.java',
+        'src/main/java/com/bannerclaim/HoldVariationPlan.java',
+        'src/main/java/com/bannerclaim/HoldWallLandingPlan.java',
+        'src/audit/java/com/bannerclaim/HoldWallLandingAudit.java',
         'src/audit/java/com/bannerclaim/HoldArchitectureAudit.java',
         'src/audit/java/com/bannerclaim/HoldCompositionAudit.java',
         'src/audit/java/com/bannerclaim/HoldClearanceAudit.java')
@@ -772,3 +775,12 @@ tasks.register('auditHoldAccessRepair', JavaExec) {
     mainClass = 'com.bannerclaim.HoldAccessRepairAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldAccessRepair') }
+
+
+tasks.register('auditHoldWallLandings', JavaExec) {
+    dependsOn tasks.named('compileHoldArchitectureAudit')
+    classpath = files(layout.buildDirectory.dir('hold-architecture-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldWallLandingAudit'
+    args file('src/main/resources/data/bannerclaim/structure').absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldWallLandings') }

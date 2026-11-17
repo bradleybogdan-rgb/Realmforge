@@ -249,6 +249,39 @@ final class NpcHoldTower {
     private static boolean protectedEntity(BlockState s){
         return s.hasBlockEntity()&&!(s.getBlock() instanceof BannerBlock)&&!(s.getBlock() instanceof WallBannerBlock);
     }
+    /** Exact pre-attempt state, separate from the pre-construction terrain snapshot.
+     * A staged build may have a scaffold and a registered banner already in the volume. */
+    private record Attempt(int[] ids,Palette palette,Map<Integer,CompoundTag> entities){}
+    private static Attempt captureAttempt(ServerLevel level,NpcKingdomManager.Territory t,Template m){
+        int[] ids=new int[m.cells.length];java.util.Arrays.fill(ids,-1);
+        Palette palette=new Palette();Map<Integer,CompoundTag> entities=new HashMap<>();
+        for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
+            if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
+            int i=m.index(x,y,z);BlockPos at=pos(t,m,x,y,z);
+            ids[i]=palette.id(level.getBlockState(at));
+            var entity=level.getBlockEntity(at);
+            if(entity!=null)entities.put(i,entity.saveWithFullMetadata(level.registryAccess()));
+        }
+        return new Attempt(ids,palette,entities);
+    }
+    private static boolean restoreAttempt(ServerLevel level,NpcKingdomManager.Territory t,Template m,Attempt a){
+        List<BlockState> states=readPalette(level,a.palette.tags);
+        for(int pass=0;pass<2;pass++)for(int i=0;i<a.ids.length;i++){
+            if(a.ids[i]<0)continue;
+            BlockState state=states.get(a.ids[i]);if((pass==0&&attachment(state))||(pass==1&&!attachment(state)))continue;
+            BlockPos at=pos(t,m,i%m.w,i/(m.w*m.d),i/m.w%m.d);
+            if(!level.getBlockState(at).equals(state))level.setBlock(at,state,COPY_FLAGS);
+        }
+        for(var e:a.entities.entrySet()){
+            int i=e.getKey();var entity=level.getBlockEntity(pos(t,m,i%m.w,i/(m.w*m.d),i/m.w%m.d));
+            if(entity!=null){entity.loadWithComponents(e.getValue(),level.registryAccess());entity.setChanged();}
+        }
+        int mismatches=0;
+        for(int i=0;i<a.ids.length;i++)if(a.ids[i]>=0&&!sameType(
+            level.getBlockState(pos(t,m,i%m.w,i/(m.w*m.d),i/m.w%m.d)),states.get(a.ids[i])))mismatches++;
+        if(mismatches!=0)BannerClaim.LOGGER.error("NPC hold {} rollback incomplete: {} cells could not be restored",t.name,mismatches);
+        return mismatches==0;
+    }
     private static boolean place(ServerLevel level,NpcKingdomManager.Territory t,Template m){
         // Clear only explicitly defined schematic cells. Sparse ring templates
         // leave courtyards and natural terrain untouched (STRUCTURE_VOID).
@@ -278,7 +311,7 @@ final class NpcHoldTower {
             BlockState target=m.cell(x,y,z);
             if(target.is(Blocks.STRUCTURE_VOID))continue;
             BlockPos at=pos(t,m,x,y,z);
-            if(at.equals(core)||at.equals(core.below())&&target.isAir())continue;
+            if(at.equals(core)||at.equals(core.below())&&!target.isSolid())continue;
             expected++;
             if(!sameType(level.getBlockState(at),target)){missing++;if(first==null)first=at;}
         }
@@ -460,25 +493,20 @@ final class NpcHoldTower {
             if(old.is(Blocks.WHITE_BANNER))old=Blocks.AIR.defaultBlockState();
             before[index]=oldPalette.id(old);
         }
-        boolean placedOk=false;
-        try{placedOk=place(level,t,m);}catch(RuntimeException e){BannerClaim.LOGGER.error("NPC hold placement exception "+t.name,e);}
-        if(!placedOk){
+        Attempt attempt=captureAttempt(level,t,m);
+        int previousRevision=t.towerBuildRevision;
+        CompoundTag previousSnapshot=t.towerSnapshot;ListTag previousSupports=t.towerSupports;
+        ListTag supports=new ListTag();
+        boolean committed=false;
+        try{
+        if(!place(level,t,m)){
             BannerClaim.LOGGER.error("Failed to build NPC outpost {} from {} at {},{},{}: incomplete structure or missing core",
                 t.name,t.towerTemplate,t.x,t.towerBaseY,t.z);
-            // Restore the exact preconstruction blocks on failure, rather than leaving
-            // a partial structure with towerPlaced=false.
-            List<BlockState> restore=readPalette(level,oldPalette.tags);
-            for(int y=m.h-1;y>=0;y--)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
-                int idx=m.index(x,y,z);
-                if(!m.cells[idx].is(Blocks.STRUCTURE_VOID))level.setBlock(pos(t,m,x,y,z),restore.get(before[idx]),COPY_FLAGS);
-            }
             return false;
         }
         t.towerPlaced=true;t.towerBuildRevision=REVISION;
-        if(staged!=null)discardStaging(staged);
         refreshBanners(level,t,kingdom);
         // Optional sparse supports beneath the structure's footprint, with exact restoration data.
-        ListTag supports=new ListTag();
         for(int x=0;x<m.w;x+=Math.max(1,m.w/4))for(int z=0;z<m.d;z+=Math.max(1,m.d/4)){
             if(m.cell(x,0,z).is(Blocks.STRUCTURE_VOID)||m.cell(x,0,z).isAir())continue;
             BlockPos foot=pos(t,m,x,0,z).below();
@@ -487,7 +515,8 @@ final class NpcHoldTower {
                 BlockState previous=level.getBlockState(at);
                 if(!previous.isAir()&&!previous.canBeReplaced())break;
                 CompoundTag entry=new CompoundTag();entry.putLong("pos",at.asLong());entry.put("old",NbtUtils.writeBlockState(previous));
-                level.setBlock(at,Blocks.STONE_BRICKS.defaultBlockState(),3);supports.add(entry);
+                supports.add(entry);
+                level.setBlock(at,Blocks.STONE_BRICKS.defaultBlockState(),COPY_FLAGS);
             }
         }
         for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++)
@@ -497,7 +526,18 @@ final class NpcHoldTower {
         snapshot.put("afterPalette",newPalette.tags);snapshot.putIntArray("beforeIds",before);
         snapshot.putIntArray("afterIds",after);t.towerSnapshot=snapshot;t.towerSupports=supports;
         BannerClaim.LOGGER.info("Built NPC hold {} using {} ({}x{}x{})",t.name,t.towerTemplate,m.w,m.h,m.d);
-        return true;
+        if(staged!=null)discardStaging(staged);
+        committed=true;return true;
+        }catch(RuntimeException e){
+            BannerClaim.LOGGER.error("NPC hold placement exception "+t.name,e);return false;
+        }finally{
+            if(!committed){
+                t.towerPlaced=false;t.towerBuildRevision=previousRevision;t.towerSnapshot=previousSnapshot;t.towerSupports=previousSupports;
+                for(Tag tag:supports)if(tag instanceof CompoundTag entry)
+                    level.setBlock(BlockPos.of(entry.getLong("pos")),NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),entry.getCompound("old")),COPY_FLAGS);
+                restoreAttempt(level,t,m,attempt);
+            }
+        }
     }
     private static void discardStaging(NpcKingdomManager.ConstructionSite staged){
         staged.writtenIndices.clear();staged.originalIds.clear();staged.writtenLookup.clear();
@@ -512,7 +552,7 @@ final class NpcHoldTower {
         // Earlier builds could mark the tower as placed despite having no visible
         // building. Check actual structural blocks rather than trusting saved flags.
         int sampled=0,matching=0;
-        int stride=Math.max(1,m.cells.length/300);
+        int stride=Math.max(1,m.cells.length/2048);
         for(int idx=0;idx<m.cells.length;idx+=stride){
             BlockState expected=m.cells[idx];
             if(expected.isAir()||expected.is(Blocks.STRUCTURE_VOID)||isAccentFabric(expected)||expected.getBlock() instanceof BannerBlock||expected.getBlock() instanceof WallBannerBlock)continue;
@@ -526,19 +566,27 @@ final class NpcHoldTower {
             // The original before-snapshot is preserved; update only the after-snapshot
             // so later hold removal still restores the terrain from before construction.
             CompoundTag snapshot=t.towerSnapshot;
-            if(snapshot.getIntArray("beforeIds").length!=m.cells.length){
+            Restoration restored=restoration(level,t,m);
+            if(restored==null){
                 BannerClaim.LOGGER.error("NPC outpost {} has no valid terrain snapshot; cannot safely auto-rebuild",t.name);
                 return false;
             }
             for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
                 if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
                 BlockPos at=pos(t,m,x,y,z);BlockState state=level.getBlockState(at);
-                if(protectedEntity(state)&&!sameType(state,m.cell(x,y,z))){
-                    BannerClaim.LOGGER.warn("NPC outpost {} repair blocked by foreign block entity {} at {}",t.name,state.getBlock(),at);
+                int i=m.index(x,y,z);
+                BlockState expected=m.cell(x,y,z);
+                if(protectedEntity(state)&&!sameType(state,expected)
+                    ||!state.isAir()&&!sameType(state,expected)&&!ownedPlaced(m,x,y,z,restored.built.get(restored.after[i]),state)
+                    &&!state.equals(restored.old.get(restored.before[i]))){
+                    BannerClaim.LOGGER.warn("NPC outpost {} repair blocked by foreign modification {} at {}",t.name,state.getBlock(),at);
                     return false;
                 }
             }
-            if(!place(level,t,m))return false;
+            Attempt attempt=captureAttempt(level,t,m);
+            boolean placedOk=false;
+            try{placedOk=place(level,t,m);}catch(RuntimeException e){BannerClaim.LOGGER.error("NPC hold repair exception "+t.name,e);}
+            if(!placedOk){restoreAttempt(level,t,m,attempt);return false;}
             refreshBanners(level,t,kingdom);
             Palette afterPalette=new Palette();int[] after=new int[m.cells.length];
             for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
@@ -751,9 +799,19 @@ final class NpcHoldTower {
                     int i=e.getKey();var entity=level.getBlockEntity(pos(t,old,i%old.w,i/(old.w*old.d),i/old.w%old.d));
                     if(entity!=null){entity.loadWithComponents(e.getValue(),level.registryAccess());entity.setChanged();}
                 }
-                BannerClaim.LOGGER.warn("NPC hold {} replacement not committed; prior hold restored",t.name);
+                int remaining=0;for(int i=0;i<journal.length;i++)if(journal[i]!=null&&!sameType(
+                    level.getBlockState(pos(t,old,i%old.w,i/(old.w*old.d),i/old.w%old.d)),journal[i]))remaining++;
+                if(remaining==0)BannerClaim.LOGGER.warn("NPC hold {} replacement not committed; prior hold restored",t.name);
+                else{
+                    t.towerBuildRevision=0;
+                    BannerClaim.LOGGER.error("NPC hold {} replacement rollback incomplete ({} cells); retained original restoration data",t.name,remaining);
+                }
             }
         }
+    }
+    private static boolean stateMatchesAfterWrite(ServerLevel level,BlockPos at,BlockState previous){
+        if(!level.getBlockState(at).equals(previous))level.setBlock(at,previous,COPY_FLAGS);
+        return sameType(level.getBlockState(at),previous);
     }
     static boolean remove(ServerLevel level,NpcKingdomManager.Territory t){
         if(!t.towerPlaced)return true;
@@ -770,8 +828,13 @@ final class NpcHoldTower {
         }
         for(int y=m.h-1;y>=0;y--)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
             BlockPos at=pos(t,m,x,y,z);BlockState current=level.getBlockState(at);
-            if(willRestore(r,x,y,z,current))
-                level.setBlock(at,r.old.get(r.before[m.index(x,y,z)]),COPY_FLAGS);
+            if(willRestore(r,x,y,z,current)){
+                BlockState previous=r.old.get(r.before[m.index(x,y,z)]);
+                if(!stateMatchesAfterWrite(level,at,previous)){
+                    BannerClaim.LOGGER.warn("NPC hold {} restoration blocked at {}; retaining saved snapshot",t.name,at);
+                    return false;
+                }
+            }
         }
         BlockPos at=core(level,t);
         if(level.getBlockState(at).is(Blocks.WHITE_BANNER))level.setBlock(at,Blocks.AIR.defaultBlockState(),COPY_FLAGS);
