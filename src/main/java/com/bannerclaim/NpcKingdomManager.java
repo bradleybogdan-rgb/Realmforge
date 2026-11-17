@@ -10605,12 +10605,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // restored. Never overwrite towerTemplate before remove(): its volume matters.
             String desired=NpcHoldTower.desiredTemplate(k,t);
             if(desired.isEmpty())continue; // Unassigned legacy kingdom: preserve its hold.
+            boolean replaced=false;
             if(t.towerPlaced && !desired.equals(t.towerTemplate)){
-                if(!NpcHoldTower.footprintLoaded(level,t)
-                    ||!NpcHoldTower.footprintLoadedFor(level,t,desired,k.name))continue;
-                if(!NpcHoldTower.remove(level,t))continue;
-                t.towerTemplate=desired;
-                t.pending=true;s.setDirty();
+                if(!NpcHoldTower.replace(level,t,k.name,desired))continue;
+                replaced=true;s.setDirty();
             }
             if(!t.towerPlaced && !desired.equals(t.towerTemplate)){
                 t.towerTemplate=desired;s.setDirty();
@@ -10622,7 +10620,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             }
             // Template reconciliation is handled above. Do not repeat it here:
             // repeating it shadowed 'desired' and referenced an unavailable command source.
-            boolean justBuilt=false;
+            boolean justBuilt=replaced;
             if(!t.towerPlaced){
                 if(!NpcHoldTower.build(level,t,k.name))continue;
                 s.setDirty();justBuilt=true;
@@ -10696,10 +10694,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             String desired=NpcHoldTower.desiredTemplate(k,t);
             if(desired.isEmpty())throw new IllegalArgumentException("No unique culture assigned to this kingdom");
             if(t.towerPlaced && !desired.equals(t.towerTemplate)){
-                if(!NpcHoldTower.footprintLoadedFor(level,t,desired,k.name))
-                    throw new IllegalArgumentException("Load all chunks in the replacement structure footprint first");
-                if(!NpcHoldTower.remove(level,t))throw new IllegalArgumentException("Could not safely restore old holding blocks");
-                t.towerTemplate=desired;t.pending=true;state(src.getServer()).setDirty();
+                if(!NpcHoldTower.replace(level,t,k.name,desired))
+                    return reply(src,"Replacement postponed; existing hold retained. Check latest.log for footprint, height or protected block reason.");
+                state(src.getServer()).setDirty();
             }
             if(!t.towerPlaced)t.towerTemplate=desired;
             if(!t.towerPlaced){
@@ -10707,6 +10704,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     return reply(src,"Outpost build FAILED. "+NpcHoldTower.status(level,t)+". Check latest.log for NPC outpost warnings");
                 state(src.getServer()).setDirty();
             }
+            if(t.towerPlaced&&!NpcHoldTower.repair(level,t,k.name))
+                return reply(src,"Hold repair postponed. "+NpcHoldTower.status(level,t));
             NpcHoldTower.ensureClaimBanner(level,t);
             BlockPos core=NpcHoldTower.findClaimBanner(level,t);
             if(core!=null&&ClaimEvents.placeRegisteredNpcBannerAt(level,t.dimension,t.x,t.z,k.name,t.name,core)){
