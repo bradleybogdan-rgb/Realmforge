@@ -804,6 +804,8 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/audit/java/com/bannerclaim/HoldGateBenchmark.java',
         'src/main/java/com/bannerclaim/HoldHallAssembly.java',
         'src/audit/java/com/bannerclaim/HoldHallBenchmark.java',
+        'src/main/java/com/bannerclaim/HoldFortAssembly.java',
+        'src/audit/java/com/bannerclaim/HoldFortBenchmark.java',
         'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
@@ -1096,6 +1098,20 @@ tasks.register('exportHoldHallBenchmark', JavaExec) {
     mainClass = 'com.bannerclaim.HoldHallBenchmark'
     maxHeapSize = '1g'
     args layout.buildDirectory.dir('reports/realmforge/hold-hall-benchmark').get().asFile.absolutePath,
+         providers.gradleProperty('holdSeed').getOrElse('31'),
+         providers.gradleProperty('holdRegion').getOrElse('ARID')
+}
+
+
+// V7D.3 opt-in whole-fort architecture benchmark; no live NPC placement.
+tasks.register('exportHoldFortBenchmark', JavaExec) {
+    group = 'verification'
+    description = 'Export before/after Woodland Ranger whole-fort architecture.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldFortBenchmark'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-fort-benchmark').get().asFile.absolutePath,
          providers.gradleProperty('holdSeed').getOrElse('31'),
          providers.gradleProperty('holdRegion').getOrElse('ARID')
 }
