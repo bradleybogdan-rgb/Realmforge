@@ -2,24 +2,25 @@ package com.bannerclaim;
 
 import java.util.*;
 import static com.bannerclaim.HoldLayoutPlan.*;
-import static com.bannerclaim.HoldSpatialPlan.STOREY;
+
 
 /** V7C.1: actual vanilla block states for flat-site defensive infrastructure.
  * The design-space route reservations remain authoritative. No live-world writes. */
 final class HoldPhysicalPlan {
     static final int VERSION=1;
     static final byte AIR=0, FOUNDATION=1, ROAD=2, MASONRY=3, DECK=4, TRIM=5,
-        FLOOR=6, NORTH=7, EAST=8, SOUTH=9, WEST=10, GROUND=11, YARD=12, ROOF=13, POST=14;
+        FLOOR=6, NORTH=7, EAST=8, SOUTH=9, WEST=10, GROUND=11, YARD=12, ROOF=13, POST=14, GLASS=15;
     record Mesh(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Plan culture,int width,int height,byte[] blocks,
-                BitSet wallBand,BitSet towerBand,int stairBlocks,int battlementBlocks,int gatehouses,int roofedTowers,int roofedGates,int piers,int stringers,BitSet pierEdits) {
+                BitSet wallBand,BitSet towerBand,int stairBlocks,int battlementBlocks,int gatehouses,int roofedTowers,int roofedGates,int piers,int stringers,BitSet pierEdits,int shellBlocks,int roofBlocks,int windowBlocks) {
         int at(int x,int y,int z){return (y*width+z)*width+x;}
         byte get(int x,int y,int z){return blocks[at(x,y,z)];}
         String state(byte kind){var p=culture.palette();return "minecraft:"+switch(kind){
-            case AIR->"air";case ROOF->p.roof();case POST->p.post();case GROUND->"grass_block";case YARD->"coarse_dirt";case FOUNDATION,MASONRY->p.masonry();case ROAD->p.paving();case DECK,TRIM->p.trim();case FLOOR->p.timber();
+            case AIR->"air";case GLASS->"glass";case ROOF->p.roof();case POST->p.post();case GROUND->"grass_block";case YARD->"coarse_dirt";case FOUNDATION,MASONRY->p.masonry();case ROAD->p.paving();case DECK,TRIM->p.trim();case FLOOR->p.timber();
             case NORTH,EAST,SOUTH,WEST->p.masonryStair()+"[facing="+switch(kind){case NORTH->"north";case EAST->"east";case SOUTH->"south";default->"west";}+",half=bottom,shape=straight,waterlogged=false]";
             default->throw new IllegalArgumentException("Unknown block kind "+kind);};}
     }
-    static Mesh build(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed).build();}
+    static Mesh build(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,false).build();}
+    static Mesh buildEnclosed(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,true).build();}
     /** Six-neighbor structural attachment test. Not a real structural engineering simulation. */
     static BitSet grounded(Mesh m){int n=m.width(),p=n*n;byte[] b=m.blocks();BitSet seen=new BitSet(b.length);int[] q=new int[b.length];int head=0,tail=0;
         for(int i=0;i<p;i++)if(b[i]!=AIR){seen.set(i);q[tail++]=i;}
@@ -30,7 +31,8 @@ final class HoldPhysicalPlan {
     /** Rebuild the traversable center graph from actual emitted support and air.
      * The original broad interior floor reservations may narrow at new piers, but
      * every stair, defensive anchor, building entrance, wing and floor remains reachable. */
-    static int routes(Mesh m){var s=m.spatial();int n=m.width(),p=n*n;var centers=s.centers();int h=centers.size();byte[] b=m.blocks();BitSet valid=new BitSet(h*p),treads=new BitSet(h*p);Set<Long> edges=new HashSet<>();
+    static int routes(Mesh m){return routes(m,null);}
+    static int routes(Mesh m,int[] parents){var s=m.spatial();int n=m.width(),p=n*n;var centers=s.centers();int h=centers.size();byte[] b=m.blocks();BitSet valid=new BitSet(h*p),treads=new BitSet(h*p);Set<Long> edges=new HashSet<>();
         for(var f:s.flights())for(int j=0;j<f.steps().size();j++){var a=f.steps().get(j);int k=a.y()*p+a.z()*n+a.x();treads.set(k);
             if(j>0){var v=f.steps().get(j-1);int prev=v.y()*p+v.z()*n+v.x();edges.add(((long)Math.min(k,prev)<<32)|(Math.max(k,prev)&0xffffffffL));}
             for(int q=-1;q<=1;q++){int i=(a.z()+f.dx()*q)*n+a.x()-f.dz()*q;if(b[a.y()*p+i]==AIR)return -1;for(int dy=1;dy<=3;dy++)if(b[(a.y()+dy)*p+i]!=AIR)return -1;}
@@ -39,16 +41,16 @@ final class HoldPhysicalPlan {
             for(int dz=-1;dz<=1&&ok;dz++)for(int dx=-1;dx<=1&&ok;dx++){int j=(z+dz)*n+x+dx;if(x+dx<0||x+dx>=n||z+dz<0||z+dz>=n||b[y*p+j]==AIR){ok=false;break;}for(int dy=1;dy<=3;dy++)if(b[(y+dy)*p+j]!=AIR){ok=false;break;}}
             if(ok)valid.set(k);
         }
-        var l=s.composition().circulation().layout();var root=l.courtyard().center();int start=root.z()*n+root.x();if(!valid.get(start))return -1;BitSet seen=new BitSet(h*p);int[] q=new int[h*p];int head=0,tail=0;seen.set(start);q[tail++]=start;
-        while(head<tail){int i=q[head++],x=i%n,z=i/n%n,y=i/p;for(var d:HoldSpatialPlan.DIR)for(int dy=-1;dy<=1;dy++){int xx=x+d[0],zz=z+d[1],yy=y+dy;if(xx<0||xx>=n||zz<0||zz>=n||yy<0||yy>=h)continue;int j=yy*p+zz*n+xx;if(valid.get(j)&&!seen.get(j)&&(dy==0||edges.contains(((long)Math.min(i,j)<<32)|(Math.max(i,j)&0xffffffffL)))){seen.set(j);q[tail++]=j;}}}
-        if(seen.cardinality()!=valid.cardinality())return -1;for(var a:s.anchors()){var v=a.cell();if(!seen.get(v.y()*p+v.z()*n+v.x()))return -1;}return tail;
+        var l=s.composition().circulation().layout();var root=l.courtyard().center();int start=root.z()*n+root.x();if(!valid.get(start))return -1;BitSet seen=new BitSet(h*p);int[] q=new int[h*p];int head=0,tail=0;seen.set(start);q[tail++]=start;if(parents!=null){Arrays.fill(parents,-1);parents[start]=start;}
+        while(head<tail){int i=q[head++],x=i%n,z=i/n%n,y=i/p;for(var d:HoldSpatialPlan.DIR)for(int dy=-1;dy<=1;dy++){int xx=x+d[0],zz=z+d[1],yy=y+dy;if(xx<0||xx>=n||zz<0||zz>=n||yy<0||yy>=h)continue;int j=yy*p+zz*n+xx;if(valid.get(j)&&!seen.get(j)&&(dy==0||edges.contains(((long)Math.min(i,j)<<32)|(Math.max(i,j)&0xffffffffL)))){seen.set(j);q[tail++]=j;if(parents!=null)parents[j]=i;}}}
+        for(var a:s.anchors()){var v=a.cell();if(!seen.get(v.y()*p+v.z()*n+v.x()))return -1;}if(seen.cardinality()!=valid.cardinality())return -1;return tail;
     }
     static final class Builder {
         final HoldSpatialPlan.Plan s;final HoldCompositionV2.Plan c;final HoldLayoutPlan.Plan l;final HoldCirculationPlan.Plan r;
-        final HoldCulturalArchitecture.Plan style;final int n,p,h;final byte[] blocks;final List<BitSet> support,air;
+        final HoldCulturalArchitecture.Plan style;final int n,p,h,rise;final byte[] blocks;final List<BitSet> support,air;
         final int[] owner,yard;final BitSet walls=new BitSet(),towers=new BitSet(),footprint=new BitSet(),road,gate,protectedColumns=new BitSet();
-        int stairs,battlements,gatehouses,roofedTowers,roofedGates,piers,stringers;final BitSet pierEdits=new BitSet();
-        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed){this.s=s;c=s.composition();r=c.circulation();l=r.layout();n=l.size();p=n*n;support=s.support();air=s.clearance();style=HoldCulturalArchitecture.design(s,l.culture(),region,seed);h=Math.max(Math.max(12,support.size()),1+style.crowns().stream().mapToInt(HoldCulturalArchitecture.TowerCell::y).max().orElse(0));blocks=new byte[p*h];owner=c.owner();yard=c.yard();road=r.main();road.or(r.secondary());gate=r.gatePassages();protectedColumns.or(road);protectedColumns.or(gate);protectedColumns.or(r.stairApproaches());}
+        int stairs,battlements,gatehouses,roofedTowers,roofedGates,piers,stringers,shellBlocks,roofBlocks,windowBlocks;final boolean enclosed;final BitSet pierEdits=new BitSet();
+        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed){this.enclosed=enclosed;this.s=s;rise=s.storey();c=s.composition();r=c.circulation();l=r.layout();n=l.size();p=n*n;support=s.support();air=s.clearance();style=HoldCulturalArchitecture.design(s,l.culture(),region,seed);h=Math.max(Math.max(12,support.size()),1+Math.max(style.crowns().stream().mapToInt(HoldCulturalArchitecture.TowerCell::y).max().orElse(0),enclosed?style.roofs().stream().mapToInt(HoldCulturalArchitecture.RoofCell::y).max().orElse(0):0));blocks=new byte[p*h];owner=c.owner();yard=c.yard();road=r.main();road.or(r.secondary());gate=r.gatePassages();protectedColumns.or(road);protectedColumns.or(gate);protectedColumns.or(r.stairApproaches());}
         int at(int x,int z){return z*n+x;}boolean in(int x,int z){return x>=0&&z>=0&&x<n&&z<n;}
         byte get(int i,int y){return blocks[y*p+i];}
         boolean clear(int i,int y){return y<air.size()&&air.get(y).get(i);}
@@ -65,8 +67,8 @@ final class HoldPhysicalPlan {
             for(int y=0;y<support.size();y++)for(int i=support.get(y).nextSetBit(0);i>=0;i=support.get(y).nextSetBit(i+1)){
                 byte k=y==0?(ground(i)):walls.get(i)||towers.get(i)?DECK:owner[i]>0?FLOOR:DECK;place(i,y,k);}
         }
-        void walls(){BitSet band=(BitSet)walls.clone();band.or(towers);for(int i=band.nextSetBit(0);i>=0;i=band.nextSetBit(i+1))for(int y=1;y<=STOREY;y++){
-                if(!reserved(i,y))place(i,y,y==STOREY?DECK:MASONRY);
+        void walls(){BitSet band=(BitSet)walls.clone();band.or(towers);for(int i=band.nextSetBit(0);i>=0;i=band.nextSetBit(i+1))for(int y=1;y<=rise;y++){
+                if(!reserved(i,y))place(i,y,y==rise?DECK:MASONRY);
             }
         }
         // Stair geometry uses the uphill-facing vanilla stair state at each rising
@@ -82,8 +84,8 @@ final class HoldPhysicalPlan {
             }}
         // Add outside buttresses/parapets along the three-wide deck; no block is
         // placed in a reserved route or in an unrelated building footprint.
-        boolean columnFree(int i){if(owner[i]>0||protectedColumns.get(i)||walls.get(i)||towers.get(i))return false;for(int y=1;y<=STOREY+2;y++)if(clear(i,y)||reserved(i,y))return false;return true;}
-        void parapet(int i,boolean merlon){if(!columnFree(i))return;place(i,0,FOUNDATION);for(int y=1;y<=STOREY;y++)place(i,y,MASONRY);place(i,STOREY+1,TRIM);battlements++;if(merlon){place(i,STOREY+2,MASONRY);battlements++;}}
+        boolean columnFree(int i){if(owner[i]>0||protectedColumns.get(i)||walls.get(i)||towers.get(i))return false;for(int y=1;y<=rise+2;y++)if(clear(i,y)||reserved(i,y))return false;return true;}
+        void parapet(int i,boolean merlon){if(!columnFree(i))return;place(i,0,FOUNDATION);for(int y=1;y<=rise;y++)place(i,y,MASONRY);place(i,rise+1,TRIM);battlements++;if(merlon){place(i,rise+2,MASONRY);battlements++;}}
         boolean crownShape(int x,int z,int rad){return switch(style.style().tower()){case SQUARE->Math.max(Math.abs(x),Math.abs(z))<=rad;case ROUND->x*x+z*z<=rad*rad+1;case OCTAGONAL->Math.abs(x)+Math.abs(z)<=rad+rad/2;case D_SHAPED->z<=0||x*x+z*z<=rad*rad+1;};}
         void parapets(){BitSet band=(BitSet)walls.clone();band.or(towers);BitSet outside=new BitSet(p);
             for(int i=band.nextSetBit(0);i>=0;i=band.nextSetBit(i+1)){int x=i%n,z=i/n;for(int[] a:HoldSpatialPlan.DIR){int xx=x+a[0],zz=z+a[1];if(in(xx,zz)&&!band.get(at(xx,zz)))outside.set(at(xx,zz));}}
@@ -98,20 +100,20 @@ final class HoldPhysicalPlan {
             Point t=g.threshold();int dx=Integer.signum(g.approach().x()-t.x()),dz=Integer.signum(g.approach().z()-t.z());
             for(int across=-4;across<=4;across++)for(int along=-1;along<=1;along++){
                 int x=t.x()+dx*along-dz*across,z=t.z()+dz*along+dx*across;if(!in(x,z))throw new IllegalStateException("gate outside envelope");int i=at(x,z);
-                if(Math.abs(across)<=2){for(int y=1;y<=3;y++)if(get(i,y)!=AIR)throw new IllegalStateException("obstructed gate passage");if(!place(i,STOREY,DECK))throw new IllegalStateException("gate lintel headroom");}
-                else if(walls.get(i)&&owner[i]==0&&!protectedColumns.get(i)){for(int y=1;y<STOREY;y++)if(!reserved(i,y))place(i,y,TRIM);}
+                if(Math.abs(across)<=2){for(int y=1;y<=3;y++)if(get(i,y)!=AIR)throw new IllegalStateException("obstructed gate passage");if(enclosed){int opening=Math.min(rise-1,style.portal().openingHeights().get(across+4));for(int y=4;y<=opening;y++)if(!reserved(i,y)){blocks[y*p+i]=AIR;}}if(!place(i,rise,DECK))throw new IllegalStateException("gate lintel headroom");}
+                else if(walls.get(i)&&owner[i]==0&&!protectedColumns.get(i)){for(int y=1;y<rise;y++)if(!reserved(i,y))place(i,y,TRIM);}
             }
             gatehouses++;
         }}
         boolean nearMass(int i){int x=i%n,z=i/n;for(int zz=Math.max(0,z-3);zz<=Math.min(n-1,z+3);zz++)for(int xx=Math.max(0,x-3);xx<=Math.min(n-1,x+3);xx++)if(owner[at(xx,zz)]>0)return true;return false;}
         boolean capFree(int i,int y){return y>=0&&y<h&&!clear(i,y)&&!reserved(i,y)&&get(i,y)==AIR;}
-        boolean pillar(int i,int eave){if(nearMass(i)||protectedColumns.get(i)||get(i,STOREY)==AIR)return false;
-            for(int y=STOREY+1;y<=eave;y++)if(clear(i,y)||reserved(i,y)||get(i,y)!=AIR&&get(i,y)!=TRIM&&get(i,y)!=MASONRY)return false;return true;}
+        boolean pillar(int i,int eave){if(nearMass(i)||protectedColumns.get(i)||get(i,rise)==AIR)return false;
+            for(int y=rise+1;y<=eave;y++)if(clear(i,y)||reserved(i,y)||get(i,y)!=AIR&&get(i,y)!=TRIM&&get(i,y)!=MASONRY)return false;return true;}
         // A crown is a real connected roof volume, not a floating height-map.
         // Support at least two opposing posts, each carried down to the deck.
         // Skip a canopy, rather than clip into a route or detached building.
         boolean crown(Map<Integer,Integer> roof,Point center,int minEave,int radius){
-            if(roof.isEmpty()||minEave<STOREY+4)return false;
+            if(roof.isEmpty()||minEave<rise+4)return false;
             for(var e:roof.entrySet()){if(nearMass(e.getKey()))return false;for(int y=minEave;y<=e.getValue();y++)if(!capFree(e.getKey(),y))return false;}
             record Pier(int cell,List<Integer> beam,int dx,int dz){}
             List<Pier> candidates=new ArrayList<>();
@@ -127,7 +129,7 @@ final class HoldPhysicalPlan {
             // Add additional non-adjacent pillars for a stable-looking supported canopy.
             for(Pier a:candidates)if(chosen.size()<4&&chosen.stream().allMatch(b->Math.abs(a.dx()-b.dx())+Math.abs(a.dz()-b.dz())>=3))chosen.add(a);
             byte post=l.culture().equals("dwarven")||l.culture().equals("orcish")||l.culture().equals("undead")||l.culture().equals("demon")?MASONRY:POST;
-            for(Pier a:chosen){for(int y=STOREY+1;y<=minEave;y++)place(a.cell(),y,post);for(int j:a.beam())place(j,minEave,TRIM);}
+            for(Pier a:chosen){for(int y=rise+1;y<=minEave;y++)place(a.cell(),y,post);for(int j:a.beam())place(j,minEave,TRIM);}
             for(var e:roof.entrySet())for(int y=minEave;y<=e.getValue();y++)place(e.getKey(),y,ROOF);
             return true;
         }
@@ -135,12 +137,12 @@ final class HoldPhysicalPlan {
             for(int k=0;k<l.towers().size();k++){Map<Integer,Integer> roof=new TreeMap<>();for(var a:style.crowns())if(a.tower()==k)roof.put(at(a.x(),a.z()),a.y());int eave=roof.values().stream().mapToInt(Integer::intValue).min().orElse(0);
                 if(crown(roof,l.towers().get(k),eave,rad))roofedTowers++;
             }
-            for(var g:l.gates()){Point t=g.threshold();int dx=Integer.signum(g.approach().x()-t.x()),dz=Integer.signum(g.approach().z()-t.z());Map<Integer,Integer> roof=new TreeMap<>();int base=STOREY+4;
+            for(var g:l.gates()){Point t=g.threshold();int dx=Integer.signum(g.approach().x()-t.x()),dz=Integer.signum(g.approach().z()-t.z());Map<Integer,Integer> roof=new TreeMap<>();int base=rise+4;
                 for(int a=-4;a<=4;a++)for(int b=-1;b<=1;b++){int x=t.x()+dx*b-dz*a,z=t.z()+dz*b+dx*a;if(in(x,z))roof.put(at(x,z),base+1-Math.abs(b));}
                 if(crown(roof,t,base,4))roofedGates++;
             }
         }
-        Mesh mesh(){return new Mesh(s,style,n,h,blocks,walls,towers,stairs,battlements,gatehouses,roofedTowers,roofedGates,piers,stringers,(BitSet)pierEdits.clone());}
+        Mesh mesh(){return new Mesh(s,style,n,h,blocks,walls,towers,stairs,battlements,gatehouses,roofedTowers,roofedGates,piers,stringers,(BitSet)pierEdits.clone(),shellBlocks,roofBlocks,windowBlocks);}
         // Building floors in V7B.3 are an intentionally broad walkable envelope,
         // so they can lack structural supports. Add minimal grounded interior piers,
         // narrowing only surplus floor centers, and revalidate every required route.
@@ -182,6 +184,52 @@ final class HoldPhysicalPlan {
             }
             throw new IllegalStateException("structural pier search exhausted");
         }
-        Mesh build(){init();walls();stairs();gates();parapets();canopies();groundPlatforms();return mesh();}
+        /** Reserve intentional portals independently of architectural mass boundaries. */
+        void protect(BitSet mask,int x,int z,int y,int width,int depth){
+            for(int zz=z-width;zz<=z+width;zz++)for(int xx=x-width;xx<=x+width;xx++)if(in(xx,zz))for(int dy=1;dy<=depth&&y+dy<h;dy++)mask.set((y+dy)*p+at(xx,zz));
+        }
+        void shells(){
+            BitSet protectedAir=new BitSet(blocks.length);
+            // Full three-wide stair and anchor clearances, including wall joins.
+            for(var a:s.anchors()){var v=a.cell();protect(protectedAir,v.x(),v.z(),v.y(),1,3);}
+            for(var f:s.flights())for(var a:f.steps())for(int q=-1;q<=1;q++)protect(protectedAir,a.x()-f.dz()*q,a.z()+f.dx()*q,a.y(),0,3);
+            for(var j:c.connections()){int y=j.wall()||j.elevated()?rise:0;for(Point q:j.centerline())protect(protectedAir,q.x(),q.z(),y,1,3);}
+            for(var q:r.links())for(Point v:q.centerline())protect(protectedAir,v.x(),v.z(),0,q.width()/2,3);
+            // Each original plot has a specific door facing its landing. Continue
+            // the three-wide portal through the facade and two cells inside.
+            for(var plot:l.plots()){
+                Box b=plot.bounds();Point a=plot.landing().center();int dx=a.x()<b.x()?1:a.x()>=b.endX()?-1:0,dz=a.z()<b.z()?1:a.z()>=b.endZ()?-1:0;
+                for(int k=0;k<5;k++)protect(protectedAir,a.x()+dx*k,a.z()+dz*k,0,1,3);
+            }
+            // The existing graph crosses narrow joints and staircase approaches.
+            // Preserve the complete route to every mandatory anchor, not only the endpoint.
+            int[] parents=new int[blocks.length];if(routes(mesh(),parents)<0)throw new IllegalStateException("invalid base routes");
+            BitSet visited=new BitSet(blocks.length);
+            for(var a:s.anchors()){
+                var v=a.cell();int k=v.y()*p+at(v.x(),v.z());
+                while(!visited.get(k)){visited.set(k);protect(protectedAir,k%n,k/n%n,k/p,1,3);if(parents[k]==k)break;if(parents[k]<0)throw new IllegalStateException("missing anchor route");k=parents[k];}
+            }
+            int[] roof=new int[p],minRoof=new int[p];Arrays.fill(roof,-1);Arrays.fill(minRoof,-1);
+            for(var cell:style.roofs()){int i=at(cell.x(),cell.z());roof[i]=cell.y();minRoof[i]=cell.y();}
+            // Connect stepped roof elevations with vertical risers. Build only above
+            // the highest required support/headroom; the interior stays hollow.
+            for(int i=0;i<p;i++)if(roof[i]>=0){int x=i%n,z=i/n;for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(in(xx,zz)&&roof[at(xx,zz)]>=0)minRoof[i]=Math.min(minRoof[i],roof[at(xx,zz)]);}}
+            for(int i=0;i<p;i++)if(roof[i]>=0){int x=i%n,z=i/n;boolean boundary=false;for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!in(xx,zz)||owner[at(xx,zz)]==0)boundary=true;}
+                if(!boundary)continue;
+                boolean pier=(x+z)%style.style().pierSpacing()==0;
+                for(int y=1;y<roof[i];y++){
+                    int k=y*p+i;if(protectedAir.get(k)||reserved(i,y)||get(i,y)!=AIR)continue;
+                    // Window rhythm and cornices are geometry, not randomized material speckling.
+                    int local=y%rise;boolean window=!pier&&local>=2&&local<Math.min(rise,2+style.style().windowHeight())&&(x+z)%style.style().pierSpacing()>=2&&(x+z)%style.style().pierSpacing()<=3;
+                    byte kind=window?GLASS:local==0||pier?TRIM:MASONRY;
+                    blocks[k]=kind;if(clear(i,y))pierEdits.set(k);shellBlocks++;if(window)windowBlocks++;
+                }
+            }
+            for(int i=0;i<p;i++)if(roof[i]>=0){for(int y=Math.max(1,minRoof[i]);y<=roof[i];y++)if(get(i,y)==AIR&&!clear(i,y)&&!reserved(i,y)){blocks[y*p+i]=ROOF;roofBlocks++;}}
+            // Roof cells on a horizontal step must be supported; widen the
+            // vertical riser down to the adjacent roof while preserving clearance.
+            if(routes(mesh())<0)throw new IllegalStateException("enclosure obstructs navigation");
+        }
+        Mesh build(){init();walls();stairs();gates();parapets();canopies();if(enclosed)shells();groundPlatforms();return mesh();}
     }
 }
