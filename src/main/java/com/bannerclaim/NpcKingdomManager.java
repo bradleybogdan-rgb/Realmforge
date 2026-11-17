@@ -5786,6 +5786,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     throw new IllegalArgumentException("Unable to register starting holding for "+k.name);
                 Territory t=new Territory(label,dimension,site.x(),site.z());
                 t.y=0;t.claimed=true;t.pending=true;t.garrisonSoldiers=0;foundBy(t,k);
+                t.towerTemplate=NpcHoldTower.desiredTemplate(k,t);
                 k.territories.add(t);registered.add(site);
             }
         }catch(Exception failure){
@@ -10606,7 +10607,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(desired.isEmpty())continue; // Unassigned legacy kingdom: preserve its hold.
             if(t.towerPlaced && !desired.equals(t.towerTemplate)){
                 if(!NpcHoldTower.footprintLoaded(level,t)
-                    ||!NpcHoldTower.footprintLoadedFor(level,t,desired))continue;
+                    ||!NpcHoldTower.footprintLoadedFor(level,t,desired,k.name))continue;
                 if(!NpcHoldTower.remove(level,t))continue;
                 t.towerTemplate=desired;
                 t.pending=true;s.setDirty();
@@ -10695,7 +10696,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             String desired=NpcHoldTower.desiredTemplate(k,t);
             if(desired.isEmpty())throw new IllegalArgumentException("No unique culture assigned to this kingdom");
             if(t.towerPlaced && !desired.equals(t.towerTemplate)){
-                if(!NpcHoldTower.footprintLoadedFor(level,t,desired))
+                if(!NpcHoldTower.footprintLoadedFor(level,t,desired,k.name))
                     throw new IllegalArgumentException("Load all chunks in the replacement structure footprint first");
                 if(!NpcHoldTower.remove(level,t))throw new IllegalArgumentException("Could not safely restore old holding blocks");
                 t.towerTemplate=desired;t.pending=true;state(src.getServer()).setDirty();

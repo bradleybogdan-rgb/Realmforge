@@ -16,6 +16,18 @@ final class HoldVariationPlan {
         n=(n^(n>>>27))*0x94d049bb133111ebL;
         return n^(n>>>31);
     }
+    /** V2 catalog uses culture-specific aliases to the exact authored Riverstone assets.
+     * Old keep72 IDs still load against their original bytes and V1 algorithm. */
+    static String culturalBase(String culture,int tier){
+        return "bannerclaim_"+culture+"_riverstone_tier"+tier+"_"+switch(tier){
+            case 1->"outpost";case 2->"fort";case 3->"keep";default->"castle";};
+    }
+    static boolean riverstoneAlias(String id){return base(id).contains("_riverstone_tier");}
+    static String resourceBase(String id){
+        String b=base(id);
+        int i=b.indexOf("_riverstone_tier");
+        return i<0?b:"bannerclaim"+b.substring(i);
+    }
     /** Previously chosen same-tier designs, even legacy or staged, stay pinned. */
     static String select(String requestedBase,String current,String dimension,int x,int z) {
         if(requestedBase.equals(base(current))) return current;

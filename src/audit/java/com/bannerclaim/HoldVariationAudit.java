@@ -32,6 +32,19 @@ public final class HoldVariationAudit {
         require(ids.size()==100,"sample sites have distinct seeds");
         require(rotations.size()==4,"all four orientations represented");
         require(crestTypes.size()==4,"all crest designs represented");
+        String[] cultures={"desert_sultanate","woodland_ranger","rohan","orcish","dwarven","elvish","undead","demon"};
+        String[] suffix={"outpost","fort","keep","castle"};
+        java.util.Set<String> aliases=new java.util.HashSet<>();
+        for(String culture:cultures)for(int tier=1;tier<=4;tier++){
+            String alias=HoldVariationPlan.culturalBase(culture,tier);
+            String id=HoldVariationPlan.select(alias,"", "minecraft:overworld",-32,64);
+            require(aliases.add(alias),"each culture and tier has a separate template identity");
+            require(HoldVariationPlan.riverstoneAlias(id),"new ID selects authored family");
+            require(HoldVariationPlan.resourceBase(id).equals("bannerclaim_riverstone_tier"+tier+"_"+suffix[tier-1]),"correct authored asset for every culture");
+            require(HoldVariationPlan.select(alias,id,"minecraft:overworld",-32,64).equals(id),"stable new template across reload");
+            require(!HoldVariationPlan.select(alias,base,"minecraft:overworld",-32,64).equals(base),"old keep72 moves to authored suite");
+        }
+        require(HoldVariationPlan.resourceBase(existing).equals(base),"old v1 IDs retain exact old resource");
         System.out.println("Hold variation audit passed: "+checks+" checks");
     }
 }

@@ -74,8 +74,7 @@ final class NpcHoldTower {
     static String desiredTemplate(NpcKingdomManager.Kingdom k,NpcKingdomManager.Territory t){
         if(!NpcKingdomManager.validCulture(k.culture))return "";
         int tier=t.sizeChunks<6?1:t.sizeChunks<9?2:t.sizeChunks<12?3:4;
-        String suffix=switch(tier){case 1->"outpost";case 2->"fort";case 3->"castle";default->"citadel";};
-        String base="bannerclaim_"+k.culture+"_keep72_tier"+tier+"_"+suffix;
+        String base=HoldVariationPlan.culturalBase(k.culture,tier);
         return HoldVariationPlan.select(base,t.towerTemplate,t.dimension,t.x,t.z);
     }
     private static Template template(ServerLevel level,NpcKingdomManager.Territory t){
@@ -83,7 +82,7 @@ final class NpcHoldTower {
         if(HoldVariationPlan.procedural(name)){
             Template existing=VARIANTS.get(name);
             if(existing!=null)return existing;
-            Template base=loadTemplate(level,HoldVariationPlan.base(name));
+            Template base=loadTemplate(level,HoldVariationPlan.resourceBase(name));
             if(base==null)return null;
             try{
                 HoldVariationFeatures.Result generated=HoldVariationFeatures.generate(name,base.w,base.h,base.d,
@@ -151,10 +150,21 @@ final class NpcHoldTower {
             (t.z-m.d/2)>>4,(t.z-m.d/2+m.d-1)>>4};
     }
     /** Check the replacement's entire footprint before dismantling the previous hold. */
-    static boolean footprintLoadedFor(ServerLevel level,NpcKingdomManager.Territory t,String name){
+    static boolean footprintLoadedFor(ServerLevel level,NpcKingdomManager.Territory t,String name,String kingdom){
         NpcKingdomManager.Territory probe=new NpcKingdomManager.Territory(t.name,t.dimension,t.x,t.z);
         probe.towerTemplate=name;
-        return footprintLoaded(level,probe);
+        Template m=template(level,probe);
+        return m!=null&&footprintLoaded(level,probe)&&constructionAreaClear(level,probe,m,kingdom);
+    }
+    /** Authored Riverstone forts exceed some legacy claim sizes. Never overwrite
+     * another saved claim or cross the world border, even outside our plot. */
+    private static boolean constructionAreaClear(ServerLevel level,NpcKingdomManager.Territory t,Template m,String kingdom){
+        // Player construction and historical V1 placements retain their original checks.
+        if(!HoldVariationPlan.riverstoneAlias(t.towerTemplate))return true;
+        int x0=t.x-m.w/2,z0=t.z-m.d/2,x1=x0+m.w-1,z1=z0+m.d-1;
+        if(!level.getWorldBorder().isWithinBounds(new BlockPos(x0,level.getSeaLevel(),z0))
+            ||!level.getWorldBorder().isWithinBounds(new BlockPos(x1,level.getSeaLevel(),z1)))return false;
+        return ClaimEvents.npcStructureFootprintClear(level,t.x,t.z,kingdom,t.name,x0,z0,x1,z1);
     }
     static boolean footprintLoaded(ServerLevel level,NpcKingdomManager.Territory t){
         int[] b=chunkBounds(level,t);
@@ -232,7 +242,7 @@ final class NpcHoldTower {
         NpcKingdomManager.Territory probe=new NpcKingdomManager.Territory(site.name,site.dimension,site.x,site.z);
         probe.towerTemplate=site.template;
         Template m=template(level,probe);
-        if(m==null || !footprintLoaded(level,probe))return false;
+        if(m==null || !footprintLoaded(level,probe)||!constructionAreaClear(level,probe,m,null))return false;
         int targetStage=HoldingConstructionMath.visualStage(now,site.startedAt,site.readyAt);
         if(targetStage<=site.appliedStage || targetStage<=0)return false;
         if(site.baseY==0){
@@ -243,7 +253,8 @@ final class NpcHoldTower {
             heights.sort(Integer::compareTo);
             site.baseY=heights.get(heights.size()/2);
         }
-        if(site.baseY<level.getMinBuildHeight()+3 || site.baseY+m.h>=level.getMaxBuildHeight()-1)return false;
+        int depth=verticalOffsetForRiverstoneHold(m.h);
+        if(site.baseY-depth<level.getMinBuildHeight()+3 || site.baseY-depth+m.h>=level.getMaxBuildHeight()-1)return false;
         probe.towerBaseY=site.baseY;
         if(site.scanStage!=targetStage){site.scanStage=targetStage;site.scanCursor=0;}
         int writes=0;
@@ -329,6 +340,10 @@ final class NpcHoldTower {
         Template m=template(level,t);
         if(m==null){BannerClaim.LOGGER.warn("NPC hold {} cannot build: missing or unreadable template {}",t.name,t.towerTemplate);return false;}
         if(!footprintLoaded(level,t))return false;
+        if(!constructionAreaClear(level,t,m,kingdom)){
+            BannerClaim.LOGGER.warn("NPC hold {} blocked by protected land or world border",t.name);
+            return false;
+        }
         ArrayList<Integer> ground=new ArrayList<>();
         for(int x=0;x<m.w;x+=Math.max(1,m.w/4))for(int z=0;z<m.d;z+=Math.max(1,m.d/4)){
             int xx=t.x-m.w/2+x,zz=t.z-m.d/2+z;
@@ -336,7 +351,8 @@ final class NpcHoldTower {
         }
         ground.sort(Integer::compareTo);
         t.towerBaseY=staged!=null&&staged.baseY!=0?staged.baseY:ground.get(ground.size()/2);
-        if(t.towerBaseY<level.getMinBuildHeight()+3||t.towerBaseY+m.h>=level.getMaxBuildHeight()-1){
+        int basementDepth=verticalOffsetForRiverstoneHold(m.h);
+        if(t.towerBaseY-basementDepth<level.getMinBuildHeight()+3||t.towerBaseY-basementDepth+m.h>=level.getMaxBuildHeight()-1){
             BannerClaim.LOGGER.warn("NPC hold {} cannot build {}: height {} outside build limits",t.name,t.towerTemplate,t.towerBaseY);
             return false;
         }
@@ -593,7 +609,7 @@ final class NpcHoldTower {
         }
         for(int y=0;y<m.h;y++)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
             if(m.cell(x,y,z).is(Blocks.STRUCTURE_VOID))continue;
-            BlockPos at=new BlockPos(t.x-m.w/2+x,estimatedBase+y,t.z-m.d/2+z);
+            BlockPos at=new BlockPos(t.x-m.w/2+x,estimatedBase+y-verticalOffsetForRiverstoneHold(m.h),t.z-m.d/2+z);
             BlockState state=level.getBlockState(at);
             if(state.hasBlockEntity() && !(state.getBlock() instanceof BannerBlock)
                 && !(state.getBlock() instanceof WallBannerBlock))
