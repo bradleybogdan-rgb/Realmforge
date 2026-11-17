@@ -159,6 +159,8 @@ final class NpcHoldTower {
     /** Authored Riverstone forts exceed some legacy claim sizes. Never overwrite
      * another saved claim or cross the world border, even outside our plot. */
     private static boolean constructionAreaClear(ServerLevel level,NpcKingdomManager.Territory t,Template m,String kingdom){
+        // Player construction and historical V1 placements retain their original checks.
+        if(!HoldVariationPlan.riverstoneAlias(t.towerTemplate))return true;
         int x0=t.x-m.w/2,z0=t.z-m.d/2,x1=x0+m.w-1,z1=z0+m.d-1;
         if(!level.getWorldBorder().isWithinBounds(new BlockPos(x0,level.getSeaLevel(),z0))
             ||!level.getWorldBorder().isWithinBounds(new BlockPos(x1,level.getSeaLevel(),z1)))return false;
