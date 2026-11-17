@@ -59,6 +59,7 @@ final class HoldArchitecturalRefinement {
         final HoldCompositionV2.Plan comp;final HoldLayoutPlan.Plan layout;final List<Division> divisions=new ArrayList<>();int buttresses,gatePiers,corniceBlocks;
         Detail(Mesh m){base=m;n=m.width();p=n*n;h=m.height()+5;rise=m.spatial().storey();b=Arrays.copyOf(m.blocks(),h*p);edits=(BitSet)m.pierEdits().clone();comp=m.spatial().composition();layout=comp.circulation().layout();owner=comp.owner();air=m.spatial().clearance();support=m.spatial().support();
             var r=comp.circulation();noExterior.or(r.main());noExterior.or(r.secondary());noExterior.or(r.gatePassages());noExterior.or(r.stairApproaches());for(var c:comp.courts())for(int z=c.bounds().z();z<c.bounds().endZ();z++)for(int x=c.bounds().x();x<c.bounds().endX();x++)noExterior.set(z*n+x);
+if(layout.authored()!=null&&layout.authored().gallery()!=null){Box span=layout.authored().gallery().span();for(int z=span.z();z<span.endZ();z++)for(int x=span.x();x<span.endX();x++)noExterior.set(z*n+x);}
             for(var a:m.spatial().anchors()){var v=a.cell();for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)for(int dy=1;dy<=3;dy++)if(in(v.x()+dx,v.z()+dz))protectedAir.set((v.y()+dy)*p+(v.z()+dz)*n+v.x()+dx);}
             for(var f:m.spatial().flights())for(var v:f.steps())for(int q=-1;q<=1;q++)for(int dy=1;dy<=3;dy++)protectedAir.set((v.y()+dy)*p+(v.z()+f.dx()*q)*n+v.x()-f.dz()*q);
         }

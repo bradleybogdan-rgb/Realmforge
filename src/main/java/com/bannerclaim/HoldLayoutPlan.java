@@ -51,6 +51,20 @@ record SharedRoom(Box parent,Box room,Point door,int dx,int dz){
     Point point(int u,int v){return new Point(door.x()+dx*v-dz*u,door.z()+dz*v+dx*u);}
     boolean landing(int x,int z){int u=(x-door.x())*(-dz)+(z-door.z())*dx,v=(x-door.x())*dx+(z-door.z())*dz;return Math.abs(u)<=1&&v>=-4&&v<=-1&&parent.contains(x,z);}
 }
+enum Archetype { GARRISON, ROYAL_RESIDENCE, TRADE_TOWN, INNER_WARD, BALANCED }
+static Archetype intendedArchetype(long seed){return switch(Math.floorMod(seed,4)){case 0->Archetype.GARRISON;case 1->Archetype.ROYAL_RESIDENCE;case 2->Archetype.TRADE_TOWN;default->Archetype.INNER_WARD;};}
+static Archetype archetype(Plan p){if(p.authored()==null)return Archetype.BALANCED;var q=p.courtyard();return switch(intendedArchetype(p.seed())){
+case GARRISON->q.w()==13&&q.d()==9?Archetype.GARRISON:Archetype.BALANCED;
+case ROYAL_RESIDENCE->q.w()==11&&q.d()==11?Archetype.ROYAL_RESIDENCE:Archetype.BALANCED;
+case TRADE_TOWN->q.w()==9&&q.d()==13?Archetype.TRADE_TOWN:Archetype.BALANCED;
+case INNER_WARD->p.authored().bailey()!=null?Archetype.INNER_WARD:Archetype.BALANCED;
+case BALANCED->Archetype.BALANCED;};}
+static CottageUse[] cottageProgram(Archetype type){return switch(type){
+case GARRISON->new CottageUse[]{CottageUse.HOUSE,CottageUse.WORKSHOP,CottageUse.STOREHOUSE,CottageUse.HOUSE,CottageUse.WORKSHOP,CottageUse.STOREHOUSE,CottageUse.STABLE,CottageUse.BAKERY};
+case ROYAL_RESIDENCE->new CottageUse[]{CottageUse.HOUSE,CottageUse.HOUSE,CottageUse.HOUSE,CottageUse.HOUSE,CottageUse.BAKERY,CottageUse.HOUSE,CottageUse.STOREHOUSE,CottageUse.WORKSHOP};
+case TRADE_TOWN->new CottageUse[]{CottageUse.HOUSE,CottageUse.BAKERY,CottageUse.WORKSHOP,CottageUse.STOREHOUSE,CottageUse.BAKERY,CottageUse.WORKSHOP,CottageUse.HOUSE,CottageUse.STOREHOUSE};
+case INNER_WARD->new CottageUse[]{CottageUse.HOUSE,CottageUse.HOUSE,CottageUse.STOREHOUSE,CottageUse.WORKSHOP,CottageUse.HOUSE,CottageUse.STOREHOUSE,CottageUse.BAKERY,CottageUse.STABLE};
+case BALANCED->new CottageUse[]{CottageUse.HOUSE,CottageUse.HOUSE,CottageUse.WORKSHOP,CottageUse.BAKERY,CottageUse.HOUSE,CottageUse.STOREHOUSE,CottageUse.HOUSE,CottageUse.STABLE};};}
 enum CottageUse { HOUSE, WORKSHOP, STOREHOUSE, BAKERY, STABLE }
 record Cottage(Box bounds,Point door,int dx,int dz,CottageUse use){
     Point point(int u,int v){return new Point(door.x()+dx*v-dz*u,door.z()+dz*v+dx*u);}
@@ -75,16 +89,18 @@ record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box cou
         Family[] choices={Family.COURTYARD,Family.RIDGE,Family.POLYGON,Family.OFFSET,Family.GATEHOUSE,Family.STEPPED};
         Family family=choices[new Random(mix(seed^0x765d5L)).nextInt(choices.length)];
         // One outline and one packing pass, not a search over completed forts.
-boolean defenseFirst=Math.floorMod(seed,3)!=0;Plan p=selectCompactPlan(seed,family,defenseFirst);
-if(defenseFirst&&(p==null||!architectureReady(p)))p=selectCompactPlan(seed,family,false);
+Archetype intent=intendedArchetype(seed);boolean defenseFirst=intent==Archetype.INNER_WARD||Math.floorMod(seed,3)!=0;
+Plan p=selectCompactPlan(seed,family,defenseFirst,intent);
+if(p==null||!architectureReady(p))p=selectCompactPlan(seed,family,false,intent);
+if(p==null||!architectureReady(p)){boolean old=Math.floorMod(seed,3)!=0;p=selectCompactPlan(seed,family,old,Archetype.BALANCED);if(old&&(p==null||!architectureReady(p)))p=selectCompactPlan(seed,family,false,Archetype.BALANCED);}
         if(p==null)throw new IllegalStateException("architecture packing failed: "+family);
         // Try local interface positions, not alternate seeds or full block-generation attempts.
         // An unsuitable site retains the original standalone plan rather than a fake bridge.
 return addCottages(addSharedRoom(addBailey(p)));
 }
 static boolean architectureReady(Plan p){var r=HoldCirculationPlan.connect(p);if(r==null)return false;try{var c=HoldCompositionV2.composeArchitectureFirst(r);HoldSpatialPlan.solve(c,6);return true;}catch(IllegalStateException e){return false;}}
-static Plan selectCompactPlan(long seed,Family family,boolean defenseFirst){
-var builder=new Builder("woodland_ranger",2,seed,family,mix(seed),6,true);builder.earlyDefense=defenseFirst;var p=builder.build();if(p==null)return null;
+static Plan selectCompactPlan(long seed,Family family,boolean defenseFirst,Archetype type){
+var builder=new Builder("woodland_ranger",2,seed,family,mix(seed),6,true);builder.earlyDefense=defenseFirst;builder.archetype=type;var p=builder.build();if(p==null)return null;
         for(Gallery gallery:builder.galleryCandidates()){
     var a=p.authored();var candidate=new Plan(p.version(),p.culture(),p.tier(),p.seed(),p.family(),p.size(),p.perimeter(),p.walls(),p.gates(),p.stairs(),p.towers(),p.courtyard(),p.plots(),p.wards(),new Authored(a.guardSide(),a.guardSpan(),a.guard(),a.hall(),a.annex(),a.courtExtension(),gallery,a.bailey()));
     var shifted=defensiveMargin(candidate);if(architectureReady(shifted))return shifted;
@@ -134,7 +150,7 @@ static Plan addCottages(Plan p){
     }
     List<Cottage> chosen=new ArrayList<>();Plan result=p;
     Point trade=p.gates().getFirst().approach(),residential=p.plots().getFirst().bounds().center();
-    CottageUse[] program={CottageUse.HOUSE,CottageUse.HOUSE,CottageUse.WORKSHOP,CottageUse.BAKERY,CottageUse.HOUSE,CottageUse.STOREHOUSE,CottageUse.HOUSE,CottageUse.STABLE};
+CottageUse[] program=cottageProgram(archetype(p));
     for(int slot=0;slot<program.length;slot++){
       CottageUse use=program[slot];int tried=0;var previous=List.copyOf(chosen);
       var ranked=options.stream().sorted(Comparator.comparingInt(option->{var c=option.room().withUse(use);Point mid=c.bounds().center();Point focus=use==CottageUse.HOUSE?residential:trade;
@@ -267,7 +283,7 @@ static Plan addSharedRoom(Plan p){
         List<Point> poly;Box court;int wards=1;
         final boolean authored;
         Box guardEnvelope,hallMain,hallAnnex,courtExtension;
-boolean earlyDefense;Bailey earlyBailey;
+boolean earlyDefense;Bailey earlyBailey;Archetype archetype=Archetype.BALANCED;
         int guardSide,guardSpan;
         Builder(String culture,int tier,long seed,Family family,long attempt,int rise){
             this(culture,tier,seed,family,attempt,rise,false);
@@ -425,7 +441,7 @@ if(earlyBailey!=null&&role==Role.KEEP){int v0=earlyBailey.alongX()?candidate.z()
                 hallMain=best;
                 // Reserve a lower service wing against a gable before the hall's
                 // separation buffer is painted. Never cover its registered entry.
-                if((mix(seed^0x51aL)&1)==0)for(int side:new int[]{1,-1}){
+if(archetype==Archetype.ROYAL_RESIDENCE||(mix(seed^0x51aL)&1)==0)for(int side:new int[]{1,-1}){
                     Box wing=new Box(side>0?best.endX():best.x()-7,best.center().z()-3,7,7);
 if(fit(wing,ward)&&perimeterSafe(wing.x(),wing.z(),5)&&perimeterSafe(wing.endX()-1,wing.endZ()-1,5)&&perimeterSafe(wing.x(),wing.endZ()-1,5)&&perimeterSafe(wing.endX()-1,wing.z(),5)&&!overlaps(padded(wing,1),bestLanding)){
                         hallAnnex=wing;reserve(wing,GAP);break;
@@ -511,11 +527,13 @@ Plan build(){
             for(int z=0;z<n;z++)for(int x=0;x<n;x++)blocked[at(x,z)]=!perimeterSafe(x,z);
             // Tower reservations use the actual footprint corners, including diagonal ones.
             for(Point v:poly){towers.add(v);reserve(centered(v,tier==1?5:9,tier==1?5:9),1);}
-            int courtSize=new int[]{0,5,9,13,17}[tier];court=centered(p(c,c),courtSize,courtSize);
+int courtSize=new int[]{0,5,9,13,17}[tier];int cw=courtSize,cd=courtSize;
+if(authored)switch(archetype){case GARRISON->cw=13;case ROYAL_RESIDENCE->{cw=11;cd=11;}case TRADE_TOWN->cd=13;default->{}}
+court=centered(p(c,c),cw,cd);
             if(authored){
                 int shift=6+r.nextInt(3),sign=r.nextBoolean()?1:-1;
                 Point off=r.nextBoolean()?p(c+sign*shift,c):p(c,c+sign*shift);
-                Box shifted=centered(off,courtSize,courtSize);
+Box shifted=centered(off,cw,cd);
                 if(fit(shifted,-1))court=shifted;
             }
             if(!fit(court,-1))return null;
@@ -543,7 +561,10 @@ if(earlyBailey!=null){var g2=earlyBailey.gate();int v=earlyBailey.across(g2.x(),
                 // schedule before the keep or smaller service buildings are packed.
                 Point cc=court.center();
                 int hx=r.nextBoolean()?1:-1,hz=r.nextBoolean()?1:-1;
-reservedHall=plot(Role.GREAT_HALL,-1,p(cc.x()+hx*14,cc.z()+hz*14),new int[]{19,11},2);
+Point hallTarget=p(cc.x()+hx*14,cc.z()+hz*14);
+if(archetype==Archetype.ROYAL_RESIDENCE)hallTarget=p(cc.x()+Integer.signum(target.x()-cc.x())*14,cc.z()+Integer.signum(target.z()-cc.z())*14);
+if(archetype==Archetype.TRADE_TOWN)hallTarget=p(cc.x()+Integer.signum(cc.x()-g.x())*14,cc.z()+Integer.signum(cc.z()-g.z())*14);
+reservedHall=plot(Role.GREAT_HALL,-1,hallTarget,new int[]{19,11},2);
                 if(reservedHall==null)return null;
                 plots.removeLast(); // keep remains plot zero, as required by downstream planners
             }

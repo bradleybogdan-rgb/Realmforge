@@ -188,6 +188,25 @@ public final class HoldArchitectureFirstAudit {
         Files.writeString(dir.resolve("primary-buildings.csv"),heights.toString());
         return "cottages="+a.cottages().size()+", residences="+houses+", workshops="+workshops+", storehouses="+stores+", bakeries="+bakeries+", feed stables="+stables+", party wall cells="+(parties/2)+", primary non-keep area="+area+", subordinate roof max="+max+", defense-first="+(a.bailey()!=null&&a.bailey().defenseFirst());
     }
+static String archetypeAudit(HoldFortAssembly.Result fort,Path dir)throws Exception{
+var m=fort.quality().mesh();var l=m.spatial().composition().circulation().layout();var type=archetype(l);var intent=intendedArchetype(l.seed());var q=l.courtyard();
+if(type==Archetype.INNER_WARD)require(l.authored().bailey()!=null,"inner ward without partition");
+var expected=type==Archetype.GARRISON?new int[]{13,9}:type==Archetype.ROYAL_RESIDENCE?new int[]{11,11}:type==Archetype.TRADE_TOWN?new int[]{9,13}:new int[]{9,9};
+require(q.w()==expected[0]&&q.d()==expected[1],"profile court geometry");
+String shelter="none";var found=fort.probes().stream().filter(p->p.id().startsWith("civic-")).toList();require(found.size()<=1,"duplicate civic shelter");
+String data="intent,realized,court_w,court_d,shelter_x,shelter_z,shelter_w,shelter_d\n"+intent+","+type+","+q.w()+","+q.d();
+if(!found.isEmpty()){
+var probe=found.getFirst();String[] fields=probe.id().split("-");require(fields[1].equals(type.name()),"wrong civic structure");int w=Integer.parseInt(fields[2]),d=Integer.parseInt(fields[3]),x=probe.fixture().x()-w/2,z=probe.fixture().z()-d/2;
+var seen=HoldConstructionQuality.reachable(m);var acc=probe.support();require(seen.get(m.at(acc.x(),acc.y(),acc.z())),"civic shelter access");
+byte pillar=type==Archetype.GARRISON||type==Archetype.INNER_WARD?HoldPhysicalPlan.MASONRY:HoldPhysicalPlan.POST;
+for(int zz=z;zz<z+d;zz++)for(int xx=x;xx<x+w;xx++){
+require(m.get(xx,4,zz)!=HoldPhysicalPlan.AIR,"civic shelter roof hole");
+if((xx==x||xx==x+w-1)&&(zz==z||zz==z+d-1))for(int y=1;y<=3;y++)require(m.get(xx,y,zz)==pillar,"civic shelter unsupported");
+}
+shelter=w+"x"+d;data+=","+x+","+z+","+w+","+d;
+}else data+=",,,,";
+Files.writeString(dir.resolve("archetype.csv"),data+"\n");return "intent="+intent+", realized="+type+", court="+q.w()+"x"+q.d()+", civic shelter="+shelter;
+}
     static String signature(Plan l){
         // A topology signature, excluding seed, location, materials and furnishing.
         // Coordinates relative to the gate are retained so distinct court/building arrangements count.
@@ -240,8 +259,9 @@ public final class HoldArchitectureFirstAudit {
                 stage="compound-architecture";String compound=compoundAudit(fort,dir);
                 stage="bailey-architecture";String bailey=baileyAudit(fort,dir);String shared=sharedAudit(fort,dir);
                 stage="compact-town";String town=townAudit(fort,dir);
+stage="archetype";String profile=archetypeAudit(fort,dir);
                 stage="export";HoldFortVariationAudit.export(new HoldFortVariationAudit.Candidate(seed,l.seed(),gate,hall,fort),dir);
-                passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig+" | "+compound+" | "+bailey+" | "+shared+" | "+town)+"\n");
+passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig+" | "+compound+" | "+bailey+" | "+shared+" | "+town+" | "+profile)+"\n");
             }catch(IllegalStateException|AssertionError e){
                 String message=String.valueOf(e.getMessage());failures.merge(stage,1,Integer::sum);
                 System.out.println("REJECT "+seed+" "+family+" "+stage+": "+message);
