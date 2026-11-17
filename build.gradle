@@ -790,8 +790,10 @@ tasks.named('check') { dependsOn tasks.named('auditHoldWallLandings') }
 tasks.register('compileHoldLayoutAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/HoldLayoutPlan.java',
         'src/main/java/com/bannerclaim/HoldCirculationPlan.java',
+        'src/main/java/com/bannerclaim/HoldCompositionV2.java',
         'src/audit/java/com/bannerclaim/HoldLayoutAudit.java',
-        'src/audit/java/com/bannerclaim/HoldCirculationAudit.java')
+        'src/audit/java/com/bannerclaim/HoldCirculationAudit.java',
+        'src/audit/java/com/bannerclaim/HoldCompositionV2Audit.java')
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('hold-layout-audit-classes')
     options.release = 21
@@ -830,3 +832,23 @@ tasks.register('previewHoldCirculation', JavaExec) {
     args layout.buildDirectory.file('reports/realmforge/hold-circulation-gallery.html').get().asFile.absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldCirculation') }
+
+
+// V7B.2 read-only functional composition prototype.
+tasks.register('auditHoldCompositionV2', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldCompositionV2Audit'
+    maxHeapSize = '1g'
+}
+tasks.register('previewHoldCompositionV2', JavaExec) {
+    group = 'verification'
+    description = 'Validate and render V7B.2 fortress composition gallery.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldCompositionV2Audit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.file('reports/realmforge/hold-composition-gallery.html').get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldCompositionV2') }
