@@ -2,9 +2,10 @@ package com.bannerclaim;
 
 /** Save-stable, versioned procedural hold decisions. Never change v1 math for an existing ID. */
 final class HoldVariationPlan {
-    private static final String MARK = "_proc1_", STRUCTURAL = "_proc2_";
-    private static int marker(String id){return Math.max(id.lastIndexOf(MARK),id.lastIndexOf(STRUCTURAL));}
-    static boolean structural(String id){return procedural(id)&&id.lastIndexOf(STRUCTURAL)==marker(id);}
+    private static final String MARK = "_proc1_", STRUCTURAL = "_proc2_", COMPOSITION = "_proc3_";
+    private static int marker(String id){return Math.max(id.lastIndexOf(COMPOSITION),Math.max(id.lastIndexOf(MARK),id.lastIndexOf(STRUCTURAL)));}
+    static boolean composition(String id){return procedural(id)&&id.lastIndexOf(COMPOSITION)==marker(id);}
+    static boolean structural(String id){return composition(id)||(procedural(id)&&id.lastIndexOf(STRUCTURAL)==marker(id));}
     private HoldVariationPlan() {}
     static String base(String id) {
         int i=marker(id);
@@ -35,7 +36,7 @@ final class HoldVariationPlan {
         if(requestedBase.equals(base(current))) return current;
         long loc=((long)x<<32) ^ (z&0xffffffffL);
         long seed=mix(loc ^ mix(dimension.hashCode()) ^ mix(requestedBase.hashCode()));
-        return requestedBase+(riverstoneAlias(requestedBase)?STRUCTURAL:MARK)+Long.toUnsignedString(seed,16);
+        return requestedBase+(riverstoneAlias(requestedBase)?COMPOSITION:MARK)+Long.toUnsignedString(seed,16);
     }
     static int rotation(long seed,int w,int d,int cx,int cz) {
         // Do not displace an off-center claim core or change the footprint.

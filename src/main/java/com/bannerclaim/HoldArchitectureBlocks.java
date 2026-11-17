@@ -9,12 +9,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Bridges the original geometry planner to the version-pinned Minecraft block grid. */
 final class HoldArchitectureBlocks {
     private HoldArchitectureBlocks() {}
-    record Result(BlockState[] cells,int height,int features) {}
+    record Result(BlockState[] cells,int height,int features,HoldCompositionPlan.Report composition) {}
     private record Materials(String stone,String post,String wall,String roof,String stairs,String trim){}
     private static Materials materials(String culture){
         return switch(culture){
@@ -53,9 +54,77 @@ final class HoldArchitectureBlocks {
         return states;
     }
     private static int index(int x,int y,int z,int w,int d){return (y*d+z)*w+x;}
+    private static HoldCompositionPlan.Report compose(String culture,int tier,int w,int h,int d,int cx,int cz,
+            int[] flags,BlockState[] cells,int rotation,Rotation turn,long seed){
+        Materials m=materials(culture);
+        BlockState[] states=new BlockState[HoldCompositionPlan.Kind.values().length];
+        for(var kind:HoldCompositionPlan.Kind.values())states[kind.ordinal()]=switch(kind){
+            case AIR->Blocks.AIR.defaultBlockState();
+            case STONE->state(m.stone);case POST->state(m.post);case WALL->state(m.wall);
+            case FLOOR->state(m.wall);case GLASS->Blocks.GLASS.defaultBlockState();
+            case TRIM,BENCH->state(m.trim);case ROOF->state(m.roof);
+            case NORTH->state(m.stairs).setValue(StairBlock.FACING,Direction.NORTH);
+            case EAST->state(m.stairs).setValue(StairBlock.FACING,Direction.EAST);
+            case SOUTH->state(m.stairs).setValue(StairBlock.FACING,Direction.SOUTH);
+            case WEST->state(m.stairs).setValue(StairBlock.FACING,Direction.WEST);
+            case LADDER_N->Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING,Direction.NORTH);
+            case LADDER_E->Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING,Direction.EAST);
+            case LADDER_S->Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING,Direction.SOUTH);
+            case LADDER_W->Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING,Direction.WEST);
+            case WORKBENCH->Blocks.CRAFTING_TABLE.defaultBlockState();case HAY->Blocks.HAY_BLOCK.defaultBlockState();
+        };
+        for(int i=0;i<states.length;i++)states[i]=states[i].rotate(turn);
+        java.util.Map<BlockState,Boolean> cuttable=new java.util.HashMap<>();
+        HoldCompositionPlan.Grid grid=new HoldCompositionPlan.Grid(){
+            private int at(int x,int y,int z){
+                return index(HoldVariationPlan.x(x,z,w,rotation),y,HoldVariationPlan.z(x,z,d,rotation),w,d);
+            }
+            public boolean clear(int x,int y,int z){
+                BlockState s=cells[at(x,y,z)];return s.isAir()||s.is(Blocks.STRUCTURE_VOID);
+            }
+            public boolean solid(int x,int y,int z){
+                BlockState s=cells[at(x,y,z)];return s.isSolid()&&!s.hasBlockEntity();
+            }
+            public boolean masonry(int x,int y,int z){
+                BlockState s=cells[at(x,y,z)];
+                return cuttable.computeIfAbsent(s,b->{
+                    String n=BuiltInRegistries.BLOCK.getKey(b.getBlock()).getPath();
+                    return b.isSolid()&&!b.hasBlockEntity()&&(n.endsWith("_bricks")||n.endsWith("_planks")||
+                        n.endsWith("_log")||n.endsWith("_wood")||n.endsWith("_stem")||n.endsWith("_stone")||
+                        n.contains("sandstone")||n.equals("polished_diorite")||n.equals("polished_tuff")||
+                        n.equals("polished_deepslate")||n.equals("polished_blackstone")||n.equals("polished_andesite"));
+                });
+            }
+            public boolean reserved(int x,int z){
+                if(Math.abs(x-cx)<=2&&Math.abs(z-cz)<=2)return true;
+                for(int i=0;i+2<flags.length;i+=3)
+                    if(Math.abs(x-flags[i])<=2&&Math.abs(z-flags[i+2])<=2)return true;
+                return false;
+            }
+            public void move(HoldCompositionPlan.Move m,int ground,int height){
+                // Stage the complete source first; translations may overlap their original plot.
+                int width=m.x1()-m.x0()+1,depth=m.z1()-m.z0()+1;
+                BlockState[] packed=new BlockState[width*depth*(height-ground-1)];
+                int i=0;
+                for(int y=ground+1;y<height;y++)for(int z=m.z0();z<=m.z1();z++)for(int x=m.x0();x<=m.x1();x++){
+                    int idx=at(x,y,z);BlockState s=cells[idx];packed[i++]=s;
+                    if(!s.isAir()&&!s.is(Blocks.STRUCTURE_VOID))cells[idx]=Blocks.AIR.defaultBlockState();
+                }
+                i=0;
+                for(int y=ground+1;y<height;y++)for(int z=m.z0();z<=m.z1();z++)for(int x=m.x0();x<=m.x1();x++){
+                    BlockState s=packed[i++];
+                    if(!s.isAir()&&!s.is(Blocks.STRUCTURE_VOID))cells[at(x+m.dx(),y,z+m.dz())]=s;
+                }
+            }
+            public void apply(java.util.List<HoldCompositionPlan.Edit> edits){
+                for(var e:edits){var p=e.pos();cells[at(p.x(),p.y(),p.z())]=states[e.kind().ordinal()];}
+            }
+        };
+        return HoldCompositionPlan.generate(grid,w,h,d,tier,culture,seed);
+    }
     static Result apply(String name,int w,int oldHeight,int d,int cx,int cz,BlockState[] authored,
                         int[] originalFlags,HoldVariationFeatures.Result detail){
-        if(!HoldVariationPlan.structural(name))return new Result(detail.cells(),oldHeight,0);
+        if(!HoldVariationPlan.structural(name))return new Result(detail.cells(),oldHeight,0,new HoldCompositionPlan.Report(0,0,0));
         String id=HoldVariationPlan.base(name);
         String culture=id.substring("bannerclaim_".length(),id.indexOf("_riverstone_tier"));
         int tierStart=id.indexOf("_riverstone_tier")+"_riverstone_tier".length();
@@ -65,6 +134,9 @@ final class HoldArchitectureBlocks {
         Arrays.fill(cells,detail.cells().length,cells.length,Blocks.STRUCTURE_VOID.defaultBlockState());
         int rotation=detail.rotation();
         Rotation turn=switch(rotation){case 1->Rotation.CLOCKWISE_90;case 2->Rotation.CLOCKWISE_180;case 3->Rotation.COUNTERCLOCKWISE_90;default->Rotation.NONE;};
+        HoldCompositionPlan.Report composition=new HoldCompositionPlan.Report(0,0,0);
+        if(HoldVariationPlan.composition(name))
+            composition=compose(culture,tier,w,h,d,cx,cz,originalFlags,cells,rotation,turn,HoldVariationPlan.seed(name));
         HoldArchitecturePlan.Grid grid=new HoldArchitecturePlan.Grid(){
             private BlockState current(int x,int y,int z){
                 return cells[index(HoldVariationPlan.x(x,z,w,rotation),y,HoldVariationPlan.z(x,z,d,rotation),w,d)];
@@ -84,6 +156,6 @@ final class HoldArchitectureBlocks {
             int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
             cells[index(x,cell.y(),z,w,d)]=states[cell.kind().ordinal()].rotate(turn);
         }
-        return new Result(cells,h,features.size());
+        return new Result(cells,h,features.size(),composition);
     }
 }

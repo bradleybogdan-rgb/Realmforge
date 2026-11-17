@@ -90,7 +90,7 @@ final class NpcHoldTower {
                 HoldArchitectureBlocks.Result structural=HoldArchitectureBlocks.apply(name,base.w,base.h,base.d,base.cx,base.cz,base.cells,base.flags,generated);
                 Template variant=new Template(base.w,structural.height(),base.d,base.cx,base.cy,base.cz,structural.cells(),generated.flags());
                 VARIANTS.put(name,variant);
-                BannerClaim.LOGGER.info("Procedural hold {}: rotation={}, crests={}, trim={}, structural features={}",name,generated.rotation(),generated.crests(),generated.trim(),structural.features());
+                BannerClaim.LOGGER.info("Procedural hold {}: rotation={}, crests={}, trim={}, structural features={}, composition={}",name,generated.rotation(),generated.crests(),generated.trim(),structural.features(),structural.composition());
                 return variant;
             }catch(RuntimeException e){BannerClaim.LOGGER.error("Unable to reproduce procedural NPC hold {}",name,e);return null;}
         }
