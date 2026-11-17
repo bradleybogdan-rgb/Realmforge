@@ -743,3 +743,17 @@ tasks.register('auditHoldClearance', JavaExec) {
     args file('src/main/resources/data/bannerclaim/structure').absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldClearance') }
+
+
+tasks.register('compileHoldNavigationAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/HoldNavigationPlan.java',
+        'src/audit/java/com/bannerclaim/HoldNavigationAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('hold-navigation-audit-classes')
+}
+tasks.register('auditHoldNavigation', JavaExec) {
+    dependsOn tasks.named('compileHoldNavigationAudit')
+    classpath = files(layout.buildDirectory.dir('hold-navigation-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldNavigationAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldNavigation') }

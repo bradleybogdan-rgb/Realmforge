@@ -48,7 +48,10 @@ public final class HoldVariationAudit {
         String alias=HoldVariationPlan.culturalBase("rohan",3);
         String old=alias+"_proc1_aabb";
         String fresh=HoldVariationPlan.select(alias,"","minecraft:overworld",5,6);
-        require(HoldVariationPlan.structural(fresh)&&HoldVariationPlan.clearance(fresh)&&!HoldVariationPlan.composition(fresh),"fresh authored hold uses clearance v4");
+        require(HoldVariationPlan.structural(fresh)&&HoldVariationPlan.clearance(fresh)&&HoldVariationPlan.navigation(fresh)&&!HoldVariationPlan.composition(fresh),"fresh authored hold uses navigation v5");
+        String v4=alias+"_proc4_aabb";
+        require(HoldVariationPlan.select(alias,v4,"minecraft:overworld",5,6).equals(v4),"saved v4 stays pinned");
+        require(HoldVariationPlan.clearance(v4)&&!HoldVariationPlan.navigation(v4),"v4 generation unchanged");
         String v3=alias+"_proc3_aabb";
         require(HoldVariationPlan.select(alias,v3,"minecraft:overworld",5,6).equals(v3),"saved v3 stays pinned");
         require(HoldVariationPlan.composition(v3)&&!HoldVariationPlan.clearance(v3),"v3 decoder retained");

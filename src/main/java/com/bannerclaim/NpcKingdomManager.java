@@ -4273,7 +4273,7 @@ public final class NpcKingdomManager {
                         :new BlockPos(t.x+(slot%5-2)*2,
                             level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,t.x+(slot%5-2)*2,t.z+3+(slot/5)*2),
                             t.z+3+(slot/5)*2);
-                    if(!level.hasChunk(spawn.getX()>>4,spawn.getZ()>>4))continue;
+                    if(spawn==null||!level.hasChunk(spawn.getX()>>4,spawn.getZ()>>4))continue;
                     if(!level.getBlockState(spawn).isAir()||!level.getBlockState(spawn.above()).isAir())continue;
                     Entity entity=type.create(level);
                     if(entity==null)continue;
