@@ -156,18 +156,19 @@ public final class HoldArchitectureFirstAudit {
     static String townAudit(HoldFortAssembly.Result fort,Path dir)throws Exception{
         var m=fort.quality().mesh();var c=m.spatial().composition();var l=c.circulation().layout();var a=l.authored();int n=l.size();var reached=HoldConstructionQuality.reachable(m);
         var roads=c.circulation().main();roads.or(c.circulation().secondary());var owner=c.owner();
-        int houses=0,workshops=0,stores=0;StringBuilder csv=new StringBuilder("use,x,z,w,d,door_x,door_z,dx,dz,roof_height\n");
+        int houses=0,workshops=0,stores=0,bakeries=0,stables=0,parties=0;StringBuilder csv=new StringBuilder("use,x,z,w,d,door_x,door_z,dx,dz,roof_height\n");
         for(var cottage:a.cottages()){
-            var b=cottage.bounds();require(b.w()*b.d()==35&&!roads.intersects(mask(b,n)),"cottage footprint/road");
-            for(int v=0;v<7;v++)for(int u=-2;u<=2;u++){
-                var t=cottage.point(u,v);require(owner[t.z()*n+t.x()]==0,"cottage overlaps primary building");int top=6-Math.abs(u);
+            var b=cottage.bounds();require(b.w()*b.d()==5*cottage.depth()&&!roads.intersects(mask(b,n)),"cottage footprint/road");
+            for(int v=0;v<cottage.depth();v++)for(int u=-2;u<=2;u++){
+                var t=cottage.point(u,v);require(owner[t.z()*n+t.x()]==0,"cottage overlaps primary building");int top=cottage.roof(u,v);
+                if(cottage.partyWall(a.cottages(),t.x(),t.z())){for(int y=1;y<top;y++)require(m.get(t.x(),y,t.z())==HoldPhysicalPlan.MASONRY,"party wall not solid masonry");parties++;}
                 require(m.get(t.x(),top,t.z())!=HoldPhysicalPlan.AIR&&m.get(t.x(),top-1,t.z())!=HoldPhysicalPlan.AIR,"cottage roof seam");for(int y=top+1;y<m.height();y++)require(m.get(t.x(),y,t.z())==HoldPhysicalPlan.AIR,"cottage roof height exceeded");
-                if(Math.abs(u)==2||v==0||v==6)for(int y=1;y<top;y++)if(u!=0||v!=0||y>2)require(!HoldConstructionQuality.pass(m.get(t.x(),y,t.z())),"cottage envelope hole");
+                if(Math.abs(u)==2||v==0||v==cottage.depth()-1)for(int y=1;y<top;y++)if(u!=0||v!=0||y>2)require(!HoldConstructionQuality.pass(m.get(t.x(),y,t.z())),"cottage envelope hole");
             }
             var door=cottage.door();require(fort.quality().doors().stream().anyMatch(d->d.use().equals("COTTAGE_ENTRY")&&d.x()==door.x()&&d.z()==door.z()),"cottage door missing");
-            for(int v=-2;v<=5;v++){var t=cottage.point(0,v);require(reached.get(m.at(t.x(),0,t.z())),"cottage street access");}
-            switch(cottage.use()){case HOUSE->houses++;case WORKSHOP->workshops++;case STOREHOUSE->stores++;}
-            csv.append(cottage.use()).append(',').append(b.x()).append(',').append(b.z()).append(',').append(b.w()).append(',').append(b.d()).append(',').append(door.x()).append(',').append(door.z()).append(',').append(cottage.dx()).append(',').append(cottage.dz()).append(",6\n");
+            for(int v=-2;v<cottage.depth()-1;v++){var t=cottage.point(0,v);require(reached.get(m.at(t.x(),0,t.z())),"cottage street access");}
+            switch(cottage.use()){case HOUSE->houses++;case WORKSHOP->workshops++;case STOREHOUSE->stores++;case BAKERY->bakeries++;case STABLE->stables++;}
+            csv.append(cottage.use()).append(',').append(b.x()).append(',').append(b.z()).append(',').append(b.w()).append(',').append(b.d()).append(',').append(door.x()).append(',').append(door.z()).append(',').append(cottage.dx()).append(',').append(cottage.dz()).append(',').append(cottage.roof(0,0)).append('\n');
         }
         Files.writeString(dir.resolve("cottages.csv"),csv.toString());
         int keepRoof=3*m.spatial().storey()+2,max=0,area=0;StringBuilder heights=new StringBuilder("role,part,x,z,w,d,max_y\n");
@@ -185,7 +186,7 @@ public final class HoldArchitectureFirstAudit {
             }
         }
         Files.writeString(dir.resolve("primary-buildings.csv"),heights.toString());
-        return "cottages="+a.cottages().size()+", residences="+houses+", workshops="+workshops+", storehouses="+stores+", primary non-keep area="+area+", subordinate roof max="+max+", defense-first="+(a.bailey()!=null&&a.bailey().defenseFirst());
+        return "cottages="+a.cottages().size()+", residences="+houses+", workshops="+workshops+", storehouses="+stores+", bakeries="+bakeries+", feed stables="+stables+", party wall cells="+(parties/2)+", primary non-keep area="+area+", subordinate roof max="+max+", defense-first="+(a.bailey()!=null&&a.bailey().defenseFirst());
     }
     static String signature(Plan l){
         // A topology signature, excluding seed, location, materials and furnishing.

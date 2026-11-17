@@ -243,28 +243,56 @@ final class HoldFortAssembly {
    var a=m.spatial().composition().circulation().layout().authored();if(a==null)return;int index=0;
    for(var cottage:a.cottages()){
     String name="cottage-"+(++index)+"-"+cottage.use().name().toLowerCase(Locale.ROOT);var q=cottage.bounds();var entry=cottage.approach();
-    for(int v=0;v<7;v++)for(int u=-2;u<=2;u++){
-     var t=cottage.point(u,v);int x=t.x(),z=t.z(),top=6-Math.abs(u);int i=z*n+x;
+    for(int v=0;v<cottage.depth();v++)for(int u=-2;u<=2;u++){
+     var t=cottage.point(u,v);int x=t.x(),z=t.z(),top=cottage.roof(u,v);int i=z*n+x;
+     boolean shared=cottage.partyWall(a.cottages(),x,z);
+     if(shared&&b[k(x,1,z)]==MASONRY){for(int y=1;y<top;y++)if(b[k(x,y,z)]!=MASONRY)fail("terrace party wall interrupted");continue;}
      if(owner[i]!=0||safe.get(i)||m.wallBand().get(i)||m.towerBand().get(i)||b[k(x,0,z)]==AIR)fail("cottage lot collision");
      for(int y=1;y<=top;y++)if(preserve.get(k(x,y,z))||b[k(x,y,z)]!=AIR)fail("cottage volume occupied "+x+","+y+","+z+" kind="+b[k(x,y,z)]);
-     b[k(x,0,z)]=Math.abs(u)==2||v==0||v==6?FOUNDATION:FLOOR;
+     b[k(x,0,z)]=Math.abs(u)==2||v==0||v==cottage.depth()-1?FOUNDATION:FLOOR;
      for(int y=1;y<=top;y++){
-      boolean edge=Math.abs(u)==2||v==0||v==6;byte value=AIR;
-      if(edge&&y<top)value=y==1?MASONRY:y==2&&(v==2||v==6&&u!=0)?GLASS:y==3||v==0||v==6?POST:FLOOR;
+      boolean edge=Math.abs(u)==2||v==0||v==cottage.depth()-1;byte value=AIR;
+      if(edge&&y<top)value=y==1?MASONRY:y==2&&(v==2||v==cottage.depth()-1&&u!=0)?GLASS:y==3||v==0||v==cottage.depth()-1?POST:FLOOR;
       if(y==top-1)value=FLOOR;
-      if(y==top)value=u==0?FLOOR:roofStair(u<0?-cottage.dz():cottage.dz(),u<0?cottage.dx():-cottage.dx());
+      if(y==top)value=u==0||cottage.use()==CottageUse.STABLE||cottage.roof(u,v)==cottage.roof(u>0?u-1:u+1,v)?FLOOR:roofStair(u<0?-cottage.dz():cottage.dz(),u<0?cottage.dx():-cottage.dx());
+      if(shared)value=y<top?MASONRY:FLOOR;
       b[k(x,y,z)]=value;
      }
     }
     var door=cottage.door();for(int y=1;y<=2;y++)b[k(door.x(),y,door.z())]=HoldConstructionQuality.token(cottage.dx(),cottage.dz(),y==2,false);
     doors.add(new HoldConstructionQuality.Door(door.x(),0,door.z(),cottage.dx(),cottage.dz(),1,"COTTAGE_ENTRY"));
-    var fixture=cottage.point(-1,3);var access=cottage.point(0,3);byte kind=cottage.use()==CottageUse.WORKSHOP?SMITHING:BARREL;
+    var fixture=cottage.point(-1,3);var access=cottage.point(0,3);byte kind=switch(cottage.use()){case WORKSHOP->SMITHING;case BAKERY->SMOKER;case STABLE->HAY;default->BARREL;};
     b[k(fixture.x(),1,fixture.z())]=kind;probes.add(new Probe(name+"-primary",new Position(access.x(),0,access.z()),new Position(fixture.x(),1,fixture.z()),kind));
     if(cottage.use()==CottageUse.HOUSE){
      var foot=cottage.point(1,4);var head=cottage.point(1,5);var reach=cottage.point(0,4);byte ft=(byte)(BED_FIRST+2*(cottage.dx()==1?1:cottage.dx()==-1?3:cottage.dz()==1?2:0)),hd=(byte)(ft+1);
      b[k(foot.x(),1,foot.z())]=ft;b[k(head.x(),1,head.z())]=hd;beds.add(new Bed(new Position(foot.x(),1,foot.z()),new Position(head.x(),1,head.z()),new Position(reach.x(),0,reach.z()),ft,hd));
-    }else{var f=cottage.point(1,4);var ap=cottage.point(0,4);byte token=cottage.use()==CottageUse.WORKSHOP?CRAFT:BARREL;b[k(f.x(),1,f.z())]=token;probes.add(new Probe(name+"-secondary",new Position(ap.x(),0,ap.z()),new Position(f.x(),1,f.z()),token));}
+    }else{int v=Math.min(4,cottage.depth()-2);var f=cottage.point(1,v);var ap=cottage.point(0,v);byte token=switch(cottage.use()){case WORKSHOP->BLAST;case BAKERY->FURNACE;case STABLE->WATER_CAULDRON;default->BARREL;};b[k(f.x(),1,f.z())]=token;probes.add(new Probe(name+"-secondary",new Position(ap.x(),0,ap.z()),new Position(f.x(),1,f.z()),token));}
     if(!stand(mesh(),k(entry.x(),0,entry.z()))||!anchorOK(mesh()))fail("cottage access "+name);
+   }
+  }
+  // Use previously reserved service/drill courts: keep the central area free
+  // and locate two reachable work points on the edge, outside the road mask.
+  void districtYards(){
+   var c=m.spatial().composition();if(c.circulation().layout().authored()==null)return;
+   for(var court:c.courts()){
+    boolean trade=court.role()==HoldCompositionV2.Yard.SERVICE,drill=court.role()==HoldCompositionV2.Yard.DRILL;
+    if(!trade&&!drill)continue;Box q=court.bounds();if(q.w()<5||q.d()<5)continue;
+    String name=trade?"market-court":"drill-court";if(probes.stream().anyMatch(v->v.id().startsWith(name)))continue;
+    var center=q.center();List<Point> candidates=new ArrayList<>();var seen=HoldConstructionQuality.reachable(mesh());
+    for(int z=q.z();z<q.endZ();z++)for(int x=q.x();x<q.endX();x++){
+     if(x!=q.x()&&x!=q.endX()-1&&z!=q.z()&&z!=q.endZ()-1)continue;
+     if(owner[z*n+x]!=0||safe.get(z*n+x)||galleryReserved(x,z)||preserve.get(k(x,1,z))||b[k(x,1,z)]!=AIR||b[k(x,2,z)]!=AIR||b[k(x,0,z)]==AIR||m.wallBand().get(z*n+x)||m.towerBand().get(z*n+x))continue;
+     var here=new Position(x,0,z);if(probes.stream().anyMatch(v->v.support().equals(here))||beds.stream().anyMatch(v->v.access().equals(here)))continue;
+     candidates.add(new Point(x,z));
+    }
+    boolean done=false;
+    for(Point first:candidates){for(Point second:candidates){if(Math.abs(first.x()-second.x())+Math.abs(first.z()-second.z())<3)continue;
+     Point[] loc={first,second};byte[] kinds=trade?new byte[]{BARREL,CRAFT}:new byte[]{FLETCHING,HAY};int start=probes.size();boolean good=true;
+     for(int j=0;j<2;j++){Point t=loc[j];Point ap=null;for(var d:HoldSpatialPlan.DIR){int x=t.x()+d[0],z=t.z()+d[1];if(!in(x,z)||!q.contains(x,z)||x==loc[1-j].x()&&z==loc[1-j].z()||!seen.get(k(x,0,z)))continue;ap=new Point(x,z);break;}if(ap==null){good=false;break;}
+      b[k(t.x(),1,t.z())]=kinds[j];probes.add(new Probe(name+"-"+j,new Position(ap.x(),0,ap.z()),new Position(t.x(),1,t.z()),kinds[j]));}
+     if(good&&anchorOK(mesh())&&stand(mesh(),k(center.x(),0,center.z()))){courtDetails++;done=true;break;}
+     for(int j=0;j<2;j++)b[k(loc[j].x(),1,loc[j].z())]=AIR;while(probes.size()>start)probes.removeLast();
+    }if(done)break;}
    }
   }
   void additionalRoutes(Mesh out){
@@ -275,7 +303,7 @@ final class HoldFortAssembly {
     routes.add(new Route("bailey-approach",path(out,root,start,false)));routes.add(new Route("inner-bailey-gate",path(out,start,end,true)));routes.add(new Route("inner-wallwalk-access",path(out,end,deck,false)));routes.add(new Route("bailey-return",path(out,deck,root,false)));}
   }
   Result build(){for(var mass:m.spatial().composition().masses())if(mass.id()!=hall.mass()){int a=probes.size(),c=beds.size(),d=lanterns.size();byte[] prior=b.clone();shell(mass);reserveGalleryLanding(mass);sharedRoom(mass);if(mass.role()==HoldCompositionV2.Room.KEEP||mass.role()==HoldCompositionV2.Room.CHAMBERS)privateRoom(mass);furnish(mass);int changes=0;for(int i=0;i<b.length;i++)if(b[i]!=prior[i])changes++;var pr=profiles.getLast();buildings.add(new Building(mass.id(),mass.role().name(),mass.original(),mass.wings(),pr.eaveY(),pr.ridgeY(),changes,List.copyOf(probes.subList(a,probes.size())),List.copyOf(beds.subList(c,beds.size())),List.copyOf(lanterns.subList(d,lanterns.size()))));}
-   defensive();cottages();courts();bailey();gallery();Mesh out=mesh();additionalRoutes(out);if(!anchorOK(out))fail("final route lost");var r=new HoldConstructionQuality.Result(out,List.copyOf(doors),base.filledHoles(),base.stairFill(),base.groundedStairs(),base.omittedFixtures(),HoldConstructionQuality.reachable(out).cardinality(),base.checkedFacadeCells());var root=m.spatial().composition().circulation().layout().courtyard().center();Position cursor=new Position(root.x(),0,root.z());for(var q:probes){routes.add(new Route(q.id(),path(out,cursor,q.support(),false)));cursor=q.support();}for(var q:beds){routes.add(new Route("bed-"+q.foot().x()+"-"+q.foot().z(),path(out,cursor,q.access(),false)));cursor=q.access();}routes.add(new Route("return-court",path(out,cursor,new Position(root.x(),0,root.z()),false)));var delta=new LinkedHashMap<Integer,Byte>();for(int i=0;i<b.length;i++)if(b[i]!=m.blocks()[i])delta.put(i,b[i]);var result=new Result(r,List.copyOf(buildings),List.copyOf(probes),List.copyOf(beds),List.copyOf(lanterns),List.copyOf(routes),Map.copyOf(delta),wallDetails,towerDetails,courtDetails,List.copyOf(canopies),List.copyOf(privateRooms));check(r,result);return result;}
+   defensive();cottages();courts();bailey();districtYards();gallery();Mesh out=mesh();additionalRoutes(out);if(!anchorOK(out))fail("final route lost");var r=new HoldConstructionQuality.Result(out,List.copyOf(doors),base.filledHoles(),base.stairFill(),base.groundedStairs(),base.omittedFixtures(),HoldConstructionQuality.reachable(out).cardinality(),base.checkedFacadeCells());var root=m.spatial().composition().circulation().layout().courtyard().center();Position cursor=new Position(root.x(),0,root.z());for(var q:probes){routes.add(new Route(q.id(),path(out,cursor,q.support(),false)));cursor=q.support();}for(var q:beds){routes.add(new Route("bed-"+q.foot().x()+"-"+q.foot().z(),path(out,cursor,q.access(),false)));cursor=q.access();}routes.add(new Route("return-court",path(out,cursor,new Position(root.x(),0,root.z()),false)));var delta=new LinkedHashMap<Integer,Byte>();for(int i=0;i<b.length;i++)if(b[i]!=m.blocks()[i])delta.put(i,b[i]);var result=new Result(r,List.copyOf(buildings),List.copyOf(probes),List.copyOf(beds),List.copyOf(lanterns),List.copyOf(routes),Map.copyOf(delta),wallDetails,towerDetails,courtDetails,List.copyOf(canopies),List.copyOf(privateRooms));check(r,result);return result;}
  }
  static void check(HoldConstructionQuality.Result r,Result d){Mesh m=r.mesh();for(var e:d.writes().entrySet())if(m.blocks()[e.getKey()]!=e.getValue())throw new IllegalStateException("authored cell mismatch "+e.getKey());var seen=HoldConstructionQuality.reachable(m);for(var q:d.probes()){var a=q.support();var f=q.fixture();if(!seen.get(m.at(a.x(),a.y(),a.z()))||m.get(f.x(),f.y(),f.z())!=q.expected())throw new IllegalStateException("fixture "+q.id());}for(var q:d.beds()){var a=q.access();var f=q.foot();var t=q.head();if(!seen.get(m.at(a.x(),a.y(),a.z()))||m.get(f.x(),f.y(),f.z())!=q.footKind()||m.get(t.x(),t.y(),t.z())!=q.headKind()||m.get(f.x(),f.y()-1,f.z())==AIR||m.get(t.x(),t.y()-1,t.z())==AIR)throw new IllegalStateException("bed pair");}for(var t:d.canopies()){for(var a:t.posts())if(m.get(a.x(),a.y(),a.z())!=POST||m.get(a.x(),a.y()-1,a.z())==AIR)throw new IllegalStateException("canopy post");for(var a:t.roof())if(m.get(a.x(),a.y(),a.z())==AIR||m.get(a.x(),a.y()-1,a.z())==AIR)throw new IllegalStateException("canopy roof");}for(var l:d.lanterns())if(m.get(l.x(),l.y(),l.z())!=LANTERN||m.get(l.x(),l.y()+1,l.z())==AIR)throw new IllegalStateException("lantern support");}
 }

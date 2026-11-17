@@ -51,10 +51,15 @@ record SharedRoom(Box parent,Box room,Point door,int dx,int dz){
     Point point(int u,int v){return new Point(door.x()+dx*v-dz*u,door.z()+dz*v+dx*u);}
     boolean landing(int x,int z){int u=(x-door.x())*(-dz)+(z-door.z())*dx,v=(x-door.x())*dx+(z-door.z())*dz;return Math.abs(u)<=1&&v>=-4&&v<=-1&&parent.contains(x,z);}
 }
-enum CottageUse { HOUSE, WORKSHOP, STOREHOUSE }
+enum CottageUse { HOUSE, WORKSHOP, STOREHOUSE, BAKERY, STABLE }
 record Cottage(Box bounds,Point door,int dx,int dz,CottageUse use){
     Point point(int u,int v){return new Point(door.x()+dx*v-dz*u,door.z()+dz*v+dx*u);}
     Point approach(){return point(0,-2); }
+    int depth(){return dx!=0?bounds.w():bounds.d();}
+    int roof(int u,int v){return switch(use){case HOUSE,WORKSHOP->6-Math.abs(u);case BAKERY->6-Math.abs(u)/2;case STOREHOUSE->5-Math.abs(u)/2;case STABLE->5;};}
+    boolean shares(Cottage b){return use==CottageUse.HOUSE&&b.use==CottageUse.HOUSE&&depth()==b.depth()&&dx==b.dx&&dz==b.dz&&(door.x()-b.door.x())*dx+(door.z()-b.door.z())*dz==0&&Math.abs((door.x()-b.door.x())*(-dz)+(door.z()-b.door.z())*dx)==4;}
+    boolean partyWall(List<Cottage> all,int x,int z){return all.stream().anyMatch(b->b!=this&&shares(b)&&b.bounds.contains(x,z));}
+    Cottage withUse(CottageUse role){int len=role==CottageUse.STOREHOUSE||role==CottageUse.BAKERY?5:7;var end=point(2,len-1);var start=point(-2,0);return new Cottage(new Box(Math.min(start.x(),end.x()),Math.min(start.z(),end.z()),Math.abs(end.x()-start.x())+1,Math.abs(end.z()-start.z())+1),door,dx,dz,role);}
 }
 record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension,Gallery gallery,Bailey bailey,SharedRoom shared,List<Cottage> cottages) {
     Authored {cottages=List.copyOf(cottages);}
@@ -128,13 +133,21 @@ static Plan addCottages(Plan p){
         options.add(new Candidate(new Cottage(room,new Point(x,z),dx,dz,CottageUse.HOUSE),score));
     }
     List<Cottage> chosen=new ArrayList<>();Plan result=p;
-    int tried=0;for(var option:options.stream().sorted(Comparator.comparingInt(Candidate::score)).toList()){
-        if(chosen.size()>=8)break;var c=option.room();if(chosen.stream().anyMatch(q->overlaps(padded(q.bounds(),2),c.bounds())||q.bounds().contains(c.approach().x(),c.approach().z())||c.bounds().contains(q.approach().x(),q.approach().z())))continue;
-        CottageUse use=switch(chosen.size()%4){case 1->CottageUse.WORKSHOP;case 3->CottageUse.STOREHOUSE;default->CottageUse.HOUSE;};
-        if(++tried>256)break;var rooms=new ArrayList<>(chosen);rooms.add(new Cottage(c.bounds(),c.door(),c.dx(),c.dz(),use));var candidate=withCottages(p,rooms);var next=HoldCirculationPlan.connect(candidate);if(next==null)continue;
+    Point trade=p.gates().getFirst().approach(),residential=p.plots().getFirst().bounds().center();
+    CottageUse[] program={CottageUse.HOUSE,CottageUse.HOUSE,CottageUse.WORKSHOP,CottageUse.BAKERY,CottageUse.HOUSE,CottageUse.STOREHOUSE,CottageUse.HOUSE,CottageUse.STABLE};
+    for(int slot=0;slot<program.length;slot++){
+      CottageUse use=program[slot];int tried=0;var previous=List.copyOf(chosen);
+      var ranked=options.stream().sorted(Comparator.comparingInt(option->{var c=option.room().withUse(use);Point mid=c.bounds().center();Point focus=use==CottageUse.HOUSE?residential:trade;
+        int score=option.score()+2*(Math.abs(mid.x()-focus.x())+Math.abs(mid.z()-focus.z()));
+        if(use==CottageUse.HOUSE){if(previous.stream().anyMatch(c::shares))score-=120;else if(previous.stream().anyMatch(q->q.use()==use&&Math.abs(mid.x()-q.bounds().center().x())+Math.abs(mid.z()-q.bounds().center().z())<=18))score-=20;}
+        else if(previous.stream().anyMatch(q->q.use()!=CottageUse.HOUSE&&Math.abs(mid.x()-q.bounds().center().x())+Math.abs(mid.z()-q.bounds().center().z())<=18))score-=25;
+        return score;})).toList();
+      for(var option:ranked){var c=option.room().withUse(use);if(chosen.stream().anyMatch(q->!q.shares(c)&&overlaps(padded(q.bounds(),2),c.bounds())||q.bounds().contains(c.approach().x(),c.approach().z())||c.bounds().contains(q.approach().x(),q.approach().z())))continue;
+        if(++tried>64)break;var rooms=new ArrayList<>(chosen);rooms.add(c);var candidate=withCottages(p,rooms);var next=HoldCirculationPlan.connect(candidate);if(next==null)continue;
         // Keep the actual primary route and mass ownership intact, not just reachable.
         var nextRoads=next.main();nextRoads.or(next.secondary());var required=route.main();required.or(route.secondary());required.andNot(nextRoads);if(!required.isEmpty()||!route.main().equals(next.main()))continue;
-        try{var composition=HoldCompositionV2.composeArchitectureFirst(next);if(!base.masses().equals(composition.masses())||!base.connections().equals(composition.connections())||!base.courts().equals(composition.courts()))continue;chosen=rooms;result=candidate;}catch(IllegalStateException e){/* try another local street-front lot */}
+        try{var composition=HoldCompositionV2.composeArchitectureFirst(next);if(!base.masses().equals(composition.masses())||!base.connections().equals(composition.connections())||!base.courts().equals(composition.courts()))continue;chosen=rooms;result=candidate;break;}catch(IllegalStateException e){/* try another local street-front lot */}
+      }
     }
     return result;
 }
