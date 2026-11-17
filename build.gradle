@@ -757,3 +757,18 @@ tasks.register('auditHoldNavigation', JavaExec) {
     mainClass = 'com.bannerclaim.HoldNavigationAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldNavigation') }
+
+
+tasks.register('compileHoldAccessRepairAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/HoldNavigationPlan.java',
+        'src/main/java/com/bannerclaim/HoldAccessRepair.java',
+        'src/audit/java/com/bannerclaim/HoldAccessRepairAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('hold-access-repair-audit-classes')
+}
+tasks.register('auditHoldAccessRepair', JavaExec) {
+    dependsOn tasks.named('compileHoldAccessRepairAudit')
+    classpath = files(layout.buildDirectory.dir('hold-access-repair-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldAccessRepairAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldAccessRepair') }
