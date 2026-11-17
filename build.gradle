@@ -806,6 +806,7 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/audit/java/com/bannerclaim/HoldHallBenchmark.java',
         'src/main/java/com/bannerclaim/HoldFortAssembly.java',
         'src/audit/java/com/bannerclaim/HoldFortBenchmark.java',
+        'src/audit/java/com/bannerclaim/HoldFortVariationAudit.java',
         'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
@@ -1114,4 +1115,19 @@ tasks.register('exportHoldFortBenchmark', JavaExec) {
     args layout.buildDirectory.dir('reports/realmforge/hold-fort-benchmark').get().asFile.absolutePath,
          providers.gradleProperty('holdSeed').getOrElse('31'),
          providers.gradleProperty('holdRegion').getOrElse('ARID')
+}
+
+
+// V7D.4 opt-in bounded authored variation, no live NPC placement.
+tasks.register('exportHoldFortVariation', JavaExec) {
+    group = 'verification'
+    description = 'Export accepted authored L2 Ranger fort variants and report rejected seeds.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldFortVariationAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-fort-variation').get().asFile.absolutePath,
+        providers.gradleProperty('holdRegion').getOrElse('ARID'),
+        providers.gradleProperty('holdSeed').getOrElse('31'),
+        providers.gradleProperty('holdAttempts').getOrElse('1')
 }
