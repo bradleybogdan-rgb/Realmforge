@@ -13,7 +13,8 @@ final class HoldFunctionalArchitecture {
     }
     record Item(String use,byte kind){}
     private HoldFunctionalArchitecture(){}
-    static Result furnish(HoldArchitecturalRefinement.Result r){var raised=HoldTowerLevels.raise(r.mesh());var updated=new HoldArchitecturalRefinement.Result(raised.mesh(),r.divisions(),r.buttresses(),r.gatePiers(),r.corniceBlocks(),r.roofSteps(),r.towerHeights());return new Builder(updated,raised.upper()).build();}
+    static Result furnish(HoldArchitecturalRefinement.Result r){return furnish(r,false);}
+    static Result furnish(HoldArchitecturalRefinement.Result r,boolean strict){var raised=HoldTowerLevels.raise(r.mesh(),strict);var updated=new HoldArchitecturalRefinement.Result(raised.mesh(),r.divisions(),r.buttresses(),r.gatePiers(),r.corniceBlocks(),r.roofSteps(),r.towerHeights());return new Builder(updated,raised.upper()).build();}
     static List<Item> program(String name){return switch(name){
         case "KEEP"->List.of(new Item("records",BOOKS),new Item("map desk",CARTOGRAPHY),new Item("supplies",BARREL));
         case "BARRACKS"->List.of(new Item("equipment",BARREL),new Item("uniform repair",LOOM),new Item("bunk platform",WOOL));

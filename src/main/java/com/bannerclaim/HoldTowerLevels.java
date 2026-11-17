@@ -9,13 +9,15 @@ final class HoldTowerLevels {
     record Upper(int tower,Cell landing,Cell lookout,Box footprint){}
     record Result(Mesh mesh,List<Upper> upper){Result{upper=List.copyOf(upper);}}
     private HoldTowerLevels(){}
-    static Result raise(Mesh base){var l=base.spatial().composition().circulation().layout();if(l.tier()==1)return new Result(base,List.of());List<Upper> upper=new ArrayList<>();Mesh m=base;
+    static Result raise(Mesh base){return raise(base,false);}
+    static Result raise(Mesh base,boolean strict){var l=base.spatial().composition().circulation().layout();if(l.tier()==1)return new Result(base,List.of());List<Upper> upper=new ArrayList<>();Mesh m=base;
         // A limited number of raised battlements, retaining the remaining cultural crowns.
         for(int i=0;i<l.towers().size()&&upper.size()<Math.max(1,l.tier()-2);i++){
-            Point t=l.towers().get(i);int n=m.width();if(t.x()<4||t.z()<4||t.x()+4>=n||t.z()+4>=n)continue;
+            Point t=l.towers().get(i);int n=m.width();if(strict&&outsideCanopy(m,t))continue;if(t.x()<4||t.z()<4||t.x()+4>=n||t.z()+4>=n)continue;
             for(int[] d:HoldSpatialPlan.DIR){boolean done=false;for(int side:new int[]{-3,3}){var trial=trial(m,i,t,d[0],d[1],side);if(trial!=null){m=trial.mesh();upper.add(trial.upper().getFirst());done=true;break;}}if(done)break;}
         }return new Result(m,upper);
     }
+    static boolean outsideCanopy(Mesh m,Point t){int n=m.width(),y=m.spatial().storey();for(int dz=-5;dz<=5;dz++)for(int dx=-5;dx<=5;dx++){if(Math.max(Math.abs(dx),Math.abs(dz))!=5)continue;int x=t.x()+dx,z=t.z()+dz;if(x<0||z<0||x>=n||z>=n)continue;for(int h=y+3;h<m.height();h++)if(m.get(x,h,z)!=AIR)return true;}return false;}
     static Result trial(Mesh m,int id,Point t,int dx,int dz,int side){var sp=m.spatial();int n=m.width(),p=n*n,level=sp.storey(),top=level+4,h=Math.max(m.height(),top+5);int[] owner=sp.composition().owner();Box box=new Box(t.x()-4,t.z()-4,9,9);
         // Only isolated outer defensive tower footprints; no editing adjacent building roofs,
         // other towers, gate spans, or existing elevated building-to-wall connectors.

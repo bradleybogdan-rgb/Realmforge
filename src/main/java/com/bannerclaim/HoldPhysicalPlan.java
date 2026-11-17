@@ -9,12 +9,12 @@ import static com.bannerclaim.HoldLayoutPlan.*;
 final class HoldPhysicalPlan {
     static final int VERSION=1;
     static final byte AIR=0, FOUNDATION=1, ROAD=2, MASONRY=3, DECK=4, TRIM=5,
-        FLOOR=6, NORTH=7, EAST=8, SOUTH=9, WEST=10, GROUND=11, YARD=12, ROOF=13, POST=14, GLASS=15, BARREL=16, CRAFT=17, FURNACE=18, BLAST=19, SMOKER=20, SMITHING=21, LOOM=22, BOOKS=23, HAY=24, WOOL=25, CARTOGRAPHY=26, FLETCHING=27, MAX_BLOCK=FLETCHING;
+        FLOOR=6, NORTH=7, EAST=8, SOUTH=9, WEST=10, GROUND=11, YARD=12, ROOF=13, POST=14, GLASS=15, BARREL=16, CRAFT=17, FURNACE=18, BLAST=19, SMOKER=20, SMITHING=21, LOOM=22, BOOKS=23, HAY=24, WOOL=25, CARTOGRAPHY=26, FLETCHING=27, DOOR_FIRST=28, DOOR_LAST=43, MAX_BLOCK=DOOR_LAST;
     record Mesh(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Plan culture,int width,int height,byte[] blocks,
                 BitSet wallBand,BitSet towerBand,int stairBlocks,int battlementBlocks,int gatehouses,int roofedTowers,int roofedGates,int piers,int stringers,BitSet pierEdits,int shellBlocks,int roofBlocks,int windowBlocks) {
         int at(int x,int y,int z){return (y*width+z)*width+x;}
         byte get(int x,int y,int z){return blocks[at(x,y,z)];}
-        String state(byte kind){var p=culture.palette();return "minecraft:"+switch(kind){
+        String state(byte kind){var p=culture.palette();if(kind>=DOOR_FIRST&&kind<=DOOR_LAST){int d=kind-DOOR_FIRST;return "minecraft:"+p.timber().replace("_planks","_door")+"[facing="+new String[]{"north","east","south","west"}[d/4]+",half="+((d&2)==0?"lower":"upper")+",hinge="+((d&1)==0?"left":"right")+",open=false,powered=false]";}return "minecraft:"+switch(kind){
             case BARREL->"barrel[facing=up,open=false]";case CRAFT->"crafting_table";case FURNACE->"furnace[facing=north,lit=false]";case BLAST->"blast_furnace[facing=north,lit=false]";case SMOKER->"smoker[facing=north,lit=false]";case SMITHING->"smithing_table";case LOOM->"loom[facing=north]";case BOOKS->"bookshelf";case HAY->"hay_block[axis=y]";case WOOL->"white_wool";case CARTOGRAPHY->"cartography_table";case FLETCHING->"fletching_table";case AIR->"air";case GLASS->"glass";case ROOF->p.roof();case POST->p.post();case GROUND->"grass_block";case YARD->"coarse_dirt";case FOUNDATION,MASONRY->p.masonry();case ROAD->p.paving();case DECK,TRIM->p.trim();case FLOOR->p.timber();
             case NORTH,EAST,SOUTH,WEST->p.masonryStair()+"[facing="+switch(kind){case NORTH->"north";case EAST->"east";case SOUTH->"south";default->"west";}+",half=bottom,shape=straight,waterlogged=false]";
             default->throw new IllegalArgumentException("Unknown block kind "+kind);};}
@@ -22,6 +22,7 @@ final class HoldPhysicalPlan {
     static Mesh build(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,false).build();}
     static Mesh buildEnclosed(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,true).build();}
     static Mesh buildRefined(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,true,true).build();}
+    static Mesh buildQualityBase(HoldSpatialPlan.Plan spatial,HoldCulturalArchitecture.Region region,long seed){return new Builder(spatial,region,seed,true,true,true).build();}
     /** Six-neighbor structural attachment test. Not a real structural engineering simulation. */
     static BitSet grounded(Mesh m){int n=m.width(),p=n*n;byte[] b=m.blocks();BitSet seen=new BitSet(b.length);int[] q=new int[b.length];int head=0,tail=0;
         for(int i=0;i<p;i++)if(b[i]!=AIR){seen.set(i);q[tail++]=i;}
@@ -50,9 +51,10 @@ final class HoldPhysicalPlan {
         final HoldSpatialPlan.Plan s;final HoldCompositionV2.Plan c;final HoldLayoutPlan.Plan l;final HoldCirculationPlan.Plan r;
         final HoldCulturalArchitecture.Plan style;final int n,p,h,rise;final byte[] blocks;final List<BitSet> support,air;
         final int[] owner,yard;final BitSet walls=new BitSet(),towers=new BitSet(),footprint=new BitSet(),road,gate,protectedColumns=new BitSet();
-        int stairs,battlements,gatehouses,roofedTowers,roofedGates,piers,stringers,shellBlocks,roofBlocks,windowBlocks;final boolean enclosed;final BitSet pierEdits=new BitSet();
+        int stairs,battlements,gatehouses,roofedTowers,roofedGates,piers,stringers,shellBlocks,roofBlocks,windowBlocks;final boolean enclosed,strictCanopy;final BitSet pierEdits=new BitSet();
         Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed){this(s,region,seed,enclosed,false);}
-        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed,boolean refined){this.enclosed=enclosed;this.s=s;rise=s.storey();c=s.composition();r=c.circulation();l=r.layout();n=l.size();p=n*n;support=s.support();air=s.clearance();style=refined?HoldArchitecturalRefinement.geometry(s,l.culture(),region,seed):HoldCulturalArchitecture.design(s,l.culture(),region,seed);h=Math.max(Math.max(12,support.size()),1+Math.max(style.crowns().stream().mapToInt(HoldCulturalArchitecture.TowerCell::y).max().orElse(0),enclosed?style.roofs().stream().mapToInt(HoldCulturalArchitecture.RoofCell::y).max().orElse(0):0));blocks=new byte[p*h];owner=c.owner();yard=c.yard();road=r.main();road.or(r.secondary());gate=r.gatePassages();protectedColumns.or(road);protectedColumns.or(gate);protectedColumns.or(r.stairApproaches());}
+        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed,boolean refined){this(s,region,seed,enclosed,refined,false);}
+        Builder(HoldSpatialPlan.Plan s,HoldCulturalArchitecture.Region region,long seed,boolean enclosed,boolean refined,boolean strictCanopy){this.strictCanopy=strictCanopy;this.enclosed=enclosed;this.s=s;rise=s.storey();c=s.composition();r=c.circulation();l=r.layout();n=l.size();p=n*n;support=s.support();air=s.clearance();style=refined?HoldArchitecturalRefinement.geometry(s,l.culture(),region,seed):HoldCulturalArchitecture.design(s,l.culture(),region,seed);h=Math.max(Math.max(12,support.size()),1+Math.max(style.crowns().stream().mapToInt(HoldCulturalArchitecture.TowerCell::y).max().orElse(0),enclosed?style.roofs().stream().mapToInt(HoldCulturalArchitecture.RoofCell::y).max().orElse(0):0));blocks=new byte[p*h];owner=c.owner();yard=c.yard();road=r.main();road.or(r.secondary());gate=r.gatePassages();protectedColumns.or(road);protectedColumns.or(gate);protectedColumns.or(r.stairApproaches());}
         int at(int x,int z){return z*n+x;}boolean in(int x,int z){return x>=0&&z>=0&&x<n&&z<n;}
         byte get(int i,int y){return blocks[y*p+i];}
         boolean clear(int i,int y){return y<air.size()&&air.get(y).get(i);}
@@ -126,10 +128,22 @@ final class HoldPhysicalPlan {
                 while(xx!=target%n||zz!=target/n){if(xx!=target%n)xx+=Integer.signum(target%n-xx);else zz+=Integer.signum(target/n-zz);int j=at(xx,zz);if(nearMass(j)||!capFree(j,minEave)){ok=false;break;}beam.add(j);}
                 if(ok)candidates.add(new Pier(i,beam,dx,dz));
             }
-            List<Pier> chosen=new ArrayList<>();for(Pier a:candidates)for(Pier b:candidates)if(chosen.isEmpty()&&a.cell()!=b.cell()&&a.dx()*b.dx()+a.dz()*b.dz()<0){chosen.add(a);chosen.add(b);}
-            if(chosen.isEmpty())return false;
-            // Add additional non-adjacent pillars for a stable-looking supported canopy.
-            for(Pier a:candidates)if(chosen.size()<4&&chosen.stream().allMatch(b->Math.abs(a.dx()-b.dx())+Math.abs(a.dz()-b.dz())>=3))chosen.add(a);
+            List<Pier> chosen=new ArrayList<>();
+            if(strictCanopy){
+                // A complete symmetric four-post frame or no canopy. Keep posts
+                // on the supported tower perimeter; conversion checks adjacent posts.
+                for(Pier a:candidates){if(a.dx()<2||a.dz()<2||a.dx()>radius+1||a.dz()>radius+1)continue;
+                    var b=candidates.stream().filter(v->v.dx()==-a.dx()&&v.dz()==a.dz()).findFirst();
+                    var c=candidates.stream().filter(v->v.dx()==a.dx()&&v.dz()==-a.dz()).findFirst();
+                    var d=candidates.stream().filter(v->v.dx()==-a.dx()&&v.dz()==-a.dz()).findFirst();
+                    if(b.isPresent()&&c.isPresent()&&d.isPresent()){chosen.addAll(List.of(a,b.get(),c.get(),d.get()));break;}
+                }
+                if(chosen.size()!=4)return false;
+            }else{
+                for(Pier a:candidates)for(Pier b:candidates)if(chosen.isEmpty()&&a.cell()!=b.cell()&&a.dx()*b.dx()+a.dz()*b.dz()<0){chosen.add(a);chosen.add(b);}
+                if(chosen.isEmpty())return false;
+                for(Pier a:candidates)if(chosen.size()<4&&chosen.stream().allMatch(b->Math.abs(a.dx()-b.dx())+Math.abs(a.dz()-b.dz())>=3))chosen.add(a);
+            }
             byte post=l.culture().equals("dwarven")||l.culture().equals("orcish")||l.culture().equals("undead")||l.culture().equals("demon")?MASONRY:POST;
             for(Pier a:chosen){for(int y=rise+1;y<=minEave;y++)place(a.cell(),y,post);for(int j:a.beam())place(j,minEave,TRIM);}
             for(var e:roof.entrySet())for(int y=minEave;y<=e.getValue();y++)place(e.getKey(),y,ROOF);
