@@ -10696,6 +10696,22 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             p.role()+" "+p.bounds().w()+"x"+p.bounds().d()+" at "+p.bounds().x()+","+p.bounds().z()+" ("+p.floors()+" floor target)").collect(java.util.stream.Collectors.joining("; ")));
         return reply(src,"Prototype plan only; no blocks placed, no routes certified. Use Gradle previewHoldLayouts for diagrams.");
     }
+    /** Read-only circulation lab. The reserved planar routes do not certify Minecraft movement. */
+    static int circulationPreview(CommandSourceStack src,String name,int index,int requestedTier,String family){
+        Kingdom k=kingdom(src,name);Territory t=territory(k,index);
+        int tier=requestedTier==0?(t.sizeChunks<6?1:t.sizeChunks<9?2:t.sizeChunks<12?3:4):requestedTier;
+        long seed=HoldLayoutPlan.seed(k.culture,t.dimension,t.x,t.z,tier);
+        HoldCirculationPlan.Plan plan=family.isEmpty()?HoldCirculationPlan.generate(k.culture,tier,seed):
+            HoldCirculationPlan.generate(k.culture,tier,seed,HoldLayoutPlan.Family.valueOf(family.toUpperCase(Locale.ROOT)));
+        var layout=plan.layout();
+        reply(src,"Circulation preview ONLY: "+t.name+" | L"+tier+" "+layout.family()+" / "+k.culture+
+            " | "+layout.size()+"x"+layout.size()+" | layout seed "+Long.toUnsignedString(layout.seed(),16)+
+            (layout.seed()==seed?"":" (regenerated to fit corridors)"));
+        reply(src,plan.links().size()+" connected route(s) | "+plan.main().cardinality()+" primary road cells (5 wide) | "+
+            plan.secondary().cardinality()+" additional secondary path cells (3 wide) | "+plan.wallWalks().size()+
+            " planned elevated wall-walk component(s) | "+layout.stairs().size()+" stair reservations");
+        return reply(src,"All planned entries linked to the courtyard. No blocks placed; no physical stair or siege AI certification. Run previewHoldCirculation for diagrams.");
+    }
     static int towerStatus(CommandSourceStack src,String name,int index,boolean attempt){
         Kingdom k=kingdom(src,name);Territory t=territory(k,index);
         ResourceLocation dim=ResourceLocation.tryParse(t.dimension);
@@ -10765,6 +10781,13 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             .executes(c->safe(c.getSource(),()->layoutPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),"")))
             .then(Commands.argument("family",StringArgumentType.word())
               .executes(c->safe(c.getSource(),()->layoutPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),str(c,"family")))))))));
+      root.then(Commands.literal("circulationpreview").then(Commands.argument("kingdom",StringArgumentType.word())
+        .then(Commands.argument("territory",IntegerArgumentType.integer(0))
+          .executes(c->safe(c.getSource(),()->circulationPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),0,"")))
+          .then(Commands.argument("tier",IntegerArgumentType.integer(1,4))
+            .executes(c->safe(c.getSource(),()->circulationPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),"")))
+            .then(Commands.argument("family",StringArgumentType.word())
+              .executes(c->safe(c.getSource(),()->circulationPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),str(c,"family")))))))));
       root.then(Commands.literal("expand").then(Commands.argument("kingdom",StringArgumentType.word()).executes(c->safe(c.getSource(),()->expandReal(c.getSource(),str(c,"kingdom"))))));
       root.then(Commands.literal("claim").then(Commands.argument("kingdom",StringArgumentType.word()).then(Commands.argument("territory",IntegerArgumentType.integer(0)).executes(c->safe(c.getSource(),()->claim(c.getSource(),str(c,"kingdom"),num(c,"territory")))))));
       root.then(Commands.literal("holding").then(Commands.literal("founder")
