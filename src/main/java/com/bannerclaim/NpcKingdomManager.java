@@ -10712,6 +10712,24 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             " planned elevated wall-walk component(s) | "+layout.stairs().size()+" stair reservations");
         return reply(src,"All planned entries linked to the courtyard. No blocks placed; no physical stair or siege AI certification. Run previewHoldCirculation for diagrams.");
     }
+    /** Read-only architecture and local biome material preview. */
+    static int culturePreview(CommandSourceStack src,String name,int index){
+        Kingdom k=kingdom(src,name);Territory t=territory(k,index);
+        ResourceLocation dim=ResourceLocation.tryParse(t.dimension);
+        if(dim==null)throw new IllegalArgumentException("Invalid holding dimension");
+        ServerLevel level=src.getServer().getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+        if(level==null)throw new IllegalArgumentException("Holding dimension unavailable");
+        if(!level.hasChunk(t.x>>4,t.z>>4))return reply(src,"Load the holding center chunk for biome preview.");
+        int tier=t.sizeChunks<6?1:t.sizeChunks<9?2:t.sizeChunks<12?3:4;
+        long seed=HoldLayoutPlan.seed(k.culture,t.dimension,t.x,t.z,tier);
+        int y=level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,t.x,t.z);
+        y=Math.max(level.getMinBuildHeight(),Math.min(level.getMaxBuildHeight()-1,y));
+        var local=HoldBiomeMaterials.resolve(level,new BlockPos(t.x,y,t.z),seed);
+        var style=HoldCulturalArchitecture.style(k.culture);
+        reply(src,"Architecture preview ONLY: "+t.name+" | "+k.culture+" | "+style.roof()+", "+style.tower()+", "+style.crown()+", "+style.arch());
+        reply(src,"Local biome: "+local.biome()+" | "+local.region()+" | base temperature "+local.temperature());
+        return reply(src,"Palette: "+String.join(", ",local.palette().blocks())+" | no blocks placed or saved design changed.");
+    }
     static int towerStatus(CommandSourceStack src,String name,int index,boolean attempt){
         Kingdom k=kingdom(src,name);Territory t=territory(k,index);
         ResourceLocation dim=ResourceLocation.tryParse(t.dimension);
@@ -10788,6 +10806,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             .executes(c->safe(c.getSource(),()->circulationPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),"")))
             .then(Commands.argument("family",StringArgumentType.word())
               .executes(c->safe(c.getSource(),()->circulationPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),str(c,"family")))))))));
+      root.then(Commands.literal("culturepreview").then(Commands.argument("kingdom",StringArgumentType.word())
+        .then(Commands.argument("territory",IntegerArgumentType.integer(0))
+          .executes(c->safe(c.getSource(),()->culturePreview(c.getSource(),str(c,"kingdom"),num(c,"territory")))))));
       root.then(Commands.literal("expand").then(Commands.argument("kingdom",StringArgumentType.word()).executes(c->safe(c.getSource(),()->expandReal(c.getSource(),str(c,"kingdom"))))));
       root.then(Commands.literal("claim").then(Commands.argument("kingdom",StringArgumentType.word()).then(Commands.argument("territory",IntegerArgumentType.integer(0)).executes(c->safe(c.getSource(),()->claim(c.getSource(),str(c,"kingdom"),num(c,"territory")))))));
       root.then(Commands.literal("holding").then(Commands.literal("founder")

@@ -792,6 +792,8 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/main/java/com/bannerclaim/HoldCirculationPlan.java',
         'src/main/java/com/bannerclaim/HoldCompositionV2.java',
         'src/main/java/com/bannerclaim/HoldSpatialPlan.java',
+        'src/main/java/com/bannerclaim/HoldCulturalArchitecture.java',
+        'src/audit/java/com/bannerclaim/HoldCultureAudit.java',
         'src/audit/java/com/bannerclaim/HoldLayoutAudit.java',
         'src/audit/java/com/bannerclaim/HoldCirculationAudit.java',
         'src/audit/java/com/bannerclaim/HoldCompositionV2Audit.java',
@@ -874,3 +876,23 @@ tasks.register('previewHoldSpatial', JavaExec) {
     args layout.buildDirectory.file('reports/realmforge/hold-spatial-gallery.html').get().asFile.absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldSpatial') }
+
+
+// V7B.4 cultural surface geometry and independent biome materials.
+tasks.register('auditHoldCulture', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldCultureAudit'
+    maxHeapSize = '1g'
+}
+tasks.register('previewHoldCulture', JavaExec) {
+    group = 'verification'
+    description = 'Render cultural geometry and biome palette comparison gallery.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldCultureAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.file('reports/realmforge/hold-cultural-gallery.html').get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldCulture') }
