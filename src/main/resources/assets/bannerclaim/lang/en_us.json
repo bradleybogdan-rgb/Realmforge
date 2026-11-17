@@ -1,4 +1,7 @@
 {
+  "block.bannerclaim.architect_table": "Architect's Table",
+  "architect.bannerclaim.provider_missing": "Install RPG Prefab Houses on client and server to use the Architect's Table.",
+  "architect.bannerclaim.provider_error": "The building designer could not open. Check RPG Prefab Houses compatibility.",
   "entity.bannerclaim.recreated_dragon": "Recreated Dragon",
   "subtitles.bannerclaim.dragonborn.plate": "Dragon plate resonates",
   "subtitles.bannerclaim.dragonborn.bond": "Draconic soul stirs",

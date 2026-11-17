@@ -20,6 +20,7 @@ public class BannerClaim {
         modEventBus.addListener(RegimentChunkloadTest::registerTickets);
         LedgerItems.ITEMS.register(modEventBus);
         NoticeBoardBlocks.BLOCKS.register(modEventBus);
+        ArchitectBlocks.BLOCKS.register(modEventBus);
         BannerClaimCreativeTabs.TABS.register(modEventBus);
         NeoForge.EVENT_BUS.register(new NoticeBoardVillagePlacement());
         TroopInventoryMenu.TYPES.register(modEventBus);
