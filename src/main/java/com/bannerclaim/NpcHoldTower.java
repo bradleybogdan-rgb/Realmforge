@@ -31,6 +31,10 @@ final class NpcHoldTower {
     private static final String LEGACY="npc_stone_tower";
     /** The eight cultural suites are used for newly constructed NPC holdings. */
     private static final Map<String,Template> CACHE=new HashMap<>();
+    // Generated grids are derived from the saved versioned ID, not stored unbounded in memory.
+    private static final Map<String,Template> VARIANTS=new java.util.LinkedHashMap<>(16,0.75F,true){
+        @Override protected boolean removeEldestEntry(Map.Entry<String,Template> eldest){return size()>16;}
+    };
 
     private static final class Template {
         final int w,h,d,cx,cy,cz;
@@ -71,10 +75,28 @@ final class NpcHoldTower {
         if(!NpcKingdomManager.validCulture(k.culture))return "";
         int tier=t.sizeChunks<6?1:t.sizeChunks<9?2:t.sizeChunks<12?3:4;
         String suffix=switch(tier){case 1->"outpost";case 2->"fort";case 3->"castle";default->"citadel";};
-        return "bannerclaim_"+k.culture+"_keep72_tier"+tier+"_"+suffix;
+        String base="bannerclaim_"+k.culture+"_keep72_tier"+tier+"_"+suffix;
+        return HoldVariationPlan.select(base,t.towerTemplate,t.dimension,t.x,t.z);
     }
     private static Template template(ServerLevel level,NpcKingdomManager.Territory t){
         String name=t.towerTemplate.isEmpty()?LEGACY:t.towerTemplate;
+        if(HoldVariationPlan.procedural(name)){
+            Template existing=VARIANTS.get(name);
+            if(existing!=null)return existing;
+            Template base=loadTemplate(level,HoldVariationPlan.base(name));
+            if(base==null)return null;
+            try{
+                HoldVariationFeatures.Result generated=HoldVariationFeatures.generate(name,base.w,base.h,base.d,
+                    base.cx,base.cy,base.cz,base.cells,base.flags);
+                Template variant=new Template(base.w,base.h,base.d,base.cx,base.cy,base.cz,generated.cells(),generated.flags());
+                VARIANTS.put(name,variant);
+                BannerClaim.LOGGER.debug("Procedural hold {}: rotation={}, crests={}, trim={}",name,generated.rotation(),generated.crests(),generated.trim());
+                return variant;
+            }catch(RuntimeException e){BannerClaim.LOGGER.error("Unable to reproduce procedural NPC hold {}",name,e);return null;}
+        }
+        return loadTemplate(level,name);
+    }
+    private static Template loadTemplate(ServerLevel level,String name){
         Template existing=CACHE.get(name);
         if(existing!=null)return existing;
         String path="/data/bannerclaim/structure/"+name+".nbt";
@@ -364,7 +386,8 @@ final class NpcHoldTower {
             // a partial structure with towerPlaced=false.
             List<BlockState> restore=readPalette(level,oldPalette.tags);
             for(int y=m.h-1;y>=0;y--)for(int z=0;z<m.d;z++)for(int x=0;x<m.w;x++){
-                int idx=m.index(x,y,z);level.setBlock(pos(t,m,x,y,z),restore.get(before[idx]),2);
+                int idx=m.index(x,y,z);
+                if(!m.cells[idx].is(Blocks.STRUCTURE_VOID))level.setBlock(pos(t,m,x,y,z),restore.get(before[idx]),2);
             }
             return false;
         }
@@ -580,8 +603,8 @@ final class NpcHoldTower {
             +" ("+m.w+"x"+m.h+"x"+m.d+") chunks="+Arrays.toString(bounds)
             +"; run /npckingdom towerbuild <kingdom> <index> to retry now";
     }
-    static BlockPos garrisonSpawn(NpcKingdomManager.Territory t,int slot){
-        Template m=CACHE.get(t.towerTemplate.isEmpty()?LEGACY:t.towerTemplate);
+    static BlockPos garrisonSpawn(ServerLevel level,NpcKingdomManager.Territory t,int slot){
+        Template m=template(level,t);
         if(m==null)return new BlockPos(t.x,t.towerBaseY+3,t.z);
         List<int[]> candidates=(slot%4==0&&!m.upper.isEmpty())?m.upper:(!m.inside.isEmpty()?m.inside:m.upper);
         if(candidates.isEmpty())return new BlockPos(t.x,t.towerBaseY+3,t.z);
