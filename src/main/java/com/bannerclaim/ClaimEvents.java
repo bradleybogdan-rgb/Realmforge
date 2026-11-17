@@ -1078,6 +1078,21 @@ public class ClaimEvents {
         return true;
     }
 
+    /** Check the actual structure rectangle, not merely the economy plot.
+     * No chunks are loaded; unclaimed staged works may not touch any saved claim. */
+    static boolean npcStructureFootprintClear(ServerLevel level,int x,int z,String kingdom,String holding,
+                                              int x0,int z0,int x1,int z1){
+        String dimension=level.dimension().location().toString();
+        UUID owner=kingdom==null?null:npcOwnerId(kingdom);
+        for(Claim c:data(level).claims){
+            if(!dimension.equals(c.dimension))continue;
+            if(owner!=null&&owner.equals(c.owner)&&!c.adminPoi&&c.x==x&&c.z==z&&c.name.equals(holding))continue;
+            if((x0>>4)<=maxChunkX(c)&&(x1>>4)>=minChunkX(c)
+                &&(z0>>4)<=maxChunkZ(c)&&(z1>>4)>=minChunkZ(c))return false;
+        }
+        return true;
+    }
+
     /** Resize an existing NPC claim in-place, preserving its name, owner, banner and history.
      * Check every other saved claim before mutating the footprint; no chunks are loaded. */
     static boolean resizeNpcHolding(MinecraftServer server,String dimension,int x,int z,
