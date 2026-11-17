@@ -1,0 +1,37 @@
+name: Realmforge V7D.5 standalone fortress audit
+on:
+  push:
+    branches: [feature/fortress-architecture-first-v7d5]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  architecture-first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile exact standalone sources and audit reservation plans
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          bash tools/run_hold_architecture_first.sh build/reports/realmforge/v7d5-plan ARID 1 61 plan-only | tee build/logs/plan.log
+      - name: Run full-fort audit on same requested seeds
+        if: success()
+        run: |
+          set -o pipefail
+          java -Xmx2g -cp build/hold-architecture-first-classes com.bannerclaim.HoldArchitectureFirstAudit build/reports/realmforge/v7d5-full ARID 1 61 | tee build/logs/full.log
+      - name: Publish manifests and schematics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: fortress-v7d5-audit
+          path: |
+            build/logs/
+            build/reports/realmforge/v7d5-plan/
+            build/reports/realmforge/v7d5-full/
+          if-no-files-found: warn
