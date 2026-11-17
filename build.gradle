@@ -691,3 +691,18 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+
+// Standalone, deterministic procedural holding identity/geometry policy checks.
+tasks.register('compileHoldVariationAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/HoldVariationPlan.java',
+        'src/audit/java/com/bannerclaim/HoldVariationAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('hold-variation-audit-classes')
+}
+tasks.register('auditHoldVariation', JavaExec) {
+    dependsOn tasks.named('compileHoldVariationAudit')
+    classpath = files(layout.buildDirectory.dir('hold-variation-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldVariationAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldVariation') }

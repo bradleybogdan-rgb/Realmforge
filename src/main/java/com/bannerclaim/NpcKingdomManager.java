@@ -4269,7 +4269,7 @@ public final class NpcKingdomManager {
                     ItemStack scroll=new ItemStack(BuiltInRegistries.ITEM.get(itemKey));
                     Object raw=scroll.getItem().getClass().getMethod("getEntityType").invoke(scroll.getItem());
                     if(!(raw instanceof EntityType<?> type))continue;
-                    BlockPos spawn=t.towerPlaced?NpcHoldTower.garrisonSpawn(t,slot)
+                    BlockPos spawn=t.towerPlaced?NpcHoldTower.garrisonSpawn(level,t,slot)
                         :new BlockPos(t.x+(slot%5-2)*2,
                             level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,t.x+(slot%5-2)*2,t.z+3+(slot/5)*2),
                             t.z+3+(slot/5)*2);
@@ -6064,6 +6064,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             }
             Territory t=new Territory(site.name,site.dimension,site.x,site.z);
             t.claimed=true;t.pending=true;t.garrisonSoldiers=site.garrisonSoldiers;
+            // Keep the exact staged design (including v1 seed) through founding and cleanup.
+            t.towerTemplate=site.template;
             t.recentlyFoundedAt=simulationNow(server);t.y=0;foundBy(t,k);
             k.territories.add(t);k.expansionCount++;it.remove();
             ConstructionCrew.retire(server,"npc:"+k.name.toLowerCase(Locale.ROOT)+"|"+site.dimension+"|"+site.x+"|"+site.z);
