@@ -802,6 +802,8 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/audit/java/com/bannerclaim/HoldQualityAudit.java',
         'src/main/java/com/bannerclaim/HoldGateAssembly.java',
         'src/audit/java/com/bannerclaim/HoldGateBenchmark.java',
+        'src/main/java/com/bannerclaim/HoldHallAssembly.java',
+        'src/audit/java/com/bannerclaim/HoldHallBenchmark.java',
         'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
@@ -1080,6 +1082,20 @@ tasks.register('exportHoldGateBenchmark', JavaExec) {
     maxHeapSize = '1g'
     args layout.buildDirectory.dir('reports/realmforge/hold-gate-benchmark').get().asFile.absolutePath,
          providers.gradleProperty('holdCulture').getOrElse('woodland_ranger'),
+         providers.gradleProperty('holdSeed').getOrElse('31'),
+         providers.gradleProperty('holdRegion').getOrElse('ARID')
+}
+
+
+// V7D.2 opt-in authored hall, preserving the approved V7D.1 gate baseline.
+tasks.register('exportHoldHallBenchmark', JavaExec) {
+    group = 'verification'
+    description = 'Export the controlled before/after Woodland Ranger hall benchmark.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldHallBenchmark'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-hall-benchmark').get().asFile.absolutePath,
          providers.gradleProperty('holdSeed').getOrElse('31'),
          providers.gradleProperty('holdRegion').getOrElse('ARID')
 }
