@@ -123,6 +123,36 @@ public final class HoldArchitectureFirstAudit {
         StringBuilder piers=new StringBuilder("x,z\n");for(Point q:g.piers())piers.append(q.x()).append(',').append(q.z()).append('\n');Files.writeString(dir.resolve("gallery-piers.csv"),piers);
         return text;
     }
+    static String baileyAudit(HoldFortAssembly.Result fort,Path dir)throws Exception{
+        var m=fort.quality().mesh();var l=m.spatial().composition().circulation().layout();var ward=l.authored().bailey();if(ward==null)return "no bailey";
+        int n=m.width(),rise=m.spatial().storey();var closed=new BitSet(n*n);for(int z=0;z<n;z++)for(int x=0;x<n;x++){
+            if(!HoldLayoutPlan.contains(l.perimeter(),x,z)||m.get(x,0,z)==HoldPhysicalPlan.AIR||!HoldConstructionQuality.pass(m.get(x,1,z))||!HoldConstructionQuality.pass(m.get(x,2,z)))closed.set(z*n+x);
+        }
+        int count=0;for(var d:fort.quality().doors())if(d.use().equals("BAILEY_GATE")){closed.set(d.z()*n+d.x());count++;}require(count==5,"bailey door count");
+        var outer=ward.point(0,-5*ward.keepSide());var inner=ward.point(0,5*ward.keepSide());require(!closed.get(outer.z()*n+outer.x())&&!closed.get(inner.z()*n+inner.x()),"bailey approach blocked");
+        var queue=new ArrayDeque<Integer>();var visited=new BitSet(n*n);int root=outer.z()*n+outer.x();queue.add(root);visited.set(root);
+        while(!queue.isEmpty()){int i=queue.removeFirst();for(var d:HoldSpatialPlan.DIR){int x=i%n+d[0],z=i/n+d[1];if(x<0||z<0||x>=n||z>=n)continue;int k=z*n+x;if(!closed.get(k)&&!visited.get(k)){visited.set(k);queue.add(k);}}}
+        require(!visited.get(inner.z()*n+inner.x()),"closed bailey bypass");
+        var seen=HoldConstructionQuality.reachable(m);var b=ward.wall();int walk=0;for(int z=b.z();z<b.endZ();z++)for(int x=b.x();x<b.endX();x++)if(Math.abs(ward.across(x,z)-ward.across(ward.gate().x(),ward.gate().z()))<ward.halfWidth()&&!m.wallBand().get(z*n+x)){
+            require(seen.get(m.at(x,rise,z)),"unreachable inner wallwalk");walk++;}
+        for(int u=-5;u<=5;u++)for(int v=-3;v<=3;v++){
+            var t=ward.point(u,v);int roof=rise+8-Math.abs(v);require(m.get(t.x(),roof,t.z())!=HoldPhysicalPlan.AIR&&m.get(t.x(),roof-1,t.z())!=HoldPhysicalPlan.AIR,"inner gatehouse roof hole");
+            if(Math.abs(u)>2)for(int y=1;y<=rise;y++)require(!HoldConstructionQuality.pass(m.get(t.x(),y,t.z())),"inner gatehouse unsupported shoulder");
+            if(Math.abs(v)<=1)require(seen.get(m.at(t.x(),rise,t.z())),"inner gatehouse wallwalk blocked");
+        }
+        String s="bailey doors="+count+", wallwalk="+walk+", traversable width="+(2*ward.halfWidth()-1)+", roofed gatehouse, closed barrier verified";Files.writeString(dir.resolve("bailey-audit.txt"),s+"\n");Files.writeString(dir.resolve("bailey.csv"),"x,z,w,d,gate_x,gate_z,along_x,keep_side\n"+b.x()+","+b.z()+","+b.w()+","+b.d()+","+ward.gate().x()+","+ward.gate().z()+","+ward.alongX()+","+ward.keepSide()+"\n");return s;
+    }
+    static String sharedAudit(HoldFortAssembly.Result fort,Path dir)throws Exception{
+        var m=fort.quality().mesh();var l=m.spatial().composition().circulation().layout();var s=l.authored().shared();if(s==null)return "no shared wing";
+        int depth=s.dx()!=0?s.room().w():s.room().d();var seen=HoldConstructionQuality.reachable(m);
+        require(fort.quality().doors().stream().anyMatch(d->d.use().equals("SHARED_ROOM")&&d.x()==s.door().x()&&d.z()==s.door().z()),"unregistered shared room door");
+        for(int u=-3;u<=3;u++){var t=s.point(u,0);for(int y=1;y<=7;y++)if(u!=0||y>2)require(!HoldConstructionQuality.pass(m.get(t.x(),y,t.z())),"shared wall hole");}
+        for(int v=1;v<=depth;v++)for(int u=-3;u<=3;u++){var t=s.point(u,v);int roof=8-(v+1)/2;require(m.get(t.x(),roof,t.z())!=HoldPhysicalPlan.AIR&&m.get(t.x(),roof-1,t.z())!=HoldPhysicalPlan.AIR,"attached roof hole");if(Math.abs(u)==3||v==depth)for(int y=1;y<roof;y++)require(m.get(t.x(),y,t.z())!=HoldPhysicalPlan.AIR,"wing facade hole");}
+        for(int v=0;v<depth;v++){var t=s.point(0,v);require(seen.get(m.at(t.x(),0,t.z())),"shared room center blocked");}
+        require(fort.probes().stream().filter(q->q.id().startsWith("shared-wing-")).count()==2,"shared room missing program");
+        Files.writeString(dir.resolve("shared-room.csv"),"door_x,door_z,dx,dz,depth,width\n"+s.door().x()+","+s.door().z()+","+s.dx()+","+s.dz()+","+depth+",7\n");
+        return "shared wall 7x7, supply wing depth="+depth;
+    }
     static String signature(Plan l){
         // A topology signature, excluding seed, location, materials and furnishing.
         // Coordinates relative to the gate are retained so distinct court/building arrangements count.
@@ -131,7 +161,7 @@ public final class HoldArchitectureFirstAudit {
             int x=p.x()-g.threshold().x(),z=p.z()-g.threshold().z();
             return (x*dz-z*dx)+":"+(x*dx+z*dz);
         };
-        return l.family()+"|"+a.guardSide()+"|"+a.guardSpan()+"|"+rel.apply(l.courtyard().center())+"|"+rel.apply(a.courtExtension().center())+"|"+l.plots().stream().map(q->q.role()+":"+rel.apply(q.bounds().center())+":"+q.bounds().w()+"x"+q.bounds().d()).toList()+"|"+(a.annex()!=null)+"|gallery="+(a.gallery()==null?"none":rel.apply(a.gallery().from())+"/"+rel.apply(a.gallery().to()));
+        return l.family()+"|"+a.guardSide()+"|"+a.guardSpan()+"|"+rel.apply(l.courtyard().center())+"|"+rel.apply(a.courtExtension().center())+"|"+l.plots().stream().map(q->q.role()+":"+rel.apply(q.bounds().center())+":"+q.bounds().w()+"x"+q.bounds().d()).toList()+"|"+(a.annex()!=null)+"|gallery="+(a.gallery()==null?"none":rel.apply(a.gallery().from())+"/"+rel.apply(a.gallery().to()))+"|bailey="+(a.bailey()==null?"none":rel.apply(a.bailey().gate()))+"|shared="+(a.shared()==null?"none":rel.apply(a.shared().door()));
     }
     static String csv(String s){return "\""+s.replace("\n"," ").replace("\"","\"\"")+"\"";}
     public static void main(String[] args)throws Exception{
@@ -173,8 +203,9 @@ public final class HoldArchitectureFirstAudit {
                 require(fort.beds().size()==7&&fort.probes().size()>=15,"required garrison program incomplete");
                 stage="defensive-architecture";String defense=defenseAudit(quality);Files.writeString(dir.resolve("defense-audit.txt"),defense+"\n");
                 stage="compound-architecture";String compound=compoundAudit(fort,dir);
+                stage="bailey-architecture";String bailey=baileyAudit(fort,dir);String shared=sharedAudit(fort,dir);
                 stage="export";HoldFortVariationAudit.export(new HoldFortVariationAudit.Candidate(seed,l.seed(),gate,hall,fort),dir);
-                passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig+" | "+compound)+"\n");
+                passed++;accepted.add(sig);log.append(seed+","+family+",export,PASS,"+csv(sig+" | "+compound+" | "+bailey+" | "+shared)+"\n");
             }catch(IllegalStateException|AssertionError e){
                 String message=String.valueOf(e.getMessage());failures.merge(stage,1,Integer::sum);
                 System.out.println("REJECT "+seed+" "+family+" "+stage+": "+message);

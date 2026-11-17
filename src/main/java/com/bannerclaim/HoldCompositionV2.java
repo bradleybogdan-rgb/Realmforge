@@ -107,6 +107,8 @@ final class HoldCompositionV2 {
                 mark(reserved,a.courtExtension());mark(noOverhead,a.courtExtension());
                 if(a.gallery()!=null){mark(reserved,padded(a.gallery().span(),1));mark(noOverhead,a.gallery().span());}
                 // Unowned annex reservation guards it until the hall receives its ID.
+                if(a.bailey()!=null){mark(reserved,padded(a.bailey().wall(),1));mark(noOverhead,padded(a.bailey().wall(),1));mark(reserved,padded(a.bailey().gatehouse(),1));mark(noOverhead,padded(a.bailey().gatehouse(),1));}
+                if(a.shared()!=null){mark(reserved,padded(a.shared().room(),1));mark(noOverhead,padded(a.shared().room(),1));}
                 if(a.annex()!=null)mark(reserved,padded(a.annex(),1));
             }
         }

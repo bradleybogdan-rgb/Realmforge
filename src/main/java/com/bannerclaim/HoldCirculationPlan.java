@@ -5,7 +5,7 @@ import java.util.*;
 /** V7B schematic-space reservations. No block writes, elevations or live pathfinding. */
 final class HoldCirculationPlan {
     static final int VERSION=1, MAIN=5, SECONDARY=3;
-    enum Role { COURT, MAIN_GATE, WARD_GATE, STAIR_FOOT, BUILDING_ENTRY, GALLERY_FOOT }
+enum Role { COURT, MAIN_GATE, WARD_GATE, STAIR_FOOT, BUILDING_ENTRY, GALLERY_FOOT, BAILEY_ENTRY }
     record Anchor(Role role, int ordinal, HoldLayoutPlan.Point point) {}
     record Link(Anchor target,int width,List<HoldLayoutPlan.Point> centerline) {}
     record WallWalk(int index,boolean inner,int width,List<HoldLayoutPlan.Point> vertices,List<Integer> stairs,List<Integer> gates,List<Integer> towers) {}
@@ -60,6 +60,8 @@ final class HoldCirculationPlan {
             var authored=layout.authored();
             if(authored!=null){
                 box(plots,authored.guard());
+if(authored.shared()!=null)box(plots,authored.shared().room());
+if(authored.bailey()!=null){var b=authored.bailey();for(var q:List.of(b.wall(),b.gatehouse()))for(int z=q.z();z<q.endZ();z++)for(int x=q.x();x<q.endX();x++)if(b.solid(x,z))architectureObstacles.set(at(x,z));}
 if(authored.gallery()!=null)for(var pier:authored.gallery().piers())architectureObstacles.set(at(pier.x(),pier.z()));
                 for(var g:layout.gates()){
                     var t=g.threshold();int ix=Integer.signum(g.approach().x()-t.x()),iz=Integer.signum(g.approach().z()-t.z());
@@ -164,6 +166,9 @@ if(authored.gallery()!=null)for(var pier:authored.gallery().piers())architecture
         int d=Math.abs(x-mid.x())+Math.abs(z-mid.z());if(d<cost){cost=d;chosen=new HoldLayoutPlan.Point(x,z);}
     }
     if(chosen==null||!link(new Anchor(Role.GALLERY_FOOT,0,chosen),SECONDARY,narrow))return null;
+}
+if(layout.authored()!=null&&layout.authored().bailey()!=null){var b=layout.authored().bailey();
+    for(int side:new int[]{-1,1})if(!link(new Anchor(Role.BAILEY_ENTRY,side,b.point(0,side*5)),MAIN,broad))return null;
 }
 var walks=walks();if(walks.isEmpty())return null;
             secondary.andNot(main);return new Plan(layout,List.copyOf(anchors),List.copyOf(links),walks,main,secondary,gate,stair);

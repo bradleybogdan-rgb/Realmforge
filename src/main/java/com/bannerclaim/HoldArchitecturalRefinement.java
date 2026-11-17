@@ -115,6 +115,11 @@ final class HoldArchitecturalRefinement {
                     var plot=layout.plots().stream().filter(v->v.bounds().equals(q)).findFirst().orElseThrow();
                     Point entry=plot.entrance();int dx=entry.x()<q.x()?1:entry.x()>=q.endX()?-1:0,dz=entry.z()<q.z()?1:entry.z()>=q.endZ()?-1:0;
                     boolean intersects=false;for(int k=0;k<=4;k++)if(Math.abs((alongX?entry.x()+dx*k:entry.z()+dz*k)-split)<=1)intersects=true;
+                    if(layout.authored().shared()!=null&&layout.authored().shared().parent().equals(q)){
+                        var sr=layout.authored().shared();for(int v=-4;v<=0;v++)for(int u=-1;u<=1;u++){
+                            var t=sr.point(u,v);if(Math.abs((alongX?t.x():t.z())-split)<=1)intersects=true;
+                        }
+                    }
                     if(intersects)continue;
                 }
                 for(int door:new int[]{cross+span/2,cross+span/3,cross+2*span/3}){if(door<cross+3||door>=cross+span-3)continue;List<Integer> added=new ArrayList<>();boolean ok=true;

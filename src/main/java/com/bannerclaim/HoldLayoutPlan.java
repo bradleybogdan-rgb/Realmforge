@@ -37,7 +37,23 @@ final class HoldLayoutPlan {
         return false;
     }
 }
-record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension,Gallery gallery) {}
+record Bailey(Box wall,Point gate,boolean alongX,int keepSide) {
+    int along(int x,int z){return alongX?x:z;} int across(int x,int z){return alongX?z:x;}
+    int offset(int x,int z){return along(x,z)-along(gate.x(),gate.z());}
+    boolean opening(int x,int z){return Math.abs(offset(x,z))<=2;}
+    Point point(int u,int v){return alongX?new Point(gate.x()+u,gate.z()+v):new Point(gate.x()+v,gate.z()+u);}
+    int halfWidth(){return (alongX?wall.d():wall.w())/2;}
+    Box gatehouse(){return alongX?new Box(gate.x()-5,gate.z()-3,11,7):new Box(gate.x()-3,gate.z()-5,7,11);}
+    boolean solid(int x,int z){return (wall.contains(x,z)||gatehouse().contains(x,z))&&!opening(x,z);}
+}
+record SharedRoom(Box parent,Box room,Point door,int dx,int dz){
+    Point point(int u,int v){return new Point(door.x()+dx*v-dz*u,door.z()+dz*v+dx*u);}
+    boolean landing(int x,int z){int u=(x-door.x())*(-dz)+(z-door.z())*dx,v=(x-door.x())*dx+(z-door.z())*dz;return Math.abs(u)<=1&&v>=-4&&v<=-1&&parent.contains(x,z);}
+}
+record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension,Gallery gallery,Bailey bailey,SharedRoom shared) {
+    Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension,Gallery gallery){this(guardSide,guardSpan,guard,hall,annex,courtExtension,gallery,null,null);}
+    Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box courtExtension,Gallery gallery,Bailey bailey){this(guardSide,guardSpan,guard,hall,annex,courtExtension,gallery,bailey,null);}
+}
     static boolean overlaps(Box a,Box b){
         return a.x()<b.endX()&&b.x()<a.endX()&&a.z()<b.endZ()&&b.z()<a.endZ();
     }
@@ -52,9 +68,9 @@ record Authored(int guardSide,int guardSpan,Box guard,Box hall,Box annex,Box cou
         // An unsuitable site retains the original standalone plan rather than a fake bridge.
         for(Gallery gallery:builder.galleryCandidates()){
             var a=p.authored();var candidate=new Plan(p.version(),p.culture(),p.tier(),p.seed(),p.family(),p.size(),p.perimeter(),p.walls(),p.gates(),p.stairs(),p.towers(),p.courtyard(),p.plots(),p.wards(),new Authored(a.guardSide(),a.guardSpan(),a.guard(),a.hall(),a.annex(),a.courtExtension(),gallery));
-            var shifted=defensiveMargin(candidate);if(HoldCirculationPlan.connect(shifted)!=null)return shifted;
+    var shifted=defensiveMargin(candidate);if(HoldCirculationPlan.connect(shifted)!=null)return addSharedRoom(addBailey(shifted));
         }
-        return defensiveMargin(p);
+return addSharedRoom(addBailey(defensiveMargin(p)));
     }
     // The 89-block authored design area stays centered at the same world origin.
     // Export a symmetric eight-block construction margin around it so the full
@@ -69,6 +85,79 @@ static Plan defensiveMargin(Plan p){
             p.gates().stream().map(g->new Gate(shift(g.threshold(),d),shift(g.approach(),d),shift(g.otherSide(),d),g.inner(),g.width(),shift(g.reserve(),d),shift(g.otherReserve(),d))).toList(),
             p.stairs().stream().map(s->new Stair(shift(s.wall(),d),shift(s.foot(),d),shift(s.reserve(),d))).toList(),p.towers().stream().map(q->shift(q,d)).toList(),shift(p.courtyard(),d),
             p.plots().stream().map(q->new Plot(q.role(),shift(q.bounds(),d),q.ward(),shift(q.entrance(),d),shift(q.landing(),d),q.floors())).toList(),p.wards(),authored);
+}
+// A straight cross-wall must join the existing outer perimeter at both ends,
+// separate the keep from the outer gate, and avoid all previously authored volumes.
+static Plan addBailey(Plan p){
+    var a=p.authored();var keep=p.plots().getFirst().bounds();var entrance=p.gates().getFirst().threshold();int n=p.size();
+    List<Box> forbidden=new ArrayList<>();for(var q:p.plots()){forbidden.add(padded(q.bounds(),2));forbidden.add(padded(q.landing(),1));}
+    forbidden.add(padded(a.guard(),3));forbidden.add(padded(p.courtyard(),1));forbidden.add(padded(a.courtExtension(),1));
+    if(a.annex()!=null)forbidden.add(padded(a.annex(),2));if(a.gallery()!=null)forbidden.add(padded(a.gallery().span(),2));
+    for(var s:p.stairs())forbidden.add(new Box(Math.min(s.wall().x(),s.foot().x())-4,Math.min(s.wall().z(),s.foot().z())-4,Math.abs(s.wall().x()-s.foot().x())+9,Math.abs(s.wall().z()-s.foot().z())+9));
+    for(var t:p.towers())forbidden.add(new Box(t.x()-7,t.z()-7,15,15));
+    forbidden.add(padded(p.gates().getFirst().reserve(),9));
+    record Candidate(Bailey value,int score){} List<Candidate> candidates=new ArrayList<>();
+    for(boolean alongX:new boolean[]{true,false})for(int v=12;v<n-12;v++)for(int half:new int[]{2,1}){
+        int kc=alongX?keep.center().z():keep.center().x(),ec=alongX?entrance.z():entrance.x();int side=Integer.signum(kc-v);
+        if(side==0||side==Integer.signum(ec-v)||Math.abs(kc-v)<12||Math.abs(ec-v)<12)continue;
+        int lo=n,hi=-1;for(int u=0;u<n;u++)if(contains(p.perimeter(),alongX?u:v,alongX?v:u)){lo=Math.min(lo,u);hi=Math.max(hi,u);}
+        if(hi-lo<24)continue;
+        boolean straight=true;for(int dv=-half;dv<=half;dv++)for(int u=lo;u<=hi;u++)if(!contains(p.perimeter(),alongX?u:v+dv,alongX?v+dv:u))straight=false;
+        if(!straight)continue;
+        Box wall=alongX?new Box(lo,v-half,hi-lo+1,2*half+1):new Box(v-half,lo,2*half+1,hi-lo+1);
+        if(forbidden.stream().anyMatch(q->overlaps(q,wall)))continue;
+        for(int u=lo+10;u<=hi-10;u++){
+            Point gate=alongX?new Point(u,v):new Point(v,u);Bailey b=new Bailey(wall,gate,alongX,side);
+            Box approach=alongX?new Box(u-3,v-6,7,13):new Box(v-6,u-3,13,7);
+            if(forbidden.stream().anyMatch(q->overlaps(q,approach)||overlaps(q,padded(b.gatehouse(),1))))continue;
+            int score=Math.abs(u-(alongX?keep.center().x():keep.center().z()))+Math.abs(kc-v)+(2-half)*20;
+            candidates.add(new Candidate(b,score));
+        }
+    }
+    for(var c:candidates.stream().sorted(Comparator.comparingInt(Candidate::score)).limit(48).toList()){
+        var b=c.value();var q=new Plan(p.version(),p.culture(),p.tier(),p.seed(),p.family(),n,p.perimeter(),p.walls(),p.gates(),p.stairs(),p.towers(),p.courtyard(),p.plots(),p.wards(),new Authored(a.guardSide(),a.guardSpan(),a.guard(),a.hall(),a.annex(),a.courtExtension(),a.gallery(),b));
+        if(HoldCirculationPlan.connect(q)!=null)return q;
+    }
+    return p;
+}
+// Reserve a genuine attached ground-floor room, with the keep's facade as
+// its common wall. No duplicate facade, and no existing gallery is removed.
+static Plan addSharedRoom(Plan p){
+    var a=p.authored();Box parent=p.plots().getFirst().bounds();int n=p.size();var r=HoldCirculationPlan.connect(p);if(r==null)return p;
+    HoldCompositionV2.Plan base;try{base=HoldCompositionV2.composeArchitectureFirst(r);}catch(IllegalStateException e){return p;}
+    var occupied=base.owner();var roads=r.main();roads.or(r.secondary());roads.or(r.stairApproaches());roads.or(r.gatePassages());
+    List<Box> forbidden=new ArrayList<>();for(var plot:p.plots())forbidden.add(padded(plot.landing(),1));
+    for(var court:base.courts())forbidden.add(court.bounds());forbidden.add(padded(a.hall(),3));forbidden.add(padded(a.guard(),2));if(a.gallery()!=null)forbidden.add(padded(a.gallery().span(),1));if(a.bailey()!=null){forbidden.add(padded(a.bailey().wall(),1));forbidden.add(padded(a.bailey().gatehouse(),1));}
+    if(a.annex()!=null)forbidden.add(padded(a.annex(),3));
+    for(var t:p.towers())forbidden.add(new Box(t.x()-7,t.z()-7,15,15));
+    for(var st:p.stairs())forbidden.add(new Box(Math.min(st.wall().x(),st.foot().x())-3,Math.min(st.wall().z(),st.foot().z())-3,Math.abs(st.wall().x()-st.foot().x())+7,Math.abs(st.wall().z()-st.foot().z())+7));
+    record Candidate(SharedRoom room,int score){}List<Candidate> candidates=new ArrayList<>();
+    for(int[] d:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){int dx=d[0],dz=d[1],longSide=dx!=0?parent.d():parent.w();
+        for(int off=4;off<=longSide-5;off++){
+            Point door=new Point(dx==1?parent.endX()-1:dx==-1?parent.x():parent.x()+off,dz==1?parent.endZ()-1:dz==-1?parent.z():parent.z()+off);
+            for(int depth:new int[]{7,5}){
+                Point a0=new Point(door.x()+dx+dz*3,door.z()+dz-dx*3),a1=new Point(door.x()+dx*depth-dz*3,door.z()+dz*depth+dx*3);
+                Box room=new Box(Math.min(a0.x(),a1.x()),Math.min(a0.z(),a1.z()),Math.abs(a0.x()-a1.x())+1,Math.abs(a0.z()-a1.z())+1);
+                if(forbidden.stream().anyMatch(q->overlaps(q,room)))continue;
+                boolean ok=true;for(int z=room.z();z<room.endZ();z++)for(int x=room.x();x<room.endX();x++){
+                    if(x<5||z<5||x>=n-5||z>=n-5||occupied[z*n+x]!=0||roads.get(z*n+x))ok=false;
+                    for(int zz=z-2;zz<=z+2;zz++)for(int xx=x-2;xx<=x+2;xx++)if(!parent.contains(xx,zz)&&occupied[zz*n+xx]!=0)ok=false;
+                    for(int zz=z-3;zz<=z+3;zz++)for(int xx=x-3;xx<=x+3;xx++)if(!contains(p.perimeter(),xx,zz))ok=false;
+                }
+                if(!ok)continue;
+                SharedRoom shared=new SharedRoom(parent,room,door,dx,dz);if(a.gallery()!=null&&(shared.room().contains(a.gallery().from().x(),a.gallery().from().z())||shared.room().contains(a.gallery().to().x(),a.gallery().to().z())))continue;
+                int score=Math.abs(off-longSide/2)+(7-depth)*3;candidates.add(new Candidate(shared,score));
+            }
+        }
+    }
+    for(var candidate:candidates.stream().sorted(Comparator.comparingInt(Candidate::score)).limit(24).toList()){
+        var room=candidate.room();var q=new Plan(p.version(),p.culture(),p.tier(),p.seed(),p.family(),n,p.perimeter(),p.walls(),p.gates(),p.stairs(),p.towers(),p.courtyard(),p.plots(),p.wards(),new Authored(a.guardSide(),a.guardSpan(),a.guard(),a.hall(),a.annex(),a.courtExtension(),a.gallery(),a.bailey(),room));
+        var route=HoldCirculationPlan.connect(q);if(route==null)continue;
+        try{var c=HoldCompositionV2.composeArchitectureFirst(route);boolean ok=true;var owners=c.owner();for(int z=room.room().z();z<room.room().endZ();z++)for(int x=room.room().x();x<room.room().endX();x++)if(owners[z*n+x]!=0)ok=false;else for(int zz=z-2;zz<=z+2;zz++)for(int xx=x-2;xx<=x+2;xx++)if(!parent.contains(xx,zz)&&owners[zz*n+xx]!=0)ok=false;
+            if(ok){HoldSpatialPlan.solve(c,6);return q;}
+        }catch(IllegalStateException e){/* another local interface is possible */}
+    }
+    return p;
     }
     static List<Family> families(int tier){return switch(tier){
         case 1->List.of(Family.WATCHPOST,Family.COURTYARD,Family.RIDGE,Family.GATEHOUSE,Family.POLYGON);

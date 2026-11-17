@@ -72,6 +72,9 @@ final class HoldSpatialPlan {
                                 int sx=step.x()-dz*q,sz=step.z()+dx*q;
                                 if(Math.abs(sx-entry.x()-edx*j)<=1&&Math.abs(sz-entry.z()-edz*j)<=1)ok=false;
                             }}
+                            if(l.authored()!=null&&l.authored().shared()!=null&&l.authored().shared().parent().equals(b)&&k==0){
+                                var shared=l.authored().shared();for(var step:s)for(int q=-1;q<=1;q++)if(shared.landing(step.x()-dz*q,step.z()+dx*q))ok=false;
+                            }
                             if(l.authored()!=null&&l.authored().gallery()!=null){
                                 var gallery=l.authored().gallery();
                                 for(var step:s)if(step.y()>=rise-2&&step.y()<=rise+3)for(int q=-1;q<=1;q++)if(gallery.landing(b,step.x()-dz*q,step.z()+dx*q))ok=false;
