@@ -794,6 +794,8 @@ tasks.register('compileHoldLayoutAudit', JavaCompile) {
         'src/main/java/com/bannerclaim/HoldSpatialPlan.java',
         'src/main/java/com/bannerclaim/HoldCulturalArchitecture.java',
         'src/main/java/com/bannerclaim/HoldPhysicalPlan.java',
+        'src/main/java/com/bannerclaim/HoldArchitecturalRefinement.java',
+        'src/audit/java/com/bannerclaim/HoldRefinementAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalAudit.java',
         'src/audit/java/com/bannerclaim/HoldPhysicalV2Audit.java',
         'src/audit/java/com/bannerclaim/HoldCultureAudit.java',
@@ -969,3 +971,38 @@ tasks.register('exportHoldDesignV2', JavaExec) {
          providers.gradleProperty('holdRegion').getOrElse('COLD')
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldPhysicalV2') }
+
+
+// V7C.3 opt-in roof hierarchy, facade detailing and interior division exports.
+tasks.register('auditHoldRefinement', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldRefinementAudit'
+    maxHeapSize = '1g'
+}
+tasks.register('exportHoldRefinement', JavaExec) {
+    group = 'verification'
+    description = 'Audit and export V7C.3 architectural refinement samples and room manifests.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldRefinementAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-refinement').get().asFile.absolutePath
+}
+tasks.register('exportHoldDesignV3', JavaExec) {
+    group = 'verification'
+    description = 'Export one configurable V7C.3 hold schematic and room manifest.'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldRefinementAudit'
+    maxHeapSize = '1g'
+    args layout.buildDirectory.dir('reports/realmforge/hold-refinement-custom').get().asFile.absolutePath,
+         providers.gradleProperty('holdCulture').getOrElse('rohan'),
+         providers.gradleProperty('holdTier').getOrElse('4'),
+         providers.gradleProperty('holdSeed').getOrElse('2026'),
+         providers.gradleProperty('holdType').getOrElse('HYBRID'),
+         providers.gradleProperty('holdPurpose').getOrElse('MILITARY'),
+         providers.gradleProperty('holdRegion').getOrElse('COLD')
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldRefinement') }
