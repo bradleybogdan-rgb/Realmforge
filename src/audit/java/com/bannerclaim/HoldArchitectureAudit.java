@@ -7,7 +7,7 @@ import java.util.zip.GZIPInputStream;
 
 /** Standalone Java 21 test on the actual immutable authored NBT grids. No Minecraft classes. */
 public final class HoldArchitectureAudit {
-    private static Object tag(DataInputStream in,int type)throws IOException{
+    static Object tag(DataInputStream in,int type)throws IOException{
         return switch(type){
             case 1->in.readByte();case 2->in.readShort();case 3->in.readInt();case 4->in.readLong();
             case 5->in.readFloat();case 6->in.readDouble();
@@ -20,11 +20,11 @@ public final class HoldArchitectureAudit {
             default->throw new IOException("unsupported tag "+type);
         };
     }
-    private static int[] vector(Object o){
+    static int[] vector(Object o){
         if(o instanceof int[] a)return a;
         return ((List<?>)o).stream().mapToInt(x->((Number)x).intValue()).toArray();
     }
-    private static int classify(String id){
+    static int classify(String id){
         String s=id.substring(id.indexOf(':')+1);
         if(Set.of("air","cave_air","void_air","structure_void").contains(s))return 0;
         if(s.equals("andesite")||s.equals("cobblestone"))return 3;
