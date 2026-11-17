@@ -784,3 +784,29 @@ tasks.register('auditHoldWallLandings', JavaExec) {
     args file('src/main/resources/data/bannerclaim/structure').absolutePath
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldWallLandings') }
+
+
+// V7A is a pure-Java, read-only fortress composition prototype and visual lab.
+tasks.register('compileHoldLayoutAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/HoldLayoutPlan.java',
+        'src/audit/java/com/bannerclaim/HoldLayoutAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('hold-layout-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditHoldLayouts', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldLayoutAudit'
+}
+tasks.register('previewHoldLayouts', JavaExec) {
+    group = 'verification'
+    description = 'Validate and render the V7A fortress layout gallery (no game world needed).'
+    dependsOn tasks.named('compileHoldLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('hold-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldLayoutAudit'
+    args layout.buildDirectory.file('reports/realmforge/hold-layout-gallery.html').get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldLayouts') }
