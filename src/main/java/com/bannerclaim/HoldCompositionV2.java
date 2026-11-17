@@ -109,6 +109,7 @@ final class HoldCompositionV2 {
                 // Unowned annex reservation guards it until the hall receives its ID.
                 if(a.bailey()!=null){mark(reserved,padded(a.bailey().wall(),1));mark(noOverhead,padded(a.bailey().wall(),1));mark(reserved,padded(a.bailey().gatehouse(),1));mark(noOverhead,padded(a.bailey().gatehouse(),1));}
                 if(a.shared()!=null){mark(reserved,padded(a.shared().room(),1));mark(noOverhead,padded(a.shared().room(),1));}
+                for(var cottage:a.cottages()){mark(reserved,padded(cottage.bounds(),1));mark(noOverhead,padded(cottage.bounds(),1));}
                 if(a.annex()!=null)mark(reserved,padded(a.annex(),1));
             }
         }
@@ -146,7 +147,7 @@ final class HoldCompositionV2 {
                     roles=Arrays.stream(roles).filter(q->q!=role).toArray(Room[]::new);
                 }
             }
-            for(Room role:roles){Plot best=null;long score=Long.MAX_VALUE;for(Plot p:free){long s=assignment(role,p,keep.bounds().center(),assigned);if(s<score){best=p;score=s;}}free.remove(best);addMass(role,best);assigned.put(role,best.bounds().center());}
+            for(Room role:roles){Plot best=null;long score=Long.MAX_VALUE;for(Plot p:free){if(l.authored()!=null&&((role==Room.KITCHEN)!=(p.role()==Role.WORKSHOP)))continue;long s=assignment(role,p,keep.bounds().center(),assigned);if(s<score){best=p;score=s;}}free.remove(best);addMass(role,best);assigned.put(role,best.bounds().center());}
         }
         void addMass(Room role,Plot p){int id=masses.size()+1;int floors=role==Room.KEEP?(l.authored()!=null?4:tier):role==Room.BARRACKS||role==Room.CHAMBERS||role==Room.GREAT_HALL?Math.min(2,tier):1;List<Box> wings=l.authored()!=null&&role==Room.GREAT_HALL&&l.authored().annex()!=null?List.of(l.authored().annex()):List.of();
             masses.add(new Mass(id,role,p.ward(),floors,p.bounds(),wings,id));fill(p.bounds(),id);for(Box w:wings)fill(w,id);}
@@ -156,12 +157,12 @@ final class HoldCompositionV2 {
                 for(int dz=-3;dz<=3;dz++)for(int dx=-3;dx<=3;dx++){if(!in(x+dx,z+dz))return false;int j=at(x+dx,z+dz);if(owner[j]!=0&&root(owner[j])!=root(id))return false;if(!attach&&wall.get(j))return false;}}
             return true;}
         void grow(int id){Mass m=masses.get(id-1);
-            if(l.authored()!=null&&m.role()==Room.GREAT_HALL)return; // exact authored geometry
+            if(l.authored()!=null&&m.role()!=Room.KEEP)return; // exact authored geometry
             Box b=m.original();int span=Math.min(b.w(),b.d());int width=switch(l.culture()){case "dwarven","orcish"->Math.max(5,span-2);case "elvish","undead"->Math.max(5,span/2+1);default->Math.max(5,span*3/4);};int dep=tier==1?3:5+r.nextInt(tier*2+1);
             if(tier>=3&&(l.culture().equals("dwarven")||l.culture().equals("demon")))dep+=2;List<Box> candidates=new ArrayList<>();
             for(int q=0;q<4;q++){int along=q<2?b.d():b.w();int ww=Math.min(width,along);for(int offset:new int[]{0,(along-ww)/2,along-ww}){
                 Box wing=switch(q){case 0->new Box(b.x()-dep,b.z()+offset,dep,ww);case 1->new Box(b.endX(),b.z()+offset,dep,ww);case 2->new Box(b.x()+offset,b.z()-dep,ww,dep);default->new Box(b.x()+offset,b.endZ(),ww,dep);};candidates.add(wing);}}
-            Collections.shuffle(candidates,r);int limit=tier==1?1:type==Type.DETACHED?1:id==1?4:3;List<Box> wings=new ArrayList<>();
+            Collections.shuffle(candidates,r);int limit=l.authored()!=null?1:tier==1?1:type==Type.DETACHED?1:id==1?4:3;List<Box> wings=new ArrayList<>();
             for(Box wing:candidates)if(wings.size()<limit&&fit(wing,id,false)){fill(wing,id);wings.add(wing);}
             masses.set(id-1,new Mass(id,m.role,m.ward,m.floors,b,List.copyOf(wings),id));
         }
@@ -191,7 +192,7 @@ final class HoldCompositionV2 {
         boolean wallWing(int id){
             Mass m=masses.get(id-1);List<Box> bases=new ArrayList<>(m.wings);bases.add(m.original);Collections.shuffle(bases,r);
             for(Box base:bases)for(int side=0;side<4;side++){
-                int along=side<2?base.d():base.w(),span=Math.min(along, tier==1?5:Math.max(7,along-2));
+                int along=side<2?base.d():base.w(),span=Math.min(along, l.authored()!=null?7:tier==1?5:Math.max(7,along-2));
                 if(span<5)continue;int off=(along-span)/2;
                 for(int depth=2;depth<=Math.min(n/6,18);depth++){
                     Box wing=switch(side){case 0->new Box(base.x()-depth,base.z()+off,depth,span);case 1->new Box(base.endX(),base.z()+off,depth,span);case 2->new Box(base.x()+off,base.z()-depth,span,depth);default->new Box(base.x()+off,base.endZ(),span,depth);};
@@ -203,7 +204,7 @@ final class HoldCompositionV2 {
                         int z=side==2?wing.z()-1:side==3?wing.endZ():wing.z()+k;
                         if(in(x,z)&&wall.get(at(x,z))&&!reserved.get(at(x,z))&&!tower.get(at(x,z)))touch.add(at(x,z));
                     }
-                    if(touch.size()<3||l.authored()!=null&&depth<5)continue;
+                    if(touch.size()<3||l.authored()!=null&&depth<3)continue;
                     // Require a full three-cell interface, not isolated contacts on a diagonal.
                     int mid=-1;for(int k=1;k<touch.size()-1;k++)if(touch.get(k)-touch.get(k-1)==(side<2?n:1)&&touch.get(k+1)-touch.get(k)==(side<2?n:1)){mid=touch.get(k);break;}
                     if(mid<0)continue;

@@ -12,6 +12,12 @@ final class HoldFortAssembly {
  record PrivateRoom(int mass,Box bounds,HoldConstructionQuality.Door door){}
  record Canopy(int tower,Box footprint,int baseY,int eave,int ridge,List<Position> posts,List<Position> roof){}
  record Result(HoldConstructionQuality.Result quality,List<Building> buildings,List<Probe> probes,List<Bed> beds,List<Position> lanterns,List<Route> routes,Map<Integer,Byte> writes,int wallDetails,int towers,int courts,List<Canopy> canopies,List<PrivateRoom> privateRooms){}
+ static boolean nearDefense(Mesh m,int x,int z){
+  int n=m.width();var a=m.spatial().composition().circulation().layout().authored();if(a==null)return false;
+  for(int zz=Math.max(0,z-3);zz<=Math.min(n-1,z+3);zz++)for(int xx=Math.max(0,x-3);xx<=Math.min(n-1,x+3);xx++){
+   int i=zz*n+xx;if(m.wallBand().get(i)||m.towerBand().get(i)||a.bailey()!=null&&(a.bailey().wall().contains(xx,zz)||a.bailey().gatehouse().contains(xx,zz)))return true;
+  }return false;
+ }
  static Result build(HoldConstructionQuality.Result base,HoldGateAssembly.Design gate,HoldHallAssembly.Design hall){return new Builder(base,gate,hall).build();}
  static final class Builder {
   final HoldConstructionQuality.Result base;final Mesh m;final int n,p,h,rise;final int[] owner;final byte[] b;final BitSet preserve=new BitSet(),safe=new BitSet();final HoldGateAssembly.Design gate;final HoldHallAssembly.Design hall; final List<HoldCulturalArchitecture.RoofCell> roofs=new ArrayList<>();final List<HoldCulturalArchitecture.MassProfile> profiles=new ArrayList<>();final List<Building> buildings=new ArrayList<>();final List<Probe> probes=new ArrayList<>();final List<Bed> beds=new ArrayList<>();final List<Position> lanterns=new ArrayList<>();final List<Route> routes=new ArrayList<>();final List<Canopy> canopies=new ArrayList<>();final List<PrivateRoom> privateRooms=new ArrayList<>();final List<HoldConstructionQuality.Door> doors=new ArrayList<>();int wallDetails,towerDetails,courtDetails;
@@ -26,16 +32,17 @@ final class HoldFortAssembly {
   Mesh mesh(){var old=m.culture();var rp=new ArrayList<>(roofs);var mp=new ArrayList<>(profiles);Set<Integer> changed=new HashSet<>();for(var a:profiles)changed.add(a.id());for(var r:old.roofs())if(!changed.contains(r.mass()))rp.add(r);for(var r:old.masses())if(mp.stream().noneMatch(q->q.id()==r.id()))mp.add(r);var c=new HoldCulturalArchitecture.Plan(old.style(),old.region(),old.palette(),rp,old.crowns(),mp,old.portal());return new Mesh(m.spatial(),c,n,h,b,m.wallBand(),m.towerBand(),m.stairBlocks(),m.battlementBlocks(),m.gatehouses(),m.roofedTowers(),m.roofedGates(),m.piers(),m.stringers(),m.pierEdits(),m.shellBlocks(),m.roofBlocks(),m.windowBlocks());}
   // Height hierarchy is tied to the role and actual room schedule, not the palette.
   Box part(HoldCompositionV2.Mass mass,int x,int z){if(mass.original().contains(x,z))return mass.original();return mass.wings().stream().filter(q->q.contains(x,z)).findFirst().orElse(null);}
-  boolean galleryReserved(int x,int z){var a=m.spatial().composition().circulation().layout().authored();return a!=null&&(a.gallery()!=null&&a.gallery().span().contains(x,z)||a.bailey()!=null&&(a.bailey().wall().contains(x,z)||a.bailey().gatehouse().contains(x,z))||a.shared()!=null&&a.shared().room().contains(x,z));}
+  boolean galleryReserved(int x,int z){var a=m.spatial().composition().circulation().layout().authored();return a!=null&&(a.gallery()!=null&&a.gallery().span().contains(x,z)||a.bailey()!=null&&(a.bailey().wall().contains(x,z)||a.bailey().gatehouse().contains(x,z))||a.shared()!=null&&a.shared().room().contains(x,z)||a.cottages().stream().anyMatch(c->c.bounds().contains(x,z)));}
   boolean fortified(HoldCompositionV2.Mass mass){return m.spatial().composition().circulation().layout().authored()!=null&&mass.role()==HoldCompositionV2.Room.KEEP;}
+  boolean wallTerrace(HoldCompositionV2.Mass mass,Box q){return m.spatial().composition().circulation().layout().authored()!=null&&!q.equals(mass.original())&&m.spatial().composition().connections().stream().anyMatch(j->j.wall()&&j.a()==mass.id()&&q.contains(j.centerline().get(j.centerline().size()-2).x(),j.centerline().get(j.centerline().size()-2).z()));}
   boolean coreEdge(Box q,int x,int z){return x==q.x()||x==q.endX()-1||z==q.z()||z==q.endZ()-1;}
   int roofWingAt(HoldCompositionV2.Mass mass,int x,int z){int limit=rise+3;for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!mass.original().contains(xx,zz)&&own(mass.id(),xx,zz))limit=Math.max(limit,roof(mass,xx,zz)+1);}return limit;}
   boolean axisX(Box q){return q.w()>=q.d();}
-  int roof(HoldCompositionV2.Mass mass,int x,int z){Box q=part(mass,x,z);if(q==null)return m.culture().roofs().stream().filter(r->r.mass()==mass.id()&&r.x()==x&&r.z()==z).mapToInt(HoldCulturalArchitecture.RoofCell::y).findFirst().orElse(rise+3);boolean main=q.equals(mass.original());if(main&&fortified(mass))return 3*rise;int e=main?switch(mass.role()){case KEEP->rise+8;case BARRACKS->rise+4;case CHAMBERS->rise+5;case KITCHEN->5;default->rise+3;}:mass.floors()>1?rise+3:5;int cross=axisX(q)?Math.min(z-q.z(),q.endZ()-1-z):Math.min(x-q.x(),q.endX()-1-x);return Math.min(h-2,e+cross);}
-  byte slope(Box q,int x,int z){if(axisX(q)){int a=z-q.z(),c=q.endZ()-1-z;return a==c?FLOOR:roofStair(0,a<c?1:-1);}int a=x-q.x(),c=q.endX()-1-x;return a==c?FLOOR:roofStair(a<c?1:-1,0);}
+  int roof(HoldCompositionV2.Mass mass,int x,int z){Box q=part(mass,x,z);if(q==null)return m.culture().roofs().stream().filter(r->r.mass()==mass.id()&&r.x()==x&&r.z()==z).mapToInt(HoldCulturalArchitecture.RoofCell::y).findFirst().orElse(rise+3);boolean main=q.equals(mass.original());if(main&&fortified(mass))return 3*rise;if(wallTerrace(mass,q))return rise;int e=main?switch(mass.role()){case KEEP->rise+8;case BARRACKS->rise+4;case CHAMBERS->rise+5;case KITCHEN->5;default->rise+3;}:mass.floors()>1?rise+3:5;int cross=axisX(q)?Math.min(z-q.z(),q.endZ()-1-z):Math.min(x-q.x(),q.endX()-1-x);if(m.spatial().composition().circulation().layout().authored()!=null){int base=mass.floors()>1?rise+4:4;return base+(cross+1)/2;}return Math.min(h-2,e+cross);}
+  byte slope(Box q,int x,int z){if(axisX(q)){int a=z-q.z(),c=q.endZ()-1-z;return a==c||m.spatial().composition().circulation().layout().authored()!=null&&Math.min(a,c)%2==1?FLOOR:roofStair(0,a<c?1:-1);}int a=x-q.x(),c=q.endX()-1-x;return a==c||m.spatial().composition().circulation().layout().authored()!=null&&Math.min(a,c)%2==1?FLOOR:roofStair(a<c?1:-1,0);}
   boolean anchorOK(Mesh out){var seen=HoldConstructionQuality.reachable(out);for(var a:m.spatial().anchors()){var t=a.cell();if(!seen.get(k(t.x(),t.y(),t.z())))return false;}for(var q:probes){var t=q.support();if(!seen.get(k(t.x(),t.y(),t.z())))return false;}for(var q:beds){var t=q.access();if(!seen.get(k(t.x(),t.y(),t.z())))return false;}return true;}
   void shell(HoldCompositionV2.Mass mass){int id=mass.id(),max=0,min=h;Box main=mass.original();for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(own(id,x,z)){
-    Box q=part(mass,x,z);int top=roof(mass,x,z);if(q==null){for(int y=0;y<h;y++)mark(x,y,z);for(var rr:m.culture().roofs())if(rr.mass()==id&&rr.x()==x&&rr.z()==z)roofs.add(rr);continue;}if(top+1>=h)fail("roof exceeds height");max=Math.max(max,top);min=Math.min(min,top);roofs.add(new HoldCulturalArchitecture.RoofCell(x,top,z,id));boolean ext=edge(id,x,z),multi=mass.floors()>1;boolean donjon=fortified(mass)&&q.equals(main);
+    Box q=part(mass,x,z);int top=roof(mass,x,z);if(q==null){for(int y=0;y<h;y++)mark(x,y,z);for(var rr:m.culture().roofs())if(rr.mass()==id&&rr.x()==x&&rr.z()==z)roofs.add(rr);continue;}if(top+1>=h)fail("roof exceeds height");max=Math.max(max,top);min=Math.min(min,top);roofs.add(new HoldCulturalArchitecture.RoofCell(x,top,z,id));boolean ext=edge(id,x,z),multi=mass.floors()>1;boolean donjon=fortified(mass)&&q.equals(main),terrace=wallTerrace(mass,q);
     for(int y=1;y<h;y++)put(x,y,z,AIR);put(x,0,z,ext?FOUNDATION:FLOOR);if(multi)put(x,rise,z,FLOOR);if(donjon)put(x,2*rise,z,FLOOR);
     boolean gable=axisX(q)?x==q.x()||x==q.endX()-1:z==q.z()||z==q.endZ()-1;int bay=axisX(q)==gable?z-q.z():x-q.x();if(!axisX(q))bay=gable?x-q.x():z-q.z();else bay=gable?z-q.z():x-q.x();int period=mass.role()==HoldCompositionV2.Room.KEEP?5:4;boolean pier=Math.floorMod(bay,period)==0||x==q.x()&&z==q.z()||x==q.endX()-1&&z==q.endZ()-1;
     if(donjon){
@@ -53,11 +60,16 @@ final class HoldFortAssembly {
     if(donjon){put(x,top,z,DECK);if(coreEdge(main,x,z)){
       put(x,top+1,z,TRIM);int along=x==main.x()||x==main.endX()-1?z-main.z():x-main.x();
       if(along%4<2||(x==main.x()||x==main.endX()-1)&&(z==main.z()||z==main.endZ()-1))put(x,top+2,z,MASONRY);
+    }}else if(terrace){put(x,top,z,DECK);if(ext){
+      // A wall-connected wing terminates in an open defensive terrace, not
+      // a tall domestic roof which gives an attacker a height advantage.
+      boolean joinsWall=false;for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(in(xx,zz)&&m.wallBand().get(zz*n+xx))joinsWall=true;}
+      if(!joinsWall){put(x,top+1,z,TRIM);if(Math.floorMod(x+z,4)<2)put(x,top+2,z,MASONRY);}
     }}else{put(x,top-1,z,FLOOR);put(x,top,z,slope(q,x,z));}
    }
    profiles.add(new HoldCulturalArchitecture.MassProfile(id,min,max,HoldCulturalArchitecture.Roof.LONG_GABLE,4,2));
    // Project wall framing and overhanging roof eaves only into clear, non-reserved neighboring space.
-   for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(own(id,x,z)&&edge(id,x,z)){Box q=part(mass,x,z);if(q==null||fortified(mass)&&q.equals(main))continue;int top=roof(mass,x,z);for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!in(xx,zz)||owner[zz*n+xx]!=0||galleryReserved(xx,zz)||m.wallBand().get(zz*n+xx)||m.towerBand().get(zz*n+xx))continue;int yt=top-(axisX(q)?d[1]!=0?1:0:d[0]!=0?1:0);if(yt>=2&&!preserve.get(k(xx,yt,zz))&&b[k(xx,yt,zz)]==AIR&&b[k(xx,yt-1,zz)]==AIR&&!preserve.get(k(xx,yt-1,zz))){put(xx,yt-1,zz,FLOOR);put(xx,yt,zz,slope(q,x,z));}
+   for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(own(id,x,z)&&edge(id,x,z)){Box q=part(mass,x,z);if(q==null||fortified(mass)&&q.equals(main)||wallTerrace(mass,q))continue;int top=roof(mass,x,z);for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!in(xx,zz)||owner[zz*n+xx]!=0||galleryReserved(xx,zz)||m.wallBand().get(zz*n+xx)||m.towerBand().get(zz*n+xx))continue;int yt=top-(axisX(q)?d[1]!=0?1:0:d[0]!=0?1:0);if(yt>rise+2&&nearDefense(m,xx,zz))continue;if(yt>=2&&!preserve.get(k(xx,yt,zz))&&b[k(xx,yt,zz)]==AIR&&b[k(xx,yt-1,zz)]==AIR&&!preserve.get(k(xx,yt-1,zz))){put(xx,yt-1,zz,FLOOR);put(xx,yt,zz,slope(q,x,z));}
      if(!safe.get(zz*n+xx)&&Math.floorMod(axisX(q)?x-q.x():z-q.z(),4)==0){boolean clear=true;for(int y=1;y<=3;y++)if(preserve.get(k(xx,y,zz))||b[k(xx,y,zz)]!=AIR)clear=false;if(clear&&b[k(xx,0,zz)]!=AIR){put(xx,1,zz,MASONRY);put(xx,2,zz,POST);put(xx,3,zz,POST);put(x,3,z,POST);}}
    }}
    // Entry brow; keep the actual door swing and threshold clear.
@@ -227,6 +239,34 @@ final class HoldFortAssembly {
    var out=mesh();if(!anchorOK(out))fail("bailey blocks existing route");
    var seen=HoldConstructionQuality.reachable(out);var g=ward.gate();if(!seen.get(k(g.x(),rise,g.z())))fail("inner wallwalk not reachable");
   }
+  void cottages(){
+   var a=m.spatial().composition().circulation().layout().authored();if(a==null)return;int index=0;
+   for(var cottage:a.cottages()){
+    String name="cottage-"+(++index)+"-"+cottage.use().name().toLowerCase(Locale.ROOT);var q=cottage.bounds();var entry=cottage.approach();
+    for(int v=0;v<7;v++)for(int u=-2;u<=2;u++){
+     var t=cottage.point(u,v);int x=t.x(),z=t.z(),top=6-Math.abs(u);int i=z*n+x;
+     if(owner[i]!=0||safe.get(i)||m.wallBand().get(i)||m.towerBand().get(i)||b[k(x,0,z)]==AIR)fail("cottage lot collision");
+     for(int y=1;y<=top;y++)if(preserve.get(k(x,y,z))||b[k(x,y,z)]!=AIR)fail("cottage volume occupied "+x+","+y+","+z+" kind="+b[k(x,y,z)]);
+     b[k(x,0,z)]=Math.abs(u)==2||v==0||v==6?FOUNDATION:FLOOR;
+     for(int y=1;y<=top;y++){
+      boolean edge=Math.abs(u)==2||v==0||v==6;byte value=AIR;
+      if(edge&&y<top)value=y==1?MASONRY:y==2&&(v==2||v==6&&u!=0)?GLASS:y==3||v==0||v==6?POST:FLOOR;
+      if(y==top-1)value=FLOOR;
+      if(y==top)value=u==0?FLOOR:roofStair(u<0?-cottage.dz():cottage.dz(),u<0?cottage.dx():-cottage.dx());
+      b[k(x,y,z)]=value;
+     }
+    }
+    var door=cottage.door();for(int y=1;y<=2;y++)b[k(door.x(),y,door.z())]=HoldConstructionQuality.token(cottage.dx(),cottage.dz(),y==2,false);
+    doors.add(new HoldConstructionQuality.Door(door.x(),0,door.z(),cottage.dx(),cottage.dz(),1,"COTTAGE_ENTRY"));
+    var fixture=cottage.point(-1,3);var access=cottage.point(0,3);byte kind=cottage.use()==CottageUse.WORKSHOP?SMITHING:BARREL;
+    b[k(fixture.x(),1,fixture.z())]=kind;probes.add(new Probe(name+"-primary",new Position(access.x(),0,access.z()),new Position(fixture.x(),1,fixture.z()),kind));
+    if(cottage.use()==CottageUse.HOUSE){
+     var foot=cottage.point(1,4);var head=cottage.point(1,5);var reach=cottage.point(0,4);byte ft=(byte)(BED_FIRST+2*(cottage.dx()==1?1:cottage.dx()==-1?3:cottage.dz()==1?2:0)),hd=(byte)(ft+1);
+     b[k(foot.x(),1,foot.z())]=ft;b[k(head.x(),1,head.z())]=hd;beds.add(new Bed(new Position(foot.x(),1,foot.z()),new Position(head.x(),1,head.z()),new Position(reach.x(),0,reach.z()),ft,hd));
+    }else{var f=cottage.point(1,4);var ap=cottage.point(0,4);byte token=cottage.use()==CottageUse.WORKSHOP?CRAFT:BARREL;b[k(f.x(),1,f.z())]=token;probes.add(new Probe(name+"-secondary",new Position(ap.x(),0,ap.z()),new Position(f.x(),1,f.z()),token));}
+    if(!stand(mesh(),k(entry.x(),0,entry.z()))||!anchorOK(mesh()))fail("cottage access "+name);
+   }
+  }
   void additionalRoutes(Mesh out){
    var layout=m.spatial().composition().circulation().layout();var a=layout.authored();if(a==null)return;var c=layout.courtyard().center();var root=new Position(c.x(),0,c.z());
    if(a.shared()!=null){var s=a.shared();int depth=s.dx()!=0?s.room().w():s.room().d();var p0=s.point(0,-1);var p1=s.point(0,depth-1);var start=new Position(p0.x(),0,p0.z());var end=new Position(p1.x(),0,p1.z());
@@ -235,7 +275,7 @@ final class HoldFortAssembly {
     routes.add(new Route("bailey-approach",path(out,root,start,false)));routes.add(new Route("inner-bailey-gate",path(out,start,end,true)));routes.add(new Route("inner-wallwalk-access",path(out,end,deck,false)));routes.add(new Route("bailey-return",path(out,deck,root,false)));}
   }
   Result build(){for(var mass:m.spatial().composition().masses())if(mass.id()!=hall.mass()){int a=probes.size(),c=beds.size(),d=lanterns.size();byte[] prior=b.clone();shell(mass);reserveGalleryLanding(mass);sharedRoom(mass);if(mass.role()==HoldCompositionV2.Room.KEEP||mass.role()==HoldCompositionV2.Room.CHAMBERS)privateRoom(mass);furnish(mass);int changes=0;for(int i=0;i<b.length;i++)if(b[i]!=prior[i])changes++;var pr=profiles.getLast();buildings.add(new Building(mass.id(),mass.role().name(),mass.original(),mass.wings(),pr.eaveY(),pr.ridgeY(),changes,List.copyOf(probes.subList(a,probes.size())),List.copyOf(beds.subList(c,beds.size())),List.copyOf(lanterns.subList(d,lanterns.size()))));}
-   defensive();courts();bailey();gallery();Mesh out=mesh();additionalRoutes(out);if(!anchorOK(out))fail("final route lost");var r=new HoldConstructionQuality.Result(out,List.copyOf(doors),base.filledHoles(),base.stairFill(),base.groundedStairs(),base.omittedFixtures(),HoldConstructionQuality.reachable(out).cardinality(),base.checkedFacadeCells());var root=m.spatial().composition().circulation().layout().courtyard().center();Position cursor=new Position(root.x(),0,root.z());for(var q:probes){routes.add(new Route(q.id(),path(out,cursor,q.support(),false)));cursor=q.support();}for(var q:beds){routes.add(new Route("bed-"+q.foot().x()+"-"+q.foot().z(),path(out,cursor,q.access(),false)));cursor=q.access();}routes.add(new Route("return-court",path(out,cursor,new Position(root.x(),0,root.z()),false)));var delta=new LinkedHashMap<Integer,Byte>();for(int i=0;i<b.length;i++)if(b[i]!=m.blocks()[i])delta.put(i,b[i]);var result=new Result(r,List.copyOf(buildings),List.copyOf(probes),List.copyOf(beds),List.copyOf(lanterns),List.copyOf(routes),Map.copyOf(delta),wallDetails,towerDetails,courtDetails,List.copyOf(canopies),List.copyOf(privateRooms));check(r,result);return result;}
+   defensive();cottages();courts();bailey();gallery();Mesh out=mesh();additionalRoutes(out);if(!anchorOK(out))fail("final route lost");var r=new HoldConstructionQuality.Result(out,List.copyOf(doors),base.filledHoles(),base.stairFill(),base.groundedStairs(),base.omittedFixtures(),HoldConstructionQuality.reachable(out).cardinality(),base.checkedFacadeCells());var root=m.spatial().composition().circulation().layout().courtyard().center();Position cursor=new Position(root.x(),0,root.z());for(var q:probes){routes.add(new Route(q.id(),path(out,cursor,q.support(),false)));cursor=q.support();}for(var q:beds){routes.add(new Route("bed-"+q.foot().x()+"-"+q.foot().z(),path(out,cursor,q.access(),false)));cursor=q.access();}routes.add(new Route("return-court",path(out,cursor,new Position(root.x(),0,root.z()),false)));var delta=new LinkedHashMap<Integer,Byte>();for(int i=0;i<b.length;i++)if(b[i]!=m.blocks()[i])delta.put(i,b[i]);var result=new Result(r,List.copyOf(buildings),List.copyOf(probes),List.copyOf(beds),List.copyOf(lanterns),List.copyOf(routes),Map.copyOf(delta),wallDetails,towerDetails,courtDetails,List.copyOf(canopies),List.copyOf(privateRooms));check(r,result);return result;}
  }
  static void check(HoldConstructionQuality.Result r,Result d){Mesh m=r.mesh();for(var e:d.writes().entrySet())if(m.blocks()[e.getKey()]!=e.getValue())throw new IllegalStateException("authored cell mismatch "+e.getKey());var seen=HoldConstructionQuality.reachable(m);for(var q:d.probes()){var a=q.support();var f=q.fixture();if(!seen.get(m.at(a.x(),a.y(),a.z()))||m.get(f.x(),f.y(),f.z())!=q.expected())throw new IllegalStateException("fixture "+q.id());}for(var q:d.beds()){var a=q.access();var f=q.foot();var t=q.head();if(!seen.get(m.at(a.x(),a.y(),a.z()))||m.get(f.x(),f.y(),f.z())!=q.footKind()||m.get(t.x(),t.y(),t.z())!=q.headKind()||m.get(f.x(),f.y()-1,f.z())==AIR||m.get(t.x(),t.y()-1,t.z())==AIR)throw new IllegalStateException("bed pair");}for(var t:d.canopies()){for(var a:t.posts())if(m.get(a.x(),a.y(),a.z())!=POST||m.get(a.x(),a.y()-1,a.z())==AIR)throw new IllegalStateException("canopy post");for(var a:t.roof())if(m.get(a.x(),a.y(),a.z())==AIR||m.get(a.x(),a.y()-1,a.z())==AIR)throw new IllegalStateException("canopy roof");}for(var l:d.lanterns())if(m.get(l.x(),l.y(),l.z())!=LANTERN||m.get(l.x(),l.y()+1,l.z())==AIR)throw new IllegalStateException("lantern support");}
 }

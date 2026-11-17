@@ -69,17 +69,29 @@ final class HoldHallAssembly {
             }
         }
         // One-block overhanging eaves and gable verge. Reject conflicts with unrelated solids; no ground-level expansion.
-        for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(owns(x,z)&&boundary(x,z))for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!in(xx,zz)||owner[zz*n+xx]!=0||m.wallBand().get(zz*n+xx)||m.towerBand().get(zz*n+xx))continue;int y=roof(x,z);if(z==box.z()||z==box.endZ()-1||wingEave(x,z))y--;int i=k(xx,y,zz);if(b[i]!=AIR)continue;b[i]=slope(x,z);outsideWrites.set(i);int below=k(xx,y-1,zz);if(b[below]==AIR){b[below]=FLOOR;outsideWrites.set(below);}}
+        for(int z=0;z<n;z++)for(int x=0;x<n;x++)if(owns(x,z)&&boundary(x,z))for(var d:HoldSpatialPlan.DIR){int xx=x+d[0],zz=z+d[1];if(!in(xx,zz)||owner[zz*n+xx]!=0||m.wallBand().get(zz*n+xx)||m.towerBand().get(zz*n+xx))continue;int y=roof(x,z);if(y>rise+2&&HoldFortAssembly.nearDefense(m,xx,zz))continue;if(z==box.z()||z==box.endZ()-1||wingEave(x,z))y--;int i=k(xx,y,zz);if(b[i]!=AIR)continue;b[i]=slope(x,z);outsideWrites.set(i);int below=k(xx,y-1,zz);if(b[below]==AIR){b[below]=FLOOR;outsideWrites.set(below);}}
         }
         boolean wingEave(int x,int z){for(Box w:wings)if(w.contains(x,z)&&(z==w.z()||z==w.endZ()-1))return true;return false;}
         Mesh mesh(){var old=m.culture();List<HoldCulturalArchitecture.RoofCell> all=new ArrayList<>();for(var r:old.roofs())if(r.mass()!=id)all.add(r);all.addAll(roofs);var styles=new ArrayList<HoldCulturalArchitecture.MassProfile>();for(var profile:old.masses())styles.add(profile.id()==id?new HoldCulturalArchitecture.MassProfile(id,eave,ridge,HoldCulturalArchitecture.Roof.LONG_GABLE,5,2):profile);var culture=new HoldCulturalArchitecture.Plan(old.style(),old.region(),old.palette(),all,old.crowns(),styles,old.portal());return new Mesh(m.spatial(),culture,n,h,b,m.wallBand(),m.towerBand(),m.stairBlocks(),m.battlementBlocks(),m.gatehouses(),m.roofedTowers(),m.roofedGates(),m.piers(),m.stringers(),m.pierEdits(),m.shellBlocks(),m.roofBlocks(),m.windowBlocks());}
         boolean vacant(int x,int y,int z){return owns(x,z)&&b[k(x,y,z)]==AIR&&!protectedCells.get(k(x,y,z));}
         boolean fixture(String name,byte kind,int x,int y,int z,int ax,int az){if(!vacant(x,y,z)||!owns(ax,az)||!HoldGateAssembly.stand(mesh(),k(ax,y-1,az)))return false;int i=k(x,y,z);if(b[k(x,y-1,z)]==AIR)return false;b[i]=kind;var seen=HoldConstructionQuality.reachable(mesh());if(!seen.get(k(ax,y-1,az))||m.spatial().anchors().stream().anyMatch(a->!seen.get(k(a.cell().x(),a.cell().y(),a.cell().z())))||probes.stream().anyMatch(q->!seen.get(k(q.support().x(),q.support().y(),q.support().z())))){b[i]=AIR;return false;}probes.add(new Probe(name,new Position(ax,y-1,az),new Position(x,y,z),kind));protectedCells.set(k(ax,y,az));protectedCells.set(k(ax,y+1,az));return true;}
+        void compactTable(boolean east){int cx=box.center().x(),cz=box.center().z();int first=east?cx+2:box.x()+2,last=east?box.endX()-3:cx-2;
+            for(int len:new int[]{5,4,3})for(int dz:new int[]{east?-2:2,east?2:-2,0,-3,3,-1,1})for(int x=first;x+len-1<=last;x++){
+                int z=cz+dz;if(z<=box.z()||z>=box.endZ()-1)continue;boolean ok=true;
+                for(int xx=x;xx<x+len;xx++)if(!vacant(xx,1,z)||b[k(xx,0,z)]==AIR)ok=false;if(!ok)continue;
+                List<Integer> trial=new ArrayList<>();for(int xx=x;xx<x+len;xx++){int i=k(xx,1,z);b[i]=FLOOR;trial.add(i);}
+                var seen=HoldConstructionQuality.reachable(mesh());if(m.spatial().anchors().stream().anyMatch(a->!seen.get(k(a.cell().x(),a.cell().y(),a.cell().z()))))ok=false;
+                for(int xx=x;xx<x+len;xx++)if(!seen.get(k(xx,0,z-1))&&!seen.get(k(xx,0,z+1)))ok=false;
+                if(ok){for(int xx=x;xx<x+len;xx++)tables.add(new Position(xx,1,z));return;}
+                for(int i:trial)b[i]=AIR;
+            }fail(east?"no council table span":"no dining table span");
+        }
         void furnish(){int cx=box.center().x(),cz=box.center().z(); // Long table in council room, adjacent benches and a clear central circulation lane.
+            if(m.spatial().composition().circulation().layout().authored()!=null){compactTable(true);compactTable(false);}else{
             for(int x=cx+3;x<=box.endX()-4;x++){int z=cz-2;if(vacant(x,1,z)&&b[k(x,0,z)]!=AIR){b[k(x,1,z)]=FLOOR;tables.add(new Position(x,1,z));}if(vacant(x,1,z+1))b[k(x,1,z+1)]=roofStair(0,-1);}
             if(tables.size()<3)fail("no council table span");
             int before=tables.size();for(int x=box.x()+3;x<=cx-3;x++){int z=cz+2;if(vacant(x,1,z)&&b[k(x,0,z)]!=AIR){b[k(x,1,z)]=FLOOR;tables.add(new Position(x,1,z));}if(vacant(x,1,z+1))b[k(x,1,z+1)]=roofStair(0,-1);}
-            if(tables.size()-before<3)fail("no dining table span");
+            if(tables.size()-before<3)fail("no dining table span");}
             // Required furniture chosen deterministically within appropriate room zones, with actual adjacent access.
             placeRole("council-map",CARTOGRAPHY,box,0,true);placeRole("council-records",BOOKS,box,0,true);placeRole("hall-supplies",BARREL,box,0,false);placeRole("service-hearth",FURNACE,wings.isEmpty()?box:wings.getFirst(),0,false);placeRole("service-storage",BARREL,wings.isEmpty()?box:wings.getFirst(),0,false);placeRole("upper-records",BOOKS,box,rise,false);
             // Real hanging lanterns placed only below an existing full timber or masonry beam.

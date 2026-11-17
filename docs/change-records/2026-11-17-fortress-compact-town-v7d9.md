@@ -1,0 +1,12 @@
+# V7D.9 — compact towns and defense-first wards
+
+Base: 9a108d415f5e3b54faa015f9d548fe7c3dc316cf. Opt-in Woodland Ranger L2 Royal/ARID only. Main unchanged.
+
+- Compact primary footprints: 19x11 hall, 11x13 barracks and chambers, 7x9 kitchen. Keep dimensions retained, automatic domestic expansion constrained. Shallower subordinate roofs and additional setbacks from defenses, open wall-connected terraces instead of high domestic roof wings. Audit actual heights: keep crown y20, subordinate core peaks <=16, cottages y6, terrace parapets <=8 except registered entrance lintels y9. 
+- Up to eight independently furnished 5x7 cottages on existing streets or short secondary lanes. Preserve original road coverage, masses, connections and courts when selecting lots. Homes include beds and storage, workshops two workstations, storehouses two storage fixtures.
+- For selected seeds reserve transverse inner defense wall, gatehouse and approaches before packing main plots; keep wholly inside the protected ward. Bounded same-seed fallback to compact packing where preflight fails. No failed complete-fort export retried or relabeled.
+- Preserve circulation: protect wing seam landing from stair treads; restore previously connected optional route centers obstructed by the provisional enclosure, only through material added by that pass. Unchanged final checks; compact table placement validates access and anchors.
+
+Java 21 standalone final audit: 54/61 composition, 53/61 full accepted. Independent schematic readback 53/53, 371 cottages (191 homes, 96 workshops, 84 stores), 562 bed pairs, 103 wall terraces, 21 baileys (18 defense-first), 35 shared wings, 17 galleries. Every accepted castle has at least two cottages; 35 have eight. Seed35 retains perimeter, moves internal plots and adds five cottages, 10 bed pairs, 30 fixtures, ward and shared wing; nonkeep primary core area falls from 974 to 558. Eight rejected before full construction: circulation 15/24/45/48, spatial 17, packing 29/53, composition 52. Legacy 32 meshes and 2,440,821 assertions; seed31 SHA256 unchanged 851bf342c70d5df863bc286f47abffa79cc874d919d2d126d6669f7618773579.
+
+Limitations: 53 accepted vs 54 in V7D.8; galleries 17 vs prior 45. Three cottage functions share a small shell grammar. No complete concentric/palace/citadel archetypes, new specialized courtyard programs, roof-jump combat simulation, full NeoForge build, live placement or NPC validation. Standalone test and schematic package distributed separately.

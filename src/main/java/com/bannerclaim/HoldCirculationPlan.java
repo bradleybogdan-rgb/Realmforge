@@ -5,7 +5,7 @@ import java.util.*;
 /** V7B schematic-space reservations. No block writes, elevations or live pathfinding. */
 final class HoldCirculationPlan {
     static final int VERSION=1, MAIN=5, SECONDARY=3;
-enum Role { COURT, MAIN_GATE, WARD_GATE, STAIR_FOOT, BUILDING_ENTRY, GALLERY_FOOT, BAILEY_ENTRY }
+enum Role { COURT, MAIN_GATE, WARD_GATE, STAIR_FOOT, BUILDING_ENTRY, GALLERY_FOOT, BAILEY_ENTRY, COTTAGE_ENTRY }
     record Anchor(Role role, int ordinal, HoldLayoutPlan.Point point) {}
     record Link(Anchor target,int width,List<HoldLayoutPlan.Point> centerline) {}
     record WallWalk(int index,boolean inner,int width,List<HoldLayoutPlan.Point> vertices,List<Integer> stairs,List<Integer> gates,List<Integer> towers) {}
@@ -61,6 +61,7 @@ enum Role { COURT, MAIN_GATE, WARD_GATE, STAIR_FOOT, BUILDING_ENTRY, GALLERY_FOO
             if(authored!=null){
                 box(plots,authored.guard());
 if(authored.shared()!=null)box(plots,authored.shared().room());
+for(var c:authored.cottages())box(plots,c.bounds());
 if(authored.bailey()!=null){var b=authored.bailey();for(var q:List.of(b.wall(),b.gatehouse()))for(int z=q.z();z<q.endZ();z++)for(int x=q.x();x<q.endX();x++)if(b.solid(x,z))architectureObstacles.set(at(x,z));}
 if(authored.gallery()!=null)for(var pier:authored.gallery().piers())architectureObstacles.set(at(pier.x(),pier.z()));
                 for(var g:layout.gates()){
@@ -170,6 +171,9 @@ if(authored.gallery()!=null)for(var pier:authored.gallery().piers())architecture
 if(layout.authored()!=null&&layout.authored().bailey()!=null){var b=layout.authored().bailey();
     for(int side:new int[]{-1,1})if(!link(new Anchor(Role.BAILEY_ENTRY,side,b.point(0,side*5)),MAIN,broad))return null;
 }
+if(layout.authored()!=null){int index=0;for(var c:layout.authored().cottages()){
+    var point=c.approach();if(!link(new Anchor(Role.COTTAGE_ENTRY,index++,point),SECONDARY,narrow))return null;
+}}
 var walks=walks();if(walks.isEmpty())return null;
             secondary.andNot(main);return new Plan(layout,List.copyOf(anchors),List.copyOf(links),walks,main,secondary,gate,stair);
         }

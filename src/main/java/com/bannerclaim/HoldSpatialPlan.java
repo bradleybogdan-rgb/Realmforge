@@ -79,6 +79,11 @@ final class HoldSpatialPlan {
                                 var gallery=l.authored().gallery();
                                 for(var step:s)if(step.y()>=rise-2&&step.y()<=rise+3)for(int q=-1;q<=1;q++)if(gallery.landing(b,step.x()-dz*q,step.z()+dx*q))ok=false;
                             }
+                            if(l.authored()!=null&&k==0)for(var wing:m.wings()){
+                                // Keep a three-wide ground landing on the room side of each wing seam.
+                                int wx=Math.clamp(wing.center().x(),b.x()+1,b.endX()-2),wz=Math.clamp(wing.center().z(),b.z()+1,b.endZ()-2);
+                                for(var step:s)if(step.y()>0&&step.y()<rise)for(int q=-1;q<=1;q++)if(Math.abs(step.x()-dz*q-wx)<=1&&Math.abs(step.z()+dx*q-wz)<=1)ok=false;
+                            }
                             if(!ok)break;trial.add(s);}
                         if(ok){for(var s:trial)add(s,dx,dz,false,m.id());placed=true;}
                     }if(placed)break;

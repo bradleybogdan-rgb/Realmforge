@@ -34,7 +34,8 @@ final class HoldPhysicalPlan {
      * The original broad interior floor reservations may narrow at new piers, but
      * every stair, defensive anchor, building entrance, wing and floor remains reachable. */
     static int routes(Mesh m){return routes(m,null);}
-    static int routes(Mesh m,int[] parents){var s=m.spatial();int n=m.width(),p=n*n;var centers=s.centers();int h=centers.size();byte[] b=m.blocks();BitSet valid=new BitSet(h*p),treads=new BitSet(h*p);Set<Long> edges=new HashSet<>();
+    static int routes(Mesh m,int[] parents){return routes(m,parents,null);}
+    static int routes(Mesh m,int[] parents,BitSet disconnected){var s=m.spatial();int n=m.width(),p=n*n;var centers=s.centers();int h=centers.size();byte[] b=m.blocks();BitSet valid=new BitSet(h*p),treads=new BitSet(h*p);Set<Long> edges=new HashSet<>();
         for(var f:s.flights())for(int j=0;j<f.steps().size();j++){var a=f.steps().get(j);int k=a.y()*p+a.z()*n+a.x();treads.set(k);
             if(j>0){var v=f.steps().get(j-1);int prev=v.y()*p+v.z()*n+v.x();edges.add(((long)Math.min(k,prev)<<32)|(Math.max(k,prev)&0xffffffffL));}
             for(int q=-1;q<=1;q++){int i=(a.z()+f.dx()*q)*n+a.x()-f.dz()*q;if(b[a.y()*p+i]==AIR)return -1;for(int dy=1;dy<=3;dy++)if(b[(a.y()+dy)*p+i]!=AIR)return -1;}
@@ -45,7 +46,7 @@ final class HoldPhysicalPlan {
         }
         var l=s.composition().circulation().layout();var root=l.courtyard().center();int start=root.z()*n+root.x();if(!valid.get(start))return -1;BitSet seen=new BitSet(h*p);int[] q=new int[h*p];int head=0,tail=0;seen.set(start);q[tail++]=start;if(parents!=null){Arrays.fill(parents,-1);parents[start]=start;}
         while(head<tail){int i=q[head++],x=i%n,z=i/n%n,y=i/p;for(var d:HoldSpatialPlan.DIR)for(int dy=-1;dy<=1;dy++){int xx=x+d[0],zz=z+d[1],yy=y+dy;if(xx<0||xx>=n||zz<0||zz>=n||yy<0||yy>=h)continue;int j=yy*p+zz*n+xx;if(valid.get(j)&&!seen.get(j)&&(dy==0||edges.contains(((long)Math.min(i,j)<<32)|(Math.max(i,j)&0xffffffffL)))){seen.set(j);q[tail++]=j;if(parents!=null)parents[j]=i;}}}
-        for(var a:s.anchors()){var v=a.cell();if(!seen.get(v.y()*p+v.z()*n+v.x()))return -1;}if(seen.cardinality()!=valid.cardinality())return -1;return tail;
+        for(var a:s.anchors()){var v=a.cell();if(!seen.get(v.y()*p+v.z()*n+v.x()))return -1;}if(seen.cardinality()!=valid.cardinality()){if(disconnected!=null){disconnected.or(valid);disconnected.andNot(seen);}return -1;}return tail;
     }
     static final class Builder {
         final HoldSpatialPlan.Plan s;final HoldCompositionV2.Plan c;final HoldLayoutPlan.Plan l;final HoldCirculationPlan.Plan r;
@@ -227,7 +228,7 @@ final class HoldPhysicalPlan {
             for(int zz=z-width;zz<=z+width;zz++)for(int xx=x-width;xx<=x+width;xx++)if(in(xx,zz))for(int dy=1;dy<=depth&&y+dy<h;dy++)mask.set((y+dy)*p+at(xx,zz));
         }
         void shells(){
-            BitSet protectedAir=new BitSet(blocks.length);
+            BitSet protectedAir=new BitSet(blocks.length),addedEnclosure=new BitSet(blocks.length);
             // Full three-wide stair and anchor clearances, including wall joins.
             for(var a:s.anchors()){var v=a.cell();protect(protectedAir,v.x(),v.z(),v.y(),1,3);}
             for(var f:s.flights())for(var a:f.steps())for(int q=-1;q<=1;q++)protect(protectedAir,a.x()-f.dz()*q,a.z()+f.dx()*q,a.y(),0,3);
@@ -260,10 +261,31 @@ final class HoldPhysicalPlan {
                     // Window rhythm and cornices are geometry, not randomized material speckling.
                     int local=y%rise;boolean window=!pier&&local>=2&&local<Math.min(rise,2+style.style().windowHeight())&&(x+z)%style.style().pierSpacing()>=2&&(x+z)%style.style().pierSpacing()<=3;
                     byte kind=window?GLASS:local==0||pier?TRIM:MASONRY;
-                    blocks[k]=kind;if(clear(i,y))pierEdits.set(k);shellBlocks++;if(window)windowBlocks++;
+                    blocks[k]=kind;if(l.authored()!=null)addedEnclosure.set(k);if(clear(i,y))pierEdits.set(k);shellBlocks++;if(window)windowBlocks++;
                 }
             }
-            for(int i=0;i<p;i++)if(roof[i]>=0){for(int y=Math.max(1,minRoof[i]);y<=roof[i];y++)if(get(i,y)==AIR&&!clear(i,y)&&!reserved(i,y)){blocks[y*p+i]=ROOF;roofBlocks++;}}
+            for(int i=0;i<p;i++)if(roof[i]>=0){for(int y=Math.max(1,minRoof[i]);y<=roof[i];y++)if(get(i,y)==AIR&&!clear(i,y)&&!reserved(i,y)){blocks[y*p+i]=ROOF;if(l.authored()!=null)addedEnclosure.set(y*p+i);roofBlocks++;}}
+            // Roof cells on a horizontal step must be supported; widen the
+            // vertical riser down to the adjacent roof while preserving clearance.
+            if(l.authored()!=null){
+                // A new narrow room may have optional reachable floor centers cut
+                // off by the provisional enclosure. Restore the exact previous
+                // connected path through newly added *air-replacing* material only.
+                // The full route check remains unchanged, including all centers;
+                // subsequent quality/assembly passes close registered facades.
+                for(int attempt=0;attempt<8;attempt++){
+                    BitSet isolated=new BitSet(blocks.length);if(routes(mesh(),null,isolated)>=0)break;
+                    if(isolated.isEmpty())break;BitSet repair=new BitSet(blocks.length),walked=new BitSet(blocks.length);
+                    for(int i=isolated.nextSetBit(0);i>=0;i=isolated.nextSetBit(i+1)){
+                        int k=i;while(k>=0&&!walked.get(k)){walked.set(k);protect(repair,k%n,k/n%n,k/p,1,3);if(parents[k]==k)break;k=parents[k];}
+                    }
+                    repair.and(addedEnclosure);if(repair.isEmpty())break;
+                    for(int k=repair.nextSetBit(0);k>=0;k=repair.nextSetBit(k+1)){
+                        if(blocks[k]==ROOF)roofBlocks--;else{shellBlocks--;if(blocks[k]==GLASS)windowBlocks--;}
+                        blocks[k]=AIR;pierEdits.clear(k);addedEnclosure.clear(k);
+                    }
+                }
+            }
             // Roof cells on a horizontal step must be supported; widen the
             // vertical riser down to the adjacent roof while preserving clearance.
             if(routes(mesh())<0)throw new IllegalStateException("enclosure obstructs navigation");
