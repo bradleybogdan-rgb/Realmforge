@@ -100,6 +100,10 @@ final class HoldCompositionV2 {
             var a=l.authored();
             if(a!=null){
                 mark(reserved,padded(a.guard(),2));mark(noOverhead,padded(a.guard(),2));
+                var g=l.gates().getFirst();var threshold=g.threshold();
+                int ix=Integer.signum(g.approach().x()-threshold.x());
+                Box frame=new Box(threshold.x()-(ix==0?9:5),threshold.z()-(ix==0?5:9),ix==0?19:11,ix==0?11:19);
+                mark(reserved,frame);mark(noOverhead,frame);
                 mark(reserved,a.courtExtension());mark(noOverhead,a.courtExtension());
                 // Unowned annex reservation guards it until the hall receives its ID.
                 if(a.annex()!=null)mark(reserved,padded(a.annex(),1));
@@ -187,7 +191,7 @@ final class HoldCompositionV2 {
                         int z=side==2?wing.z()-1:side==3?wing.endZ():wing.z()+k;
                         if(in(x,z)&&wall.get(at(x,z))&&!reserved.get(at(x,z))&&!tower.get(at(x,z)))touch.add(at(x,z));
                     }
-                    if(touch.size()<3)continue;
+                    if(touch.size()<3||l.authored()!=null&&depth<5)continue;
                     // Require a full three-cell interface, not isolated contacts on a diagonal.
                     int mid=-1;for(int k=1;k<touch.size()-1;k++)if(touch.get(k)-touch.get(k-1)==(side<2?n:1)&&touch.get(k+1)-touch.get(k)==(side<2?n:1)){mid=touch.get(k);break;}
                     if(mid<0)continue;
@@ -203,7 +207,7 @@ final class HoldCompositionV2 {
         void join(){
             if(type==Type.DETACHED)return;
             int max=tier==1?1:tier==2?2:tier;
-            if(type==Type.WALL_INTEGRATED||type==Type.HYBRID){int count=0;for(int id=1;id<=masses.size();id++)if(count<max&&(l.authored()==null||masses.get(id-1).role()!=Room.GREAT_HALL)&&(wallWing(id)||connect(id,0,true)))count++;}
+            if(type==Type.WALL_INTEGRATED||type==Type.HYBRID){int count=0;for(int id=1;id<=masses.size();id++)if(count<max&&(l.authored()==null||masses.get(id-1).role()!=Room.GREAT_HALL&&masses.get(id-1).floors()>1)&&(wallWing(id)||l.authored()==null&&connect(id,0,true)))count++;}
             if(type==Type.HYBRID||type==Type.MONOLITHIC||type==Type.MULTI_COMPOUND){
                 for(int a=1;a<=masses.size();a++){if(type==Type.HYBRID&&a!=1)break;for(int b=2;b<=masses.size();b++){
                     if(a==b||root(a)==root(b)||masses.get(a-1).ward!=masses.get(b-1).ward)continue;

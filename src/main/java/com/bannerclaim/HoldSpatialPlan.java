@@ -61,10 +61,17 @@ final class HoldSpatialPlan {
             for(var m:c.masses()){
                 int f=m.floors();if(c.connections().stream().anyMatch(j->j.elevated()&&(j.a()==m.id()||j.b()==m.id())))f=Math.max(f,2);
                 if(f<2)continue;Box b=m.original();boolean placed=false;
+                var plot=l.plots().stream().filter(v->v.bounds().equals(b)).findFirst().orElseThrow();
+                Point entry=plot.entrance();int edx=entry.x()<b.x()?1:entry.x()>=b.endX()?-1:0,edz=entry.z()<b.z()?1:entry.z()>=b.endZ()?-1:0;
                 for(var dir:DIR){int dx=dir[0],dz=dir[1];int along=dx==0?b.d():b.w(),across=dx==0?b.w():b.d();if(along<rise+5)continue;
                     for(int off=2;off<=across-3&&!placed;off++){
                         int x=dx>0?b.x()+1:dx<0?b.endX()-2:b.x()+off,z=dz>0?b.z()+1:dz<0?b.endZ()-2:b.z()+off;
-                        var trial=new ArrayList<List<Cell>>();boolean ok=true;for(int k=0;k<f-1;k++){var s=steps(new Cell(x,k*rise,z),dx,dz,rise+2);if(!fits(s,dx,dz,false,b)){ok=false;break;}trial.add(s);}
+                        var trial=new ArrayList<List<Cell>>();boolean ok=true;for(int k=0;k<f-1;k++){var s=steps(new Cell(x,k*rise,z),dx,dz,rise+2);if(!fits(s,dx,dz,false,b)){ok=false;break;}
+                            if(l.authored()!=null&&k==0){for(var step:s)if(step.y()>0)for(int q=-1;q<=1;q++)for(int j=0;j<=4;j++){
+                                int sx=step.x()-dz*q,sz=step.z()+dx*q;
+                                if(Math.abs(sx-entry.x()-edx*j)<=1&&Math.abs(sz-entry.z()-edz*j)<=1)ok=false;
+                            }}
+                            if(!ok)break;trial.add(s);}
                         if(ok){for(var s:trial)add(s,dx,dz,false,m.id());placed=true;}
                     }if(placed)break;
                 }if(!placed)fail("interior staircase "+m.id());
@@ -73,7 +80,7 @@ final class HoldSpatialPlan {
                 if(dx!=0&&dz!=0||len<rise+2||!fits(s,dx,dz,true,null))fail("wall staircase "+i);add(s,dx,dz,true,i);
             }
         }
-        Cell anchor(Box b,int y){Cell best=null;int score=Integer.MAX_VALUE;for(int z=b.z()+1;z<b.endZ()-1;z++)for(int x=b.x()+1;x<b.endX()-1;x++){Cell a=new Cell(x,y,z);int d=Math.abs(x-b.center().x())+Math.abs(z-b.center().z());if(d<score&&flat(a)){best=a;score=d;}}if(best==null)fail("no floor anchor");return best;}
+        Cell anchor(Box b,int y){Cell best=null;int score=Integer.MAX_VALUE;for(int z=b.z()+1;z<b.endZ()-1;z++)for(int x=b.x()+1;x<b.endX()-1;x++){Cell a=new Cell(x,y,z);int d=Math.abs(x-b.center().x())+Math.abs(z-b.center().z());if(d<score&&flat(a)){best=a;score=d;}}if(best==null)fail("no floor anchor "+b+" level="+y);return best;}
         void targets(){anchors.add(new Anchor(Role.COURT,0,cell(l.courtyard().center(),0)));for(int i=0;i<l.gates().size();i++){var g=l.gates().get(i);anchors.add(new Anchor(Role.GATE,i,cell(g.approach(),0)));anchors.add(new Anchor(Role.GATE,i,cell(g.threshold(),0)));if(g.inner())anchors.add(new Anchor(Role.GATE,i,cell(g.otherSide(),0)));}
             for(var a:r.anchors())if(a.role()==HoldCirculationPlan.Role.BUILDING_ENTRY)anchors.add(new Anchor(Role.ENTRY,a.ordinal()+1,cell(a.point(),0)));
             for(var m:c.masses()){for(int f=0;f<floors[m.id()];f++)anchors.add(new Anchor(Role.FLOOR,m.id(),anchor(m.original(),f*rise)));for(var w:m.wings())anchors.add(new Anchor(Role.WING,m.id(),anchor(w,0)));}
@@ -93,6 +100,10 @@ final class HoldSpatialPlan {
             while(head<tail){int i=q[head++];for(var d:DIR){int x=i%n+d[0],z=i/n+d[1];if(!in(x,z))continue;int next=at(x,z);if(open.get(next)&&!seen.get(next)){seen.set(next);q[tail++]=next;}}}
             boolean separates=!seen.get(end);if(!separates)fail("inner gate ground bypass "+id);out.add(new GateCheck(id,true,true));
         }return List.copyOf(out);}
-        Plan build(){init();stairs();for(int i=groundRoad.nextSetBit(0);i>=0;i=groundRoad.nextSetBit(i+1))surface(i,0);targets();for(int y=0;y<h-HEADROOM;y+=rise)for(int i=allowed[y].nextSetBit(0);i>=0;i=allowed[y].nextSetBit(i+1)){Cell a=new Cell(i%n,y,i/n);if(flat(a))putFlat(a);}BitSet seen=reach();for(var a:anchors)if(!seen.get(key(a.cell)))fail("unreachable "+a.role+" "+a.id+" "+a.cell);for(int y=0;y<h;y++)if(support[y].intersects(air[y]))fail("headroom overlap");var checks=gateChecks();int total=Arrays.stream(centers).mapToInt(BitSet::cardinality).sum();if(seen.cardinality()!=total)fail("isolated navigation centers");return new Plan(c,rise,anchors,flights,Arrays.asList(support),Arrays.asList(air),Arrays.asList(centers),checks,seen.cardinality(),Arrays.stream(centers).mapToInt(BitSet::cardinality).sum());}
+        Plan build(){init();stairs();
+            // A solid staircase is not an undercroft route. Reserve exactly the rising
+            // footprint at the lower floor before choosing navigation centers/anchors.
+            if(l.authored()!=null)for(var flight:flights){int bottom=flight.steps().getFirst().y();for(var step:flight.steps())if(step.y()>bottom&&step.y()<bottom+rise)for(int q=-1;q<=1;q++)allowed[bottom].clear(at(step.x()-flight.dz()*q,step.z()+flight.dx()*q));}
+            for(int i=groundRoad.nextSetBit(0);i>=0;i=groundRoad.nextSetBit(i+1))surface(i,0);targets();for(int y=0;y<h-HEADROOM;y+=rise)for(int i=allowed[y].nextSetBit(0);i>=0;i=allowed[y].nextSetBit(i+1)){Cell a=new Cell(i%n,y,i/n);if(flat(a))putFlat(a);}BitSet seen=reach();for(var a:anchors)if(!seen.get(key(a.cell)))fail("unreachable "+a.role+" "+a.id+" "+a.cell);for(int y=0;y<h;y++)if(support[y].intersects(air[y]))fail("headroom overlap");var checks=gateChecks();int total=Arrays.stream(centers).mapToInt(BitSet::cardinality).sum();if(seen.cardinality()!=total)fail("isolated navigation centers");return new Plan(c,rise,anchors,flights,Arrays.asList(support),Arrays.asList(air),Arrays.asList(centers),checks,seen.cardinality(),Arrays.stream(centers).mapToInt(BitSet::cardinality).sum());}
     }
 }

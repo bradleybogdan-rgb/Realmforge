@@ -111,6 +111,12 @@ final class HoldArchitecturalRefinement {
         boolean partition(HoldCompositionV2.Mass m){Box q=m.original();if(Math.min(q.w(),q.d())<11||rise<6)return false;
             boolean alongX=q.w()>=q.d();int a=alongX?q.x():q.z(),len=alongX?q.w():q.d(),cross=alongX?q.z():q.x(),span=alongX?q.d():q.w();
             int top=rise-1;for(int offset:new int[]{len/2,len/3,2*len/3}){if(offset<5||offset>len-6)continue;int split=a+offset;
+                if(layout.authored()!=null){
+                    var plot=layout.plots().stream().filter(v->v.bounds().equals(q)).findFirst().orElseThrow();
+                    Point entry=plot.entrance();int dx=entry.x()<q.x()?1:entry.x()>=q.endX()?-1:0,dz=entry.z()<q.z()?1:entry.z()>=q.endZ()?-1:0;
+                    boolean intersects=false;for(int k=0;k<=4;k++)if(Math.abs((alongX?entry.x()+dx*k:entry.z()+dz*k)-split)<=1)intersects=true;
+                    if(intersects)continue;
+                }
                 for(int door:new int[]{cross+span/2,cross+span/3,cross+2*span/3}){if(door<cross+3||door>=cross+span-3)continue;List<Integer> added=new ArrayList<>();boolean ok=true;
                     for(int u=cross;u<cross+span&&ok;u++){int x=alongX?split:u,z=alongX?u:split,i=at(x,z);if(owner[i]!=m.id()){ok=false;break;}for(int y=1;y<=top;y++){
                             boolean opening=Math.abs(u-door)<=1&&y<=3;int k=y*p+i;if(opening){if(b[k]!=AIR){ok=false;break;}continue;}

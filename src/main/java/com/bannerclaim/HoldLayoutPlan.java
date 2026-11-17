@@ -139,7 +139,9 @@ final class HoldLayoutPlan {
             Box pad=centered(approach,5,5),otherPad=wall.inner?centered(other,5,5):null;
             if(!fit(pad,-1)||otherPad!=null&&!fit(otherPad,-1))return false;
             if(authored&&!wall.inner){
-                if(offset<12||len-offset<12)return false;
+                if(offset<17||len-offset<17)return false;
+                if(!bounds(threshold.x()+dz*4,threshold.z()-dx*4))return false;
+                Box frame = centered(threshold,dx!=0?13:9,dx!=0?9:13);
                 int preferred=(mix(seed^0x735L)&1)==0?1:-1;
                 Box chosen=null;
                 for(int side:new int[]{preferred,-preferred}){
@@ -152,7 +154,7 @@ final class HoldLayoutPlan {
                     if(chosen!=null)break;
                 }
                 if(chosen==null)return false;
-                guardEnvelope=chosen;reserve(chosen,2);
+                guardEnvelope=chosen;reserve(chosen,2);reserve(frame,2);
             }
             gates.add(new Gate(threshold,approach,other,wall.inner,5,pad,otherPad));reserve(pad,1);
             if(otherPad!=null)reserve(otherPad,1);return true;
@@ -164,6 +166,16 @@ final class HoldLayoutPlan {
                 Point a=p(wall.a.x+dx*offset,wall.a.z+dz*offset),foot=p(a.x-dz*(Math.max(wall.inner?8:6,rise+2)),a.z+dx*(Math.max(wall.inner?8:6,rise+2)));
                 Box pad=centered(foot,dx==0?7:5,dx==0?5:7);
                 if(!fit(pad,-1))continue;
+                if(authored){
+                    boolean collision=false;
+                    for(Gate g:gates)if(Math.abs(g.threshold().x()-a.x())+Math.abs(g.threshold().z()-a.z())<10)collision=true;
+                    for(int j=0;j<=Math.abs(a.x()-foot.x())+Math.abs(a.z()-foot.z());j++)for(int k=-2;k<=2;k++){
+                        int x=foot.x+dz*j+dx*k,z=foot.z-dx*j+dz*k;
+                        if(guardEnvelope!=null&&guardEnvelope.contains(x,z))collision=true;
+                        for(Point t:towers)if(Math.abs(x-t.x())<=4&&Math.abs(z-t.z())<=4)collision=true;
+                    }
+                    if(collision)continue;
+                }
                 if(rise>4){
                     int lenRun=Math.abs(a.x-foot.x)+Math.abs(a.z-foot.z);
                     boolean clear=true;for(int j=0;j<lenRun-4;j++)for(int k=-2;k<=2;k++){

@@ -35,6 +35,7 @@ final class HoldCirculationPlan {
     static Plan connect(HoldLayoutPlan.Plan layout){return new Router(layout).build();}
     private static final class Router {
         final HoldLayoutPlan.Plan layout;final int n;final BitSet walls,plots,towers,domain,gate=new BitSet(),stair=new BitSet(),main=new BitSet(),secondary=new BitSet();
+        final BitSet architectureObstacles=new BitSet();
         final List<Anchor> anchors=new ArrayList<>();final List<Link> links=new ArrayList<>();
         Router(HoldLayoutPlan.Plan layout){this.layout=layout;n=layout.size();walls=new BitSet(n*n);plots=new BitSet(n*n);towers=new BitSet(n*n);domain=new BitSet(n*n);}
         int at(int x,int z){return z*n+x;}boolean in(int x,int z){return x>=0&&z>=0&&x<n&&z<n;}
@@ -59,6 +60,13 @@ final class HoldCirculationPlan {
             var authored=layout.authored();
             if(authored!=null){
                 box(plots,authored.guard());
+                for(var g:layout.gates()){
+                    var t=g.threshold();int ix=Integer.signum(g.approach().x()-t.x()),iz=Integer.signum(g.approach().z()-t.z());
+                    for(int u=-6;u<=6;u++)if(Math.abs(u)>=3)for(int v=-3;v<=3;v++){
+                        int x=t.x()+iz*u+ix*v,z=t.z()-ix*u+iz*v;
+                        if(in(x,z))architectureObstacles.set(at(x,z));
+                    }
+                }
                 if(authored.annex()!=null)box(plots,authored.annex());
             }
             for(var g:layout.gates()){
@@ -74,11 +82,18 @@ final class HoldCirculationPlan {
                 if(approach.intersects(towers))return false;
                 approach.andNot(walls);approach.and(domain);
                 if(approach.intersects(plots))return false;stair.or(approach);
+                if(authored!=null){
+                    int dx=Integer.signum(a.wall().x()-a.foot().x()),dz=Integer.signum(a.wall().z()-a.foot().z());
+                    int len=Math.abs(a.wall().x()-a.foot().x())+Math.abs(a.wall().z()-a.foot().z());
+                    for(int j=len-6;j<=len;j++)for(int q=-1;q<=1;q++){
+                        int x=a.foot().x()+dx*j-dz*q,z=a.foot().z()+dz*j+dx*q;if(in(x,z))architectureObstacles.set(at(x,z));
+                    }
+                }
             }
             return true;
         }
         boolean[] valid(int radius){
-            BitSet blocked=(BitSet)walls.clone();blocked.or(plots);blocked.or(towers);
+            BitSet blocked=(BitSet)walls.clone();blocked.or(plots);blocked.or(towers);blocked.or(architectureObstacles);
             boolean[] good=new boolean[n*n];
             for(int z=radius;z<n-radius;z++)for(int x=radius;x<n-radius;x++){
                 boolean ok=true;for(int zz=z-radius;zz<=z+radius&&ok;zz++)for(int xx=x-radius;xx<=x+radius;xx++)if(!domain.get(at(xx,zz))||blocked.get(at(xx,zz))){ok=false;break;}
