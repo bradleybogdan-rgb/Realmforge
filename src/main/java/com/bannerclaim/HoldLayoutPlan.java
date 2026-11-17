@@ -1,0 +1,199 @@
+package com.bannerclaim;
+
+import java.util.*;
+
+/** V7A abstract fortress composition. No world writes, block generation or route claims. */
+final class HoldLayoutPlan {
+    static final int VERSION=1, GAP=3;
+    enum Family { WATCHPOST, COURTYARD, RIDGE, GATEHOUSE, OFFSET, POLYGON, SPLIT_WARD, CONCENTRIC, RING, STEPPED }
+    enum Role { KEEP, BARRACKS, WORKSHOP, STOREHOUSE, STABLE, GREAT_HALL, ARMORY, MARKET, TRAINING_YARD }
+    record Point(int x,int z) {}
+    record Box(int x,int z,int w,int d) {
+        int endX(){return x+w;} int endZ(){return z+d;}
+        Point center(){return new Point(x+w/2,z+d/2);}
+        boolean contains(int a,int b){return a>=x&&a<endX()&&b>=z&&b<endZ();}
+        boolean separated(Box b){return endX()+GAP<=b.x||b.endX()+GAP<=x||endZ()+GAP<=b.z||b.endZ()+GAP<=z;}
+    }
+    record Wall(Point a,Point b,boolean inner) {}
+    record Gate(Point threshold,Point approach,Point otherSide,boolean inner,int width,Box reserve,Box otherReserve) {}
+    record Stair(Point wall,Point foot,Box reserve) {}
+    record Plot(Role role,Box bounds,int ward,Point entrance,Box landing,int floors) {}
+    record Plan(int version,String culture,int tier,long seed,Family family,int size,List<Point> perimeter,
+                List<Wall> walls,List<Gate> gates,List<Stair> stairs,List<Point> towers,Box courtyard,
+                List<Plot> plots,int wards) {}
+    static List<Family> families(int tier){return switch(tier){
+        case 1->List.of(Family.WATCHPOST,Family.COURTYARD,Family.RIDGE,Family.GATEHOUSE,Family.POLYGON);
+        case 2->List.of(Family.COURTYARD,Family.RIDGE,Family.GATEHOUSE,Family.OFFSET,Family.POLYGON,Family.SPLIT_WARD);
+        case 3->List.of(Family.COURTYARD,Family.OFFSET,Family.RIDGE,Family.POLYGON,Family.SPLIT_WARD,Family.CONCENTRIC,Family.RING,Family.STEPPED);
+        case 4->List.of(Family.COURTYARD,Family.OFFSET,Family.POLYGON,Family.SPLIT_WARD,Family.CONCENTRIC,Family.RING,Family.STEPPED);
+        default->throw new IllegalArgumentException("Tier 1-4 required");};}
+    private static int weight(String culture,Family f){return switch(culture){
+        case "dwarven"->switch(f){case GATEHOUSE,CONCENTRIC,STEPPED->4;case POLYGON,OFFSET->2;default->1;};
+        case "elvish","woodland_ranger"->switch(f){case POLYGON,RING,STEPPED,RIDGE->4;case COURTYARD->2;default->1;};
+        case "desert_sultanate"->switch(f){case COURTYARD,CONCENTRIC,SPLIT_WARD->4;case RING->2;default->1;};
+        case "orcish","undead","demon"->switch(f){case OFFSET,GATEHOUSE,POLYGON,STEPPED->4;case SPLIT_WARD->2;default->1;};
+        default->switch(f){case COURTYARD,RIDGE,SPLIT_WARD,WATCHPOST->3;default->1;};};}
+    static long seed(String culture,String dimension,int x,int z,int tier){
+        return mix(((long)x<<32)^(z&0xffffffffL)^mix(dimension.hashCode())^mix(culture.hashCode())^mix(tier));
+    }
+    private static long mix(long n){n=(n^(n>>>30))*0xbf58476d1ce4e5b9L;n=(n^(n>>>27))*0x94d049bb133111ebL;return n^(n>>>31);}
+    static Plan generate(String culture,int tier,long seed){
+        var choices=families(tier);Random r=new Random(seed);int n=0;for(Family f:choices)n+=weight(culture,f);
+        int draw=r.nextInt(n);for(Family f:choices){draw-=weight(culture,f);if(draw<0)return generate(culture,tier,seed,f);}
+        throw new AssertionError();
+    }
+    static Plan generate(String culture,int tier,long seed,Family family){
+        if(!families(tier).contains(family))throw new IllegalArgumentException("Family not available at tier");
+        for(int attempt=0;attempt<16;attempt++){
+            Builder b=new Builder(culture,tier,seed,family,mix(seed+attempt*0x9e3779b97f4a7c15L));
+            Plan p=b.build();if(p!=null)return p;
+        }
+        throw new IllegalStateException("No valid abstract layout: "+tier+" "+family+" seed="+seed);
+    }
+    static boolean contains(List<Point> poly,int x,int z){
+        boolean in=false;double px=x+.5,pz=z+.5;
+        for(int i=0,j=poly.size()-1;i<poly.size();j=i++){
+            Point a=poly.get(i),b=poly.get(j);
+            if((a.z>pz)!=(b.z>pz)&&px<(double)(b.x-a.x)*(pz-a.z)/(b.z-a.z)+a.x)in=!in;
+        }return in;
+    }
+    private static final class Builder {
+        final String culture;final int tier,n,c;final long seed;final Family family;final Random r;
+        final boolean[] blocked,inside;final int[] zone;
+        final List<Wall> walls=new ArrayList<>();final List<Gate> gates=new ArrayList<>();
+        final List<Stair> stairs=new ArrayList<>();final List<Point> towers=new ArrayList<>();final List<Plot> plots=new ArrayList<>();
+        List<Point> poly;Box court;int wards=1;
+        Builder(String culture,int tier,long seed,Family family,long attempt){this.culture=culture;this.tier=tier;this.seed=seed;this.family=family;
+            n=new int[]{0,41,89,137,185}[tier];c=n/2;r=new Random(attempt);blocked=new boolean[n*n];inside=new boolean[n*n];zone=new int[n*n];}
+        int at(int x,int z){return z*n+x;}
+        boolean bounds(int x,int z){return x>=0&&z>=0&&x<n&&z<n;}
+        Point p(int x,int z){return new Point(x,z);}
+        Box centered(Point p,int w,int d){return new Box(p.x-w/2,p.z-d/2,w,d);}
+        void reserve(Box b,int pad){for(int z=Math.max(0,b.z-pad);z<Math.min(n,b.endZ()+pad);z++)for(int x=Math.max(0,b.x-pad);x<Math.min(n,b.endX()+pad);x++)blocked[at(x,z)]=true;}
+        boolean fit(Box b,int ward){if(b.x<0||b.z<0||b.endX()>n||b.endZ()>n)return false;
+            for(int z=b.z;z<b.endZ();z++)for(int x=b.x;x<b.endX();x++)if(blocked[at(x,z)]||(ward>=0&&zone[at(x,z)]!=ward))return false;return true;}
+        List<Point> outline(){
+            int a=2+r.nextInt(tier==1?2:5),b=2+r.nextInt(tier==1?2:5),e=n-2-r.nextInt(tier==1?2:5),f=n-2-r.nextInt(tier==1?2:5);
+            int k=tier==1?4+r.nextInt(3):n/9+r.nextInt(n/12);int k2=family==Family.RING?k:k/2+r.nextInt(Math.max(1,k/2));
+            return switch(family){
+                case WATCHPOST->List.of(p(a+1,b),p(e-1,b),p(e-1,f-3),p(a+1,f-3));
+                case RIDGE->{if(r.nextBoolean()){a+=n/8;e-=n/8;}else{b+=n/8;f-=n/8;}yield List.of(p(a,b),p(e,b),p(e,f),p(a,f));}
+                case POLYGON,RING->List.of(p(a+k,b),p(e-k2,b),p(e,b+k2),p(e,f-k),p(e-k,f),p(a+k2,f),p(a,f-k2),p(a,b+k));
+                case STEPPED->List.of(p(a,b),p(e-k,b),p(e-k,b+k),p(e,b+k),p(e,f),p(a+k,f),p(a+k,f-k),p(a,f-k));
+                case OFFSET->List.of(p(a,b),p(e,b),p(e,f-k),p(e-k,f),p(a,f),p(a,b+k2));
+                default->List.of(p(a,b),p(e,b),p(e,f),p(a,f));};
+        }
+        void addWall(Point a,Point b,boolean inner){walls.add(new Wall(a,b,inner));}
+        void ring(List<Point> ps,boolean inner){for(int i=0;i<ps.size();i++)addWall(ps.get(i),ps.get((i+1)%ps.size()),inner);}
+        boolean perimeterSafe(int x,int z){for(int dz=-GAP;dz<=GAP;dz++)for(int dx=-GAP;dx<=GAP;dx++)if(!bounds(x+dx,z+dz)||!inside[at(x+dx,z+dz)])return false;return true;}
+        boolean gate(Wall wall){
+            int dx=Integer.signum(wall.b.x-wall.a.x),dz=Integer.signum(wall.b.z-wall.a.z),len=Math.abs(wall.b.x-wall.a.x)+Math.abs(wall.b.z-wall.a.z);
+            if(dx!=0&&dz!=0||len<17)return false;
+            int shift=(len-15)/8,offset=len/2+(shift>0?r.nextInt(2*shift+1)-shift:0);
+            Point threshold=p(wall.a.x+dx*offset,wall.a.z+dz*offset),approach=p(threshold.x-dz*6,threshold.z+dx*6),other=p(threshold.x+dz*6,threshold.z-dx*6);
+            Box pad=centered(approach,5,5),otherPad=wall.inner?centered(other,5,5):null;
+            if(!fit(pad,-1)||otherPad!=null&&!fit(otherPad,-1))return false;
+            gates.add(new Gate(threshold,approach,other,wall.inner,5,pad,otherPad));reserve(pad,1);
+            if(otherPad!=null)reserve(otherPad,1);return true;
+        }
+        boolean stair(Wall wall){
+            int dx=Integer.signum(wall.b.x-wall.a.x),dz=Integer.signum(wall.b.z-wall.a.z),len=Math.abs(wall.b.x-wall.a.x)+Math.abs(wall.b.z-wall.a.z);
+            if(dx!=0&&dz!=0||len<15)return false;
+            for(int offset:new int[]{len/3,2*len/3, len/2}){
+                Point a=p(wall.a.x+dx*offset,wall.a.z+dz*offset),foot=p(a.x-dz*(wall.inner?8:6),a.z+dx*(wall.inner?8:6));
+                Box pad=centered(foot,dx==0?7:5,dx==0?5:7);
+                if(!fit(pad,-1))continue;
+                stairs.add(new Stair(a,foot,pad));reserve(pad,1);return true;
+            }return false;
+        }
+        void internal(){
+            if(family==Family.CONCENTRIC){
+                int rad=n/3;Box b=new Box(c-rad,c-rad,2*rad,2*rad);
+                List<Point> ps=List.of(p(b.x,b.z),p(b.endX(),b.z),p(b.endX(),b.endZ()),p(b.x,b.endZ()));ring(ps,true);wards=2;
+                for(int z=0;z<n;z++)for(int x=0;x<n;x++){
+                    int q=at(x,z);if(b.contains(x,z))zone[q]=1;
+                    if(x>=b.x-3&&x<=b.endX()+3&&z>=b.z-3&&z<=b.endZ()+3&&
+                        (Math.abs(x-b.x)<=3||Math.abs(x-b.endX())<=3||Math.abs(z-b.z)<=3||Math.abs(z-b.endZ())<=3))blocked[q]=true;
+                }
+                gate(walls.get(walls.size()-2));
+            }else if(family==Family.SPLIT_WARD){
+                int z=c+(tier==2?14:20),left=0,right=n-1;
+                while(left<n&&!inside[at(left,z)])left++;while(right>left&&!inside[at(right,z)])right--;
+                Wall wall=new Wall(p(left,z),p(right+1,z),true);walls.add(wall);wards=2;
+                for(int zz=z;zz<n;zz++)for(int x=0;x<n;x++)zone[at(x,zz)]=1;
+                reserve(new Box(left,z,right-left+1,1),3);gate(wall);
+            }
+        }
+        Box entry(Box b,int side){Point mid=b.center();return switch(side){
+            case 0->new Box(b.x-2,mid.z-1,2,3);case 1->new Box(b.endX(),mid.z-1,2,3);
+            case 2->new Box(mid.x-1,b.z-2,3,2);default->new Box(mid.x-1,b.endZ(),3,2);};}
+        Box landing(Box b,int ward){
+            // Prefer the side facing the central court, but require an actual clear floor reservation.
+            Box best=null;int dist=Integer.MAX_VALUE;
+            for(int side=0;side<4;side++){Box pad=entry(b,side);if(!fit(pad,ward))continue;Point q=pad.center();
+                int score=Math.abs(q.x-c)+Math.abs(q.z-c);if(score<dist){dist=score;best=pad;}}
+            return best;
+        }
+        Plot plot(Role role,int ward,Point target,int[] dims,int floors){
+            Box best=null,bestLanding=null;long bestScore=Long.MAX_VALUE;int bw=dims[0],bd=dims[1];
+            if(r.nextBoolean()){int tmp=bw;bw=bd;bd=tmp;}
+            // A summed-area table makes searching every candidate plot cheap and deterministic.
+            int stride=n+1;int[] sums=new int[stride*stride];
+            for(int z=0;z<n;z++)for(int x=0;x<n;x++){
+                int i=(z+1)*stride+x+1;
+                sums[i]=sums[i-1]+sums[i-stride]-sums[i-stride-1]+(blocked[at(x,z)]||ward>=0&&zone[at(x,z)]!=ward?1:0);
+            }
+            for(int orient=0;orient<2;orient++){
+                int ww=orient==0?bw:bd,dd=orient==0?bd:bw;
+                for(int z=0;z+dd<=n;z+=2)for(int x=0;x+ww<=n;x+=2){
+                    int a=z*stride+x,b=(z+dd)*stride+x+ww;
+                    if(sums[b]-sums[z*stride+x+ww]-sums[(z+dd)*stride+x]+sums[a]!=0)continue;
+                    Box candidate=new Box(x,z,ww,dd);Point mid=candidate.center();
+                    long score=4L*(Math.abs(mid.x-target.x)+Math.abs(mid.z-target.z))+r.nextInt(36);
+                    if(score<bestScore){Box pad=landing(candidate,ward);if(pad!=null){bestScore=score;best=candidate;bestLanding=pad;}}
+                }
+            }
+            if(best==null)return null;
+            Point mid=best.center();Point entrance=bestLanding.center();
+            reserve(best,GAP);Plot p=new Plot(role,best,zone[at(mid.x,mid.z)],entrance,bestLanding,floors);plots.add(p);return p;
+        }
+        Plan build(){
+            poly=outline();ring(poly,false);
+            for(int z=0;z<n;z++)for(int x=0;x<n;x++)inside[at(x,z)]=contains(poly,x,z);
+            for(int z=0;z<n;z++)for(int x=0;x<n;x++)blocked[at(x,z)]=!perimeterSafe(x,z);
+            // Tower reservations use the actual footprint corners, including diagonal ones.
+            for(Point v:poly){towers.add(v);reserve(centered(v,tier==1?5:9,tier==1?5:9),1);}
+            int courtSize=new int[]{0,5,9,13,17}[tier];court=centered(p(c,c),courtSize,courtSize);
+            if(!fit(court,-1))return null;reserve(court,1);
+            int outer=walls.size();List<Wall> sides=new ArrayList<>(walls);Collections.shuffle(sides,r);
+            boolean gate=false;for(Wall w:sides)if(gate(w)){gate=true;break;}if(!gate)return null;
+            internal();if(wards==2&&gates.stream().noneMatch(Gate::inner))return null;
+            for(Wall w:sides){if(stairs.size()>=(tier==1?1:2))break;stair(w);}if(stairs.size()<(tier==1?1:2))return null;
+            if(family==Family.CONCENTRIC){boolean innerStair=false;for(int i=outer;i<walls.size();i++)if(stair(walls.get(i))){innerStair=true;break;}if(!innerStair)return null;}
+            Point g=gates.get(0).approach;int dx=Integer.signum(c-g.x),dz=Integer.signum(c-g.z);
+            Point target=switch(family){
+                case GATEHOUSE->p(g.x+dx*(n/5),g.z+dz*(n/5));
+                case OFFSET,STEPPED->p(c+(r.nextBoolean()?1:-1)*n/4,c+(r.nextBoolean()?1:-1)*n/5);
+                case SPLIT_WARD->p(c,c-n/4);
+                default->p(c+dx*n/5,c+dz*n/5);};
+            int[] keep=switch(tier){case 1->new int[]{7,9};case 2->new int[]{17,21};case 3->new int[]{23,29};default->new int[]{31,37};};
+            keep[0]+=2*r.nextInt(tier==1?2:3);keep[1]+=2*r.nextInt(tier==1?2:3);
+            int kw=family==Family.CONCENTRIC?1:family==Family.SPLIT_WARD?0:-1;
+            if(plot(Role.KEEP,kw,target,keep,tier)==null)return null;
+            Role[] roles={Role.BARRACKS,Role.WORKSHOP,Role.STOREHOUSE,Role.STABLE,Role.GREAT_HALL,Role.ARMORY,Role.MARKET,Role.TRAINING_YARD};
+            int count=new int[]{0,2,4,6,8}[tier],required=new int[]{0,1,3,5,7}[tier];
+            for(int i=0;i<count;i++){
+                Role role=roles[i];int[] sizes=switch(tier){case 1->new int[]{7,7};case 2->new int[]{11,13};case 3->new int[]{15,19};default->new int[]{19,23};};
+                if(tier>1){sizes[0]+=2*r.nextInt(3);sizes[1]+=2*r.nextInt(3);if(role==Role.GREAT_HALL){sizes[0]+=4;sizes[1]+=6;}else if(role==Role.STABLE||role==Role.STOREHOUSE){sizes[1]+=4;}else if(role==Role.TRAINING_YARD){sizes[0]+=4;sizes[1]+=4;}}
+                Point seek=p(c+(r.nextBoolean()?1:-1)*(n/5+r.nextInt(n/5)),c+(r.nextBoolean()?1:-1)*(n/5+r.nextInt(n/5)));
+                int ward=wards==2?(family==Family.CONCENTRIC?0:i%2):-1;
+                if(plot(role,ward,seek,sizes,role==Role.GREAT_HALL||role==Role.BARRACKS&&tier>=3?2:1)==null){
+                    if(tier==1&&i==0)return null;
+                    if(ward>=0)plot(role,-1,seek,sizes,1);
+                }
+            }
+            if(plots.size()<required+1)return null;
+            return new Plan(VERSION,culture,tier,seed,family,n,List.copyOf(poly),List.copyOf(walls),List.copyOf(gates),List.copyOf(stairs),List.copyOf(towers),court,List.copyOf(plots),wards);
+        }
+    }
+}

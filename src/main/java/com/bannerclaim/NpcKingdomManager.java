@@ -10681,6 +10681,21 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         return reply(src,"Upgraded "+t.name+" "+old+"x"+old+" -> "+size+"x"+size
             +"; "+k.culture+" structure will rebuild when all required chunks are loaded");
     }
+    /** Read-only experimental layout grammar inspection. Does not change saved designs or place blocks. */
+    static int layoutPreview(CommandSourceStack src,String name,int index,int requestedTier,String family){
+        Kingdom k=kingdom(src,name);Territory t=territory(k,index);
+        int tier=requestedTier==0?(t.sizeChunks<6?1:t.sizeChunks<9?2:t.sizeChunks<12?3:4):requestedTier;
+        long seed=HoldLayoutPlan.seed(k.culture,t.dimension,t.x,t.z,tier);
+        HoldLayoutPlan.Plan plan;
+        if(family.isEmpty())plan=HoldLayoutPlan.generate(k.culture,tier,seed);
+        else plan=HoldLayoutPlan.generate(k.culture,tier,seed,HoldLayoutPlan.Family.valueOf(family.toUpperCase(Locale.ROOT)));
+        reply(src,"Layout preview ONLY for "+t.name+": L"+tier+" "+plan.family()+" / "+k.culture+
+            " | "+plan.size()+"x"+plan.size()+" planning envelope | "+plan.wards()+" ward(s) | "+
+            plan.gates().size()+" gate(s) | "+plan.towers().size()+" tower anchors | "+plan.stairs().size()+" wall-stair reservations | seed "+Long.toUnsignedString(seed,16));
+        reply(src,"Local coordinates: keep and building plots (roof envelopes): "+plan.plots().stream().map(p->
+            p.role()+" "+p.bounds().w()+"x"+p.bounds().d()+" at "+p.bounds().x()+","+p.bounds().z()+" ("+p.floors()+" floor target)").collect(java.util.stream.Collectors.joining("; ")));
+        return reply(src,"Prototype plan only; no blocks placed, no routes certified. Use Gradle previewHoldLayouts for diagrams.");
+    }
     static int towerStatus(CommandSourceStack src,String name,int index,boolean attempt){
         Kingdom k=kingdom(src,name);Territory t=territory(k,index);
         ResourceLocation dim=ResourceLocation.tryParse(t.dimension);
@@ -10743,6 +10758,13 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         root.then(Commands.literal(action).then(Commands.argument("kingdom",StringArgumentType.word())
           .then(Commands.argument("territory",IntegerArgumentType.integer(0))
           .executes(c->safe(c.getSource(),()->towerStatus(c.getSource(),str(c,"kingdom"),num(c,"territory"),action.equals("towerbuild")))))));
+      root.then(Commands.literal("layoutpreview").then(Commands.argument("kingdom",StringArgumentType.word())
+        .then(Commands.argument("territory",IntegerArgumentType.integer(0))
+          .executes(c->safe(c.getSource(),()->layoutPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),0,"")))
+          .then(Commands.argument("tier",IntegerArgumentType.integer(1,4))
+            .executes(c->safe(c.getSource(),()->layoutPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),"")))
+            .then(Commands.argument("family",StringArgumentType.word())
+              .executes(c->safe(c.getSource(),()->layoutPreview(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"tier"),str(c,"family")))))))));
       root.then(Commands.literal("expand").then(Commands.argument("kingdom",StringArgumentType.word()).executes(c->safe(c.getSource(),()->expandReal(c.getSource(),str(c,"kingdom"))))));
       root.then(Commands.literal("claim").then(Commands.argument("kingdom",StringArgumentType.word()).then(Commands.argument("territory",IntegerArgumentType.integer(0)).executes(c->safe(c.getSource(),()->claim(c.getSource(),str(c,"kingdom"),num(c,"territory")))))));
       root.then(Commands.literal("holding").then(Commands.literal("founder")
