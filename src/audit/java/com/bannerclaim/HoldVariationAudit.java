@@ -45,6 +45,14 @@ public final class HoldVariationAudit {
             require(!HoldVariationPlan.select(alias,base,"minecraft:overworld",-32,64).equals(base),"old keep72 moves to authored suite");
         }
         require(HoldVariationPlan.resourceBase(existing).equals(base),"old v1 IDs retain exact old resource");
+        String alias=HoldVariationPlan.culturalBase("rohan",3);
+        String old=alias+"_proc1_aabb";
+        String fresh=HoldVariationPlan.select(alias,"","minecraft:overworld",5,6);
+        require(HoldVariationPlan.structural(fresh),"fresh authored hold uses v2");
+        require(HoldVariationPlan.select(alias,old,"minecraft:overworld",5,6).equals(old),"saved v1 hold unchanged");
+        require(!HoldVariationPlan.structural(old)&&HoldVariationPlan.seed(old)==0xaabbL,"v1 seed parse retained");
+        require(HoldVariationPlan.resourceBase(fresh).equals("bannerclaim_riverstone_tier3_keep"),"v2 resource alias");
+        require(HoldVariationPlan.structural(HoldVariationPlan.select(HoldVariationPlan.culturalBase("rohan",4),old,"minecraft:overworld",5,6)),"tier upgrade selects v2");
         System.out.println("Hold variation audit passed: "+checks+" checks");
     }
 }

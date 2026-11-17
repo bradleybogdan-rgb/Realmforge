@@ -1,0 +1,89 @@
+package com.bannerclaim;
+
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Bridges the original geometry planner to the version-pinned Minecraft block grid. */
+final class HoldArchitectureBlocks {
+    private HoldArchitectureBlocks() {}
+    record Result(BlockState[] cells,int height,int features) {}
+    private record Materials(String stone,String post,String wall,String roof,String stairs,String trim){}
+    private static Materials materials(String culture){
+        return switch(culture){
+            case "desert_sultanate"->new Materials("sandstone","cut_sandstone","smooth_sandstone","smooth_sandstone","smooth_sandstone_stairs","chiseled_sandstone");
+            case "woodland_ranger"->new Materials("mossy_stone_bricks","stripped_dark_oak_log","dark_oak_planks","spruce_planks","spruce_stairs","dark_oak_planks");
+            case "dwarven"->new Materials("tuff_bricks","polished_tuff","tuff_bricks","polished_tuff","polished_tuff_stairs","chiseled_tuff_bricks");
+            case "elvish"->new Materials("polished_diorite","stripped_birch_log","quartz_bricks","dark_oak_planks","dark_oak_stairs","smooth_quartz");
+            case "orcish"->new Materials("deepslate_bricks","stripped_acacia_log","acacia_planks","dark_oak_planks","dark_oak_stairs","polished_deepslate");
+            case "undead"->new Materials("deepslate_bricks","polished_deepslate","cracked_deepslate_bricks","deepslate_tiles","deepslate_tile_stairs","deepslate_bricks");
+            case "demon"->new Materials("polished_blackstone_bricks","stripped_crimson_stem","crimson_planks","polished_blackstone_bricks","polished_blackstone_brick_stairs","gilded_blackstone");
+            default->new Materials("stone_bricks","stripped_spruce_log","spruce_planks","dark_oak_planks","dark_oak_stairs","spruce_planks");
+        };
+    }
+    private static BlockState state(String name){
+        ResourceLocation key=ResourceLocation.fromNamespaceAndPath("minecraft",name);
+        if(!BuiltInRegistries.BLOCK.containsKey(key))throw new IllegalStateException("Missing architecture block "+key);
+        return BuiltInRegistries.BLOCK.get(key).defaultBlockState();
+    }
+    private static BlockState[] materialStates(String culture){
+        Materials m=materials(culture);
+        BlockState[] states=new BlockState[HoldArchitecturePlan.Kind.values().length];
+        for(var kind:HoldArchitecturePlan.Kind.values()){
+            states[kind.ordinal()]=switch(kind){
+                case STONE->state(m.stone);case POST->state(m.post);case WALL->state(m.wall);
+                case ROOF->state(m.roof);case TRIM, BENCH->state(m.trim);
+                case NORTH->state(m.stairs).setValue(StairBlock.FACING,Direction.NORTH);
+                case EAST->state(m.stairs).setValue(StairBlock.FACING,Direction.EAST);
+                case SOUTH->state(m.stairs).setValue(StairBlock.FACING,Direction.SOUTH);
+                case WEST->state(m.stairs).setValue(StairBlock.FACING,Direction.WEST);
+                case GLASS->Blocks.GLASS.defaultBlockState();
+                case WORKBENCH->Blocks.CRAFTING_TABLE.defaultBlockState();
+                case HAY->Blocks.HAY_BLOCK.defaultBlockState();
+                case ANVIL->Blocks.ANVIL.defaultBlockState();
+            };
+        }
+        return states;
+    }
+    private static int index(int x,int y,int z,int w,int d){return (y*d+z)*w+x;}
+    static Result apply(String name,int w,int oldHeight,int d,int cx,int cz,BlockState[] authored,
+                        int[] originalFlags,HoldVariationFeatures.Result detail){
+        if(!HoldVariationPlan.structural(name))return new Result(detail.cells(),oldHeight,0);
+        String id=HoldVariationPlan.base(name);
+        String culture=id.substring("bannerclaim_".length(),id.indexOf("_riverstone_tier"));
+        int tierStart=id.indexOf("_riverstone_tier")+"_riverstone_tier".length();
+        int tier=Integer.parseInt(id.substring(tierStart,tierStart+1));
+        int h=HoldArchitecturePlan.height(tier,oldHeight);
+        BlockState[] cells=Arrays.copyOf(detail.cells(),w*d*h);
+        Arrays.fill(cells,detail.cells().length,cells.length,Blocks.STRUCTURE_VOID.defaultBlockState());
+        int rotation=detail.rotation();
+        Rotation turn=switch(rotation){case 1->Rotation.CLOCKWISE_90;case 2->Rotation.CLOCKWISE_180;case 3->Rotation.COUNTERCLOCKWISE_90;default->Rotation.NONE;};
+        HoldArchitecturePlan.Grid grid=new HoldArchitecturePlan.Grid(){
+            private BlockState current(int x,int y,int z){
+                return cells[index(HoldVariationPlan.x(x,z,w,rotation),y,HoldVariationPlan.z(x,z,d,rotation),w,d)];
+            }
+            private boolean protectedCell(int x,int z){
+                if(Math.abs(x-cx)<=2&&Math.abs(z-cz)<=2)return true;
+                for(int i=0;i+2<originalFlags.length;i+=3)if(Math.abs(x-originalFlags[i])<=2&&Math.abs(z-originalFlags[i+2])<=2)return true;
+                return false;
+            }
+            public boolean clear(int x,int y,int z){BlockState s=current(x,y,z);return !protectedCell(x,z)&&(s.isAir()||s.is(Blocks.STRUCTURE_VOID));}
+            public boolean support(int x,int y,int z){BlockState s=current(x,y,z);return s.isSolid()&&!s.hasBlockEntity();}
+            public boolean courtyard(int x,int y,int z){BlockState s=authored[index(x,y,z,w,d)];return s.is(Blocks.ANDESITE)||s.is(Blocks.COBBLESTONE);}
+        };
+        List<HoldArchitecturePlan.Feature> features=HoldArchitecturePlan.generate(grid,w,h,d,tier,culture,HoldVariationPlan.seed(name));
+        BlockState[] states=materialStates(culture);
+        for(var feature:features)for(var cell:feature.cells()){
+            int x=HoldVariationPlan.x(cell.x(),cell.z(),w,rotation),z=HoldVariationPlan.z(cell.x(),cell.z(),d,rotation);
+            cells[index(x,cell.y(),z,w,d)]=states[cell.kind().ordinal()].rotate(turn);
+        }
+        return new Result(cells,h,features.size());
+    }
+}
