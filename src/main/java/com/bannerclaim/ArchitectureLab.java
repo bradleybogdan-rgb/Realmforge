@@ -52,7 +52,7 @@ public final class ArchitectureLab {
         try{
             if(!enabled()||!lab(src.getLevel()))throw new IllegalArgumentException("Lab dimension and explicit JVM opt-in required");
             if(active!=null)throw new IllegalArgumentException("A lab job is already running");
-            if(!id.matches("[a-z0-9-]{1,160}"))throw new IllegalArgumentException("Invalid fixture ID");
+            if(!id.matches("[a-z0-9_-]{1,160}"))throw new IllegalArgumentException("Invalid fixture ID");
             Path dir=src.getServer().getWorldPath(LevelResource.ROOT).resolve("realmforge-architecture-lab");
             if(Files.isSymbolicLink(dir))throw new IllegalArgumentException("Symlink fixture directory refused");
             ArchitectureLabPlan p=ArchitectureLabPlan.read(dir.resolve(id+".rfhold"));

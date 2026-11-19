@@ -1,0 +1,3 @@
+# V8.0a architecture lab — 2026-11-19
+
+Intent: isolate experimental V7G.20 fixture placement from current construction. Adds ArchitectureLab, ArchitectureLabPlan, a void dimension, and a read-only ClaimEvents guard. No changes to NPC, player construction, Ledger, packets or claim creation. Java 21 fixture parser tested on 30 exports and 11 malformed packs; no NeoForge build or game runtime test. No compiled JAR. Test-only dimension, no rollback, discard disposable world after failure. Main remains untouched. Revert this branch if needed; do not merge until compilation and live tests pass. See docs/architecture-lab-v80a.md for operations.
