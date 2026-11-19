@@ -15,6 +15,6 @@ final class NpcSiegeStagesAudit {
         }
         require(NpcSiegeStages.virtualMeter(120,true)==60,"fortified inverse meter");
         require(NpcSiegeStages.physicalMeter(60,true)==120,"fortified physical meter");
-        System.out.println("NPC siege stage audit passed: 3/5/6/9/12-wide connected paths, core finish, fortified progress conversion");
+        System.out.println("NPC siege stage audit passed: 3/5/6/9/12/16/20-wide connected paths, core finish, fortified progress conversion");
     }
 }
