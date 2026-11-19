@@ -69,7 +69,7 @@ final class NpcHoldTower {
     }
     static String desiredTemplate(NpcKingdomManager.Kingdom k,NpcKingdomManager.Territory t){
         if(!NpcKingdomManager.validCulture(k.culture))return "";
-        int tier=t.sizeChunks<6?1:t.sizeChunks<9?2:t.sizeChunks<12?3:4;
+        int tier=HoldingFootprintPolicy.visualTier(t.sizeChunks,t.legacyFootprint);
         String suffix=switch(tier){case 1->"outpost";case 2->"fort";case 3->"castle";default->"citadel";};
         return "bannerclaim_"+k.culture+"_keep72_tier"+tier+"_"+suffix;
     }

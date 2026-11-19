@@ -2,7 +2,7 @@ package com.bannerclaim;
 final class NpcSiegeStagesAudit {
     static void require(boolean value,String message){if(!value)throw new AssertionError(message);}
     public static void main(String[] args){
-        for(int size:new int[]{3,5,6,9,12}){
+        for(int size:new int[]{3,5,6,9,12,16,20}){
             int[] previous=null;
             for(int i=0;i<size;i++){
                 int[] pos=NpcSiegeStages.chunk(size,100,200,i);

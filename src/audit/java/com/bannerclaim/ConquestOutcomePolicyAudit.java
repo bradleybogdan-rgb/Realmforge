@@ -84,14 +84,14 @@ public final class ConquestOutcomePolicyAudit {
             "Raid recovery expires; no permanent dead-end");
         check(!ConquestOutcomePolicy.sackCooldownActive(1,99999),
             "Saved clock rewinds must not impose future-based lockouts");
-        check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(12,3),
-            "Sack cannot downgrade size 12 fort to an illegal footprint");
-        check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(9,3),
-            "Sack can downgrade level III at size 9 to legal level II");
-        check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(6,1),
-            "Sack cannot demolish level I fort supporting size 6");
-        check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(3,1),
-            "Size 3 holding has no tier-dependent fort footprint");
+        check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(20,3),
+            "Sack cannot downgrade size 20 fort to an illegal footprint");
+        check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(16,3),
+            "Sack can downgrade level III at size 16 to legal level II");
+        check(!ConquestOutcomePolicy.fortDamageKeepsClaimValid(12,1),
+            "Sack cannot demolish level I fort supporting size 12");
+        check(ConquestOutcomePolicy.fortDamageKeepsClaimValid(9,1),
+            "Size 9 holding has no tier-dependent fort footprint");
         check(ConquestOutcomePolicy.rank(foothold).equals(ConquestOutcomePolicy.rank(foothold)),
             "Same real circumstances must produce same ranked choice without quota or random roll");
         check(ConquestOutcomePolicy.rank(raid).stream()

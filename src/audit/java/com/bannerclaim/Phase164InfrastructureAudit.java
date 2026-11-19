@@ -50,7 +50,7 @@ public final class Phase164InfrastructureAudit {
         }
         var influence=new HoldingInfrastructure.Site();
         ok(HoldingInfrastructure.influenceRadius(influence)==128,"Base influence radius");
-        ok(HoldingInfrastructure.maxFootprint(influence)==3,"Unfortified footprint");
+        ok(HoldingInfrastructure.maxFootprint(influence)==9,"Unfortified footprint");
         influence.apply(3,HoldingInfrastructure.Category.ADMIN,"build","");
         ok(HoldingInfrastructure.influenceRadius(influence)==256,"Administrative Offices extend influence");
         influence.apply(3,HoldingInfrastructure.Category.ADMIN,"specialize","civic");
@@ -58,11 +58,11 @@ public final class Phase164InfrastructureAudit {
         influence.apply(3,HoldingInfrastructure.Category.ADMIN,"upgrade","");
         ok(HoldingInfrastructure.influenceRadius(influence)==768,"Civic Administration III extends influence");
         influence.apply(3,HoldingInfrastructure.Category.FORT,"build","");
-        ok(HoldingInfrastructure.maxFootprint(influence)==6,"Defensive Works I footprint");
+        ok(HoldingInfrastructure.maxFootprint(influence)==12,"Defensive Works I footprint");
         influence.apply(3,HoldingInfrastructure.Category.FORT,"specialize","outworks");
-        ok(HoldingInfrastructure.maxFootprint(influence)==9,"Defensive Works II footprint");
+        ok(HoldingInfrastructure.maxFootprint(influence)==16,"Defensive Works II footprint");
         influence.apply(3,HoldingInfrastructure.Category.FORT,"upgrade","");
-        ok(HoldingInfrastructure.maxFootprint(influence)==12,"Defensive Works III footprint");
+        ok(HoldingInfrastructure.maxFootprint(influence)==20,"Defensive Works III footprint");
         ok(HoldingInfrastructure.intersectsInfluence(-5,0,128,123,138,-8,7),"Influence includes touching edge");
         ok(!HoldingInfrastructure.intersectsInfluence(-5,0,128,124,139,-8,7),"Influence excludes beyond edge");
         ok(!HoldingInfrastructure.intersectsInfluence(0,0,128,100,115,100,115),"Influence uses circular corners");
@@ -70,7 +70,7 @@ public final class Phase164InfrastructureAudit {
         full.apply(3,HoldingInfrastructure.Category.FARMS,"build","");
         full.apply(3,HoldingInfrastructure.Category.MARKET,"build","");
         full.apply(3,HoldingInfrastructure.Category.WORKSHOP,"build","");
-        ok(full.slotsAvailable(3)==3&&full.slotsAvailable(12)==3,"Fixed slots at every footprint");
+        ok(full.slotsAvailable(3)==3&&full.slotsAvailable(20)==3,"Fixed slots at every footprint");
         ok(!full.rejection(3,HoldingInfrastructure.Category.ADMIN,"build","").isEmpty(),
             "Limited slots force tradeoffs");
         ok(!full.rejection(3,HoldingInfrastructure.Category.FARMS,"specialize","granaries").isEmpty(),

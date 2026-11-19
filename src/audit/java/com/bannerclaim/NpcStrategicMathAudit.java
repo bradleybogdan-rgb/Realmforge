@@ -9,16 +9,16 @@ public final class NpcStrategicMathAudit {
         if(expected!=actual)throw new AssertionError(message+": expected "+expected+", got "+actual);
     }
     public static void main(String[] args){
-        int previousPrice=0,previousIncome=0;
+        int previousPrice=0;
         for(int size=3;size<=12;size++){
             equal(size,NpcStrategicMath.localDeploymentCap(size),"deployment/cap tier "+size);
             equal(2*(size-3),NpcStrategicMath.fortificationBonus(size),"fortification tier "+size);
             if(size>=4){
                 int price=NpcStrategicMath.upgradeBasePrice(size);
                 int income=NpcStrategicMath.incomeUpgradeDelta(size);
-                if(price<=previousPrice||income<=previousIncome)
-                    throw new AssertionError("Upgrade must increase cost and income");
-                previousPrice=price;previousIncome=income;
+                if(price<=previousPrice||income!=0)
+                    throw new AssertionError("Upgrade must increase purchase cost but grants no income");
+                previousPrice=price;
             }
         }
         equal(2,NpcStrategicMath.operationalArtillery(List.of(

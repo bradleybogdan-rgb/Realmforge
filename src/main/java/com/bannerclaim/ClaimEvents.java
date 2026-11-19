@@ -983,7 +983,7 @@ public class ClaimEvents {
 
     /** Create a persistent NPC-owned Holding only in already loaded terrain. */
     static String createNpcHolding(ServerLevel level, BlockPos pos, String kingdomName, String holdingName, int size) {
-        if (size != 3 && size != 6 && size != 9 && size != 12) return "Invalid Holding size";
+        if (size<3 || size>HoldingFootprintPolicy.MAX) return "Invalid Holding size";
         if (!level.hasChunkAt(pos)) return "Target chunk is not loaded";
         ClaimData d = data(level);
         if (overlapsAnotherClaim(d, level, pos, size)) return "Holding must be at least 32 clear chunks from existing claims";
@@ -1029,7 +1029,7 @@ public class ClaimEvents {
         ClaimData d=data(level);
         for(Claim c:d.claims)if(c.owner.equals(owner)&&c.dimension.equals(dimension)&&c.name.equalsIgnoreCase(holding))return false;
         Claim claim=new Claim(owner,dimension,x,0,z,holding);
-        claim.sizeChunks=size;claim.garrison=true;claim.garrisonConfigured=true;
+        claim.sizeChunks=size;claim.legacyFootprint=size<HoldingFootprintPolicy.BASE;claim.garrison=true;claim.garrisonConfigured=true;
         d.claims.add(claim);d.setDirty();
         DiplomacyManager.recordBorderClaim(server,owner,dimension,x,z);
         return true;
@@ -1088,7 +1088,7 @@ public class ClaimEvents {
      * Check every other saved claim before mutating the footprint; no chunks are loaded. */
     static boolean resizeNpcHolding(MinecraftServer server,String dimension,int x,int z,
                                     String kingdom,String holding,int nextSize){
-        if(nextSize<4||nextSize>12)return false;
+        if(nextSize<4||nextSize>HoldingFootprintPolicy.MAX)return false;
         ResourceLocation id=ResourceLocation.tryParse(dimension);
         if(id==null)return false;
         ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
@@ -1109,7 +1109,7 @@ public class ClaimEvents {
      * Player-owned and admin claims cannot be affected by this operation. */
     static boolean shrinkNpcHolding(MinecraftServer server,String dimension,int x,int z,
                                     String kingdom,String holding,int expectedSize,int nextSize){
-        if(nextSize<3||nextSize>=expectedSize||expectedSize>12)return false;
+        if(nextSize<3||nextSize>=expectedSize||expectedSize>HoldingFootprintPolicy.MAX)return false;
         ResourceLocation id=ResourceLocation.tryParse(dimension);
         if(id==null)return false;
         ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
@@ -1126,10 +1126,15 @@ public class ClaimEvents {
         return false;
     }
 
+    private static boolean claimFootprintInsideBorder(ServerLevel level,int minX,int maxX,int minZ,int maxZ){
+        return level.getWorldBorder().isWithinBounds(new BlockPos(minX*16,level.getMinBuildHeight(),minZ*16))
+            &&level.getWorldBorder().isWithinBounds(new BlockPos(maxX*16+15,level.getMinBuildHeight(),maxZ*16+15));
+    }
     private static boolean canResizeHolding(ServerLevel level,Claim target,int nextSize){
-        if(nextSize<=target.sizeChunks||nextSize>12)return false;
+        if(nextSize<=target.sizeChunks||nextSize>HoldingFootprintPolicy.MAX)return false;
         int minX=(target.x>>4)-nextSize/2,maxX=minX+nextSize-1;
         int minZ=(target.z>>4)-nextSize/2,maxZ=minZ+nextSize-1;
+        if(!claimFootprintInsideBorder(level,minX,maxX,minZ,maxZ))return false;
         // Ensure the old footprint is wholly contained in the new footprint.
         if(minX>minChunkX(target)||maxX<maxChunkX(target)||minZ>minChunkZ(target)||maxZ<maxChunkZ(target))return false;
         // Grandfather existing holdings: upgrading a claim uses the original 16-chunk
@@ -1465,6 +1470,7 @@ public class ClaimEvents {
         var level=server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,id));
         if(level==null)return false;
         int minX=(x>>4)-size/2,maxX=minX+size-1,minZ=(z>>4)-size/2,maxZ=minZ+size-1;
+        if(size<3||size>HoldingFootprintPolicy.MAX||!claimFootprintInsideBorder(level,minX,maxX,minZ,maxZ))return false;
         for(Claim c:data(level).claims){
             if(!dimension.equals(c.dimension))continue;
             if(minX<=maxChunkX(c)+clearance
@@ -1884,11 +1890,11 @@ public class ClaimEvents {
         if("expand".equals(action)){
             int next=Math.max(4,c.sizeChunks+1);
             if(next>HoldingInfrastructure.maxFootprint(c.infrastructure))
-                throw new IllegalArgumentException("Upgrade Defensive Works to unlock a larger footprint");
+                throw new IllegalArgumentException(c.sizeChunks>=HoldingFootprintPolicy.MAX?"Holding already at 20x20 maximum":"Upgrade Defensive Works to unlock a larger footprint");
             if(!canResizeHolding(level,c,next))
                 throw new IllegalArgumentException("Expansion overlaps nearby claims or enters foreign influence");
-            int growth=NpcKingdomManager.holdingUpgradeGrowth(next);
-            int price=DiplomacyManager.playerCost(player,"upgrade",NpcStrategicMath.upgradeBasePrice(next));
+            int growth=HoldingFootprintPolicy.expansionGrowth(next,c.legacyFootprint);
+            int price=DiplomacyManager.playerCost(player,"upgrade",HoldingFootprintPolicy.expansionPrice(next,c.legacyFootprint));
             if(c.infrastructureGrowth<growth||countEmeralds(player)<price)
                 throw new IllegalArgumentException("Expansion requires "+price+" emeralds and "+growth+" growth");
             consumeEmeralds(player,price);
@@ -3323,6 +3329,7 @@ public class ClaimEvents {
                 try {
                     Claim c = new Claim(t.getUUID("owner"), t.getString("dimension"), t.getInt("x"), t.getInt("y"), t.getInt("z"), t.contains("name") ? t.getString("name") : "Unnamed Claim");
                     c.sizeChunks = t.contains("sizeChunks") ? t.getInt("sizeChunks") : 0;
+                c.legacyFootprint=!t.contains("legacyFootprint")||t.getBoolean("legacyFootprint");
                     if (t.hasUUID("liege")) c.liege = t.getUUID("liege");
                     c.balance = t.getLong("balance"); c.lastIncomeMillis = t.getLong("lastIncomeMillis");
                     c.adminPoi = t.getBoolean("adminPoi"); c.garrison = t.getBoolean("garrison"); c.garrisonConfigured = t.getBoolean("garrisonConfigured"); c.fortifications = t.getBoolean("fortifications"); c.administration = t.getBoolean("administration"); c.bulwark = t.getBoolean("bulwark"); for (Tag up : t.getList("extraUpgrades", Tag.TAG_STRING)) c.extraUpgrades.add(up.getAsString());
@@ -3386,7 +3393,7 @@ public class ClaimEvents {
             }
             ListTag claimsTag = new ListTag();
             for (Claim c : claims) {
-                CompoundTag t = new CompoundTag(); t.putUUID("owner", c.owner); t.putString("dimension", c.dimension); t.putInt("x", c.x); t.putInt("y", c.y); t.putInt("z", c.z); t.putString("name", c.name); t.putInt("sizeChunks", c.sizeChunks);
+                CompoundTag t = new CompoundTag(); t.putUUID("owner", c.owner); t.putString("dimension", c.dimension); t.putInt("x", c.x); t.putInt("y", c.y); t.putInt("z", c.z); t.putString("name", c.name); t.putInt("sizeChunks", c.sizeChunks);t.putBoolean("legacyFootprint",c.legacyFootprint);
                 if (c.liege != null) t.putUUID("liege", c.liege); t.putLong("balance", c.balance); t.putLong("lastIncomeMillis", c.lastIncomeMillis); t.putLong("siegeCooldownUntilMillis", c.siegeCooldownUntilMillis);
                 t.putString("infrastructure164",c.infrastructure.serialize());
                 t.putInt("infrastructureGrowth",c.infrastructureGrowth);
@@ -3439,6 +3446,7 @@ public class ClaimEvents {
     }
     private static final class Claim {
         UUID owner; final String dimension; final int x,z; int y; String name; UUID liege; long balance; long lastIncomeMillis; long siegeCooldownUntilMillis; int sizeChunks;
+        boolean legacyFootprint=false;
         final Set<String> extraUpgrades = new HashSet<>();
         final HoldingInfrastructure.Site infrastructure=new HoldingInfrastructure.Site();
         int infrastructureGrowth=0,infrastructureGrowthMilli=0;

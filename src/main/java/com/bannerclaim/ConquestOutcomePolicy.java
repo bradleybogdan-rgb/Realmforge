@@ -51,7 +51,7 @@ public final class ConquestOutcomePolicy {
     /** Downgrading a fort must not make its still-claimed footprint illegal. */
     public static boolean fortDamageKeepsClaimValid(int sizeChunks,int currentFortTier){
         if(currentFortTier<=0)return false;
-        return sizeChunks<=3+3*(currentFortTier-1);
+        return sizeChunks<=HoldingFootprintPolicy.maxForFort(currentFortTier-1);
     }
 
     /** All would-be raiders share the same hold's recovery window. */
