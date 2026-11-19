@@ -3209,7 +3209,7 @@ public final class PatrolManager {
     private static MinecraftServer physicalBattleServer;
     static boolean isNpcBattlezoneParticipant(String id){return NPC_BATTLEZONE_MEMBERS.contains(id);}
     // BF1 order ownership: transient per field battle/AI kingdom, never a saved campaign order.
-    private record FieldAssignment(String battle, BattlefieldCommandPlan.Order order,long tick) {}
+    private record FieldAssignment(String battle, BattlefieldCommandPlan.Order order,UUID targetOwner,long tick) {}
     private static final Map<String,FieldAssignment> FIELD_ORDERS=new HashMap<>();
     private static MinecraftServer fieldOrderServer;
     private static boolean fieldCommanderEnabled(){return Boolean.getBoolean("realmforge.battlefieldCommander");}
@@ -3222,7 +3222,11 @@ public final class PatrolManager {
         if(!fieldCommanderEnabled()||fieldOrderServer!=server||fieldYields(k,p))return null;
         FieldAssignment a=FIELD_ORDERS.get("n:"+p.id);BattleZone z=zoneOf(p);
         long now=server.overworld().getGameTime();
-        if(a==null||z==null||!a.battle().equals(z.id)||now<a.tick()||now-a.tick()>100)return null;
+        if(a==null||z==null||!a.battle().equals(z.id)||now<a.tick()||now-a.tick()>100
+            ||!hostile(server,ownerOf(k),a.targetOwner()))return null;
+        ResourceLocation dim=ResourceLocation.tryParse(p.dimension);
+        ServerLevel level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+        if(level==null||ClaimEvents.fieldNearActiveBreach(level,p.x,p.z))return null;
         return a.order();
     }
     private static BattlefieldCommandPlan.Unit liveFieldUnit(ServerLevel level,String id,UUID owner,
@@ -3283,13 +3287,15 @@ public final class PatrolManager {
             ServerLevel level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
             if(level==null||fieldSiegeProtected(server,level,units,npcState))continue;
             Map<String,BattlefieldCommandPlan.Order> prior=new HashMap<>();
+            Map<String,UUID> ownersByUnit=new HashMap<>();
+            for(var u:units)ownersByUnit.put(u.id(),u.owner());
             for(var u:units){FieldAssignment a=FIELD_ORDERS.get(u.id());
                 if(a!=null&&a.battle().equals(z.id))prior.put(u.id(),a.order());}
             for(var order:BattlefieldCommandPlan.plan(units,prior,(a,b)->hostile(server,a,b)).entrySet()){
                 var value=order.getValue();int x=value.x(),zz=value.z();
                 if(!level.hasChunk(x>>4,zz>>4)||!level.getWorldBorder().isWithinBounds(new BlockPos(x,level.getMinBuildHeight(),zz))
                     ||RegimentBiomeRules.isOceanBiome(level,x,zz))continue;
-                next.put(order.getKey(),new FieldAssignment(z.id,value,now));
+                next.put(order.getKey(),new FieldAssignment(z.id,value,ownersByUnit.get(value.target()),now));
             }
         }
         FIELD_ORDERS.clear();FIELD_ORDERS.putAll(next); // Expire on loss of membership, target or physical state.
@@ -3886,11 +3892,21 @@ public final class PatrolManager {
                 +" NPC regiments="+group.npcs.size()));
         return 1;
     }
+    private static int showFieldOrders(ServerPlayer player){
+        player.sendSystemMessage(Component.literal("BF1 commander "+(fieldCommanderEnabled()?"enabled":"disabled")+"; "+(fieldOrderServer==player.server?FIELD_ORDERS.size():0)+" current tactical assignments"));
+        if(fieldOrderServer!=player.server||!fieldCommanderEnabled())return 1;
+        for(var e:new TreeMap<>(FIELD_ORDERS).entrySet()){
+            var a=e.getValue();var o=a.order();
+            player.sendSystemMessage(Component.literal(e.getKey()+" -> "+o.target()+" @ "+o.x()+","+o.z()+" "+(o.marching()?"ENGAGE":"CONTACT")+" | field "+a.battle()));
+        }
+        return 1;
+    }
     @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("bannerclaimpatrol")
             .requires(src->src.hasPermission(2))
             .then(Commands.literal("revealall").executes(ctx->toggleRevealAll(ctx.getSource().getPlayerOrException())))
             .then(Commands.literal("battlezones").executes(ctx->showPhysicalBattlezones(ctx.getSource().getPlayerOrException())))
+            .then(Commands.literal("fieldorders").executes(ctx->showFieldOrders(ctx.getSource().getPlayerOrException())))
             .then(Commands.literal("spawn")
                 .then(Commands.literal("enemy").then(Commands.argument("count",IntegerArgumentType.integer(1,10)).executes(ctx->testSpawn(ctx.getSource().getPlayerOrException(),true,IntegerArgumentType.getInteger(ctx,"count")))))
                 .then(Commands.literal("friendly").then(Commands.argument("count",IntegerArgumentType.integer(1,10)).executes(ctx->testSpawn(ctx.getSource().getPlayerOrException(),false,IntegerArgumentType.getInteger(ctx,"count"))))))

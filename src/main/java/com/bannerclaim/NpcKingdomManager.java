@@ -415,6 +415,7 @@ public final class NpcKingdomManager {
         // Transient physical representation, never saved as additional troops.
         final Map<Integer,UUID> deployedUnits=new HashMap<>();
         boolean deployed=false;
+        boolean fieldCommandApplied=false; // transient movement ownership; never saved
         NpcPatrol(String id, Territory t, int home, String composition) {
             this.id=id;this.dimension=t.dimension;this.home=home;this.x=t.x;this.z=t.z;
             this.targetX=t.x;this.targetZ=t.z;this.composition=composition;
@@ -4458,7 +4459,7 @@ public final class NpcKingdomManager {
             Entity entity=level.getEntity(id);
             if(entity!=null)entity.discard();
         }
-        p.deployedUnits.clear();p.deployed=false;
+        p.deployedUnits.clear();p.deployed=false;p.fieldCommandApplied=false;
         // Dead physical roster slots are compacted only after virtualization,
         // so paid replenishment works without changing live entity slot IDs.
         if(p.veterans.heroAlive()){
@@ -4497,8 +4498,10 @@ public final class NpcKingdomManager {
                     // movement ownership point as the campaign order. Do not write
                     // p.order/targetX/targetZ or use the manual commander channel.
                     // Local cohesion retreat may not be reset by a new field order.
-                    if(!BannerAI.routed(key)||!Boolean.getBoolean("realmforge.battlefieldCommander")){
+                    if(!p.fieldCommandApplied||!BannerAI.routed(key)||p.battlefieldRetreating
+                        ||"WITHDRAW".equals(p.order)||!Boolean.getBoolean("realmforge.battlefieldCommander")){
                         var field=PatrolManager.fieldOrder(server,k,p);
+                        p.fieldCommandApplied=field!=null;
                         int tx=field==null?p.targetX:field.x(),tz=field==null?p.targetZ:field.z();
                         boolean moving=field==null?(!"HOLD".equals(p.order)
                             &&distSq(p.x,p.z,tx,tz)>16L*16L):field.marching();
@@ -4508,6 +4511,7 @@ public final class NpcKingdomManager {
                 }else BannerAI.unregister("npc:"+p.id);
                 continue;
             }
+            p.fieldCommandApplied=false;
             if(p.deployed){
                 // The map and proximity checks track the *physical* soldiers as they march.
                 // Never advance them virtually while players are watching.
