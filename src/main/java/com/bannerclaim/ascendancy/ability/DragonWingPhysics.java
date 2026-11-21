@@ -39,7 +39,10 @@ public final class DragonWingPhysics {
 
     public static Result advance(boolean deployed, boolean gliding, boolean gripping,
             double vx, double vy, double vz, double lookX, double lookY, double lookZ) {
-        if (gripping && vy < 0)
+        if (!Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)
+                || !Double.isFinite(lookX) || !Double.isFinite(lookY) || !Double.isFinite(lookZ))
+            return new Result(new Motion(0, 0, 0), Mode.FOLDED, false);
+        if (deployed && gripping && vy < 0)
             return new Result(new Motion(vx * 0.65, Math.max(vy, GRIP_DESCENT), vz * 0.65),
                 Mode.GRIPPING, true);
         if (!deployed || vy >= -0.015)
