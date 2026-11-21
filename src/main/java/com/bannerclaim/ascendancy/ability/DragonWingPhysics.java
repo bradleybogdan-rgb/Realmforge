@@ -23,7 +23,11 @@ public final class DragonWingPhysics {
                 ||!Double.isFinite(lookX)||!Double.isFinite(lookY)||!Double.isFinite(lookZ))
             return new Result(new Motion(0,0,0),Mode.FOLDED,false);
         Result ideal=advance(deployed,gliding,gripping,vx,vy,vz,lookX,lookY,lookZ);
-        if(ideal.mode()==Mode.FOLDED || ideal.mode()==Mode.GRIPPING)return ideal;
+        if(ideal.mode()==Mode.FOLDED)return ideal;
+        // Grip can brake motion immediately, but cannot certify a safe landing
+        // until wings are unfolded and descent was already controlled on entry.
+        if(ideal.mode()==Mode.GRIPPING)
+            return new Result(ideal.motion(),Mode.GRIPPING,openTicks>=8&&vy>=-.22);
         double fraction=deployment(openTicks);
         Motion target=ideal.motion();
         Motion motion=new Motion(vx+(target.x()-vx)*fraction,
