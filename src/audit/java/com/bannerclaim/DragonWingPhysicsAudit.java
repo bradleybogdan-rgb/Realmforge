@@ -47,6 +47,14 @@ public final class DragonWingPhysicsAudit {
         var folded=DragonWingPhysics.advance(false,false,false,0.1,-0.5,0.2,1,0,0);
         check(folded.mode()==Mode.FOLDED&&!folded.stabilized(),"folded unchanged");
         check(folded.motion().y()==-0.5,"folded fall untouched");
+        var foldedGrip=DragonWingPhysics.advance(false,false,true,0.3,-0.7,0.2,1,0,0);
+        check(foldedGrip.mode()==Mode.FOLDED&&!foldedGrip.stabilized(),"folded talons cannot brake descent");
+        check(foldedGrip.motion().y()==-0.7,"folded grip preserves fall velocity");
+        var foldedGripTimed=DragonWingPhysics.advanceDeployed(false,false,true,8,0.3,-0.7,0.2,1,0,0);
+        check(foldedGripTimed.mode()==Mode.FOLDED&&!foldedGripTimed.stabilized(),"timed folded grip cannot stabilize");
+        var directInvalid=DragonWingPhysics.advance(true,true,true,Double.NaN,-0.7,0,1,0,0);
+        check(directInvalid.mode()==Mode.FOLDED&&!directInvalid.stabilized(),"direct nonfinite motion rejected");
+        check(Double.isFinite(directInvalid.motion().x()),"direct nonfinite output sanitized");
         var membranes=DragonWingPhysics.advance(true,false,false,0.1,-0.5,0.0,1,0,0);
         check(membranes.mode()==Mode.DEPLOYED,"manual membranes");
         check(membranes.motion().y()<0&&membranes.motion().y()>-0.5,
