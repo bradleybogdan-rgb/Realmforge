@@ -55,6 +55,14 @@ public final class DragonWingPhysicsAudit {
         var directInvalid=DragonWingPhysics.advance(true,true,true,Double.NaN,-0.7,0,1,0,0);
         check(directInvalid.mode()==Mode.FOLDED&&!directInvalid.stabilized(),"direct nonfinite motion rejected");
         check(Double.isFinite(directInvalid.motion().x()),"direct nonfinite output sanitized");
+        var gripEarly=DragonWingPhysics.advanceDeployed(true,false,true,0,0.3,-0.7,0.2,1,0,0);
+        check(gripEarly.mode()==Mode.GRIPPING&&!gripEarly.stabilized(),"grip before unfurling cannot stabilize");
+        var gripFast=DragonWingPhysics.advanceDeployed(true,false,true,8,0.3,-0.7,0.2,1,0,0);
+        check(gripFast.mode()==Mode.GRIPPING&&!gripFast.stabilized(),"fresh fast grip cannot erase fall damage");
+        var gripControlled=DragonWingPhysics.advanceDeployed(true,false,true,8,0.3,-0.15,0.2,1,0,0);
+        check(gripControlled.mode()==Mode.GRIPPING&&gripControlled.stabilized(),"sustained controlled grip may stabilize");
+        var gripAlmost=DragonWingPhysics.advanceDeployed(true,false,true,7,0.3,-0.15,0.2,1,0,0);
+        check(!gripAlmost.stabilized(),"seven ticks cannot grant grip landing safety");
         var membranes=DragonWingPhysics.advance(true,false,false,0.1,-0.5,0.0,1,0,0);
         check(membranes.mode()==Mode.DEPLOYED,"manual membranes");
         check(membranes.motion().y()<0&&membranes.motion().y()>-0.5,
