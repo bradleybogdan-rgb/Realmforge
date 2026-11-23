@@ -106,6 +106,7 @@ public final class DragonWingPhysicsAudit {
             "controlled descent converges without hovering");
         var gripping=DragonWingPhysics.advance(true,false,true,0.3,-0.7,0.2,1,0,0);
         check(gripping.mode()==Mode.GRIPPING,"talons grip");
+        check(!gripping.stabilized(),"low-level grip brake cannot independently certify landing safety");
         check(gripping.motion().y()>=-0.105,"gripping brakes vertical motion");
         var rising=DragonWingPhysics.advance(true,true,false,0.2,0.2,0.0,1,-0.5,0);
         check(rising.motion().y()==0.2,"no unnatural acceleration while rising");
