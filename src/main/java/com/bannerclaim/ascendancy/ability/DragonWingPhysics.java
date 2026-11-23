@@ -67,7 +67,7 @@ public final class DragonWingPhysics {
             return new Result(new Motion(0, 0, 0), Mode.FOLDED, false);
         if (deployed && gripping && vy < 0)
             return new Result(new Motion(vx * 0.65, Math.max(vy, GRIP_DESCENT), vz * 0.65),
-                Mode.GRIPPING, true);
+                Mode.GRIPPING, false);
         if (!deployed || vy >= -0.015)
             return new Result(new Motion(vx, vy, vz), Mode.FOLDED, false);
 
