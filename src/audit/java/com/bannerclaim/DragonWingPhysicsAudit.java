@@ -60,7 +60,18 @@ public final class DragonWingPhysicsAudit {
         var gripFast=DragonWingPhysics.advanceDeployed(true,false,true,8,0.3,-0.7,0.2,1,0,0);
         check(gripFast.mode()==Mode.GRIPPING&&!gripFast.stabilized(),"fresh fast grip cannot erase fall damage");
         var gripControlled=DragonWingPhysics.advanceDeployed(true,false,true,8,0.3,-0.15,0.2,1,0,0);
-        check(gripControlled.mode()==Mode.GRIPPING&&gripControlled.stabilized(),"sustained controlled grip may stabilize");
+        check(gripControlled.mode()==Mode.GRIPPING&&!gripControlled.stabilized(),
+            "stateless grip cannot independently certify prior controlled descent");
+        var gripWithEvidence=DragonWingPhysics.advanceDeployed(true,false,true,8,
+            0.3,-0.15,0.2,1,0,0,true);
+        check(gripWithEvidence.mode()==Mode.GRIPPING&&gripWithEvidence.stabilized(),
+            "caller-proven controlled grip can stabilize");
+        var fastWithEvidence=DragonWingPhysics.advanceDeployed(true,false,true,8,
+            0.3,-0.7,0.2,1,0,0,true);
+        check(!fastWithEvidence.stabilized(),"fast grip denied even with stale caller evidence");
+        var earlyWithEvidence=DragonWingPhysics.advanceDeployed(true,false,true,7,
+            0.3,-0.15,0.2,1,0,0,true);
+        check(!earlyWithEvidence.stabilized(),"incomplete deployment denied even with evidence");
         var gripAlmost=DragonWingPhysics.advanceDeployed(true,false,true,7,0.3,-0.15,0.2,1,0,0);
         check(!gripAlmost.stabilized(),"seven ticks cannot grant grip landing safety");
         // Regression: gripping brakes a dangerous fall on the first frame. A later
