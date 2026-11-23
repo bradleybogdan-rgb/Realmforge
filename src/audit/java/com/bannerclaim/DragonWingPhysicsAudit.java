@@ -63,6 +63,14 @@ public final class DragonWingPhysicsAudit {
         check(gripControlled.mode()==Mode.GRIPPING&&gripControlled.stabilized(),"sustained controlled grip may stabilize");
         var gripAlmost=DragonWingPhysics.advanceDeployed(true,false,true,7,0.3,-0.15,0.2,1,0,0);
         check(!gripAlmost.stabilized(),"seven ticks cannot grant grip landing safety");
+        // Regression: gripping brakes a dangerous fall on the first frame. A later
+        // frame must not mistake that brake for an independently safe descent.
+        var gripFirst=DragonWingPhysics.advanceDeployed(true,false,true,7,.3,-.7,.2,1,0,0);
+        check(!gripFirst.stabilized(),"dangerous initial grip is not safe");
+        var gripSecond=DragonWingPhysics.advanceDeployed(true,false,true,8,
+            gripFirst.motion().x(),gripFirst.motion().y(),gripFirst.motion().z(),1,0,0);
+        check(!gripSecond.stabilized(),
+            "grip braking must not certify a dangerous fall on the following frame");
         var membranes=DragonWingPhysics.advance(true,false,false,0.1,-0.5,0.0,1,0,0);
         check(membranes.mode()==Mode.DEPLOYED,"manual membranes");
         check(membranes.motion().y()<0&&membranes.motion().y()>-0.5,
