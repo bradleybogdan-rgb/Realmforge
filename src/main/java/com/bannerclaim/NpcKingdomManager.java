@@ -3943,8 +3943,11 @@ public final class NpcKingdomManager {
                         ResourceLocation dim=ResourceLocation.tryParse(p.dimension);
                         ServerLevel level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
                         int[] flag=ClaimEvents.npcSiegeFlagForCompany(server,attacker.name,p.dimension,p.x,p.z);
-                        if(level!=null&&flag!=null)
-                            BannerAI.ensure("npc:"+p.id,level,p.deployedUnits.values(),flag[0],flag[1]);
+                        // A siege flag is a control zone, not a destination to charge.
+                        int[] rally=SiegePhysicalDoctrine.staging(flag,holding.x,holding.z,
+                            p.x,p.z,p.id,p.roster);
+                        if(level!=null&&rally!=null)
+                            BannerAI.ensure("npc:"+p.id,level,p.deployedUnits.values(),rally[0],rally[1]);
                     }
             }
         }
