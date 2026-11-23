@@ -691,3 +691,26 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+
+// Dragonborn wing recovery: standalone Java 21 audit, no Minecraft classpath.
+// This is intentionally isolated from production activation and is part of check.
+def dragonWingAuditSources = files(
+        'src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
+        'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java'
+)
+tasks.register('compileDragonWingPhysicsAudit', JavaCompile) {
+    source = dragonWingAuditSources
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragon-wing-physics-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonWingPhysics', JavaExec) {
+    group = 'verification'
+    description = 'Checks standalone Dragonborn wing deployment, grip braking, and landing safety.'
+    dependsOn tasks.named('compileDragonWingPhysicsAudit')
+    classpath = files(layout.buildDirectory.dir('dragon-wing-physics-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonWingPhysicsAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonWingPhysics') }
