@@ -17,8 +17,27 @@ public final class DragonWingPhysics {
     public static double deployment(int ticks) {
         return Math.max(0,Math.min(1,ticks / 8.0));
     }
+    /**
+     * Conservative stateless entry point. A single frame cannot prove that a
+     * gripping descent was controlled before the grip brake was applied.
+     * Callers needing grip landing protection must explicitly supply a
+     * cross-frame, pre-braking safety decision to the overload below.
+     */
     public static Result advanceDeployed(boolean deployed,boolean gliding,boolean gripping,int openTicks,
             double vx,double vy,double vz,double lookX,double lookY,double lookZ) {
+        return advanceDeployed(deployed,gliding,gripping,openTicks,
+            vx,vy,vz,lookX,lookY,lookZ,false);
+    }
+
+    /**
+     * @param safeGripEntry true only when the caller has independently tracked
+     *        a controlled descent BEFORE grip braking. Never infer it from the
+     *        previous frame's post-grip velocity; reset on deployment loss,
+     *        re-gripping, teleportation, or an unsafe descent.
+     */
+    public static Result advanceDeployed(boolean deployed,boolean gliding,boolean gripping,int openTicks,
+            double vx,double vy,double vz,double lookX,double lookY,double lookZ,
+            boolean safeGripEntry) {
         if(!Double.isFinite(vx)||!Double.isFinite(vy)||!Double.isFinite(vz)
                 ||!Double.isFinite(lookX)||!Double.isFinite(lookY)||!Double.isFinite(lookZ))
             return new Result(new Motion(0,0,0),Mode.FOLDED,false);
@@ -27,7 +46,7 @@ public final class DragonWingPhysics {
         // Grip can brake motion immediately, but cannot certify a safe landing
         // until wings are unfolded and descent was already controlled on entry.
         if(ideal.mode()==Mode.GRIPPING)
-            return new Result(ideal.motion(),Mode.GRIPPING,openTicks>=8&&vy>=-.22);
+            return new Result(ideal.motion(),Mode.GRIPPING,openTicks>=8&&safeGripEntry&&vy>=-.22);
         double fraction=deployment(openTicks);
         Motion target=ideal.motion();
         Motion motion=new Motion(vx+(target.x()-vx)*fraction,
