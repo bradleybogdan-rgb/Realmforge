@@ -58,7 +58,6 @@ CHECKS = [
     ("call2", r"DragonGameplayV21\.interact\(this, var1, var2\)", "interaction integration"),
     ("call3", r"DragonGameplayV21\.specialTick\(this, var1, var2\)", "orders tick integration"),
     ("call4", r"DragonGameplayV21\.targetAllowed\(dragon, target, level\)", "target policy callsite"),
-    ("call4", r"DragonGameplayV21\.targetAllowed\(dragon, target, level\)", "second target policy callsite"),
     ("call5", r"DragonGameplayV21\.order\(player, entityId, action\)", "server order integration"),
 ]
 
@@ -115,13 +114,21 @@ def require(text: str, pattern: str, label: str, counter: list[int]) -> None:
     if not re.search(pattern, text, re.DOTALL):
         raise AssertionError(f"Contract failed: {label} ({pattern})")
 
+def require_count(text: str, pattern: str, expected: int, label: str, counter: list[int]) -> None:
+    counter[0] += 1
+    actual = len(re.findall(pattern, text, re.DOTALL))
+    if actual != expected:
+        raise AssertionError(f"Contract failed: {label}; expected {expected}, found {actual}")
+
 def self_test() -> None:
     fixture = 'public static void sample() { String s = "{ not a block }"; /* } */ if (true) { } }'
     extracted = extract_method(fixture, "public static void sample(")
     assert extracted.endswith("}") and re.search(r"if\s*\(true\)", extracted)
     for _, pattern, _ in CHECKS:
         re.compile(pattern)
-    print(f"PASS: parser self-test and {len(CHECKS)} regex compilations")
+    count_pattern = r"DragonGameplayV21\\.targetAllowed\\(dragon, target, level\\)"
+    re.compile(count_pattern)
+    print(f"PASS: parser self-test and {len(CHECKS) + 1} regex compilations")
 
 def main() -> int:
     if "--self-test" in sys.argv:
@@ -147,6 +154,7 @@ def main() -> int:
     counter = [0]
     for key, pattern, label in CHECKS:
         require(m[key], pattern, label, counter)
+    require_count(m["call4"], r"DragonGameplayV21\\.targetAllowed\\(dragon, target, level\\)", 2, "both target-policy callsites", counter)
     print(f"PASS: {counter[0]} Dragonborn V21 source-contract assertions")
     return 0
 
