@@ -11,6 +11,7 @@ on:
   push:
     branches: [main]
     paths:
+      - .github/workflows/dragonborn-v21-source-contract.yml
       - tools/audit_dragonborn_v21_contract.py
       - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.java
       - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCompanion.java
