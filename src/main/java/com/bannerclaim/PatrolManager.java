@@ -3208,6 +3208,98 @@ public final class PatrolManager {
     private static final Map<String,Long> BATTLE_DEPLOY_RETRY=new HashMap<>();
     private static MinecraftServer physicalBattleServer;
     static boolean isNpcBattlezoneParticipant(String id){return NPC_BATTLEZONE_MEMBERS.contains(id);}
+    // BF1 order ownership: transient per field battle/AI kingdom, never a saved campaign order.
+    private record FieldAssignment(String battle, BattlefieldCommandPlan.Order order,UUID targetOwner,long tick) {}
+    private static final Map<String,FieldAssignment> FIELD_ORDERS=new HashMap<>();
+    private static MinecraftServer fieldOrderServer;
+    private static boolean fieldCommanderEnabled(){return Boolean.getBoolean("realmforge.battlefieldCommander");}
+    static boolean fieldYields(NpcKingdomManager.Kingdom k,NpcKingdomManager.NpcPatrol p){
+        return BattlefieldCommandPlan.yields(k.ai,p.deployed,p.battlefieldRetreating,p.order,
+            RegimentTypes.dominant(p.roster)==RegimentTypes.Role.ARTILLERY,BannerAI.routed("npc:"+p.id));
+    }
+    static BattlefieldCommandPlan.Order fieldOrder(MinecraftServer server,NpcKingdomManager.Kingdom k,
+                                                   NpcKingdomManager.NpcPatrol p){
+        if(!fieldCommanderEnabled()||fieldOrderServer!=server||fieldYields(k,p))return null;
+        FieldAssignment a=FIELD_ORDERS.get("n:"+p.id);BattleZone z=zoneOf(p);
+        long now=server.overworld().getGameTime();
+        if(a==null||z==null||!a.battle().equals(z.id)||now<a.tick()||now-a.tick()>100
+            ||!hostile(server,ownerOf(k),a.targetOwner()))return null;
+        ResourceLocation dim=ResourceLocation.tryParse(p.dimension);
+        ServerLevel level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+        if(level==null||ClaimEvents.fieldNearActiveBreach(level,p.x,p.z))return null;
+        return a.order();
+    }
+    private static BattlefieldCommandPlan.Unit liveFieldUnit(ServerLevel level,String id,UUID owner,
+            Collection<UUID> roster,int strength,boolean commandable){
+        if(strength<=0||roster.size()!=strength)return null;
+        double x=0,z=0;int n=0;
+        for(UUID uuid:roster){
+            Entity entity=level.getEntity(uuid);
+            if(entity==null||!entity.isAlive())return null; // Never plan using unloaded bodies.
+            x+=entity.getX();z+=entity.getZ();n++;
+        }
+        return n==0?null:new BattlefieldCommandPlan.Unit(id,owner,(int)Math.round(x/n),(int)Math.round(z/n),strength,commandable);
+    }
+    private static boolean fieldSiegeProtected(MinecraftServer server,ServerLevel level,
+            List<BattlefieldCommandPlan.Unit> units,NpcKingdomManager.State npcState){
+        // Keep BF1 out of all active breach fronts, and conservatively out of
+        // potential NPC sieges of garrisoned hostile holdings.
+        for(var u:units){
+            if(ClaimEvents.fieldNearActiveBreach(level,u.x(),u.z()))return true;
+            for(var k:npcState.kingdoms.values())for(var t:k.territories){
+                if(!t.claimed||!level.dimension().location().toString().equals(t.dimension)
+                    ||!BattlefieldMath.inside(u.x(),u.z(),t.x,t.z,128))continue;
+                if(!t.npcSiegeAttacker.isEmpty() ||
+                    (t.garrisonSoldiers>0&&hostile(server,u.owner(),ownerOf(k))))return true;
+            }
+        }
+        return false;
+    }
+    private static void updateFieldCommanders(MinecraftServer server){
+        if(fieldOrderServer!=server){FIELD_ORDERS.clear();fieldOrderServer=server;}
+        if(!fieldCommanderEnabled()||!NpcKingdomManager.simulationEnabled()){FIELD_ORDERS.clear();return;}
+        long now=server.overworld().getGameTime();
+        Map<String,FieldAssignment> next=new HashMap<>();
+        Map<BattleZone,List<BattlefieldCommandPlan.Unit>> fields=new LinkedHashMap<>();
+        // A component is eligible only after its existing all-or-none deployment
+        // transaction succeeds. Combine physical components of the same saved field.
+        for(PhysicalBattlezone group:DEPLOYED_BATTLEZONES.values()){
+            ResourceLocation dim=ResourceLocation.tryParse(group.dimension);
+            ServerLevel level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+            if(level==null)continue;
+            for(Patrol p:group.players){
+                BattleZone z=zoneOf(p);if(z==null||!p.deployed)continue;
+                var u=liveFieldUnit(level,"p:"+p.id,p.owner,p.active.values(),count(p),false);
+                if(u!=null)fields.computeIfAbsent(z,ignored->new ArrayList<>()).add(u);
+            }
+            for(int i=0;i<group.npcs.size();i++){
+                var p=group.npcs.get(i);var k=group.npcOwners.get(i);
+                BattleZone z=zoneOf(p);if(z==null||!p.deployed)continue;
+                var u=liveFieldUnit(level,"n:"+p.id,ownerOf(k),p.deployedUnits.values(),p.strength,!fieldYields(k,p));
+                if(u!=null)fields.computeIfAbsent(z,ignored->new ArrayList<>()).add(u);
+            }
+        }
+        var npcState=NpcKingdomManager.state(server);
+        for(var entry:fields.entrySet()){
+            BattleZone z=entry.getKey();var units=entry.getValue();
+            if(units.size()<2||units.stream().noneMatch(BattlefieldCommandPlan.Unit::commandable))continue;
+            ResourceLocation dim=ResourceLocation.tryParse(z.dimension);
+            ServerLevel level=dim==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+            if(level==null||fieldSiegeProtected(server,level,units,npcState))continue;
+            Map<String,BattlefieldCommandPlan.Order> prior=new HashMap<>();
+            Map<String,UUID> ownersByUnit=new HashMap<>();
+            for(var u:units)ownersByUnit.put(u.id(),u.owner());
+            for(var u:units){FieldAssignment a=FIELD_ORDERS.get(u.id());
+                if(a!=null&&a.battle().equals(z.id))prior.put(u.id(),a.order());}
+            for(var order:BattlefieldCommandPlan.plan(units,prior,(a,b)->hostile(server,a,b)).entrySet()){
+                var value=order.getValue();int x=value.x(),zz=value.z();
+                if(!level.hasChunk(x>>4,zz>>4)||!level.getWorldBorder().isWithinBounds(new BlockPos(x,level.getMinBuildHeight(),zz))
+                    ||RegimentBiomeRules.isOceanBiome(level,x,zz))continue;
+                next.put(order.getKey(),new FieldAssignment(z.id,value,ownersByUnit.get(value.target()),now));
+            }
+        }
+        FIELD_ORDERS.clear();FIELD_ORDERS.putAll(next); // Expire on loss of membership, target or physical state.
+    }
     private static boolean hostile(MinecraftServer server,UUID a,UUID b){
         return DiplomacyManager.hostileOwners(server,a,b);
     }
@@ -3680,6 +3772,7 @@ public final class PatrolManager {
         }
         List<List<Patrol>> battles=battleGroups(server,s);
         updatePhysicalBattlezones(server,s,battles);
+        updateFieldCommanders(server);
         if(server.overworld().getGameTime()%200==0)recoverPlayerRegiments(server,s);
         for(Patrol p:new ArrayList<>(s.patrols)) {
             if(p.dimension.isBlank())continue;
@@ -3799,11 +3892,21 @@ public final class PatrolManager {
                 +" NPC regiments="+group.npcs.size()));
         return 1;
     }
+    private static int showFieldOrders(ServerPlayer player){
+        player.sendSystemMessage(Component.literal("BF1 commander "+(fieldCommanderEnabled()?"enabled":"disabled")+"; "+(fieldOrderServer==player.server?FIELD_ORDERS.size():0)+" current tactical assignments"));
+        if(fieldOrderServer!=player.server||!fieldCommanderEnabled())return 1;
+        for(var e:new TreeMap<>(FIELD_ORDERS).entrySet()){
+            var a=e.getValue();var o=a.order();
+            player.sendSystemMessage(Component.literal(e.getKey()+" -> "+o.target()+" @ "+o.x()+","+o.z()+" "+(o.marching()?"ENGAGE":"CONTACT")+" | field "+a.battle()));
+        }
+        return 1;
+    }
     @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("bannerclaimpatrol")
             .requires(src->src.hasPermission(2))
             .then(Commands.literal("revealall").executes(ctx->toggleRevealAll(ctx.getSource().getPlayerOrException())))
             .then(Commands.literal("battlezones").executes(ctx->showPhysicalBattlezones(ctx.getSource().getPlayerOrException())))
+            .then(Commands.literal("fieldorders").executes(ctx->showFieldOrders(ctx.getSource().getPlayerOrException())))
             .then(Commands.literal("spawn")
                 .then(Commands.literal("enemy").then(Commands.argument("count",IntegerArgumentType.integer(1,10)).executes(ctx->testSpawn(ctx.getSource().getPlayerOrException(),true,IntegerArgumentType.getInteger(ctx,"count")))))
                 .then(Commands.literal("friendly").then(Commands.argument("count",IntegerArgumentType.integer(1,10)).executes(ctx->testSpawn(ctx.getSource().getPlayerOrException(),false,IntegerArgumentType.getInteger(ctx,"count"))))))

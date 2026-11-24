@@ -691,3 +691,17 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+ // BF1: standalone deterministic commander audit, included in normal check.
+tasks.register('compileBattlefieldCommandPlanAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/BattlefieldCommandPlan.java',
+            'src/audit/java/com/bannerclaim/BattlefieldCommandPlanAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('battlefield-command-audit-classes')
+}
+tasks.register('auditBattlefieldCommandPlan', JavaExec) {
+    dependsOn tasks.named('compileBattlefieldCommandPlanAudit')
+    classpath = files(layout.buildDirectory.dir('battlefield-command-audit-classes'))
+    mainClass = 'com.bannerclaim.BattlefieldCommandPlanAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditBattlefieldCommandPlan') }

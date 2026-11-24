@@ -334,6 +334,14 @@ public class ClaimEvents {
         }
     }
 
+    /** BF1 conservatively yields field command near any existing capture campaign. */
+    static boolean fieldNearActiveBreach(ServerLevel level,int x,int z){
+        String dimension=level.dimension().location().toString();
+        for(Breach b:data(level).breaches)
+            if(b.dimension.equals(dimension)&&BattlefieldMath.inside(x,z,b.claimX,b.claimZ,128))return true;
+        return false;
+    }
+
     private static boolean chunkBreached(ClaimData data, ServerLevel level, Claim claim, BlockPos pos) {
         for (Breach breach : data.breaches) {
             if (breach.dimension.equals(claim.dimension)
