@@ -13,7 +13,7 @@ Audited the current main blobs:
 ## Validation
 - **PASS:** 46 connected exact-source assertions against the four fetched source blobs. Checks cover ownership, stage-3/saddle/ground mount gates, order range/alive validation, neutral-target policy, owner/owned-entity/kingdom ally filtering, aggression/diplomacy gates, defensive targeting, bounded stay/guard/hunt/follow movement and breath/idle/wing audio integration.
 - **PASS:** Five additional connected regex assertions for the exact player and owned-target gates, kingdom identity/hostility checks and defensive ally filtering.
-- **PASS:** Python 3.13 syntax compilation and parser self-test; all 49 audit regexes compiled.
+- **PASS:** Python 3.13 syntax compilation and parser self-test; all 49 audit regexes compiled. The committed audit also requires both V21 target-policy callsites (`canAttack` and `eligible`) to be present.
 - **NOT YET EXECUTED:** The committed script against a full repository checkout, real Java compilation, dedicated-server startup, or in-world behavior. The Actions runner failure remains before recorded steps.
 
 ## Compatibility and rollback
