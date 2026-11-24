@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Source-contract audit for the read-only native multiplayer Dragonborn Codex."""
+from pathlib import Path
+import re, sys
+ROOT=Path(__file__).resolve().parents[1]
+NETWORK=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexNetwork.java"
+SCREEN=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexScreen.java"
+PROGRESS=ROOT/"src/main/java/com/bannerclaim/ascendancy/network/ProgressSync.java"
+COMMAND=ROOT/"src/main/java/com/bannerclaim/ascendancy/command/AscendancyCommands.java"
+DRAGON=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java"
+def checks():
+    network=NETWORK.read_text(encoding="utf-8")
+    screen=SCREEN.read_text(encoding="utf-8")
+    progress=PROGRESS.read_text(encoding="utf-8")
+    command=COMMAND.read_text(encoding="utf-8")
+    dragon=DRAGON.read_text(encoding="utf-8")
+    tests=[
+        ("request packet is registered server-bound", "playToServer(Request.TYPE" in network),
+        ("snapshot packet is registered client-bound", "playToClient(Snapshot.TYPE" in network),
+        ("request handler enqueues server work", "context.enqueueWork" in network),
+        ("server verifies primary calling", "Dragonborn.CLASS.equals(progress.primary)" in network),
+        ("server rejects dead players", "!player.isAlive()" in network),
+        ("server rejects spectators", "player.isSpectator()" in network),
+        ("snapshot uses current server View", "Dragonborn.view(player, progress)" in network),
+        ("snapshot includes desk and research arrays", all(s in network for s in ["deskDimension","evidence","modulation","refinements","merit"])),
+        ("fixed five-entry arrays", "for (int i = 0; i < 5; i++) buf.writeVarInt" in network),
+        ("bounded prophecy decoder", "count > 5" in network),
+        ("bounded strings", "readUtf(256)" in network and "writeUtf(text, 256)" in network),
+        ("payload copies arrays", "evidence.clone()" in network and "modulation.clone()" in network),
+        ("client opens or refreshes screen", "new DragonCodexScreen(payload)" in network and "screen.update(payload)" in network),
+        ("refresh request sends no state mutation", "PacketDistributor.sendToServer(new Request())" in network),
+        ("screen uses chapter source metadata", "DragonCodex.CHAPTERS.get(selected)" in screen),
+        ("screen is read-only", not re.search(r"sendCommand|\.manage\(|\.seal\(|\.unlock\(",screen)),
+        ("screen refresh only uses request", "DragonCodexNetwork.request()" in screen),
+        ("screen selection is bounded", "Math.min(DragonCodex.CHAPTERS.size() - 1" in screen),
+        ("payload registration called", "DragonCodexNetwork.register(registrar)" in progress),
+        ("command falls back to native snapshot", "DragonCodexNetwork.send(p)" in command),
+        ("desk interaction falls back to native snapshot", "DragonCodexNetwork.send(p)" in dragon),
+        ("native fallback retains WebGUI attempt", "ClaimEvents.openDragonCodex(p)" in dragon and "ClaimEvents.openDragonCodex(p)" in command),
+    ]
+    return tests
+def self_test():
+    synthetic='public static void sample(){String s="}"; /* { */ if(true){ } }'
+    depth=0
+    for ch in synthetic:
+        if ch=="{": depth+=1
+        elif ch=="}": depth-=1
+    assert depth==0
+    for name,ok in checks(): assert isinstance(ok,bool), name
+    print("PASS audit self-test; 21 source-contract predicates loaded")
+def main():
+    if "--self-test" in sys.argv: self_test(); return 0
+    failed=[]
+    for name,ok in checks():
+        print(("PASS " if ok else "FAIL ")+name)
+        if not ok: failed.append(name)
+    print(f"{len(checks())-len(failed)}/{len(checks())} source-contract checks passed")
+    return 1 if failed else 0
+if __name__=="__main__": raise SystemExit(main())

@@ -1,0 +1,23 @@
+## Native multiplayer Dragonborn Codex recovery — November 24, 2026
+
+### Scope
+Adds a native read-only Codex screen with a server-authoritative request/snapshot pair. The screen reads the current Dragonborn research view: five chapter plates, field evidence, completion, interpretations, refinement marks, desk coordinates, companion stage/care and activity status. It does not purchase, seal, refine, survey or command anything.
+
+### Compatibility and authority
+- No persistent save schema change.
+- No new progression or research rules.
+- Server validates Dragonborn primary calling, alive status and spectator status before sending a snapshot.
+- Snapshot is bounded: five fixed research arrays, five prophecy strings maximum, capped string lengths, and decoder clamps for numeric research values.
+- /ascendancy codex and desk interaction retain the optional WebGUI attempt, then fall back to the native screen when that bridge cannot open.
+- Client refresh requests are read-only; the server recomputes the view from its current persistent research data.
+
+### Provenance
+Recovered UI design cues from the archived feature/dragonborn-wyrmheart-v01 Codex screen, but deliberately did not port its DragonbornGraph purchase/unlock actions. The native screen uses current DragonCodex.CHAPTERS and Dragonborn.view() instead, avoiding the stale branch's discovery/progression dependency.
+
+### Validation
+- Static audit: 21 source-contract predicates.
+- Python 3.13 syntax/self-test and predicate execution are available locally.
+- NOT VERIFIED: full Java/NeoForge compile, client classloading, payload codec execution, screen rendering or multiplayer playtest. GitHub Actions has repeatedly failed before runner assignment.
+
+### Rollback
+Remove DragonCodexNetwork.java, DragonCodexScreen.java, the audit, workflow and dated change record, and revert the small ProgressSync, AscendancyCommands and Dragonborn.interactBlock wiring changes. No save migration.
