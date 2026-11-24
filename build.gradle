@@ -691,3 +691,22 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+
+// Isolated v25.4 transient target-index regression; pure Java and server-runtime neutral.
+tasks.register('compileRegimentTargetIndexAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentTargetIndex.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetIndexAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('regiment-target-index-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditRegimentTargetIndex', JavaExec) {
+    group = 'verification'
+    description = 'Checks transient regiment UUID indexing, tick caching and explicit invalidation.'
+    dependsOn tasks.named('compileRegimentTargetIndexAudit')
+    classpath = files(layout.buildDirectory.dir('regiment-target-index-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetIndexAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditRegimentTargetIndex') }
