@@ -1,0 +1,27 @@
+name: Dragonborn V21 source contract
+on:
+  pull_request:
+    paths:
+      - tools/audit_dragonborn_v21_contract.py
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCompanion.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java
+      - .github/workflows/dragonborn-v21-source-contract.yml
+  push:
+    branches: [main]
+    paths:
+      - tools/audit_dragonborn_v21_contract.py
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCompanion.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python tools/audit_dragonborn_v21_contract.py
