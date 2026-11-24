@@ -51,8 +51,12 @@ def self_test():
         if ch=="{": depth+=1
         elif ch=="}": depth-=1
     assert depth==0
-    for name,ok in checks(): assert isinstance(ok,bool), name
-    print("PASS audit self-test; 21 source-contract predicates loaded")
+    items = checks()
+    names = [name for name, _ in items]
+    assert len(items) == 27, f"expected 27 source-contract predicates, found {len(items)}"
+    assert len(set(names)) == len(names), "duplicate source-contract predicate names"
+    assert all(name and isinstance(ok, bool) for name, ok in items), "invalid predicate shape"
+    print(f"PASS audit self-test; {len(items)} source-contract predicates loaded")
 def main():
     if "--self-test" in sys.argv: self_test(); return 0
     failed=[]
