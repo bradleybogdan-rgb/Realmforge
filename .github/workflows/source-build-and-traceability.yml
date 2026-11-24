@@ -24,6 +24,8 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: python3 tools/verify_source_change_record.py --base origin/main
+      - name: Audit V18 immediate sea-lightning fallback source contract
+        run: python3 tools/audit_v18_lightning_fallback.py
       - name: Fetch and verify pinned compile dependencies
         run: python3 tools/fetch_build_dependencies.py
       - name: Build mod and run configured Gradle audits
