@@ -39,6 +39,7 @@ def checks():
         ("screen refresh only uses request", "DragonCodexNetwork.request()" in screen),
         ("screen selection is bounded", "Math.min(DragonCodex.CHAPTERS.size() - 1" in screen),
         ("payload registration called", "DragonCodexNetwork.register(registrar)" in progress),
+        ("shared payload protocol bumped to 12", 'event.registrar("12")' in progress and 'event.registrar("11")' not in progress),
         ("command falls back to native snapshot", "DragonCodexNetwork.send(p)" in command),
         ("desk interaction falls back to native snapshot", "DragonCodexNetwork.send(p)" in dragon),
         ("native fallback retains WebGUI attempt", "ClaimEvents.openDragonCodex(p)" in dragon and "ClaimEvents.openDragonCodex(p)" in command),
@@ -53,7 +54,7 @@ def self_test():
     assert depth==0
     items = checks()
     names = [name for name, _ in items]
-    assert len(items) == 27, f"expected 27 source-contract predicates, found {len(items)}"
+    assert len(items) == 28, f"expected 28 source-contract predicates, found {len(items)}"
     assert len(set(names)) == len(names), "duplicate source-contract predicate names"
     assert all(name and isinstance(ok, bool) for name, ok in items), "invalid predicate shape"
     print(f"PASS audit self-test; {len(items)} source-contract predicates loaded")
