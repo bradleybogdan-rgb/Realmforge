@@ -42,3 +42,11 @@ No NBT, SavedData, entity IDs, registries, payloads, network protocol or server 
 ## Rollback / removal
 
 Revert the production-file method transplant and remove the audit/workflow step and record. No save or network migration is required.
+
+## Additional offline Java 21 simulation — November 24
+
+- Added \`tools/audit_v18_lightning_simulation.py\`, which extracts the exact \`pulseVisibleTrunk\` method from the production source, compiles it with \`javac --release 21\` against small synthetic API stubs, and simulates the particle positions/counts.
+- **PASS:** 1,394 assertions on the locally copied method fixture: short-strike suppression; minimum, 48-block, hard-cap and vertical-basis paths; exact endpoint inclusion; finite coordinates; lateral-jitter bound; layer/segment counts; deterministic geometry.
+- The 48-block simulation emits 141 fallback particles per method invocation; the hard 112-segment cap yields 170. This is a bounded synthetic particle-count result, not a client-performance benchmark.
+- The script was tested against a synthetic fixture containing the recovered method. It is now wired into the workflow for execution against the repository checkout; that checkout execution and hosted CI remain pending.
+- Stubs do not verify real Minecraft particle lifecycle, graphics/resource loading, or GPU rendering.
