@@ -21,3 +21,10 @@ Recovered UI design cues from the archived feature/dragonborn-wyrmheart-v01 Code
 
 ### Rollback
 Remove DragonCodexNetwork.java, DragonCodexScreen.java, the audit, workflow and dated change record, and revert the small ProgressSync, AscendancyCommands and Dragonborn.interactBlock wiring changes. No save migration.
+
+
+### Audit harness maintenance — November 24, 2026
+
+- Correct the self-test's stale printed count (it claimed 21 despite 27 predicates).
+- Self-test now asserts the expected predicate count, unique labels, and boolean predicate shape, and prints the actual count.
+- The source-contract workflow executes self-test before the full audit. No production, save, payload or runtime behavior changes.
