@@ -1,13 +1,13 @@
 # Dragonborn packet registration recovery — 2026-11-24
 
-**Status:** Proposed; source-contract audit passed; NeoForge build and in-world verification pending.  
+**Status:** Proposed; 28 exact-source contract assertions passed; NeoForge build and in-world verification pending.  
 **Date (UTC):** 2026-11-24  
-**Issue / PR / source commit:** Branch `recovery/dragonborn-packet-registration-2026-11-24`; based on main `ac93b6f1a9b41559bbb973c7c01f6b41a1c00e55`.  
+**Issue / PR / source branch:** PR #108, branch `recovery/dragonborn-packet-registration-2026-11-24`; based on main `ac93b6f1a9b41559bbb973c7c01f6b41a1c00e55`.  
 **Resulting artifact:** No JAR built or released.
 
 ## Intent / requested behavior
 
-Recover the missing source registration for the already-authored Dragonborn client/server packet family so companion customization, training, orders, visual state, mounted control and player wing input can actually use their declared NeoForge payloads.
+Recover the missing source registration for the already-authored Dragonborn client/server packet family so companion customization, training, orders, visual state, mounted control and player wing input can use their declared NeoForge payloads.
 
 ## Before and after
 
@@ -18,7 +18,7 @@ After: `ClaimMapNetwork.register` invokes `DragonPackets.register(registrar)` on
 ## Files and systems touched
 
 - `src/main/java/com/bannerclaim/ClaimMapNetwork.java`: import and one registration call.
-- `tools/verify_dragonborn_network_contract.py`: static audit of the single registration point, six handler declarations and existing sender/receiver call chains.
+- `tools/verify_dragonborn_network_contract.py`: static audit of registration, all six handlers and unique IDs, existing sender/receiver paths, owner/range validation, bounded mount input, wing-input safety and appearance validation.
 - `.github/workflows/source-build-and-traceability.yml`: run the static audit before dependency fetch/build.
 - This dated change record.
 
@@ -32,9 +32,9 @@ The existing payload protocol version `12` is retained because this change does 
 
 ## Tests and results
 
-- **PASS:** Static source-contract assertions were executed against the exact GitHub-fetched main sources before editing. They confirmed the missing registration call, the central mod-bus entrypoint, all six declared handlers, and the existing client/server Ride-to-wing and companion editor/training/order call sites.
-- **ADDED:** `tools/verify_dragonborn_network_contract.py` repeats those checks against a checkout and is wired into the source-build workflow.
-- **PENDING:** The Python audit has not yet run in a repository checkout in this iteration. The latest GitHub Actions source-build run `#118` and main run `#117` failed before recorded job steps; neither produced a compilation verdict. No local repository checkout is available because the container cannot resolve `github.com`.
+- **PASS:** 28 exact-source contract assertions executed against GitHub-fetched branch/main source blobs. They verified one authoritative registration call, protocol version 12, all six directionally correct handlers exactly once, six distinct Dragonborn payload IDs, existing client sender paths, owner UUID and companion entity ID checks for appearance/training, owner/alive/range checks for orders, actual-rider/owner/stage-3 checks for mount movement, clamped untrusted movement axes, active-form/passenger restrictions, fresh wing-input expiry and movement-state gates, plus species/body and skin-model validation.
+- **ADDED:** `tools/verify_dragonborn_network_contract.py` now encodes those invariants and is wired into the source-build workflow. The committed Python script itself has not yet run from a repository checkout in this iteration; the 28 assertions were independently executed in the connected-tool source harness against the exact fetched files.
+- **PENDING:** PR Actions run `#119` and main run `#117` failed before recorded job steps; neither produced a compilation verdict. The available container cannot resolve `github.com`, so a local repository checkout and Python-script execution were unavailable.
 - **PENDING:** Full Java 21 NeoForge `clean build`, dedicated-server startup, client/server payload negotiation, companion menu/order use, and player wing-input gameplay tests.
 
 ## Artifact provenance
