@@ -151,9 +151,9 @@ public final class PlayerHoldingConstruction {
     private static void checkLocation(MinecraftServer server,UUID owner,String dim,int x,int z){
         if(Math.abs(x)>29999984||Math.abs(z)>29999984||level(server,dim)==null)
             throw new IllegalArgumentException("Invalid world map dimension or coordinates");
-        if(!ClaimEvents.foundingInfluenceClear(level(server,dim),owner,x,z,3))
+        if(!ClaimEvents.foundingInfluenceClear(level(server,dim),owner,x,z,HoldingFootprintPolicy.BASE))
             throw new IllegalArgumentException("Construction enters foreign holding influence");
-        if(!ClaimEvents.npcLocationSeparated(server,dim,x,z,3)||locationReserved(server,dim,x,z)
+        if(!ClaimEvents.npcLocationSeparated(server,dim,x,z,HoldingFootprintPolicy.BASE)||locationReserved(server,dim,x,z)
             ||NpcKingdomManager.nearConstructionSite(server,dim,x,z))
             throw new IllegalArgumentException("Construction overlaps a holding or another reserved construction site (32-chunk clearance)");
     }
@@ -192,7 +192,7 @@ public final class PlayerHoldingConstruction {
         if(!name.matches("[A-Za-z0-9][A-Za-z0-9 _'-]{0,31}"))throw new IllegalArgumentException("Invalid holding name");
         checkLocation(server,owner,dim,x,z);checkName(server,owner,name);
         Project p=new Project(owner,name,dim,x,z,NpcKingdomManager.simulationNow(server),true);
-        if(!ClaimEvents.registerPlayerHolding(server,owner,dim,x,z,name,3))
+        if(!ClaimEvents.registerPlayerHolding(server,owner,dim,x,z,name,p.tower.sizeChunks))
             throw new IllegalArgumentException("Could not register player claim");
         p.complete=true;state(server).projects.add(p);state(server).setDirty();
         for(ServerPlayer viewer:server.getPlayerList().getPlayers()){
@@ -245,7 +245,7 @@ public final class PlayerHoldingConstruction {
                 if(owner!=null)owner.sendSystemMessage(Component.literal(p.site.name+": construction guards attacked; "+p.strength()+" survive."));
             }
             if(!HoldingConstructionMath.cycleCompleted(now,p.site.readyAt))continue;
-            if(ClaimEvents.registerPlayerHolding(server,p.owner,p.site.dimension,p.site.x,p.site.z,p.site.name,3)){
+            if(ClaimEvents.registerPlayerHolding(server,p.owner,p.site.dimension,p.site.x,p.site.z,p.site.name,p.tower.sizeChunks)){
                 p.complete=true;changed=true;ConstructionCrew.retire(server,p.id());
                 WorldChronicle.publish(server,"Expansion",DiplomacyManager.kingdomName(server,p.owner),"",
                     p.site.dimension,p.site.x,p.site.z,p.site.name+" completed",

@@ -523,6 +523,7 @@ tasks.named('check') { dependsOn tasks.named('auditPhase163Strategy') }
 // Phase 16.4: pure-Java building tree, cost, serialization and personality audit.
 tasks.register('compilePhase164InfrastructureAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/HoldingInfrastructure.java',
+        'src/main/java/com/bannerclaim/HoldingFootprintPolicy.java',
         'src/main/java/com/bannerclaim/KingdomInfrastructurePersonality.java',
         'src/audit/java/com/bannerclaim/Phase164InfrastructureAudit.java')
     classpath = files()
@@ -544,6 +545,7 @@ tasks.register('compileRealmforgeStabilizationAudit', JavaCompile) {
     source = files('src/main/java/com/bannerclaim/KingdomBudgetPolicy.java',
         'src/main/java/com/bannerclaim/InfrastructureAdaptationMath.java',
         'src/main/java/com/bannerclaim/HoldingInfrastructure.java',
+        'src/main/java/com/bannerclaim/HoldingFootprintPolicy.java',
         'src/main/java/com/bannerclaim/ProductiveFrontierMath.java',
         'src/audit/java/com/bannerclaim/RealmforgeStabilizationAudit.java')
     classpath = files()
@@ -566,6 +568,7 @@ tasks.named('check') { dependsOn tasks.named('auditRealmforgeStabilization') }
 tasks.register('compileConquestOutcomePolicyAudit', JavaCompile) {
     source = files(
         'src/main/java/com/bannerclaim/ConquestOutcomePolicy.java',
+        'src/main/java/com/bannerclaim/HoldingFootprintPolicy.java',
         'src/audit/java/com/bannerclaim/ConquestOutcomePolicyAudit.java')
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('conquest-outcome-audit-classes')
@@ -691,3 +694,30 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+tasks.register('compileHoldingFootprintPolicyAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/HoldingFootprintPolicy.java',
+            'src/audit/java/com/bannerclaim/HoldingFootprintPolicyAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('holding-footprint-audit-classes')
+}
+tasks.register('auditHoldingFootprintPolicy', JavaExec) {
+    dependsOn tasks.named('compileHoldingFootprintPolicyAudit')
+    classpath = files(layout.buildDirectory.dir('holding-footprint-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldingFootprintPolicyAudit'
+    args 'docs/architecture-lab-v80a-catalogue.csv'
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldingFootprintPolicy') }
+
+tasks.register('compileNpcSiegeStagesAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/NpcSiegeStages.java',
+            'src/audit/java/com/bannerclaim/NpcSiegeStagesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('npc-siege-stage-audit-classes')
+}
+tasks.register('auditNpcSiegeStages', JavaExec) {
+    dependsOn tasks.named('compileNpcSiegeStagesAudit')
+    classpath = files(layout.buildDirectory.dir('npc-siege-stage-audit-classes'))
+    mainClass = 'com.bannerclaim.NpcSiegeStagesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditNpcSiegeStages') }

@@ -24,7 +24,10 @@ public final class HoldingInfrastructure {
         return BASE_INFLUENCE_RADIUS+site.effect("influenceRadius");
     }
 
-    public static int maxFootprint(Site site){return 3+3*site.level(Category.FORT);}
+    public static int maxFootprint(Site site){return HoldingFootprintPolicy.maxForFort(site.level(Category.FORT));}
+
+    /** Administration reflects real constructed buildings rather than surveyed land. */
+    public static int developmentPoints(Site site){return site.buildings().stream().mapToInt(Building::tier).sum();}
 
     /** Test a circular jurisdiction against a block rectangle without walking its chunks. */
     public static boolean intersectsInfluence(int x,int z,int radius,int minX,int maxX,int minZ,int maxZ){
@@ -122,7 +125,12 @@ public final class HoldingInfrastructure {
         }
         public String rejection(int size,Category kind,String action,String branch){
             Building old=buildings.get(kind);
-            if("demolish".equals(action))return old==null?"No infrastructure to demolish":"";
+            if("demolish".equals(action)){
+                if(old==null)return "No infrastructure to demolish";
+                if(kind==Category.FORT&&size>HoldingFootprintPolicy.BASE)
+                    return "Defensive Works support the current protected footprint";
+                return "";
+            }
             if("build".equals(action)){
                 if(old!=null)return "Only one "+kind.label+" building is permitted at each hold";
                 return slotsUsed()+1>slotsAvailable(size)?"Not enough infrastructure slots":"";

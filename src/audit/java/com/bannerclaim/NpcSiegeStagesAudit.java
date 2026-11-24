@@ -2,7 +2,7 @@ package com.bannerclaim;
 final class NpcSiegeStagesAudit {
     static void require(boolean value,String message){if(!value)throw new AssertionError(message);}
     public static void main(String[] args){
-        for(int size:new int[]{3,5,6,9,12}){
+        for(int size:new int[]{3,5,6,9,12,16,20}){
             int[] previous=null;
             for(int i=0;i<size;i++){
                 int[] pos=NpcSiegeStages.chunk(size,100,200,i);
@@ -15,6 +15,6 @@ final class NpcSiegeStagesAudit {
         }
         require(NpcSiegeStages.virtualMeter(120,true)==60,"fortified inverse meter");
         require(NpcSiegeStages.physicalMeter(60,true)==120,"fortified physical meter");
-        System.out.println("NPC siege stage audit passed: 3/5/6/9/12-wide connected paths, core finish, fortified progress conversion");
+        System.out.println("NPC siege stage audit passed: 3/5/6/9/12/16/20-wide connected paths, core finish, fortified progress conversion");
     }
 }

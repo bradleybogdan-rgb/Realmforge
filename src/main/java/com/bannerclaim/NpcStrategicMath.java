@@ -18,12 +18,13 @@ public final class NpcStrategicMath {
         return 2*(localDeploymentCap(holdSize)-3);
     }
     public static int incomeUpgradeDelta(int nextSize) {
-        if(nextSize<4||nextSize>12)throw new IllegalArgumentException("Next holding size must be 4..12");
-        return 6+2*nextSize;
+        if(nextSize<4||nextSize>20)throw new IllegalArgumentException("Next holding size must be 4..20");
+        return 0; // Claim expansion creates no recurring production.
     }
     public static int upgradeBasePrice(int nextSize) {
-        if(nextSize<4||nextSize>12)throw new IllegalArgumentException("Next holding size must be 4..12");
-        return 40+10*nextSize+5*nextSize*nextSize;
+        if(nextSize<4||nextSize>20)throw new IllegalArgumentException("Next holding size must be 4..20");
+        int rank=Math.min(12,nextSize);
+        return 40+10*rank+5*rank*rank;
     }
     public static boolean siegeWeapon(String item) {
         if(item==null||!item.startsWith("hundred_years_war:"))return false;

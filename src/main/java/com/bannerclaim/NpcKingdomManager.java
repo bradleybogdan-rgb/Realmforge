@@ -278,7 +278,8 @@ public final class NpcKingdomManager {
     }
 
     static class Territory {
-        String name, dimension; int x,y,z,reserve=0,active=0,capacity=100,garrisonLevel=1,garrisonSoldiers=10; int sizeChunks=3; boolean claimed=false, pending=false; int garrisonPolicyTarget=-1;
+        String name, dimension; int x,y,z,reserve=0,active=0,capacity=100,garrisonLevel=1,garrisonSoldiers=10; int sizeChunks=HoldingFootprintPolicy.BASE; boolean claimed=false, pending=false;
+        boolean legacyFootprint=false; int garrisonPolicyTarget=-1;
         long lastGarrisonDownsizeTick=Long.MIN_VALUE/2,lastInfrastructureDemolitionTick=Long.MIN_VALUE/2;
         String lastInfrastructureDemolishedCategory="";
         // Saved separately from the virtual claim: actual tower blocks exist only in loaded terrain.
@@ -298,7 +299,7 @@ public final class NpcKingdomManager {
         String lastSacker="";
         void reconcileGarrisonRoster(){MilitaryGarrisonRoster.reconcile(garrisonRoster,garrisonSoldiers);}
         Territory(String n,String d,int a,int b){name=n;dimension=d;x=a;z=b;}
-        CompoundTag save(){reconcileGarrisonRoster();CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("dimension",dimension);t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);t.putInt("sizeChunks",sizeChunks);t.putString("npcSiegeAttacker",npcSiegeAttacker);t.putInt("npcSiegeProgress",npcSiegeProgress);t.putBoolean("claimed",claimed);t.putBoolean("pending",pending);t.putInt("reserve",reserve);t.putInt("active",active);t.putInt("capacity",capacity);t.putInt("garrisonLevel",garrisonLevel);t.putInt("garrisonSoldiers",garrisonSoldiers);t.putInt("garrisonPolicyTarget",garrisonPolicyTarget);
+        CompoundTag save(){reconcileGarrisonRoster();CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("dimension",dimension);t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);t.putInt("sizeChunks",sizeChunks);t.putBoolean("legacyFootprint",legacyFootprint);t.putString("npcSiegeAttacker",npcSiegeAttacker);t.putInt("npcSiegeProgress",npcSiegeProgress);t.putBoolean("claimed",claimed);t.putBoolean("pending",pending);t.putInt("reserve",reserve);t.putInt("active",active);t.putInt("capacity",capacity);t.putInt("garrisonLevel",garrisonLevel);t.putInt("garrisonSoldiers",garrisonSoldiers);t.putInt("garrisonPolicyTarget",garrisonPolicyTarget);
             t.putLong("lastGarrisonDownsizeTick",lastGarrisonDownsizeTick);
             t.putLong("lastInfrastructureDemolitionTick",lastInfrastructureDemolitionTick);
             t.putString("lastInfrastructureDemolishedCategory",lastInfrastructureDemolishedCategory);
@@ -309,7 +310,7 @@ public final class NpcKingdomManager {
             t.putBoolean("towerPlaced",towerPlaced);t.putInt("towerBaseY",towerBaseY);t.putInt("towerBuildRevision",towerBuildRevision);t.putString("towerTemplate",towerTemplate);
             if(towerPlaced){t.put("towerSnapshot",towerSnapshot);t.put("towerSupports",towerSupports);}
             return t;}
-        static Territory load(CompoundTag t){Territory v=new Territory(t.getString("name"),t.getString("dimension"),t.getInt("x"),t.getInt("z"));v.y=t.getInt("y");v.npcSiegeAttacker=t.getString("npcSiegeAttacker");v.npcSiegeProgress=Math.max(0,t.getInt("npcSiegeProgress"));v.sizeChunks=t.contains("sizeChunks")?Math.max(3,Math.min(12,t.getInt("sizeChunks"))):3;v.claimed=t.getBoolean("claimed");v.pending=t.getBoolean("pending");v.reserve=t.getInt("reserve");v.active=t.getInt("active");v.capacity=t.getInt("capacity");v.garrisonLevel=t.contains("garrisonLevel")?t.getInt("garrisonLevel"):1;v.garrisonSoldiers=t.contains("garrisonSoldiers")?t.getInt("garrisonSoldiers"):10;v.garrisonPolicyTarget=t.contains("garrisonPolicyTarget")?Math.max(-1,t.getInt("garrisonPolicyTarget")):-1;
+        static Territory load(CompoundTag t){Territory v=new Territory(t.getString("name"),t.getString("dimension"),t.getInt("x"),t.getInt("z"));v.y=t.getInt("y");v.npcSiegeAttacker=t.getString("npcSiegeAttacker");v.npcSiegeProgress=Math.max(0,t.getInt("npcSiegeProgress"));v.sizeChunks=t.contains("sizeChunks")?Math.max(3,Math.min(HoldingFootprintPolicy.MAX,t.getInt("sizeChunks"))):3;v.legacyFootprint=!t.contains("legacyFootprint")||t.getBoolean("legacyFootprint");v.claimed=t.getBoolean("claimed");v.pending=t.getBoolean("pending");v.reserve=t.getInt("reserve");v.active=t.getInt("active");v.capacity=t.getInt("capacity");v.garrisonLevel=t.contains("garrisonLevel")?t.getInt("garrisonLevel"):1;v.garrisonSoldiers=t.contains("garrisonSoldiers")?t.getInt("garrisonSoldiers"):10;v.garrisonPolicyTarget=t.contains("garrisonPolicyTarget")?Math.max(-1,t.getInt("garrisonPolicyTarget")):-1;
             v.lastGarrisonDownsizeTick=t.contains("lastGarrisonDownsizeTick")?t.getLong("lastGarrisonDownsizeTick"):Long.MIN_VALUE/2;
             v.lastInfrastructureDemolitionTick=t.contains("lastInfrastructureDemolitionTick")?t.getLong("lastInfrastructureDemolitionTick"):Long.MIN_VALUE/2;
             v.lastInfrastructureDemolishedCategory=t.getString("lastInfrastructureDemolishedCategory");
@@ -551,8 +552,9 @@ public final class NpcKingdomManager {
         if(edict(attacker,NpcEdicts.Policy.ARTILLERY_COMMISSION))suppression+=suppression/2;
         return Math.min(18,suppression); // no fortification can exceed +18
     }
-    static int fortificationBonus(Territory t){return NpcStrategicMath.fortificationBonus(t.sizeChunks)+t.infrastructure.effect("fortification");}
-    private static int localDeploymentCap(Territory t){return NpcStrategicMath.localDeploymentCap(t.sizeChunks)+t.infrastructure.effect("deployment");}
+    static int militaryWidth(Territory t){return HoldingFootprintPolicy.militaryRank(t.sizeChunks,t.legacyFootprint);}
+    static int fortificationBonus(Territory t){return NpcStrategicMath.fortificationBonus(militaryWidth(t))+t.infrastructure.effect("fortification");}
+    private static int localDeploymentCap(Territory t){return NpcStrategicMath.localDeploymentCap(militaryWidth(t))+t.infrastructure.effect("deployment");}
     private static int garrisonCapacity(Territory t){return t.garrisonLevel*10+t.infrastructure.effect("garrisonCapacity");}
     private static int infrastructureEffect(Kingdom k,String key){
         int value=0;for(Territory t:k.territories)if(t.claimed)value+=t.infrastructure.effect(key);return value;
@@ -3038,11 +3040,11 @@ public final class NpcKingdomManager {
             (edict(attacker,NpcEdicts.Policy.MARTIAL_LAW)?85:100)/100+6;
         int held=0,developed=0;
         for(Territory own:attacker.territories)if(own.claimed){
-            held++;developed+=Math.max(0,own.sizeChunks-3);
+            held++;developed+=HoldingInfrastructure.developmentPoints(own.infrastructure);
         }
         int admin=HoldingInfrastructure.administration(
             NpcKingdomStability.administration(held+1,
-                developed+Math.max(0,holding.sizeChunks-3),newIncome),
+                developed+HoldingInfrastructure.developmentPoints(holding.infrastructure),newIncome),
             infrastructureEffect(attacker,"adminPercent")
                 +holding.infrastructure.effect("adminPercent"));
         // Estimate uses the current real budget formulas, not an extra income
@@ -3520,8 +3522,8 @@ public final class NpcKingdomManager {
         if(oldIndex<=0)return false; // Capitals are unconquerable; stale targets are invalid.
         String original=holdingKey(holding);
         String name=holding.name;
-        // Size 3x3 is the initial holding tier; each expansion adds one level.
-        int conquestXp=RegimentVeterancy.POINTS_PER_LEVEL*(Math.max(1,holding.sizeChunks-2)+Math.max(0,holding.garrisonLevel));
+        // Physical area is normalized to the existing military progression.
+        int conquestXp=RegimentVeterancy.POINTS_PER_LEVEL*(Math.max(1,militaryWidth(holding)-2)+Math.max(0,holding.garrisonLevel));
         if(holding.claimed&&!ClaimEvents.transferNpcHolding(server,holding.dimension,
                 holding.x,holding.y,holding.z,defender.name,attacker.name,name)){
             KingdomSimulationDebugger.decision(server,"SIEGE_CAPTURE_TRANSFER_FAILED",attacker,
@@ -4945,7 +4947,7 @@ public final class NpcKingdomManager {
                 if(incomingStrength(server,state,k,t)>0&&
                     (t.garrisonLevel<5||t.garrisonSoldiers<target))defenseProjects++;
             }
-            if(t.sizeChunks<12&&incomingStrength(server,state,k,t)==0)development+=12-t.sizeChunks;
+            if(t.sizeChunks<HoldingFootprintPolicy.MAX&&incomingStrength(server,state,k,t)==0)development+=12-militaryWidth(t);
         }
         for(NpcPatrol p:k.patrols)if(p.strength>0&&p.strength<RegimentTypes.plannedCount(p.composition)&&!p.deployed&&!p.reliefSortie
             &&p.home>=0&&p.home<k.territories.size()&&!engaged(server,state,p)){
@@ -5699,7 +5701,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         Kingdom created=new Kingdom(name);created.culture=culture;created.ai=true;s.kingdoms.put(key,created);
         invalidateGeopoliticalGeometry();s.setDirty();return reply(src,"Created "+name+" with unique culture "+culture+" (AI ON)");}
     /**
-     * One-click world setup: eight cultures, eight independent 3x3 starting holds.
+     * One-click world setup: eight cultures, eight independent 9x9 starting holds.
      * Only samples climate data and writes virtual claims; no chunk generation/tickets.
      * The search area is a circle of radius 8000 blocks centred at the invoking admin player.
      */
@@ -5765,7 +5767,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int x=(((int)Math.round(centerX+Math.cos(angle)*radius))>>4<<4)+8;
                 int z=(((int)Math.round(centerZ+Math.sin(angle)*radius))>>4<<4)+8;
                 long offsetX=(long)x-centerX,offsetZ=(long)z-centerZ;
-                if(offsetX*offsetX+offsetZ*offsetZ>7900L*7900L)continue; // Reserve space for the entire 3x3 claim.
+                if(offsetX*offsetX+offsetZ*offsetZ>7900L*7900L)continue; // Reserve space for the entire 9x9 claim.
                 if(!world.getWorldBorder().isWithinBounds(new BlockPos(x,world.getSeaLevel(),z)))continue;
                 boolean close=false;
                 for(QuickstartSite other:sites){
@@ -5785,7 +5787,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             for(QuickstartSite site:sites){
                 Kingdom k=site.kingdom();
                 String label=uniqueHoldingName(server,k,dimension,site.x(),site.z());
-                if(!ClaimEvents.registerNpcHolding(server,dimension,site.x(),site.z(),k.name,label,3))
+                if(!ClaimEvents.registerNpcHolding(server,dimension,site.x(),site.z(),k.name,label,HoldingFootprintPolicy.BASE))
                     throw new IllegalArgumentException("Unable to register starting holding for "+k.name);
                 Territory t=new Territory(label,dimension,site.x(),site.z());
                 t.y=0;t.claimed=true;t.pending=true;t.garrisonSoldiers=0;foundBy(t,k);
@@ -5835,7 +5837,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             throw new IllegalArgumentException("Holding requires 32 clear chunks from claims and 608 blocks from other NPC holdings");
         if(!dryExpansionSite(src.getServer(),dim,feet.getX(),feet.getZ()))
             throw new IllegalArgumentException("Outposts require dry land");
-        if(!ClaimEvents.registerNpcHolding(src.getServer(),dim,feet.getX(),feet.getZ(),k.name,label,3))
+        if(!ClaimEvents.registerNpcHolding(src.getServer(),dim,feet.getX(),feet.getZ(),k.name,label,HoldingFootprintPolicy.BASE))
             throw new IllegalArgumentException("Unable to register NPC Holding claim");
         Territory holding=new Territory(label,dim,feet.getX(),feet.getZ());
         holding.y=0;holding.claimed=true;holding.pending=true;foundBy(holding,k);
@@ -5861,8 +5863,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             throw new IllegalArgumentException("Outpost chunk is not loaded; visit the outpost and retry");
         if(!dryExpansionSite(src.getServer(),t.dimension,t.x,t.z))
             throw new IllegalArgumentException("Outpost site is ocean, river, beach, swamp or water-covered terrain");
-        if(!ClaimEvents.registerNpcHolding(src.getServer(),t.dimension,t.x,t.z,k.name,t.name,3))
+        if(!ClaimEvents.registerNpcHolding(src.getServer(),t.dimension,t.x,t.z,k.name,t.name,HoldingFootprintPolicy.BASE))
             throw new IllegalArgumentException("Unable to register NPC Holding claim");
+        t.sizeChunks=HoldingFootprintPolicy.BASE;t.legacyFootprint=false;
         t.y=0;t.claimed=true;t.pending=true;State s=state(src.getServer());s.setDirty();
         materializeLoaded(src.getServer(),s);
         return reply(src,"Registered protected Holding "+t.name+" for "+k.name+"; randomized outpost materializes when loaded");
@@ -5988,7 +5991,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // Player claims can be placed while the project is still unclaimed.
             // Stop its physical construction rather than continue building in
             // somebody else's newly protected land.
-            if(!ClaimEvents.npcLocationSeparated(server,site.dimension,site.x,site.z,3)){
+            if(!ClaimEvents.npcLocationSeparated(server,site.dimension,site.x,site.z,HoldingFootprintPolicy.BASE)){
                 it.remove();
                 ConstructionCrew.retire(server,"npc:"+owner.name.toLowerCase(Locale.ROOT)+"|"+site.dimension+"|"+site.x+"|"+site.z);
                 if(!site.writtenIndices.isEmpty())state.retiredConstruction.add(site);
@@ -6057,8 +6060,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(!HoldingConstructionMath.cycleCompleted(simulationNow(server),site.readyAt))continue;
             // Player claims can be established here during construction: they win
             // the race because the NPC hasn't protected any land yet.
-            if(!ClaimEvents.npcLocationSeparated(server,site.dimension,site.x,site.z,3)
-                ||!ClaimEvents.registerNpcHolding(server,site.dimension,site.x,site.z,k.name,site.name,3)){
+            if(!ClaimEvents.npcLocationSeparated(server,site.dimension,site.x,site.z,HoldingFootprintPolicy.BASE)
+                ||!ClaimEvents.registerNpcHolding(server,site.dimension,site.x,site.z,k.name,site.name,HoldingFootprintPolicy.BASE)){
                 it.remove();
                 ConstructionCrew.retire(server,"npc:"+k.name.toLowerCase(Locale.ROOT)+"|"+site.dimension+"|"+site.x+"|"+site.z);
                 if(!site.writtenIndices.isEmpty())state.retiredConstruction.add(site);
@@ -6259,7 +6262,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int extraHoldingUpkeep=Math.max(0,percent(nextTerm,mod(k,"upkeep"))-
             percent(oldTerm,mod(k,"upkeep")));
         int claimed=0,development=0;
-        for(Territory hold:k.territories)if(hold.claimed){claimed++;development+=Math.max(0,hold.sizeChunks-3);}
+        for(Territory hold:k.territories)if(hold.claimed){claimed++;development+=HoldingInfrastructure.developmentPoints(hold.infrastructure);}
         int currentIncome=holdingIncome(k);
         int immediateAdministration=HoldingInfrastructure.administration(
             NpcKingdomStability.administration(claimed+1,development,currentIncome),
@@ -7231,7 +7234,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                     Territory capital=donor.territories.get(0);
                     for(int i=1;i<donor.territories.size();i++){
                         Territory offer=donor.territories.get(i);
-                        if(!offer.claimed||offer.sizeChunks>6||offer.active>0||
+                        if(!offer.claimed||militaryWidth(offer)>6||offer.active>0||
                             offer.npcSiegeProgress>0||!offer.npcSiegeAttacker.isBlank()||
                             incomingStrength(server,s,donor,offer)>0||
                             !offer.dimension.equals(capital.dimension)||
@@ -7249,7 +7252,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                         if(!nearBuyer)continue;
                         // Payment must be meaningful to the seller and leave the
                         // buyer with a functional reserve after relocating.
-                        int price=3000+offer.sizeChunks*1250+
+                        int price=3000+militaryWidth(offer)*1250+
                             Math.max(0,offer.garrisonSoldiers)*75;
                         if(recipient.treasury<price+Math.max(500,foreignReserve(recipient)))continue;
                         double value=75+(recipient.territories.size()==1?15:0)+
@@ -7275,7 +7278,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                         Territory offer=donor.territories.get(i);
                         boolean homeCompanies=false;
                         for(NpcPatrol p:donor.patrols)if(p.home==i){homeCompanies=true;break;}
-                        if(homeCompanies||!offer.claimed||offer.sizeChunks>6||
+                        if(homeCompanies||!offer.claimed||militaryWidth(offer)>6||
                             offer.active>0||offer.npcSiegeProgress>0||
                             !offer.npcSiegeAttacker.isBlank()||
                             incomingStrength(server,s,donor,offer)>0||
@@ -8289,7 +8292,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static boolean safeInfrastructureRemoval(Territory t,HoldingInfrastructure.Building old){
         if(old==null)return false;
         if(old.category()==HoldingInfrastructure.Category.FORT
-            &&t.sizeChunks>3)return false;
+            &&t.sizeChunks>HoldingFootprintPolicy.BASE)return false;
         return garrisonCapacity(t)-HoldingInfrastructure.effect(old,"garrisonCapacity")>=t.garrisonSoldiers;
     }
     /** A rebuild is safe if the replacement preserves current occupied soldier
@@ -8300,7 +8303,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int fort=old.category()==HoldingInfrastructure.Category.FORT
             ?(next.category()==HoldingInfrastructure.Category.FORT?next.tier():0)
             :t.infrastructure.level(HoldingInfrastructure.Category.FORT);
-        if(t.sizeChunks>3+3*fort)return false;
+        if(t.sizeChunks>HoldingFootprintPolicy.maxForFort(fort))return false;
         return garrisonCapacity(t)-HoldingInfrastructure.effect(old,"garrisonCapacity")
             +HoldingInfrastructure.effect(next,"garrisonCapacity")>=t.garrisonSoldiers;
     }
@@ -8331,6 +8334,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 }
                 if(b.category()!=HoldingInfrastructure.Category.FORT||imminent)continue;
                 int newTier=b.tier()-1;
+                if(t.towerPlaced&&t.sizeChunks>HoldingFootprintPolicy.maxForFort(newTier))continue;
                 HoldingInfrastructure.Building reduced=newTier==0?null:
                     new HoldingInfrastructure.Building(b.category(),newTier,
                         newTier==1?"":b.charter());
@@ -8340,7 +8344,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 int delta=projectedInfrastructureNet(state,k,t,b,reduced);
                 if(InfrastructureAdaptationMath.shouldEmergencyDemolish(delta,shortfall,b.tier())
                     &&delta>saving){target=t;scrap=b;downgrade=reduced;saving=delta;
-                        contractTo=Math.min(t.sizeChunks,3+3*newTier);}
+                        contractTo=Math.min(t.sizeChunks,HoldingFootprintPolicy.maxForFort(newTier));}
             }
         }
         if(target==null)return false;
@@ -8445,8 +8449,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             +(k.territories.isEmpty()?0:6);
         int count=0,development=0;
         for(Territory home:k.territories)if(home.claimed){
-            count++;development+=Math.max(0,home.sizeChunks-3);
+            count++;development+=HoldingInfrastructure.developmentPoints(home.infrastructure);
         }
+        development+=(after==null?0:after.tier())-(before==null?0:before.tier());
         int newAdminPercent=infrastructureEffect(k,"adminPercent")+
             (after==null?0:HoldingInfrastructure.effect(after,"adminPercent"))-
             (before==null?0:HoldingInfrastructure.effect(before,"adminPercent"));
@@ -8803,7 +8808,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int holdings=0,development=0;
         for(Territory t:k.territories)if(t.claimed){
             holdings++;
-            development+=Math.max(0,t.sizeChunks-3);
+            development+=HoldingInfrastructure.developmentPoints(t.infrastructure);
         }
         return HoldingInfrastructure.administration(
             NpcKingdomStability.administration(holdings,development,holdingIncome(k)),
@@ -8813,7 +8818,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
      * Applied to newly produced growth, not retroactively to saved stockpiles. */
     private static double developmentGrowthUpkeep(Kingdom k){
         int holdings=0,development=0;
-        for(Territory t:k.territories)if(t.claimed){holdings++;development+=Math.max(0,t.sizeChunks-3);}
+        for(Territory t:k.territories)if(t.claimed){holdings++;development+=HoldingInfrastructure.developmentPoints(t.infrastructure);}
         if(holdings<=1&&development<=3)return 0.0;
         return Math.pow(Math.max(0,holdings-1),1.35)*0.48
             +Math.pow(Math.max(0,development-3),1.25)*0.19;
@@ -8838,10 +8843,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     static int chronicleTradeIncome(State s, Kingdom k) {
         return activeTradeIncome(s,k);
     }
-    /** Price reflects recurring income, an extra local deployment slot, one global
-     * company slot and +2 on holding-defense rolls. Every increment costs more. */
-    private static int holdingUpgradePrice(int nextSize){
-        return NpcStrategicMath.upgradeBasePrice(nextSize);
+    /** Land purchase adds no passive income; use normalized military progression for costs. */
+    private static int holdingUpgradePrice(Territory t,int nextSize){
+        return HoldingFootprintPolicy.expansionPrice(nextSize,t.legacyFootprint);
     }
     /** Candidate evaluation runs only in the existing 30-minute economy cycle.
      * This is an investment comparison, NOT a mandatory development quota. */
@@ -8850,8 +8854,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     /** Growth is a shared development resource: founding, recruiting and upgrading
      * compete for the same stored progress. Higher settlement tiers need more growth. */
     static int holdingUpgradeGrowth(int nextSize){
-        int tier=Math.max(4,Math.min(12,nextSize));
-        return 8+(tier-3)*4+(tier-3)*(tier-3)/2;
+        return HoldingFootprintPolicy.expansionGrowth(nextSize,false);
     }
     private static DevelopmentChoice bestDevelopment(MinecraftServer server,State state,Kingdom k,
                                                      boolean atWar,boolean underAttack,int reserve){
@@ -8864,7 +8867,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         for(Territory t:k.territories){
             if(!KingdomBootstrapPolicy.canDevelopVirtualHolding(t.claimed,t.pending,false)
                 ||t.sizeChunks>=HoldingInfrastructure.maxFootprint(t.infrastructure))continue;
-            int next=t.sizeChunks+1,price=cost(holdingUpgradePrice(next),k,"upgrade");
+            int next=t.sizeChunks+1,price=cost(holdingUpgradePrice(t,next),k,"upgrade");
             int threat=incomingStrength(server,state,k,t);
             int immediate=committedEnemyStrength(server,state,k,t);
             // No investments in holdings already under an active enemy assault.
@@ -8875,7 +8878,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             long front=frontDistance(server,state,k,t.dimension,t.x,t.z);
             double security=threat>t.garrisonSoldiers+12?0.35:
                 threat>t.garrisonSoldiers?0.60:1.0;
-            int growthRequired=holdingUpgradeGrowth(next);
+            int growthRequired=HoldingFootprintPolicy.expansionGrowth(next,t.legacyFootprint);
             double military=(companies>=cap-2?16:companies>=cap-5?8:2)
                 +(t.active>=localDeploymentCap(t)-1&&companies<desired?10:0);
             double defensive=threat>0?Math.min(15,threat*0.75):
@@ -8885,8 +8888,9 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
                 -growthWaitCycles(k,growthRequired)*0.5
                 -price/(double)Math.max(150,k.treasury)*12.0
                 -(underAttack?16:0);
-            String reason="Defensive Works unlock the footprint; +1 local deployment, +1 global regiment cap, "
-                +"+2 virtual fortification; "+growthRequired+" growth, local threat "+threat+", reserve "+buffer;
+            int gain=HoldingFootprintPolicy.militaryRank(next,t.legacyFootprint)-militaryWidth(t);
+            String reason="Defensive Works unlock the footprint; land expansion grants no income; "
+                +"military rank change +"+gain+", "+growthRequired+" growth, local threat "+threat+", reserve "+buffer;
             if(best==null||score>best.score())best=new DevelopmentChoice(t,next,price,growthRequired,score,reason);
         }
         return best;
@@ -8901,7 +8905,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         for(Territory t:k.territories){
             if(!t.claimed){unclaimed++;continue;}
             if(t.sizeChunks>=HoldingInfrastructure.maxFootprint(t.infrastructure)){maxed++;continue;}
-            int price=cost(holdingUpgradePrice(t.sizeChunks+1),k,"upgrade");
+            int price=cost(holdingUpgradePrice(t,t.sizeChunks+1),k,"upgrade");
             if(price<cheapest){cheapest=price;cheapestName=t.name;}
             if(committedEnemyStrength(server,state,k,t)>friendlyStrengthNear(k,t,192L*192L))
                 threatened++;
@@ -8923,8 +8927,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         if(!ClaimEvents.resizeNpcHolding(server,t.dimension,t.x,t.z,k.name,t.name,choice.next()))return null;
         int old=t.sizeChunks;
         t.sizeChunks=choice.next();
-        if((old<6&&t.sizeChunks>=6)||(old<9&&t.sizeChunks>=9)
-            ||(old<12&&t.sizeChunks>=12))t.pending=true;
+        if(HoldingFootprintPolicy.visualTier(old,t.legacyFootprint)
+            !=HoldingFootprintPolicy.visualTier(t.sizeChunks,t.legacyFootprint))t.pending=true;
         k.treasury=KingdomSimulationDebugger.emeraldChange(k,(k.treasury - (choice.price())),"NpcKingdomManager.java:6898");
         k.growthProgress-=choice.growthRequired();
         String result="ECONOMY Expanded "+t.name+" from "+old+"x"+old+" to "+t.sizeChunks+"x"+t.sizeChunks+
@@ -10431,8 +10435,8 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         ResourceLocation id=ResourceLocation.tryParse(dimension);
         ServerLevel level=id==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
         return level!=null&&!PlayerHoldingConstruction.locationReserved(server,dimension,x,z)
-            &&ClaimEvents.npcLocationSeparated(server,dimension,x,z,3)
-            &&ClaimEvents.foundingInfluenceClear(level,owner,x,z,3);
+            &&ClaimEvents.npcLocationSeparated(server,dimension,x,z,HoldingFootprintPolicy.BASE)
+            &&ClaimEvents.foundingInfluenceClear(level,owner,x,z,HoldingFootprintPolicy.BASE);
     }
     static boolean foreignInfluence(MinecraftServer server,String dimension,UUID actor,
                                     int minX,int maxX,int minZ,int maxZ,boolean allowAllies){
@@ -10450,10 +10454,10 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
         int minX=(x>>4)-size/2,maxX=minX+size-1,minZ=(z>>4)-size/2,maxZ=minZ+size-1;
         for(Kingdom k:state(server).kingdoms.values())for(Territory t:k.territories){
             if(!t.dimension.equals(dim))continue;
-            int tx=(t.x>>4)-1,tz=(t.z>>4)-1;
-            if(minX<=tx+2+ClaimEvents.NEW_HOLDING_CLEARANCE_CHUNKS
+            int width=Math.max(3,t.sizeChunks),tx=(t.x>>4)-width/2,tz=(t.z>>4)-width/2;
+            if(minX<=tx+width-1+ClaimEvents.NEW_HOLDING_CLEARANCE_CHUNKS
                 &&maxX>=tx-ClaimEvents.NEW_HOLDING_CLEARANCE_CHUNKS
-                &&minZ<=tz+2+ClaimEvents.NEW_HOLDING_CLEARANCE_CHUNKS
+                &&minZ<=tz+width-1+ClaimEvents.NEW_HOLDING_CLEARANCE_CHUNKS
                 &&maxZ>=tz-ClaimEvents.NEW_HOLDING_CLEARANCE_CHUNKS)return false;
         }
         return true;
@@ -10475,7 +10479,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             row.put("grossIncome",holdingIncome(k)+activeTradeIncome(state,k));
             row.put("upkeep",netEconomicUpkeep(k)+foreignUpkeep(state,k)+edictUpkeep(k));
             row.put("netIncome",(int)row.get("grossIncome")-(int)row.get("upkeep"));
-            row.put("development",k.territories.stream().filter(t->t.claimed).mapToInt(t->t.sizeChunks-3).sum());
+            row.put("development",k.territories.stream().filter(t->t.claimed).mapToInt(t->HoldingInfrastructure.developmentPoints(t.infrastructure)).sum());
             row.put("infrastructure",k.territories.stream().filter(t->t.claimed).mapToInt(t->t.infrastructure.buildings().size()).sum());
             row.put("trading",activeTradePartners(state,k));
             row.put("wars",(int)state.kingdoms.values().stream().filter(other->other!=k&&
@@ -10489,7 +10493,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     static String mapHoldingInfo(MinecraftServer server,String dimension,int x,int z){
         for(Kingdom k:state(server).kingdoms.values())for(Territory t:k.territories)
             if(t.claimed&&t.dimension.equals(dimension)&&t.x==x&&t.z==z)
-                return "Hold Lv"+Math.max(1,t.sizeChunks-2)+"  Garrison Lv"+t.garrisonLevel+
+                return "Hold Lv"+HoldingFootprintPolicy.visualTier(t.sizeChunks,t.legacyFootprint)+"  Garrison Lv"+t.garrisonLevel+
                     " ("+t.garrisonSoldiers+"/"+(garrisonCapacity(t))+")"+
                     (t.infrastructure.buildings().isEmpty()?"":" | "+t.infrastructure.summary());
         return "";
@@ -10591,7 +10595,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             // Existing saves may contain planned-but-unregistered legacy territories.
             if(t.pending && !t.claimed){
                 if(!siteSeparatedExcludingSelf(server,k,t))continue;
-                if(!ClaimEvents.registerNpcHolding(server,t.dimension,t.x,t.z,k.name,t.name,3))continue;
+                if(!ClaimEvents.registerNpcHolding(server,t.dimension,t.x,t.z,k.name,t.name,t.sizeChunks))continue;
                 t.claimed=true;s.setDirty();
             }
             if(!t.claimed){
@@ -10653,7 +10657,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
             if(Math.abs((long)t.x-current.x)<304
                 &&Math.abs((long)t.z-current.z)<304)return false;
         }
-        return ClaimEvents.npcLocationSeparatedLegacy(server,current.dimension,current.x,current.z,3);
+        return ClaimEvents.npcLocationSeparatedLegacy(server,current.dimension,current.x,current.z,current.sizeChunks);
     }
     static int relation(CommandSourceStack src,String name,String target,int value,boolean add){Kingdom k=kingdom(src,name);int old=k.relations.getOrDefault(target.toLowerCase(Locale.ROOT),0);int v=Math.max(-100,Math.min(100,add?old+value:value));k.relations.put(target.toLowerCase(Locale.ROOT),v);
         DiplomacyManager.setScore(src.getServer(),"npc:"+k.name.toLowerCase(Locale.ROOT),
@@ -10663,21 +10667,22 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
      * Admin operation intentionally has no emerald charge. */
     static int upgradeHoldingStep(CommandSourceStack src,String name,int index){
         Kingdom k=kingdom(src,name);Territory t=territory(k,index);
-        if(t.sizeChunks>=12)throw new IllegalArgumentException(t.name+" is already a 12x12 citadel");
+        if(t.sizeChunks>=HoldingFootprintPolicy.MAX)throw new IllegalArgumentException(t.name+" is already at the 20x20 maximum");
         int next=t.sizeChunks+1;
         return setHoldingTier(src,name,index,next);
     }
     /** Admin-only accelerated tier progression for validating all four schematics. */
     static int setHoldingTier(CommandSourceStack src,String name,int index,int size){
-        if(size<4||size>12)
-            throw new IllegalArgumentException("Holding upgrades are incremental: 3x3 through 12x12");
+        if(size<4||size>HoldingFootprintPolicy.MAX)
+            throw new IllegalArgumentException("Holding upgrades are incremental: up to 20x20");
         Kingdom k=kingdom(src,name);Territory t=territory(k,index);
         if(!t.claimed||size<=t.sizeChunks)
             throw new IllegalArgumentException("Holding must be claimed and new tier must be larger");
         if(!ClaimEvents.resizeNpcHolding(src.getServer(),t.dimension,t.x,t.z,k.name,t.name,size))
             throw new IllegalArgumentException("Claim resize rejected (overlap or missing claim)");
         int old=t.sizeChunks;t.sizeChunks=size;
-        if((old<6&&size>=6)||(old<9&&size>=9)||(old<12&&size>=12))t.pending=true;
+        if(HoldingFootprintPolicy.visualTier(old,t.legacyFootprint)
+            !=HoldingFootprintPolicy.visualTier(size,t.legacyFootprint))t.pending=true;
         State s=state(src.getServer());s.setDirty();
         materializeLoaded(src.getServer(),s);
         return reply(src,"Upgraded "+t.name+" "+old+"x"+old+" -> "+size+"x"+size
@@ -10758,7 +10763,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
       root.then(Commands.literal("holding").then(Commands.literal("tier")
         .then(Commands.argument("kingdom",StringArgumentType.word())
         .then(Commands.argument("territory",IntegerArgumentType.integer(0))
-        .then(Commands.argument("size",IntegerArgumentType.integer(6,12))
+        .then(Commands.argument("size",IntegerArgumentType.integer(4,HoldingFootprintPolicy.MAX))
         .executes(c->safe(c.getSource(),()->setHoldingTier(c.getSource(),str(c,"kingdom"),num(c,"territory"),num(c,"size")))))))));
       root.then(Commands.literal("holding").then(Commands.literal("remove").then(Commands.argument("kingdom",StringArgumentType.word()).then(Commands.argument("territory",IntegerArgumentType.integer(0)).executes(c->safe(c.getSource(),()->removeHolding(c.getSource(),str(c,"kingdom"),num(c,"territory"))))))));
       root.then(Commands.literal("relation").then(Commands.literal("set").then(Commands.argument("kingdom",StringArgumentType.word()).then(Commands.argument("target",StringArgumentType.word()).then(Commands.argument("score",IntegerArgumentType.integer(-100,100)).executes(c->safe(c.getSource(),()->relation(c.getSource(),str(c,"kingdom"),str(c,"target"),num(c,"score"),false))))))));
@@ -10798,7 +10803,7 @@ k.patrolSerial=t.getInt("patrolSerial");ListTag ps=t.getList("npcPatrols",Tag.TA
     private static double naturalGrowthPerCycle(Kingdom k){
         double growth=1.0;
         for(Territory t:k.territories)if(t.claimed)
-            growth+=1.0+0.5*(Math.max(0,t.sizeChunks-3)/3);
+            growth+=1.0;
         // Expensive government edicts can accelerate, but never directly purchase, growth.
         if(edict(k,NpcEdicts.Policy.ROYAL_BUILDING))growth+=0.60;
         if(edict(k,NpcEdicts.Policy.LAND_SETTLEMENT_GRANTS))growth+=0.35;
