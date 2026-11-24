@@ -174,6 +174,21 @@ public class ClaimEvents {
         return null;
     }
 
+    /** The first Rift Step trial only permits wilderness, with no siege or owner bypass. */
+    public static boolean permitsWildernessRiftStep(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        ClaimData saved = data(level);
+        if (findClaim(saved, level, pos) != null
+                || foreignInfluence(level, player.getUUID(), pos.getX(), pos.getX(), pos.getZ(), pos.getZ(), false)) {
+            return false;
+        }
+        String dimension = level.dimension().location().toString();
+        for (Breach breach : saved.breaches) {
+            if (!breach.resolved && breach.dimension.equals(dimension)
+                    && breach.chunkX == (pos.getX() >> 4) && breach.chunkZ == (pos.getZ() >> 4)) return false;
+        }
+        return true;
+    }
+
     /** Resolve a settlement's actual controlling claim, or the nearest holding
      * within a bounded neighbourhood. No chunks or entities are loaded. */
     static String claimKingdomNear(ServerLevel level,BlockPos pos,int maxDistance){
@@ -388,6 +403,13 @@ public class ClaimEvents {
 
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("realmforgeledger")
+                .then(Commands.literal("browser").executes(context -> {
+                    ServerPlayer player = context.getSource().getPlayerOrException();
+                    if (LedgerWebBridge.offerDesktopLedger(player, ledgerSnapshotForWeb(player.serverLevel(), player))) return 1;
+                    context.getSource().sendFailure(Component.literal("The desktop Ledger requires a local singleplayer world."));
+                    return 0;
+                })));
         // Player-facing fallback when the optional embedded Web Ledger is absent.
         event.getDispatcher().register(Commands.literal("realmforgeconquest")
             .requires(source->source.getEntity() instanceof ServerPlayer)
@@ -776,6 +798,10 @@ public class ClaimEvents {
 
     public static boolean openDragonCodex(ServerPlayer player) {
         return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "dragonborn");
+    }
+
+    public static boolean openPlaneswalkerCodex(ServerPlayer player) {
+        return LedgerWebBridge.tryOpen(player, ledgerSnapshotForWeb(player.serverLevel(), player), "planeswalker");
     }
 
     /** Shared server-authoritative snapshot for both native and embedded Ledger views. */

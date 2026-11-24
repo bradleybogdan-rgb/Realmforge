@@ -12,6 +12,10 @@ import com.bannerclaim.ascendancy.ability.VampireForce;
 import com.bannerclaim.ascendancy.progression.Progress;
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.bannerclaim.ascendancy.progression.VampireGraph;
+import com.bannerclaim.ascendancy.planeswalker.Planeswalker;
+import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
+import com.bannerclaim.ascendancy.planeswalker.PlanarAlignment;
+import com.bannerclaim.ascendancy.planeswalker.Slipstream;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
@@ -19,6 +23,13 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 public final class AscendancyCommands {
+    private static int slipstream(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx,
+                                  String action, String node) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var result = Slipstream.configure(ctx.getSource().getPlayerOrException(), action, node);
+        if (result.success()) tell(ctx.getSource(), result.message());
+        else ctx.getSource().sendFailure(Component.literal(result.message()));
+        return result.success() ? 1 : 0;
+    }
     private static int lycan(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx,int index)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         try {
@@ -76,6 +87,47 @@ public final class AscendancyCommands {
                                 .executes(ctx->companionCommand(ctx.getSource(),net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx,"species").toString(),IntegerArgumentType.getInteger(ctx,"stage"),false))
                                 .then(Commands.literal("tamed").executes(ctx->companionCommand(ctx.getSource(),net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx,"species").toString(),IntegerArgumentType.getInteger(ctx,"stage"),true)))))));
         var root = Commands.literal("ascendancy");
+        root.then(Commands.literal("planeswalker")
+            .then(Commands.literal("codex").executes(ctx -> {
+                if (com.bannerclaim.ClaimEvents.openPlaneswalkerCodex(ctx.getSource().getPlayerOrException())) return 1;
+                ctx.getSource().sendFailure(Component.literal("The Planar Atlas uses the embedded Web Ledger in singleplayer."));
+                return 0;
+            }))
+            .then(Commands.literal("trial")
+                .requires(source -> source.hasPermission(2))
+                .executes(ctx -> {
+                    if (Planeswalker.beginTrial(ctx.getSource().getPlayerOrException())) return 1;
+                    ctx.getSource().sendFailure(Component.literal("Use a character with no existing Calling for the Farstrider trial."));
+                    return 0;
+                }))
+            .then(Commands.literal("unlock_rift_step").executes(ctx -> {
+                if (Planeswalker.unlockRiftStep(ctx.getSource().getPlayerOrException())) {
+                    tell(ctx.getSource(), "Rift Step unlocked.");
+                    return 1;
+                }
+                ctx.getSource().sendFailure(Component.literal("Complete a Farstrider Alignment first. Rift Step can be unlocked once."));
+                return 0;
+            }))
+            .then(Commands.literal("slipstream")
+                .then(Commands.literal("learn").executes(ctx -> slipstream(ctx, "learn_slipstream", "")))
+                .then(Commands.literal("equip").executes(ctx -> slipstream(ctx, "equip_slipstream", "")))
+                .then(Commands.literal("unequip").executes(ctx -> slipstream(ctx, "equip_base", "")))
+                .then(Commands.literal("upgrade").then(Commands.argument("node", StringArgumentType.word())
+                    .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                        Slipstream.upgradeNames(), builder))
+                    .executes(ctx -> slipstream(ctx, "learn_slipstream_node", Slipstream.ID + "/" + StringArgumentType.getString(ctx, "node"))))))
+            .then(Commands.literal("align")
+                .then(Commands.literal("start").executes(ctx -> PlanarAlignment.start(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("show").executes(ctx -> PlanarAlignment.show(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("shift").then(Commands.argument("sheet", IntegerArgumentType.integer(1, 2))
+                    .then(Commands.argument("x", IntegerArgumentType.integer(-2, 2))
+                        .then(Commands.argument("z", IntegerArgumentType.integer(-2, 2))
+                            .executes(ctx -> PlanarAlignment.shift(ctx.getSource().getPlayerOrException(),
+                                    IntegerArgumentType.getInteger(ctx, "sheet"), IntegerArgumentType.getInteger(ctx, "x"),
+                                    IntegerArgumentType.getInteger(ctx, "z")))))))
+                .then(Commands.literal("seal").then(Commands.argument("bank", StringArgumentType.word())
+                    .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("near", "far"), builder))
+                    .executes(ctx -> PlanarAlignment.seal(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "bank")))))));
         root.then(Commands.literal("codex").executes(ctx -> {
             var p = ctx.getSource().getPlayerOrException();
             if (Dragonborn.CLASS.equals(Progress.load(p).primary) && com.bannerclaim.ClaimEvents.openDragonCodex(p)) return 1;
@@ -215,10 +267,14 @@ public final class AscendancyCommands {
                             java.util.stream.Stream.of("feed", "blood_drain", "heart_rupture", "predators_leap", "bloodrush", "monstrous_strength", "mesmerize", "mist_form"),
                             LycanthropeDesign.CATALOGUE.skills().stream().map(LycanthropeDesign.Skill::key)),
                             LichDesign.CATALOGUE.skills().stream().map(LichDesign.Skill::key)),
-                            com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream()), b))
+                            java.util.stream.Stream.concat(com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream(),
+                                    java.util.stream.Stream.of(PlaneswalkerCatalog.RIFT_STEP))), b))
                 .executes(ctx -> {
                     var player = ctx.getSource().getPlayerOrException();
                     String ability = StringArgumentType.getString(ctx, "ability");
+                    if (PlaneswalkerCatalog.RIFT_STEP.equals(ability)) {
+                        return Planeswalker.castRiftStep(player) ? 1 : 0;
+                    }
                     if (ability.startsWith("dragon_")) {
                         player.displayClientMessage(Component.literal(Dragonborn.cast(player, ability)), true);
                         return 1;
@@ -249,7 +305,7 @@ public final class AscendancyCommands {
                 ProgressSync.send(player); tell(ctx.getSource(),"Granted " + n + " points."); return 1;
             })))
             .then(Commands.literal("reset").executes(ctx -> {
-                var player=ctx.getSource().getPlayerOrException(); Dragonborn.reset(player); Lycanthrope.reset(player); Lich.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
+                var player=ctx.getSource().getPlayerOrException(); Planeswalker.clear(player); Dragonborn.reset(player); Lycanthrope.reset(player); Lich.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
                 tell(ctx.getSource(),"Ascendancy progression reset."); return 1;
             })));
         event.getDispatcher().register(root);

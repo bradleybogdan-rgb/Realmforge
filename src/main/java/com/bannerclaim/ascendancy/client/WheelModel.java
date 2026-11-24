@@ -1,5 +1,7 @@
 package com.bannerclaim.ascendancy.client;
 
+import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
+
 import java.util.*;
 
 /** UI-only loadout state: an entry never grants a spell or an Ascendancy skill. */
@@ -85,7 +87,7 @@ public final class WheelModel {
     public static boolean valid(String spec) {
         if(spec == null || spec.equals("empty")) return true;
         if(spec.length()>150) return false;
-        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6))||LYCANTHROPE_POWERS.contains(spec.substring(6))||LICH_POWERS.contains(spec.substring(6))||DRAGON_POWERS.contains(spec.substring(6));
+        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6))||LYCANTHROPE_POWERS.contains(spec.substring(6))||LICH_POWERS.contains(spec.substring(6))||DRAGON_POWERS.contains(spec.substring(6))||PlaneswalkerCatalog.RIFT_STEP.equals(spec.substring(6));
         return spec.matches("spell:[a-z0-9_.-]+:[a-z0-9_./-]+");
     }
     public static boolean isClass(String spec) { return spec!=null && spec.startsWith("class:"); }
@@ -93,6 +95,7 @@ public final class WheelModel {
     public static String title(String spec) {
         if(!isClass(spec))return spec;
         String ability=spec.substring(6);
+        if (PlaneswalkerCatalog.RIFT_STEP.equals(ability)) return "Rift Step";
         if (DRAGON_POWERS.contains(ability)) return switch (ability) {
             case "dragon_shift" -> "Greater Shape";
             case "dragon_bloodline" -> "Bloodline Gift";
@@ -110,6 +113,9 @@ public final class WheelModel {
     public static boolean unlocked(String spec, String primary, Collection<String> unlocked) {
         if (!isClass(spec)) return true;
         String ability = spec.substring(6);
+        if (PlaneswalkerCatalog.RIFT_STEP.equals(ability)) {
+            return PlaneswalkerCatalog.CLASS_ID.equals(primary) && unlocked.contains(ability);
+        }
         if("lich".equals(primary))return LICH_POWERS.contains(ability)&&unlocked.contains(ability);
         if("dragonborn".equals(primary))return DRAGON_POWERS.contains(ability)&&unlocked.contains(ability);
         if("lycanthrope".equals(primary))return LYCANTHROPE_POWERS.contains(ability)&&unlocked.contains(ability);

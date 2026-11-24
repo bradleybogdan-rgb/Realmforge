@@ -1,5 +1,7 @@
 package com.bannerclaim.ascendancy.client;
 
+import com.bannerclaim.ascendancy.planeswalker.PlaneswalkerCatalog;
+
 import com.bannerclaim.ascendancy.network.ProgressSync;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.KeyMapping;
@@ -105,7 +107,7 @@ public final class UnifiedWheelClient {
     }
     private static void castVampire(String spec) {
         if(!WheelModel.isClass(spec)) return;
-        if(!allowed(spec)){notice("Unlock "+WheelModel.title(spec)+" in the Vampire tree first.");return;}
+        if(!allowed(spec)){notice("Unlock "+WheelModel.title(spec)+" in your Calling first.");return;}
         Minecraft mc=Minecraft.getInstance();
         if(mc.player!=null && mc.screen==null && !open)mc.player.connection.sendCommand("ascendancy cast "+spec.substring(6));
     }
@@ -165,6 +167,8 @@ public final class UnifiedWheelClient {
         if("lycanthrope".equals(primary())) for(String power:WheelModel.LYCANTHROPE_POWERS)if(allowed("class:"+power))all.add("class:"+power);
         if("lich".equals(primary())) for(String power:WheelModel.LICH_POWERS)if(allowed("class:"+power))all.add("class:"+power);
         if("dragonborn".equals(primary())) for(String power:WheelModel.DRAGON_POWERS)if(allowed("class:"+power))all.add("class:"+power);
+        String riftStep = "class:" + PlaneswalkerCatalog.RIFT_STEP;
+        if (allowed(riftStep)) all.add(riftStep);
         for(var spell:cachedSpells)all.add("spell:"+spell.id());
         return all;
     }
@@ -214,6 +218,9 @@ public final class UnifiedWheelClient {
 
     private static ResourceLocation slotIcon(String spec) {
         if (WheelModel.isClass(spec)) {
+            if (("class:" + PlaneswalkerCatalog.RIFT_STEP).equals(spec)) {
+                return ResourceLocation.withDefaultNamespace("textures/item/ender_pearl.png");
+            }
             return wheelTexture("icons/" + spec.substring(6));
         }
         if (WheelModel.isSpell(spec)) {

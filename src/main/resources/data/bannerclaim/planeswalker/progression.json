@@ -1,0 +1,3900 @@
+{
+  "design_version": "1.0",
+  "target": "Realmforge / Minecraft 1.21.1 NeoForge",
+  "registry_namespace": "bannerclaim",
+  "ascension_id": "planeswalker",
+  "format": "one-selected-ascendancy_five-skills_three-exclusive-modifiers_six-tertiaries-per-modifier",
+  "ascendancies": [
+    {
+      "id": "planeswalker/farstrider",
+      "name": "Farstrider",
+      "theme": "Impossible travel, scouting, rescue and logistics.",
+      "skills": [
+        {
+          "id": "planeswalker/farstrider/rift_step",
+          "name": "Rift Step",
+          "base_mechanic": "Aim a nearby safe destination and blink there, carrying current motion unless the cast is configured otherwise. Never cross solid claimed boundaries or exit inside entities.",
+          "modifiers": [
+            {
+              "id": "planeswalker/farstrider/rift_step/slipstream",
+              "name": "Slipstream",
+              "behavior": "Convert the blink into continuous movement with a trailing air-current.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/rift_step/slipstream/wake_draft",
+                  "name": "Wake Draft",
+                  "effect": "nearby allies gain a short sprint current.",
+                  "requires": "planeswalker/farstrider/rift_step/slipstream",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/slipstream/banked_momentum",
+                  "name": "Banked Momentum",
+                  "effect": "retain horizontal sprint after blinking.",
+                  "requires": "planeswalker/farstrider/rift_step/slipstream",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/slipstream/slip_turn",
+                  "name": "Slip Turn",
+                  "effect": "steer slightly during transit preview.",
+                  "requires": "planeswalker/farstrider/rift_step/slipstream",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/slipstream/air_catch",
+                  "name": "Air Catch",
+                  "effect": "cancel unsafe downward velocity at landing.",
+                  "requires": "planeswalker/farstrider/rift_step/slipstream",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/slipstream/chain_current",
+                  "name": "Chain Current",
+                  "effect": "one follow-up blink across open air.",
+                  "requires": "planeswalker/farstrider/rift_step/slipstream",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/slipstream/wind_shear",
+                  "name": "Wind Shear",
+                  "effect": "passing through hostile projectiles deflects them slightly.",
+                  "requires": "planeswalker/farstrider/rift_step/slipstream",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/rift_step/needlepoint",
+              "name": "Needlepoint",
+              "behavior": "Preview and select a precision arrival onto visible safe ledges or small surfaces.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/rift_step/needlepoint/edge_finder",
+                  "name": "Edge Finder",
+                  "effect": "highlight standable ledge coordinates.",
+                  "requires": "planeswalker/farstrider/rift_step/needlepoint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/needlepoint/handrail",
+                  "name": "Handrail",
+                  "effect": "snap to a safe wall-adjacent landing.",
+                  "requires": "planeswalker/farstrider/rift_step/needlepoint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/needlepoint/soft_arrival",
+                  "name": "Soft Arrival",
+                  "effect": "suppress fall damage from the blink itself.",
+                  "requires": "planeswalker/farstrider/rift_step/needlepoint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/needlepoint/low_profile",
+                  "name": "Low Profile",
+                  "effect": "crouch arrivals reduce attention from mobs.",
+                  "requires": "planeswalker/farstrider/rift_step/needlepoint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/needlepoint/latch_recall",
+                  "name": "Latch Recall",
+                  "effect": "target last valid ledge within range.",
+                  "requires": "planeswalker/farstrider/rift_step/needlepoint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/needlepoint/glass_eye",
+                  "name": "Glass Eye",
+                  "effect": "show a red invalid-exit silhouette before casting.",
+                  "requires": "planeswalker/farstrider/rift_step/needlepoint",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/rift_step/pursuit",
+              "name": "Pursuit",
+              "behavior": "Combat blink around a marked moving target, with counterplay and line-of-sight checks.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/rift_step/pursuit/flank_mark",
+                  "name": "Flank Mark",
+                  "effect": "arrival attempts a side rather than back position.",
+                  "requires": "planeswalker/farstrider/rift_step/pursuit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/pursuit/reposition_strike",
+                  "name": "Reposition Strike",
+                  "effect": "next melee emerges from previous facing.",
+                  "requires": "planeswalker/farstrider/rift_step/pursuit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/pursuit/prey_line",
+                  "name": "Prey Line",
+                  "effect": "follow an escaping tagged creature once.",
+                  "requires": "planeswalker/farstrider/rift_step/pursuit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/pursuit/counter_pursuit",
+                  "name": "Counter Pursuit",
+                  "effect": "blink to a safe angle after being hit.",
+                  "requires": "planeswalker/farstrider/rift_step/pursuit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/pursuit/pursuit_break",
+                  "name": "Pursuit Break",
+                  "effect": "hostile target loses lock for a brief beat.",
+                  "requires": "planeswalker/farstrider/rift_step/pursuit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/rift_step/pursuit/tether_sense",
+                  "name": "Tether Sense",
+                  "effect": "indicate when a target crosses a safe blink radius.",
+                  "requires": "planeswalker/farstrider/rift_step/pursuit",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/farstrider/horizon_fold",
+          "name": "Horizon Fold",
+          "base_mechanic": "Temporarily compress a visible stretch of space into a traversable corridor; distance restored when corridor expires.",
+          "modifiers": [
+            {
+              "id": "planeswalker/farstrider/horizon_fold/surveyor_s_crease",
+              "name": "Surveyor's Crease",
+              "behavior": "Create a narrow exploration shortcut across a natural gap.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/surveyor_s_crease/line_survey",
+                  "name": "Line Survey",
+                  "effect": "reveal traversable endpoints through fog.",
+                  "requires": "planeswalker/farstrider/horizon_fold/surveyor_s_crease",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/surveyor_s_crease/cliff_traverse",
+                  "name": "Cliff Traverse",
+                  "effect": "corridor may anchor to safe vertical faces.",
+                  "requires": "planeswalker/farstrider/horizon_fold/surveyor_s_crease",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/surveyor_s_crease/rope_route",
+                  "name": "Rope Route",
+                  "effect": "allies see the selected safe path.",
+                  "requires": "planeswalker/farstrider/horizon_fold/surveyor_s_crease",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/surveyor_s_crease/step_markers",
+                  "name": "Step Markers",
+                  "effect": "place temporary visible distance indicators.",
+                  "requires": "planeswalker/farstrider/horizon_fold/surveyor_s_crease",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/surveyor_s_crease/reverse_crease",
+                  "name": "Reverse Crease",
+                  "effect": "safely return through the same corridor.",
+                  "requires": "planeswalker/farstrider/horizon_fold/surveyor_s_crease",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/surveyor_s_crease/unfold_warning",
+                  "name": "Unfold Warning",
+                  "effect": "warn travelers before corridor collapses.",
+                  "requires": "planeswalker/farstrider/horizon_fold/surveyor_s_crease",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/horizon_fold/lifeline",
+              "name": "Lifeline",
+              "behavior": "Create a one-way rescue fold from endangered allies to the caster's safe location.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/lifeline/falling_signal",
+                  "name": "Falling Signal",
+                  "effect": "automatically tag a visible falling ally.",
+                  "requires": "planeswalker/farstrider/horizon_fold/lifeline",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/lifeline/water_rescue",
+                  "name": "Water Rescue",
+                  "effect": "fold an ally out of drowning water.",
+                  "requires": "planeswalker/farstrider/horizon_fold/lifeline",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/lifeline/one_at_a_time",
+                  "name": "One-at-a-Time",
+                  "effect": "queue two rescued allies sequentially.",
+                  "requires": "planeswalker/farstrider/horizon_fold/lifeline",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/lifeline/guardian_exit",
+                  "name": "Guardian Exit",
+                  "effect": "prioritize collision-free rescue floor.",
+                  "requires": "planeswalker/farstrider/horizon_fold/lifeline",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/lifeline/beacon_return",
+                  "name": "Beacon Return",
+                  "effect": "prefer nearest permitted friendly anchor.",
+                  "requires": "planeswalker/farstrider/horizon_fold/lifeline",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/lifeline/gentle_landing",
+                  "name": "Gentle Landing",
+                  "effect": "rescued entity retains safe velocity.",
+                  "requires": "planeswalker/farstrider/horizon_fold/lifeline",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/horizon_fold/ambush_line",
+              "name": "Ambush Line",
+              "behavior": "Stretch an unexpected attack path through a temporary spatial corridor.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/ambush_line/crossfire_window",
+                  "name": "Crossfire Window",
+                  "effect": "eligible friendly arrows traverse the fold.",
+                  "requires": "planeswalker/farstrider/horizon_fold/ambush_line",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/ambush_line/side_entrance",
+                  "name": "Side Entrance",
+                  "effect": "allies emerge from an off-axis point.",
+                  "requires": "planeswalker/farstrider/horizon_fold/ambush_line",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/ambush_line/false_distance",
+                  "name": "False Distance",
+                  "effect": "hostiles underestimate the corridor until close.",
+                  "requires": "planeswalker/farstrider/horizon_fold/ambush_line",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/ambush_line/retract_trap",
+                  "name": "Retract Trap",
+                  "effect": "close path after hostile line enters.",
+                  "requires": "planeswalker/farstrider/horizon_fold/ambush_line",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/ambush_line/quick_sever",
+                  "name": "Quick Sever",
+                  "effect": "manually collapse a compromised corridor.",
+                  "requires": "planeswalker/farstrider/horizon_fold/ambush_line",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/horizon_fold/ambush_line/scout_s_mark",
+                  "name": "Scout's Mark",
+                  "effect": "reveal exit defenders to friendly travelers.",
+                  "requires": "planeswalker/farstrider/horizon_fold/ambush_line",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/farstrider/waygate",
+          "name": "Waygate",
+          "base_mechanic": "Create a temporary pair of physical gate pads between permitted, previously surveyed nearby positions.",
+          "modifiers": [
+            {
+              "id": "planeswalker/farstrider/waygate/caravan_link",
+              "name": "Caravan Link",
+              "behavior": "Prioritize controlled transport of item entities and permitted pack animals.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/waygate/caravan_link/manifest_ledger",
+                  "name": "Manifest Ledger",
+                  "effect": "log counted stacks entering and exiting.",
+                  "requires": "planeswalker/farstrider/waygate/caravan_link",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/caravan_link/pack_tether",
+                  "name": "Pack Tether",
+                  "effect": "keep leashed animal with its owner.",
+                  "requires": "planeswalker/farstrider/waygate/caravan_link",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/caravan_link/overflow_stop",
+                  "name": "Overflow Stop",
+                  "effect": "block transfer if exit inventory is full.",
+                  "requires": "planeswalker/farstrider/waygate/caravan_link",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/caravan_link/return_crate",
+                  "name": "Return Crate",
+                  "effect": "return rejected items to origin safely.",
+                  "requires": "planeswalker/farstrider/waygate/caravan_link",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/caravan_link/cargo_filter",
+                  "name": "Cargo Filter",
+                  "effect": "choose approved item categories.",
+                  "requires": "planeswalker/farstrider/waygate/caravan_link",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/caravan_link/supply_pulse",
+                  "name": "Supply Pulse",
+                  "effect": "announce delivery count to authorized team.",
+                  "requires": "planeswalker/farstrider/waygate/caravan_link",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/waygate/evacuation_route",
+              "name": "Evacuation Route",
+              "behavior": "A friendly-only gateway that prioritizes companions and retreating allies.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/waygate/evacuation_route/buddy_check",
+                  "name": "Buddy Check",
+                  "effect": "paired travelers emerge close but non-overlapping.",
+                  "requires": "planeswalker/farstrider/waygate/evacuation_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/evacuation_route/emergency_exit",
+                  "name": "Emergency Exit",
+                  "effect": "allow one wounded ally to transit instantly.",
+                  "requires": "planeswalker/farstrider/waygate/evacuation_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/evacuation_route/pet_return",
+                  "name": "Pet Return",
+                  "effect": "tame companions follow with consent.",
+                  "requires": "planeswalker/farstrider/waygate/evacuation_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/evacuation_route/retreat_beacon",
+                  "name": "Retreat Beacon",
+                  "effect": "permitted regiment groups route to safe flank.",
+                  "requires": "planeswalker/farstrider/waygate/evacuation_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/evacuation_route/gate_shield",
+                  "name": "Gate Shield",
+                  "effect": "briefly reduce knockback at destination.",
+                  "requires": "planeswalker/farstrider/waygate/evacuation_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/evacuation_route/last_out",
+                  "name": "Last Out",
+                  "effect": "collapse after last registered traveler crosses.",
+                  "requires": "planeswalker/farstrider/waygate/evacuation_route",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/waygate/raider_s_gate",
+              "name": "Raider's Gate",
+              "behavior": "Short tactical flanking gate in contested open terrain; cannot bypass protected siege boundaries.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/waygate/raider_s_gate/decoy_portal",
+                  "name": "Decoy Portal",
+                  "effect": "display a harmless phantom entrance first.",
+                  "requires": "planeswalker/farstrider/waygate/raider_s_gate",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/raider_s_gate/crossing_strike",
+                  "name": "Crossing Strike",
+                  "effect": "first legal melee after transit gains reach angle.",
+                  "requires": "planeswalker/farstrider/waygate/raider_s_gate",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/raider_s_gate/smoke_exit",
+                  "name": "Smoke Exit",
+                  "effect": "create momentary obscuring exit particles.",
+                  "requires": "planeswalker/farstrider/waygate/raider_s_gate",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/raider_s_gate/one_way_assault",
+                  "name": "One-Way Assault",
+                  "effect": "lock reentry to prevent ping-pong.",
+                  "requires": "planeswalker/farstrider/waygate/raider_s_gate",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/raider_s_gate/rear_guard",
+                  "name": "Rear Guard",
+                  "effect": "allies gain brief projectile alert on exit.",
+                  "requires": "planeswalker/farstrider/waygate/raider_s_gate",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/waygate/raider_s_gate/sabotage_sense",
+                  "name": "Sabotage Sense",
+                  "effect": "highlight vulnerable enemy-made gate frames.",
+                  "requires": "planeswalker/farstrider/waygate/raider_s_gate",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/farstrider/pathless_passage",
+          "name": "Pathless Passage",
+          "base_mechanic": "Enter a traversal stance that projects temporary, owner-limited collision footholds across hazardous but legal terrain.",
+          "modifiers": [
+            {
+              "id": "planeswalker/farstrider/pathless_passage/gravity_walk",
+              "name": "Gravity Walk",
+              "behavior": "Run on valid walls or ceilings with camera-aware collision and exit correction.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/gravity_walk/corner_transfer",
+                  "name": "Corner Transfer",
+                  "effect": "carry footing around a 90-degree wall.",
+                  "requires": "planeswalker/farstrider/pathless_passage/gravity_walk",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/gravity_walk/roof_walk",
+                  "name": "Roof Walk",
+                  "effect": "maintain traction on a supported ceiling.",
+                  "requires": "planeswalker/farstrider/pathless_passage/gravity_walk",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/gravity_walk/low_gravity_jump",
+                  "name": "Low Gravity Jump",
+                  "effect": "leap outward without lethal momentum.",
+                  "requires": "planeswalker/farstrider/pathless_passage/gravity_walk",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/gravity_walk/surface_read",
+                  "name": "Surface Read",
+                  "effect": "display where footing will fail.",
+                  "requires": "planeswalker/farstrider/pathless_passage/gravity_walk",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/gravity_walk/companion_line",
+                  "name": "Companion Line",
+                  "effect": "reveal route for following allies.",
+                  "requires": "planeswalker/farstrider/pathless_passage/gravity_walk",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/gravity_walk/recovery_roll",
+                  "name": "Recovery Roll",
+                  "effect": "return upright on detachment.",
+                  "requires": "planeswalker/farstrider/pathless_passage/gravity_walk",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/pathless_passage/null_step",
+              "name": "Null Step",
+              "behavior": "Step across water, lava-edge gaps and fragile terrain with ephemeral pads that vanish.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/null_step/surface_wake",
+                  "name": "Surface Wake",
+                  "effect": "leave visible ripple pads on water.",
+                  "requires": "planeswalker/farstrider/pathless_passage/null_step",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/null_step/heat_buffer",
+                  "name": "Heat Buffer",
+                  "effect": "temporary protection from pad contact near lava.",
+                  "requires": "planeswalker/farstrider/pathless_passage/null_step",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/null_step/drowned_path",
+                  "name": "Drowned Path",
+                  "effect": "pads briefly form under water surface.",
+                  "requires": "planeswalker/farstrider/pathless_passage/null_step",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/null_step/silt_grip",
+                  "name": "Silt Grip",
+                  "effect": "pads stabilize over powdered snow.",
+                  "requires": "planeswalker/farstrider/pathless_passage/null_step",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/null_step/breakaway_trail",
+                  "name": "Breakaway Trail",
+                  "effect": "pads collapse after pursuer crosses.",
+                  "requires": "planeswalker/farstrider/pathless_passage/null_step",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/null_step/no_trace",
+                  "name": "No Trace",
+                  "effect": "collapse personal pads immediately when released.",
+                  "requires": "planeswalker/farstrider/pathless_passage/null_step",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/pathless_passage/ghost_bridge",
+              "name": "Ghost Bridge",
+              "behavior": "Manually draw short temporary solid spans in open space, with server-limited length and lifespan.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/ghost_bridge/curved_span",
+                  "name": "Curved Span",
+                  "effect": "create a gentle arcing bridge.",
+                  "requires": "planeswalker/farstrider/pathless_passage/ghost_bridge",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/ghost_bridge/join_point",
+                  "name": "Join Point",
+                  "effect": "extend one compatible friendly bridge.",
+                  "requires": "planeswalker/farstrider/pathless_passage/ghost_bridge",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/ghost_bridge/support_pulse",
+                  "name": "Support Pulse",
+                  "effect": "project a visual brace beneath heavy traffic.",
+                  "requires": "planeswalker/farstrider/pathless_passage/ghost_bridge",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/ghost_bridge/drop_hatch",
+                  "name": "Drop Hatch",
+                  "effect": "dismiss one selected segment.",
+                  "requires": "planeswalker/farstrider/pathless_passage/ghost_bridge",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/ghost_bridge/escort_railing",
+                  "name": "Escort Railing",
+                  "effect": "add temporary collision guard edges.",
+                  "requires": "planeswalker/farstrider/pathless_passage/ghost_bridge",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/pathless_passage/ghost_bridge/last_step",
+                  "name": "Last Step",
+                  "effect": "extend expiry for current travelers only.",
+                  "requires": "planeswalker/farstrider/pathless_passage/ghost_bridge",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/farstrider/worldwalk",
+          "name": "Worldwalk",
+          "base_mechanic": "Use the Atlas and Between to travel long distances through confirmed, safe anchor routes; a vulnerable channel, not arbitrary teleport-to-coordinate.",
+          "modifiers": [
+            {
+              "id": "planeswalker/farstrider/worldwalk/atlas_route",
+              "name": "Atlas Route",
+              "behavior": "Optimize known safe paths for solo travelers through The Between.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/worldwalk/atlas_route/course_correction",
+                  "name": "Course Correction",
+                  "effect": "display safer alternative return anchor.",
+                  "requires": "planeswalker/farstrider/worldwalk/atlas_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/atlas_route/landmark_memory",
+                  "name": "Landmark Memory",
+                  "effect": "mark a discovered Between fragment.",
+                  "requires": "planeswalker/farstrider/worldwalk/atlas_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/atlas_route/low_drift",
+                  "name": "Low Drift",
+                  "effect": "avoid nearby unstable cells where possible.",
+                  "requires": "planeswalker/farstrider/worldwalk/atlas_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/atlas_route/second_compass",
+                  "name": "Second Compass",
+                  "effect": "show deviation from projected entry line.",
+                  "requires": "planeswalker/farstrider/worldwalk/atlas_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/atlas_route/safe_camp",
+                  "name": "Safe Camp",
+                  "effect": "manifest an ephemeral rest waypoint.",
+                  "requires": "planeswalker/farstrider/worldwalk/atlas_route",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/atlas_route/homeward_thread",
+                  "name": "Homeward Thread",
+                  "effect": "visible trail to last safe entry.",
+                  "requires": "planeswalker/farstrider/worldwalk/atlas_route",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/worldwalk/nomad_s_call",
+              "name": "Nomad's Call",
+              "behavior": "Open a party-capable Between expedition with explicit opt-in from each traveler.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/worldwalk/nomad_s_call/gathering_circle",
+                  "name": "Gathering Circle",
+                  "effect": "show participants before departing.",
+                  "requires": "planeswalker/farstrider/worldwalk/nomad_s_call",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/nomad_s_call/companion_manifest",
+                  "name": "Companion Manifest",
+                  "effect": "include consenting tamed companions.",
+                  "requires": "planeswalker/farstrider/worldwalk/nomad_s_call",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/nomad_s_call/shared_bearings",
+                  "name": "Shared Bearings",
+                  "effect": "party HUD shows relative direction.",
+                  "requires": "planeswalker/farstrider/worldwalk/nomad_s_call",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/nomad_s_call/straggler_line",
+                  "name": "Straggler Line",
+                  "effect": "delay closure for a nearby late traveler.",
+                  "requires": "planeswalker/farstrider/worldwalk/nomad_s_call",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/nomad_s_call/emergency_muster",
+                  "name": "Emergency Muster",
+                  "effect": "return present party to safe entry.",
+                  "requires": "planeswalker/farstrider/worldwalk/nomad_s_call",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/nomad_s_call/expedition_record",
+                  "name": "Expedition Record",
+                  "effect": "log route discoveries in shared Atlas.",
+                  "requires": "planeswalker/farstrider/worldwalk/nomad_s_call",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/farstrider/worldwalk/wormhole_gamble",
+              "name": "Wormhole Gamble",
+              "behavior": "Trade safety and stability for a shorter route via marked unstable corridors.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/farstrider/worldwalk/wormhole_gamble/risk_forecast",
+                  "name": "Risk Forecast",
+                  "effect": "show instability and range risk before entry.",
+                  "requires": "planeswalker/farstrider/worldwalk/wormhole_gamble",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/wormhole_gamble/shortcut_pulse",
+                  "name": "Shortcut Pulse",
+                  "effect": "briefly reveal nearby unstable route exits.",
+                  "requires": "planeswalker/farstrider/worldwalk/wormhole_gamble",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/wormhole_gamble/drift_capture",
+                  "name": "Drift Capture",
+                  "effect": "claim a temporary fallback node.",
+                  "requires": "planeswalker/farstrider/worldwalk/wormhole_gamble",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/wormhole_gamble/anomaly_beacon",
+                  "name": "Anomaly Beacon",
+                  "effect": "highlight nearby scar events during transit.",
+                  "requires": "planeswalker/farstrider/worldwalk/wormhole_gamble",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/wormhole_gamble/hazard_exchange",
+                  "name": "Hazard Exchange",
+                  "effect": "spend charge to avoid one marked hazard.",
+                  "requires": "planeswalker/farstrider/worldwalk/wormhole_gamble",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/farstrider/worldwalk/wormhole_gamble/lucky_anchor",
+                  "name": "Lucky Anchor",
+                  "effect": "convert a successful risky trip into atlas knowledge.",
+                  "requires": "planeswalker/farstrider/worldwalk/wormhole_gamble",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planeswalker/veilwalker",
+      "name": "Veilwalker",
+      "theme": "Phasing, reconnaissance, misdirection and forbidden extraction.",
+      "skills": [
+        {
+          "id": "planeswalker/veilwalker/betweenworld",
+          "name": "Betweenworld",
+          "base_mechanic": "Shift to an intangible phase for a brief period; attacks and ordinary item interactions disabled until safely materialized.",
+          "modifiers": [
+            {
+              "id": "planeswalker/veilwalker/betweenworld/thin_skin",
+              "name": "Thin Skin",
+              "behavior": "Defensive evasion through partial, timed phasing rather than unrestricted wall travel.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/thin_skin/graze_window",
+                  "name": "Graze Window",
+                  "effect": "narrowly phased hits pass through.",
+                  "requires": "planeswalker/veilwalker/betweenworld/thin_skin",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/thin_skin/dissolve_knockback",
+                  "name": "Dissolve Knockback",
+                  "effect": "suppress the push from a passed hit.",
+                  "requires": "planeswalker/veilwalker/betweenworld/thin_skin",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/thin_skin/body_return",
+                  "name": "Body Return",
+                  "effect": "safely materialize beside the last valid ground.",
+                  "requires": "planeswalker/veilwalker/betweenworld/thin_skin",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/thin_skin/reveal_pulse",
+                  "name": "Reveal Pulse",
+                  "effect": "warn nearby players of imminent rematerialization.",
+                  "requires": "planeswalker/veilwalker/betweenworld/thin_skin",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/thin_skin/spell_sheen",
+                  "name": "Spell Sheen",
+                  "effect": "briefly reveal phase state to enemies.",
+                  "requires": "planeswalker/veilwalker/betweenworld/thin_skin",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/thin_skin/stability_guard",
+                  "name": "Stability Guard",
+                  "effect": "reduce instability when ending phase on valid floor.",
+                  "requires": "planeswalker/veilwalker/betweenworld/thin_skin",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/betweenworld/trespass",
+              "name": "Trespass",
+              "behavior": "Phase through short unclaimed and permitted nonprotected obstacles with a strict distance budget.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/trespass/wall_count",
+                  "name": "Wall Count",
+                  "effect": "preview traversable thickness.",
+                  "requires": "planeswalker/veilwalker/betweenworld/trespass",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/trespass/door_ghost",
+                  "name": "Door Ghost",
+                  "effect": "move through a valid openable obstacle without opening it.",
+                  "requires": "planeswalker/veilwalker/betweenworld/trespass",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/trespass/gap_sense",
+                  "name": "Gap Sense",
+                  "effect": "detect nearest legal exit beyond a barrier.",
+                  "requires": "planeswalker/veilwalker/betweenworld/trespass",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/trespass/depth_alarm",
+                  "name": "Depth Alarm",
+                  "effect": "warn at maximum phase depth.",
+                  "requires": "planeswalker/veilwalker/betweenworld/trespass",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/trespass/backtrack",
+                  "name": "Backtrack",
+                  "effect": "retreat to last validated solid floor.",
+                  "requires": "planeswalker/veilwalker/betweenworld/trespass",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/trespass/boundary_refusal",
+                  "name": "Boundary Refusal",
+                  "effect": "show protected claim boundary and deny passage.",
+                  "requires": "planeswalker/veilwalker/betweenworld/trespass",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/betweenworld/hollow_predator",
+              "name": "Hollow Predator",
+              "behavior": "Leave phase with a telegraphed close-range strike from a legal adjacent spot.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/hollow_predator/quiet_emergence",
+                  "name": "Quiet Emergence",
+                  "effect": "suppress ordinary footstep sound on return.",
+                  "requires": "planeswalker/veilwalker/betweenworld/hollow_predator",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/hollow_predator/angle_pierce",
+                  "name": "Angle Pierce",
+                  "effect": "next melee attacks along the emergence angle.",
+                  "requires": "planeswalker/veilwalker/betweenworld/hollow_predator",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/hollow_predator/fear_mark",
+                  "name": "Fear Mark",
+                  "effect": "target briefly turns toward echo departure.",
+                  "requires": "planeswalker/veilwalker/betweenworld/hollow_predator",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/hollow_predator/opening_feint",
+                  "name": "Opening Feint",
+                  "effect": "create a false emergence afterimage.",
+                  "requires": "planeswalker/veilwalker/betweenworld/hollow_predator",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/hollow_predator/shadow_recoil",
+                  "name": "Shadow Recoil",
+                  "effect": "short safe retreat after striking.",
+                  "requires": "planeswalker/veilwalker/betweenworld/hollow_predator",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/betweenworld/hollow_predator/stalker_trace",
+                  "name": "Stalker Trace",
+                  "effect": "reveal the struck target's recent footstep trail.",
+                  "requires": "planeswalker/veilwalker/betweenworld/hollow_predator",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/veilwalker/echo_body",
+          "name": "Echo Body",
+          "base_mechanic": "Leave your vulnerable body behind and control a temporary nonphysical projection used for observation and limited interactions.",
+          "modifiers": [
+            {
+              "id": "planeswalker/veilwalker/echo_body/silent_scout",
+              "name": "Silent Scout",
+              "behavior": "Trade interaction for long-range stealth reconnaissance.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/echo_body/silent_scout/wide_hearing",
+                  "name": "Wide Hearing",
+                  "effect": "hear nearby hostile cues through projection.",
+                  "requires": "planeswalker/veilwalker/echo_body/silent_scout",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/silent_scout/thread_view",
+                  "name": "Thread View",
+                  "effect": "show a tether back to your body.",
+                  "requires": "planeswalker/veilwalker/echo_body/silent_scout",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/silent_scout/perch",
+                  "name": "Perch",
+                  "effect": "station the echo at a vantage point.",
+                  "requires": "planeswalker/veilwalker/echo_body/silent_scout",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/silent_scout/survey_stamp",
+                  "name": "Survey Stamp",
+                  "effect": "add one observed landmark to Atlas.",
+                  "requires": "planeswalker/veilwalker/echo_body/silent_scout",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/silent_scout/alarm_whisper",
+                  "name": "Alarm Whisper",
+                  "effect": "alert your body if approached.",
+                  "requires": "planeswalker/veilwalker/echo_body/silent_scout",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/silent_scout/recall_snap",
+                  "name": "Recall Snap",
+                  "effect": "end projection instantly if real body is hit.",
+                  "requires": "planeswalker/veilwalker/echo_body/silent_scout",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/echo_body/decoy_vessel",
+              "name": "Decoy Vessel",
+              "behavior": "Projection becomes visible and targetable as a false player without real health or inventory.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/echo_body/decoy_vessel/false_footprints",
+                  "name": "False Footprints",
+                  "effect": "lure mobs along a short path.",
+                  "requires": "planeswalker/veilwalker/echo_body/decoy_vessel",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/decoy_vessel/mock_attack",
+                  "name": "Mock Attack",
+                  "effect": "animate an attack that deals no damage.",
+                  "requires": "planeswalker/veilwalker/echo_body/decoy_vessel",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/decoy_vessel/threat_pulse",
+                  "name": "Threat Pulse",
+                  "effect": "briefly attract eligible hostile AI.",
+                  "requires": "planeswalker/veilwalker/echo_body/decoy_vessel",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/decoy_vessel/shatter_flash",
+                  "name": "Shatter Flash",
+                  "effect": "emit a non-damaging flash upon dispel.",
+                  "requires": "planeswalker/veilwalker/echo_body/decoy_vessel",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/decoy_vessel/mirror_gesture",
+                  "name": "Mirror Gesture",
+                  "effect": "duplicate the real body's last gesture.",
+                  "requires": "planeswalker/veilwalker/echo_body/decoy_vessel",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/decoy_vessel/retreat_feint",
+                  "name": "Retreat Feint",
+                  "effect": "retreat toward a chosen legal distraction spot.",
+                  "requires": "planeswalker/veilwalker/echo_body/decoy_vessel",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/echo_body/echo_rescue",
+              "name": "Echo Rescue",
+              "behavior": "Projection can help allies discover a permitted safe rescue route, but cannot teleport them through protection.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/echo_body/echo_rescue/safety_mark",
+                  "name": "Safety Mark",
+                  "effect": "mark a nearby valid landing square.",
+                  "requires": "planeswalker/veilwalker/echo_body/echo_rescue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/echo_rescue/guiding_lantern",
+                  "name": "Guiding Lantern",
+                  "effect": "render a visible waypoint to allies.",
+                  "requires": "planeswalker/veilwalker/echo_body/echo_rescue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/echo_rescue/rally_touch",
+                  "name": "Rally Touch",
+                  "effect": "signal a downed ally to follow exit route.",
+                  "requires": "planeswalker/veilwalker/echo_body/echo_rescue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/echo_rescue/hazard_whisper",
+                  "name": "Hazard Whisper",
+                  "effect": "reveal lava and cliff edges.",
+                  "requires": "planeswalker/veilwalker/echo_body/echo_rescue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/echo_rescue/last_message",
+                  "name": "Last Message",
+                  "effect": "ping real body with rescue location.",
+                  "requires": "planeswalker/veilwalker/echo_body/echo_rescue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/echo_body/echo_rescue/shared_return",
+                  "name": "Shared Return",
+                  "effect": "both players receive route preview to anchor.",
+                  "requires": "planeswalker/veilwalker/echo_body/echo_rescue",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/veilwalker/ghost_passage",
+          "name": "Ghost Passage",
+          "base_mechanic": "Manipulate a small permitted object or short passage by temporarily treating material thickness as transparent; never freely move protected blocks.",
+          "modifiers": [
+            {
+              "id": "planeswalker/veilwalker/ghost_passage/sieve",
+              "name": "Sieve",
+              "behavior": "Create a reversible view/interact window through a legal thin surface.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/sieve/thin_wall",
+                  "name": "Thin Wall",
+                  "effect": "reveal thickness before use.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/sieve",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/sieve/arrow_slot",
+                  "name": "Arrow Slot",
+                  "effect": "allow one eligible projectile passage.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/sieve",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/sieve/sight_cone",
+                  "name": "Sight Cone",
+                  "effect": "share a narrow view with a teammate.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/sieve",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/sieve/window_edge",
+                  "name": "Window Edge",
+                  "effect": "show passage boundary collision.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/sieve",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/sieve/soft_seal",
+                  "name": "Soft Seal",
+                  "effect": "automatically reseal after projectile.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/sieve",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/sieve/silent_glass",
+                  "name": "Silent Glass",
+                  "effect": "no block-breaking sound or actual block mutation.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/sieve",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/ghost_passage/smuggle",
+              "name": "Smuggle",
+              "behavior": "Pass small allowed items through a legal temporary spatial pocket without copying stacks.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/smuggle/receipt",
+                  "name": "Receipt",
+                  "effect": "count input and output stacks exactly.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/smuggle",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/smuggle/pair_seal",
+                  "name": "Pair Seal",
+                  "effect": "only named partner may collect.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/smuggle",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/smuggle/fragile_route",
+                  "name": "Fragile Route",
+                  "effect": "reject fluid containers or banned items.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/smuggle",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/smuggle/return_to_sender",
+                  "name": "Return to Sender",
+                  "effect": "expired parcel returns to origin.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/smuggle",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/smuggle/tamper_sigil",
+                  "name": "Tamper Sigil",
+                  "effect": "warn when route is disrupted.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/smuggle",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/smuggle/weight_limit",
+                  "name": "Weight Limit",
+                  "effect": "display total transfer budget.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/smuggle",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/ghost_passage/wisp_trail",
+              "name": "Wisp Trail",
+              "behavior": "Mark a reversible phase-illusion route that guides friendly travelers through legal terrain.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/wisp_trail/glowing_breadcrumbs",
+                  "name": "Glowing Breadcrumbs",
+                  "effect": "light the projected route.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/wisp_trail",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/wisp_trail/turn_reminder",
+                  "name": "Turn Reminder",
+                  "effect": "display wrong-turn warnings.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/wisp_trail",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/wisp_trail/fading_tail",
+                  "name": "Fading Tail",
+                  "effect": "clear markers behind travelers.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/wisp_trail",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/wisp_trail/veil_mask",
+                  "name": "Veil Mask",
+                  "effect": "reduce mob curiosity near the path.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/wisp_trail",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/wisp_trail/group_mark",
+                  "name": "Group Mark",
+                  "effect": "share route with consenting allies.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/wisp_trail",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/ghost_passage/wisp_trail/true_exit",
+                  "name": "True Exit",
+                  "effect": "replace illusion with a visible valid exit marker.",
+                  "requires": "planeswalker/veilwalker/ghost_passage/wisp_trail",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/veilwalker/veil_snare",
+          "name": "Veil Snare",
+          "base_mechanic": "Catch a creature's *shadow position* in a small phase anomaly, briefly disrupting movement with boss/PvP immunity rules.",
+          "modifiers": [
+            {
+              "id": "planeswalker/veilwalker/veil_snare/snatch",
+              "name": "Snatch",
+              "behavior": "Interrupt a hostile mob's dash and relocate it only to a nearby legal position.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/snatch/lunge_catch",
+                  "name": "Lunge Catch",
+                  "effect": "trigger on a charging hostile.",
+                  "requires": "planeswalker/veilwalker/veil_snare/snatch",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/snatch/safe_drop",
+                  "name": "Safe Drop",
+                  "effect": "choose nonlethal but inconvenient landing.",
+                  "requires": "planeswalker/veilwalker/veil_snare/snatch",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/snatch/footlock",
+                  "name": "Footlock",
+                  "effect": "briefly hinder immediate repeat charge.",
+                  "requires": "planeswalker/veilwalker/veil_snare/snatch",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/snatch/wild_swing",
+                  "name": "Wild Swing",
+                  "effect": "interrupted mob attack misses position.",
+                  "requires": "planeswalker/veilwalker/veil_snare/snatch",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/snatch/unsnare",
+                  "name": "Unsnare",
+                  "effect": "release early to recover charge.",
+                  "requires": "planeswalker/veilwalker/veil_snare/snatch",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/snatch/predator_alert",
+                  "name": "Predator Alert",
+                  "effect": "highlight newly approaching hostiles.",
+                  "requires": "planeswalker/veilwalker/veil_snare/snatch",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/veil_snare/mirror_cell",
+              "name": "Mirror Cell",
+              "behavior": "Create a deceptive enclosure of apparent exits which only affects AI targeting/path decisions.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/mirror_cell/false_door",
+                  "name": "False Door",
+                  "effect": "project tempting escape opening.",
+                  "requires": "planeswalker/veilwalker/veil_snare/mirror_cell",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/mirror_cell/mirror_enemy",
+                  "name": "Mirror Enemy",
+                  "effect": "display a harmless false target.",
+                  "requires": "planeswalker/veilwalker/veil_snare/mirror_cell",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/mirror_cell/corner_loop",
+                  "name": "Corner Loop",
+                  "effect": "AI reevaluates one failed path.",
+                  "requires": "planeswalker/veilwalker/veil_snare/mirror_cell",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/mirror_cell/clear_wall",
+                  "name": "Clear Wall",
+                  "effect": "allies see through false barrier.",
+                  "requires": "planeswalker/veilwalker/veil_snare/mirror_cell",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/mirror_cell/break_illusion",
+                  "name": "Break Illusion",
+                  "effect": "damaged creature disperses the cell.",
+                  "requires": "planeswalker/veilwalker/veil_snare/mirror_cell",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/mirror_cell/silent_cell",
+                  "name": "Silent Cell",
+                  "effect": "affected mob emits reduced alert cues.",
+                  "requires": "planeswalker/veilwalker/veil_snare/mirror_cell",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/veil_snare/pursuit_bind",
+              "name": "Pursuit Bind",
+              "behavior": "Tag a fleeing hostile with a visible tether that punishes repeated evasive moves.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/pursuit_bind/footfall_mark",
+                  "name": "Footfall Mark",
+                  "effect": "reveal intended direction of travel.",
+                  "requires": "planeswalker/veilwalker/veil_snare/pursuit_bind",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/pursuit_bind/second_dash",
+                  "name": "Second Dash",
+                  "effect": "a repeated enemy dash slows briefly.",
+                  "requires": "planeswalker/veilwalker/veil_snare/pursuit_bind",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/pursuit_bind/length_gauge",
+                  "name": "Length Gauge",
+                  "effect": "show current tether range.",
+                  "requires": "planeswalker/veilwalker/veil_snare/pursuit_bind",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/pursuit_bind/tether_snap",
+                  "name": "Tether Snap",
+                  "effect": "discharge if target outruns range.",
+                  "requires": "planeswalker/veilwalker/veil_snare/pursuit_bind",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/pursuit_bind/hunter_ping",
+                  "name": "Hunter Ping",
+                  "effect": "update target last known position.",
+                  "requires": "planeswalker/veilwalker/veil_snare/pursuit_bind",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/veil_snare/pursuit_bind/clean_cut",
+                  "name": "Clean Cut",
+                  "effect": "dismiss tether to avoid friendly interference.",
+                  "requires": "planeswalker/veilwalker/veil_snare/pursuit_bind",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/veilwalker/severance",
+          "name": "Severance",
+          "base_mechanic": "Ultimate: briefly phase across several marked legal enemy positions, then reappear to execute a bounded, telegraphed multi-angle strike.",
+          "modifiers": [
+            {
+              "id": "planeswalker/veilwalker/severance/lost_blade",
+              "name": "Lost Blade",
+              "behavior": "Prefer surgical single-target bursts through selected angles.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/severance/lost_blade/three_cuts",
+                  "name": "Three Cuts",
+                  "effect": "choose up to three distinct strike lines.",
+                  "requires": "planeswalker/veilwalker/severance/lost_blade",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/lost_blade/weak_side",
+                  "name": "Weak Side",
+                  "effect": "reveal a target's current shield facing.",
+                  "requires": "planeswalker/veilwalker/severance/lost_blade",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/lost_blade/fading_steel",
+                  "name": "Fading Steel",
+                  "effect": "afterimage persists after strike.",
+                  "requires": "planeswalker/veilwalker/severance/lost_blade",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/lost_blade/counterstep",
+                  "name": "Counterstep",
+                  "effect": "finish at legal safe flank.",
+                  "requires": "planeswalker/veilwalker/severance/lost_blade",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/lost_blade/final_whisper",
+                  "name": "Final Whisper",
+                  "effect": "low, localized strike SFX on impact.",
+                  "requires": "planeswalker/veilwalker/severance/lost_blade",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/lost_blade/mercy_cancel",
+                  "name": "Mercy Cancel",
+                  "effect": "abort before final strike without extra damage.",
+                  "requires": "planeswalker/veilwalker/severance/lost_blade",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/severance/last_witness",
+              "name": "Last Witness",
+              "behavior": "Convert Severance into large-scale distraction and escape rather than maximum damage.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/severance/last_witness/empty_silhouette",
+                  "name": "Empty Silhouette",
+                  "effect": "project multiple false attacker positions.",
+                  "requires": "planeswalker/veilwalker/severance/last_witness",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/last_witness/panic_break",
+                  "name": "Panic Break",
+                  "effect": "hostile AI briefly searches echoes.",
+                  "requires": "planeswalker/veilwalker/severance/last_witness",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/last_witness/vanishing_line",
+                  "name": "Vanishing Line",
+                  "effect": "exit toward last safe anchor direction.",
+                  "requires": "planeswalker/veilwalker/severance/last_witness",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/last_witness/smoke_rift",
+                  "name": "Smoke Rift",
+                  "effect": "leave a visible obscuring portal wake.",
+                  "requires": "planeswalker/veilwalker/severance/last_witness",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/last_witness/companion_veil",
+                  "name": "Companion Veil",
+                  "effect": "friendly companions briefly de-aggro.",
+                  "requires": "planeswalker/veilwalker/severance/last_witness",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/last_witness/escape_witness",
+                  "name": "Escape Witness",
+                  "effect": "reveal pursuers still tracking the player.",
+                  "requires": "planeswalker/veilwalker/severance/last_witness",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/veilwalker/severance/rift_harvest",
+              "name": "Rift Harvest",
+              "behavior": "Use Severance to capture unstable phase energy from marked hostiles without inventory drops.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/veilwalker/severance/rift_harvest/resonant_mark",
+                  "name": "Resonant Mark",
+                  "effect": "tagged hostile emits visible phase rings.",
+                  "requires": "planeswalker/veilwalker/severance/rift_harvest",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/rift_harvest/echo_dividend",
+                  "name": "Echo Dividend",
+                  "effect": "recharge a small amount on unique hit.",
+                  "requires": "planeswalker/veilwalker/severance/rift_harvest",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/rift_harvest/instability_vent",
+                  "name": "Instability Vent",
+                  "effect": "each successful legal mark cools slight instability.",
+                  "requires": "planeswalker/veilwalker/severance/rift_harvest",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/rift_harvest/thread_collection",
+                  "name": "Thread Collection",
+                  "effect": "multiple unique enemies empower final displacement.",
+                  "requires": "planeswalker/veilwalker/severance/rift_harvest",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/rift_harvest/phase_knot",
+                  "name": "Phase Knot",
+                  "effect": "leave a transient anomaly at last mark.",
+                  "requires": "planeswalker/veilwalker/severance/rift_harvest",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/veilwalker/severance/rift_harvest/no_duplicate",
+                  "name": "No Duplicate",
+                  "effect": "repeated hits to same entity grant no extra charge.",
+                  "requires": "planeswalker/veilwalker/severance/rift_harvest",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planeswalker/riftwright",
+      "name": "Riftwright",
+      "theme": "Architect, defender, expedition engineer and anchor builder.",
+      "skills": [
+        {
+          "id": "planeswalker/riftwright/fold_space",
+          "name": "Fold Space",
+          "base_mechanic": "Place two legal temporary portals on visible nearby surfaces; transport approved entities and eligible projectiles with loop safeguards.",
+          "modifiers": [
+            {
+              "id": "planeswalker/riftwright/fold_space/twin_aperture",
+              "name": "Twin Aperture",
+              "behavior": "General traversal portals with manual entrance size and orientation.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/fold_space/twin_aperture/face_match",
+                  "name": "Face Match",
+                  "effect": "preview compatible entry and exit surfaces.",
+                  "requires": "planeswalker/riftwright/fold_space/twin_aperture",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/twin_aperture/tall_passage",
+                  "name": "Tall Passage",
+                  "effect": "fit permitted larger entities without clipping.",
+                  "requires": "planeswalker/riftwright/fold_space/twin_aperture",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/twin_aperture/one_way_latch",
+                  "name": "One-Way Latch",
+                  "effect": "enable safe directional travel.",
+                  "requires": "planeswalker/riftwright/fold_space/twin_aperture",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/twin_aperture/quick_reorient",
+                  "name": "Quick Reorient",
+                  "effect": "rotate a portal while idle.",
+                  "requires": "planeswalker/riftwright/fold_space/twin_aperture",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/twin_aperture/exit_bell",
+                  "name": "Exit Bell",
+                  "effect": "signal travelers about pending closure.",
+                  "requires": "planeswalker/riftwright/fold_space/twin_aperture",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/twin_aperture/paired_recall",
+                  "name": "Paired Recall",
+                  "effect": "collapse both ends from either side.",
+                  "requires": "planeswalker/riftwright/fold_space/twin_aperture",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/fold_space/wallfold",
+              "name": "Wallfold",
+              "behavior": "Create a folded door through nearby *legal, nonprotected* obstruction without block destruction.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/fold_space/wallfold/thickness_map",
+                  "name": "Thickness Map",
+                  "effect": "show allowed crossing depth.",
+                  "requires": "planeswalker/riftwright/fold_space/wallfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/wallfold/doorframe_skin",
+                  "name": "Doorframe Skin",
+                  "effect": "illusion projects a frame over the wall.",
+                  "requires": "planeswalker/riftwright/fold_space/wallfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/wallfold/no_dig_entry",
+                  "name": "No-Dig Entry",
+                  "effect": "deny when destination space is protected.",
+                  "requires": "planeswalker/riftwright/fold_space/wallfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/wallfold/emergency_seal",
+                  "name": "Emergency Seal",
+                  "effect": "close portal on enemy intrusion.",
+                  "requires": "planeswalker/riftwright/fold_space/wallfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/wallfold/shared_key",
+                  "name": "Shared Key",
+                  "effect": "grant named ally a brief pass.",
+                  "requires": "planeswalker/riftwright/fold_space/wallfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/wallfold/surface_repair",
+                  "name": "Surface Repair",
+                  "effect": "restore visual state without terrain changes.",
+                  "requires": "planeswalker/riftwright/fold_space/wallfold",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/fold_space/gravity_flue",
+              "name": "Gravity Flue",
+              "behavior": "Orient portals specifically to route eligible projectiles, falls and momentum.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/fold_space/gravity_flue/arrow_bend",
+                  "name": "Arrow Bend",
+                  "effect": "redirect a permitted arrow between faces.",
+                  "requires": "planeswalker/riftwright/fold_space/gravity_flue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/gravity_flue/soft_funnel",
+                  "name": "Soft Funnel",
+                  "effect": "slow a falling ally at exit.",
+                  "requires": "planeswalker/riftwright/fold_space/gravity_flue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/gravity_flue/water_arc",
+                  "name": "Water Arc",
+                  "effect": "show trajectory of entering flowing particles.",
+                  "requires": "planeswalker/riftwright/fold_space/gravity_flue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/gravity_flue/impact_warning",
+                  "name": "Impact Warning",
+                  "effect": "warn a friend before a heavy object emerges.",
+                  "requires": "planeswalker/riftwright/fold_space/gravity_flue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/gravity_flue/exit_vector",
+                  "name": "Exit Vector",
+                  "effect": "choose safe projectile departure angle.",
+                  "requires": "planeswalker/riftwright/fold_space/gravity_flue",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/fold_space/gravity_flue/backscatter",
+                  "name": "Backscatter",
+                  "effect": "absorb one blocked hostile projectile into FX.",
+                  "requires": "planeswalker/riftwright/fold_space/gravity_flue",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/riftwright/spatial_bridge",
+          "name": "Spatial Bridge",
+          "base_mechanic": "Project traversable finite-lifetime platforms between legal anchor points; never replace terrain.",
+          "modifiers": [
+            {
+              "id": "planeswalker/riftwright/spatial_bridge/span",
+              "name": "Span",
+              "behavior": "Build a safe horizontal walkable bridge over chasms.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/span/span_preview",
+                  "name": "Span Preview",
+                  "effect": "display maximum safe length.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/span",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/span/plank_cadence",
+                  "name": "Plank Cadence",
+                  "effect": "add platforms as traveler advances.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/span",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/span/guard_lip",
+                  "name": "Guard Lip",
+                  "effect": "temporary edge collision for walkers.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/span",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/span/weight_sense",
+                  "name": "Weight Sense",
+                  "effect": "alert when too many entities cluster.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/span",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/span/strut_renewal",
+                  "name": "Strut Renewal",
+                  "effect": "extend only occupied segments.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/span",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/span/drop_sequence",
+                  "name": "Drop Sequence",
+                  "effect": "collapse behind departing expedition.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/span",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/spatial_bridge/spiral",
+              "name": "Spiral",
+              "behavior": "Generate short suspended staircases, ramps and turning ascents.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/spiral/stair_angle",
+                  "name": "Stair Angle",
+                  "effect": "rotate ascent direction at cast.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/spiral",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/spiral/landing_shelf",
+                  "name": "Landing Shelf",
+                  "effect": "add an intermediate pause pad.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/spiral",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/spiral/corner_stitch",
+                  "name": "Corner Stitch",
+                  "effect": "connect two perpendicular flights.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/spiral",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/spiral/anti_fall_rail",
+                  "name": "Anti-Fall Rail",
+                  "effect": "guard outside edge on ascent.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/spiral",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/spiral/reverse_ascent",
+                  "name": "Reverse Ascent",
+                  "effect": "allow safe downward travel.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/spiral",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/spiral/exit_step",
+                  "name": "Exit Step",
+                  "effect": "snap final step to valid destination height.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/spiral",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/spatial_bridge/crown",
+              "name": "Crown",
+              "behavior": "Form a small suspended tactical platform with fixed lifespan and safe exit.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/crown/lookout_perch",
+                  "name": "Lookout Perch",
+                  "effect": "lift a safe observer platform.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/crown",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/crown/arrow_parapet",
+                  "name": "Arrow Parapet",
+                  "effect": "low ephemeral guard wall.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/crown",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/crown/beacon_lantern",
+                  "name": "Beacon Lantern",
+                  "effect": "illuminate platform for allies.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/crown",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/crown/tether_ladder",
+                  "name": "Tether Ladder",
+                  "effect": "create safe climb link from below.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/crown",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/crown/dismantle_signal",
+                  "name": "Dismantle Signal",
+                  "effect": "warn occupants before expiration.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/crown",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/spatial_bridge/crown/safe_descent",
+                  "name": "Safe Descent",
+                  "effect": "lower platform before collapsing.",
+                  "requires": "planeswalker/riftwright/spatial_bridge/crown",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/riftwright/reality_anchor",
+          "name": "Reality Anchor",
+          "base_mechanic": "Place an authorized temporary or permanent anchor component with ownership, upkeep, charge storage and stabilization rules.",
+          "modifiers": [
+            {
+              "id": "planeswalker/riftwright/reality_anchor/beacon",
+              "name": "Beacon",
+              "behavior": "Emphasize recovery, safe return and public exploration.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/beacon/safe_landing_ring",
+                  "name": "Safe Landing Ring",
+                  "effect": "reserve collision-safe return cells.",
+                  "requires": "planeswalker/riftwright/reality_anchor/beacon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/beacon/beacon_name",
+                  "name": "Beacon Name",
+                  "effect": "show owner-approved map label.",
+                  "requires": "planeswalker/riftwright/reality_anchor/beacon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/beacon/lost_traveler_ping",
+                  "name": "Lost Traveler Ping",
+                  "effect": "notify owner of authorized lost visitor.",
+                  "requires": "planeswalker/riftwright/reality_anchor/beacon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/beacon/compass_thread",
+                  "name": "Compass Thread",
+                  "effect": "guide user to nearest bound anchor.",
+                  "requires": "planeswalker/riftwright/reality_anchor/beacon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/beacon/rest_charge",
+                  "name": "Rest Charge",
+                  "effect": "regenerate charge during peaceful anchoring.",
+                  "requires": "planeswalker/riftwright/reality_anchor/beacon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/beacon/recall_reserve",
+                  "name": "Recall Reserve",
+                  "effect": "set aside enough energy for emergency return.",
+                  "requires": "planeswalker/riftwright/reality_anchor/beacon",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/reality_anchor/bastion",
+              "name": "Bastion",
+              "behavior": "Turn an anchor into a defensive, destructible strategic objective with claim permissions.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/bastion/siege_flare",
+                  "name": "Siege Flare",
+                  "effect": "signal an ongoing attack on the anchor.",
+                  "requires": "planeswalker/riftwright/reality_anchor/bastion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/bastion/gate_lock",
+                  "name": "Gate Lock",
+                  "effect": "prohibit new enemies during vulnerability.",
+                  "requires": "planeswalker/riftwright/reality_anchor/bastion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/bastion/ally_muster",
+                  "name": "Ally Muster",
+                  "effect": "send a legal regroup point.",
+                  "requires": "planeswalker/riftwright/reality_anchor/bastion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/bastion/ward_pulse",
+                  "name": "Ward Pulse",
+                  "effect": "repel weak rift predators nearby.",
+                  "requires": "planeswalker/riftwright/reality_anchor/bastion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/bastion/break_alarm",
+                  "name": "Break Alarm",
+                  "effect": "notify owners on structural integrity loss.",
+                  "requires": "planeswalker/riftwright/reality_anchor/bastion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/bastion/last_light",
+                  "name": "Last Light",
+                  "effect": "keep return route visible during safe shutdown.",
+                  "requires": "planeswalker/riftwright/reality_anchor/bastion",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/reality_anchor/stabilizer",
+              "name": "Stabilizer",
+              "behavior": "Tune an anchor to suppress scars and control planar risk.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/stabilizer/scar_radar",
+                  "name": "Scar Radar",
+                  "effect": "reveal nearby anomaly signatures.",
+                  "requires": "planeswalker/riftwright/reality_anchor/stabilizer",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/stabilizer/frequency_lock",
+                  "name": "Frequency Lock",
+                  "effect": "hold a successful minigame calibration.",
+                  "requires": "planeswalker/riftwright/reality_anchor/stabilizer",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/stabilizer/instability_sink",
+                  "name": "Instability Sink",
+                  "effect": "bleed charge into local stability.",
+                  "requires": "planeswalker/riftwright/reality_anchor/stabilizer",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/stabilizer/predator_repellent",
+                  "name": "Predator Repellent",
+                  "effect": "discourage new rift predator arrivals.",
+                  "requires": "planeswalker/riftwright/reality_anchor/stabilizer",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/stabilizer/safe_zone_ring",
+                  "name": "Safe Zone Ring",
+                  "effect": "reveal suppression radius clearly.",
+                  "requires": "planeswalker/riftwright/reality_anchor/stabilizer",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/reality_anchor/stabilizer/overheat_vent",
+                  "name": "Overheat Vent",
+                  "effect": "discharge excess safely after sustained use.",
+                  "requires": "planeswalker/riftwright/reality_anchor/stabilizer",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/riftwright/impossible_citadel",
+          "name": "Impossible Citadel",
+          "base_mechanic": "Ultimate: project a temporary traversable citadel-shaped spatial structure in legal terrain, with clear duration and capacity limits.",
+          "modifiers": [
+            {
+              "id": "planeswalker/riftwright/impossible_citadel/gatehouse",
+              "name": "Gatehouse",
+              "behavior": "Emphasize a guarded entry and controlled withdrawal.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/gatehouse/portcullis_fold",
+                  "name": "Portcullis Fold",
+                  "effect": "close a projected entrance temporarily.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/gatehouse",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/gatehouse/gate_sigil",
+                  "name": "Gate Sigil",
+                  "effect": "identify authorized crossing allies.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/gatehouse",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/gatehouse/crossbow_window",
+                  "name": "Crossbow Window",
+                  "effect": "provide safe temporary arrow slit.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/gatehouse",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/gatehouse/fallback_door",
+                  "name": "Fallback Door",
+                  "effect": "show safe exit route behind gate.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/gatehouse",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/gatehouse/ram_warning",
+                  "name": "Ram Warning",
+                  "effect": "react visibly to repeated impacts.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/gatehouse",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/gatehouse/last_defender",
+                  "name": "Last Defender",
+                  "effect": "extend exit grace for remaining occupants.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/gatehouse",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/impossible_citadel/watchtower",
+              "name": "Watchtower",
+              "behavior": "Emphasize observation, elevated defense and communications.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/watchtower/high_lens",
+                  "name": "High Lens",
+                  "effect": "reveal enemy movement in loaded area.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/watchtower",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/watchtower/signal_lantern",
+                  "name": "Signal Lantern",
+                  "effect": "mark threats to consenting allies.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/watchtower",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/watchtower/sniper_aperture",
+                  "name": "Sniper Aperture",
+                  "effect": "safe shooting angle through projected wall.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/watchtower",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/watchtower/perch_ladder",
+                  "name": "Perch Ladder",
+                  "effect": "auto-create short legal ascent.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/watchtower",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/watchtower/ground_survey",
+                  "name": "Ground Survey",
+                  "effect": "preview safe platform footprint.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/watchtower",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/watchtower/collapse_bell",
+                  "name": "Collapse Bell",
+                  "effect": "warn friendly watchers before dismissal.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/watchtower",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/impossible_citadel/sanctuary",
+              "name": "Sanctuary",
+              "behavior": "Emphasize temporary shelter and rescue, with strict combat limitations.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/sanctuary/refuge_floor",
+                  "name": "Refuge Floor",
+                  "effect": "provide valid collision space to rescued allies.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/sanctuary",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/sanctuary/healing_pause",
+                  "name": "Healing Pause",
+                  "effect": "allow normal regen in safe interior only.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/sanctuary",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/sanctuary/fog_barrier",
+                  "name": "Fog Barrier",
+                  "effect": "obscure line of sight without invulnerability.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/sanctuary",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/sanctuary/safe_evacuation",
+                  "name": "Safe Evacuation",
+                  "effect": "connect sanctuary to approved exit.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/sanctuary",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/sanctuary/companion_corner",
+                  "name": "Companion Corner",
+                  "effect": "reserve space for pets.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/sanctuary",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/impossible_citadel/sanctuary/release_ceremony",
+                  "name": "Release Ceremony",
+                  "effect": "discharge projection without trapping occupants.",
+                  "requires": "planeswalker/riftwright/impossible_citadel/sanctuary",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/riftwright/world_seam",
+          "name": "World Seam",
+          "base_mechanic": "Create a maintained, permissioned long-distance connection between two researched Planar Anchors for travel and Realmforge infrastructure.",
+          "modifiers": [
+            {
+              "id": "planeswalker/riftwright/world_seam/tradebound",
+              "name": "Tradebound",
+              "behavior": "Prioritize authorized low-rate inventory logistics and genuine resource conservation.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/world_seam/tradebound/invoice_sigil",
+                  "name": "Invoice Sigil",
+                  "effect": "record source/destination stack counts.",
+                  "requires": "planeswalker/riftwright/world_seam/tradebound",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/tradebound/cargo_quota",
+                  "name": "Cargo Quota",
+                  "effect": "set daily transfer limit.",
+                  "requires": "planeswalker/riftwright/world_seam/tradebound",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/tradebound/route_tariff",
+                  "name": "Route Tariff",
+                  "effect": "charge configured emerald upkeep if allowed.",
+                  "requires": "planeswalker/riftwright/world_seam/tradebound",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/tradebound/sealed_delivery",
+                  "name": "Sealed Delivery",
+                  "effect": "enforce destination receiver consent.",
+                  "requires": "planeswalker/riftwright/world_seam/tradebound",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/tradebound/return_manifest",
+                  "name": "Return Manifest",
+                  "effect": "report rejected cargo.",
+                  "requires": "planeswalker/riftwright/world_seam/tradebound",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/tradebound/market_beacon",
+                  "name": "Market Beacon",
+                  "effect": "expose permitted route on trade Atlas.",
+                  "requires": "planeswalker/riftwright/world_seam/tradebound",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/world_seam/siege_relief",
+              "name": "Siege Relief",
+              "behavior": "Create an emergency friendly supply/personnel link only to a destination that obeys siege and claim entry rules.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/world_seam/siege_relief/relief_muster",
+                  "name": "Relief Muster",
+                  "effect": "queue eligible allied travelers.",
+                  "requires": "planeswalker/riftwright/world_seam/siege_relief",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/siege_relief/supply_priority",
+                  "name": "Supply Priority",
+                  "effect": "move approved ammunition before volunteers.",
+                  "requires": "planeswalker/riftwright/world_seam/siege_relief",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/siege_relief/blockade_alert",
+                  "name": "Blockade Alert",
+                  "effect": "identify why a route is denied.",
+                  "requires": "planeswalker/riftwright/world_seam/siege_relief",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/siege_relief/medical_window",
+                  "name": "Medical Window",
+                  "effect": "allow a single escorted wounded ally.",
+                  "requires": "planeswalker/riftwright/world_seam/siege_relief",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/siege_relief/guard_count",
+                  "name": "Guard Count",
+                  "effect": "cap authorized troop passage.",
+                  "requires": "planeswalker/riftwright/world_seam/siege_relief",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/siege_relief/seal_on_capture",
+                  "name": "Seal on Capture",
+                  "effect": "disconnect if destination ownership changes.",
+                  "requires": "planeswalker/riftwright/world_seam/siege_relief",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/riftwright/world_seam/pilgrim_road",
+              "name": "Pilgrim Road",
+              "behavior": "Create stable civilian/party routes through discovered waypoints.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/riftwright/world_seam/pilgrim_road/travel_marker",
+                  "name": "Travel Marker",
+                  "effect": "show endpoint and costs before entry.",
+                  "requires": "planeswalker/riftwright/world_seam/pilgrim_road",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/pilgrim_road/public_registry",
+                  "name": "Public Registry",
+                  "effect": "advertise opt-in gate with access rules.",
+                  "requires": "planeswalker/riftwright/world_seam/pilgrim_road",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/pilgrim_road/safety_bell",
+                  "name": "Safety Bell",
+                  "effect": "show exit hazard warnings.",
+                  "requires": "planeswalker/riftwright/world_seam/pilgrim_road",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/pilgrim_road/companion_fare",
+                  "name": "Companion Fare",
+                  "effect": "reserve one tame animal slot.",
+                  "requires": "planeswalker/riftwright/world_seam/pilgrim_road",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/pilgrim_road/quiet_hours",
+                  "name": "Quiet Hours",
+                  "effect": "auto-limit route during configured siege risk.",
+                  "requires": "planeswalker/riftwright/world_seam/pilgrim_road",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/riftwright/world_seam/pilgrim_road/guide_atlas",
+                  "name": "Guide Atlas",
+                  "effect": "provide route to first-time visitors.",
+                  "requires": "planeswalker/riftwright/world_seam/pilgrim_road",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planeswalker/paradox",
+      "name": "Paradox",
+      "theme": "Echoes of decisions, causal misdirection and tactical control without true timeline rollback.",
+      "skills": [
+        {
+          "id": "planeswalker/paradox/parallel_self",
+          "name": "Parallel Self",
+          "base_mechanic": "Spawn a temporary non-item-bearing echo that replays bounded recorded movements/attacks with reduced effects and independent threat rules.",
+          "modifiers": [
+            {
+              "id": "planeswalker/paradox/parallel_self/shadow_record",
+              "name": "Shadow Record",
+              "behavior": "Echo repeats a brief prior action trace, including aim and legal melee swings.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/parallel_self/shadow_record/motion_archive",
+                  "name": "Motion Archive",
+                  "effect": "retain last valid five seconds of movement.",
+                  "requires": "planeswalker/paradox/parallel_self/shadow_record",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shadow_record/old_footsteps",
+                  "name": "Old Footsteps",
+                  "effect": "replay decoy sounds in sequence.",
+                  "requires": "planeswalker/paradox/parallel_self/shadow_record",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shadow_record/recorded_strike",
+                  "name": "Recorded Strike",
+                  "effect": "one past melee produces capped echo damage.",
+                  "requires": "planeswalker/paradox/parallel_self/shadow_record",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shadow_record/rewind_preview",
+                  "name": "Rewind Preview",
+                  "effect": "show where echo will finish.",
+                  "requires": "planeswalker/paradox/parallel_self/shadow_record",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shadow_record/trace_anchor",
+                  "name": "Trace Anchor",
+                  "effect": "echo starts at last safe ground cell.",
+                  "requires": "planeswalker/paradox/parallel_self/shadow_record",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shadow_record/no_duplicate_loot",
+                  "name": "No Duplicate Loot",
+                  "effect": "echo cannot produce loot-credit repeats.",
+                  "requires": "planeswalker/paradox/parallel_self/shadow_record",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/parallel_self/forked_intent",
+              "name": "Forked Intent",
+              "behavior": "Echo performs a second, chosen tactical route rather than rigid copying.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/parallel_self/forked_intent/split_path",
+                  "name": "Split Path",
+                  "effect": "draw an alternate short travel curve.",
+                  "requires": "planeswalker/paradox/parallel_self/forked_intent",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/forked_intent/crossing_guard",
+                  "name": "Crossing Guard",
+                  "effect": "echo draws one hostile attack.",
+                  "requires": "planeswalker/paradox/parallel_self/forked_intent",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/forked_intent/feint_direction",
+                  "name": "Feint Direction",
+                  "effect": "switch projected facing during its run.",
+                  "requires": "planeswalker/paradox/parallel_self/forked_intent",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/forked_intent/join_point",
+                  "name": "Join Point",
+                  "effect": "choose a safe regroup location.",
+                  "requires": "planeswalker/paradox/parallel_self/forked_intent",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/forked_intent/false_pursuit",
+                  "name": "False Pursuit",
+                  "effect": "echo appears to chase a selected hostile.",
+                  "requires": "planeswalker/paradox/parallel_self/forked_intent",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/forked_intent/fork_collapse",
+                  "name": "Fork Collapse",
+                  "effect": "recall echo into harmless afterimages.",
+                  "requires": "planeswalker/paradox/parallel_self/forked_intent",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/parallel_self/shared_burden",
+              "name": "Shared Burden",
+              "behavior": "Defensive echo intercepts limited projectiles/attention but not arbitrary damage.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/parallel_self/shared_burden/body_double",
+                  "name": "Body Double",
+                  "effect": "intercept one low-tier projectile.",
+                  "requires": "planeswalker/paradox/parallel_self/shared_burden",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shared_burden/threat_transfer",
+                  "name": "Threat Transfer",
+                  "effect": "draw bounded mob aggression.",
+                  "requires": "planeswalker/paradox/parallel_self/shared_burden",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shared_burden/cover_step",
+                  "name": "Cover Step",
+                  "effect": "echo moves between owner and attacker.",
+                  "requires": "planeswalker/paradox/parallel_self/shared_burden",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shared_burden/sacrifice_ring",
+                  "name": "Sacrifice Ring",
+                  "effect": "visibly shatter on intercept.",
+                  "requires": "planeswalker/paradox/parallel_self/shared_burden",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shared_burden/recovery_trace",
+                  "name": "Recovery Trace",
+                  "effect": "brief warning before last interception ends.",
+                  "requires": "planeswalker/paradox/parallel_self/shared_burden",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/parallel_self/shared_burden/companion_mirror",
+                  "name": "Companion Mirror",
+                  "effect": "protect one permitted nearby pet from stray projectile.",
+                  "requires": "planeswalker/paradox/parallel_self/shared_burden",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/paradox/anchor_point",
+          "name": "Anchor Point",
+          "base_mechanic": "Record your current legal location and movement vector for a brief return window; it never rewinds health, items, combat state or world blocks.",
+          "modifiers": [
+            {
+              "id": "planeswalker/paradox/anchor_point/return_to_sender",
+              "name": "Return to Sender",
+              "behavior": "Recall to the verified location after a short delay.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/anchor_point/return_to_sender/placement_mark",
+                  "name": "Placement Mark",
+                  "effect": "display translucent return silhouette.",
+                  "requires": "planeswalker/paradox/anchor_point/return_to_sender",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/return_to_sender/pursuit_cut",
+                  "name": "Pursuit Cut",
+                  "effect": "enemies lose your old trajectory for a beat.",
+                  "requires": "planeswalker/paradox/anchor_point/return_to_sender",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/return_to_sender/floor_recheck",
+                  "name": "Floor Recheck",
+                  "effect": "verify exit every return attempt.",
+                  "requires": "planeswalker/paradox/anchor_point/return_to_sender",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/return_to_sender/grounded_wake",
+                  "name": "Grounded Wake",
+                  "effect": "leave a harmless marker at origin.",
+                  "requires": "planeswalker/paradox/anchor_point/return_to_sender",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/return_to_sender/fast_recall",
+                  "name": "Fast Recall",
+                  "effect": "reduce cast wind-up after successful mark.",
+                  "requires": "planeswalker/paradox/anchor_point/return_to_sender",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/return_to_sender/recall_abort",
+                  "name": "Recall Abort",
+                  "effect": "refund unused return charge on invalid exit.",
+                  "requires": "planeswalker/paradox/anchor_point/return_to_sender",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/anchor_point/slipclock",
+              "name": "Slipclock",
+              "behavior": "Use anchor as a momentum/trajectory rewind tool without changing server time.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/anchor_point/slipclock/velocity_trace",
+                  "name": "Velocity Trace",
+                  "effect": "preview recorded movement vector.",
+                  "requires": "planeswalker/paradox/anchor_point/slipclock",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/slipclock/fall_reversal",
+                  "name": "Fall Reversal",
+                  "effect": "restore safe earlier downward speed.",
+                  "requires": "planeswalker/paradox/anchor_point/slipclock",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/slipclock/corner_momentum",
+                  "name": "Corner Momentum",
+                  "effect": "preserve turn vector through return.",
+                  "requires": "planeswalker/paradox/anchor_point/slipclock",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/slipclock/dash_echo",
+                  "name": "Dash Echo",
+                  "effect": "show last dash silhouette.",
+                  "requires": "planeswalker/paradox/anchor_point/slipclock",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/slipclock/soft_clock",
+                  "name": "Soft Clock",
+                  "effect": "clamp return speed to safe cap.",
+                  "requires": "planeswalker/paradox/anchor_point/slipclock",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/slipclock/vector_exchange",
+                  "name": "Vector Exchange",
+                  "effect": "trade forward momentum for sideways step.",
+                  "requires": "planeswalker/paradox/anchor_point/slipclock",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/anchor_point/second_breath",
+              "name": "Second Breath",
+              "behavior": "Return to a prior legal position while cleansing a limited movement debuff, never restoring health.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/anchor_point/second_breath/debuff_ledger",
+                  "name": "Debuff Ledger",
+                  "effect": "show removable movement effects.",
+                  "requires": "planeswalker/paradox/anchor_point/second_breath",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/second_breath/pressure_relief",
+                  "name": "Pressure Relief",
+                  "effect": "clear one ordinary slow effect.",
+                  "requires": "planeswalker/paradox/anchor_point/second_breath",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/second_breath/air_pocket",
+                  "name": "Air Pocket",
+                  "effect": "secure safe breathing space on return.",
+                  "requires": "planeswalker/paradox/anchor_point/second_breath",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/second_breath/brace_return",
+                  "name": "Brace Return",
+                  "effect": "shorten immediate knockback window.",
+                  "requires": "planeswalker/paradox/anchor_point/second_breath",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/second_breath/no_erasure",
+                  "name": "No Erasure",
+                  "effect": "display damage not rewound.",
+                  "requires": "planeswalker/paradox/anchor_point/second_breath",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/anchor_point/second_breath/stagger_echo",
+                  "name": "Stagger Echo",
+                  "effect": "leave a visible marker of previous knockback.",
+                  "requires": "planeswalker/paradox/anchor_point/second_breath",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/paradox/spatial_reversal",
+          "name": "Spatial Reversal",
+          "base_mechanic": "Swap positions with an eligible, legal target under range and immunity rules; or exchange two valid anchored objects of permitted types.",
+          "modifiers": [
+            {
+              "id": "planeswalker/paradox/spatial_reversal/swap",
+              "name": "Swap",
+              "behavior": "Combat positional exchange with a valid hostile, excluding bosses/claim protected targets.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/swap/range_chain",
+                  "name": "Range Chain",
+                  "effect": "display max legal swap tether.",
+                  "requires": "planeswalker/paradox/spatial_reversal/swap",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/swap/mutual_preview",
+                  "name": "Mutual Preview",
+                  "effect": "both arrival silhouettes visible.",
+                  "requires": "planeswalker/paradox/spatial_reversal/swap",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/swap/footing_test",
+                  "name": "Footing Test",
+                  "effect": "fail if either safe landing is absent.",
+                  "requires": "planeswalker/paradox/spatial_reversal/swap",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/swap/shield_side",
+                  "name": "Shield Side",
+                  "effect": "force target to reassess facing.",
+                  "requires": "planeswalker/paradox/spatial_reversal/swap",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/swap/team_exception",
+                  "name": "Team Exception",
+                  "effect": "require consent for allied player swap.",
+                  "requires": "planeswalker/paradox/spatial_reversal/swap",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/swap/breakout",
+                  "name": "Breakout",
+                  "effect": "let a strong hostile interrupt channel.",
+                  "requires": "planeswalker/paradox/spatial_reversal/swap",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/spatial_reversal/feint",
+              "name": "Feint",
+              "behavior": "Appear to swap but reposition only yourself and place a false afterimage.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/feint/phantom_departure",
+                  "name": "Phantom Departure",
+                  "effect": "show fake target relocation.",
+                  "requires": "planeswalker/paradox/spatial_reversal/feint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/feint/blind_corner",
+                  "name": "Blind Corner",
+                  "effect": "prefer a safe off-axis landing.",
+                  "requires": "planeswalker/paradox/spatial_reversal/feint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/feint/duel_echo",
+                  "name": "Duel Echo",
+                  "effect": "animate a delayed counterfeit strike.",
+                  "requires": "planeswalker/paradox/spatial_reversal/feint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/feint/threat_break",
+                  "name": "Threat Break",
+                  "effect": "redirect one hostile targeting choice.",
+                  "requires": "planeswalker/paradox/spatial_reversal/feint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/feint/mark_decay",
+                  "name": "Mark Decay",
+                  "effect": "fake afterimage fades in world time.",
+                  "requires": "planeswalker/paradox/spatial_reversal/feint",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/feint/second_look",
+                  "name": "Second Look",
+                  "effect": "reveal whether target fell for feint.",
+                  "requires": "planeswalker/paradox/spatial_reversal/feint",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/spatial_reversal/escort",
+              "name": "Escort",
+              "behavior": "Consent-based friendly position exchange for rescue, mobility and puzzles.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/escort/partner_consent",
+                  "name": "Partner Consent",
+                  "effect": "require explicit teammate permission.",
+                  "requires": "planeswalker/paradox/spatial_reversal/escort",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/escort/ledge_rescue",
+                  "name": "Ledge Rescue",
+                  "effect": "trade with an ally in fall danger.",
+                  "requires": "planeswalker/paradox/spatial_reversal/escort",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/escort/queue_beacon",
+                  "name": "Queue Beacon",
+                  "effect": "signal intended landing positions.",
+                  "requires": "planeswalker/paradox/spatial_reversal/escort",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/escort/safe_exchange",
+                  "name": "Safe Exchange",
+                  "effect": "auto-cancel if either exit turns unsafe.",
+                  "requires": "planeswalker/paradox/spatial_reversal/escort",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/escort/companion_support",
+                  "name": "Companion Support",
+                  "effect": "allow permitted tame owner swap route.",
+                  "requires": "planeswalker/paradox/spatial_reversal/escort",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/spatial_reversal/escort/hand_off_signal",
+                  "name": "Hand-Off Signal",
+                  "effect": "notify party when both moved.",
+                  "requires": "planeswalker/paradox/spatial_reversal/escort",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/paradox/unmade_moment",
+          "name": "Unmade Moment",
+          "base_mechanic": "Temporarily suspend an eligible projectile or attack event in a visible causal pocket, later releasing it safely; never freezes global server time.",
+          "modifiers": [
+            {
+              "id": "planeswalker/paradox/unmade_moment/suspended_bolt",
+              "name": "Suspended Bolt",
+              "behavior": "Catch and redirect a small number of actual projectiles within a strict budget.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/unmade_moment/suspended_bolt/stasis_orbit",
+                  "name": "Stasis Orbit",
+                  "effect": "visibly store one caught arrow.",
+                  "requires": "planeswalker/paradox/unmade_moment/suspended_bolt",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/suspended_bolt/aim_release",
+                  "name": "Aim Release",
+                  "effect": "redirect held projectile by server raycast.",
+                  "requires": "planeswalker/paradox/unmade_moment/suspended_bolt",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/suspended_bolt/friendly_mark",
+                  "name": "Friendly Mark",
+                  "effect": "prevent redirect into a protected ally.",
+                  "requires": "planeswalker/paradox/unmade_moment/suspended_bolt",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/suspended_bolt/arrow_age",
+                  "name": "Arrow Age",
+                  "effect": "preserve original damage/age limits.",
+                  "requires": "planeswalker/paradox/unmade_moment/suspended_bolt",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/suspended_bolt/expiry_burst",
+                  "name": "Expiry Burst",
+                  "effect": "discard expired arrow as harmless FX.",
+                  "requires": "planeswalker/paradox/unmade_moment/suspended_bolt",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/suspended_bolt/orbit_count",
+                  "name": "Orbit Count",
+                  "effect": "HUD displays stored projectile capacity.",
+                  "requires": "planeswalker/paradox/unmade_moment/suspended_bolt",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/unmade_moment/delayed_blow",
+              "name": "Delayed Blow",
+              "behavior": "Turn an eligible incoming melee attack into a telegraphed delayed impact instead of full immunity.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/unmade_moment/delayed_blow/impact_token",
+                  "name": "Impact Token",
+                  "effect": "display stored blow direction.",
+                  "requires": "planeswalker/paradox/unmade_moment/delayed_blow",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/delayed_blow/guard_change",
+                  "name": "Guard Change",
+                  "effect": "release from original attack angle.",
+                  "requires": "planeswalker/paradox/unmade_moment/delayed_blow",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/delayed_blow/clean_dodge",
+                  "name": "Clean Dodge",
+                  "effect": "avoiding release grants small charge.",
+                  "requires": "planeswalker/paradox/unmade_moment/delayed_blow",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/delayed_blow/pressure_meter",
+                  "name": "Pressure Meter",
+                  "effect": "track one pending attack only.",
+                  "requires": "planeswalker/paradox/unmade_moment/delayed_blow",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/delayed_blow/timed_exit",
+                  "name": "Timed Exit",
+                  "effect": "force release before long timeout.",
+                  "requires": "planeswalker/paradox/unmade_moment/delayed_blow",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/delayed_blow/no_stacking",
+                  "name": "No Stacking",
+                  "effect": "reject second stored blow before resolution.",
+                  "requires": "planeswalker/paradox/unmade_moment/delayed_blow",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/unmade_moment/counterfactual",
+              "name": "Counterfactual",
+              "behavior": "Reveal and temporarily choose one of two visible, bounded attack outcomes by moving correctly.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/unmade_moment/counterfactual/two_futures",
+                  "name": "Two Futures",
+                  "effect": "project safe/dangerous impact ghosts.",
+                  "requires": "planeswalker/paradox/unmade_moment/counterfactual",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/counterfactual/choice_step",
+                  "name": "Choice Step",
+                  "effect": "select path by physical movement.",
+                  "requires": "planeswalker/paradox/unmade_moment/counterfactual",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/counterfactual/fork_flash",
+                  "name": "Fork Flash",
+                  "effect": "communicate chosen branch to opponent.",
+                  "requires": "planeswalker/paradox/unmade_moment/counterfactual",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/counterfactual/missed_fate",
+                  "name": "Missed Fate",
+                  "effect": "a successful dodge leaves an echo.",
+                  "requires": "planeswalker/paradox/unmade_moment/counterfactual",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/counterfactual/cause_lock",
+                  "name": "Cause Lock",
+                  "effect": "freeze a chosen outcome until resolution.",
+                  "requires": "planeswalker/paradox/unmade_moment/counterfactual",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/unmade_moment/counterfactual/fair_warning",
+                  "name": "Fair Warning",
+                  "effect": "enemy sees delayed attack telegraph.",
+                  "requires": "planeswalker/paradox/unmade_moment/counterfactual",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/paradox/convergence",
+          "name": "Convergence",
+          "base_mechanic": "Ultimate: create a short-lived local field where echoes of possible movements and attacks coexist, constrained by damage and entity caps.",
+          "modifiers": [
+            {
+              "id": "planeswalker/paradox/convergence/manyfold",
+              "name": "Manyfold",
+              "behavior": "Increase tactical parallel selves without creating real new players.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/convergence/manyfold/three_possibilities",
+                  "name": "Three Possibilities",
+                  "effect": "show up to three distinct echo trails.",
+                  "requires": "planeswalker/paradox/convergence/manyfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/manyfold/distinct_targets",
+                  "name": "Distinct Targets",
+                  "effect": "each echo selects a different nearby hostile.",
+                  "requires": "planeswalker/paradox/convergence/manyfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/manyfold/crossed_paths",
+                  "name": "Crossed Paths",
+                  "effect": "echoes stagger enemies at intersections.",
+                  "requires": "planeswalker/paradox/convergence/manyfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/manyfold/collapse_chorus",
+                  "name": "Collapse Chorus",
+                  "effect": "simultaneous echoes vanish in staged pulses.",
+                  "requires": "planeswalker/paradox/convergence/manyfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/manyfold/identity_thread",
+                  "name": "Identity Thread",
+                  "effect": "owner always recognizable among copies.",
+                  "requires": "planeswalker/paradox/convergence/manyfold",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/manyfold/echo_budget",
+                  "name": "Echo Budget",
+                  "effect": "automatically cull oldest visual clone first.",
+                  "requires": "planeswalker/paradox/convergence/manyfold",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/convergence/fixed_point",
+              "name": "Fixed Point",
+              "behavior": "Protect an objective with a stability field that restrains movement distortion, not invulnerability.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/convergence/fixed_point/anchor_bubble",
+                  "name": "Anchor Bubble",
+                  "effect": "exclude foreign teleport into the core.",
+                  "requires": "planeswalker/paradox/convergence/fixed_point",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/fixed_point/pressure_ring",
+                  "name": "Pressure Ring",
+                  "effect": "announce attempted distortion of the field.",
+                  "requires": "planeswalker/paradox/convergence/fixed_point",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/fixed_point/ally_bearing",
+                  "name": "Ally Bearing",
+                  "effect": "reduce friendly forced movement.",
+                  "requires": "planeswalker/paradox/convergence/fixed_point",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/fixed_point/ground_mark",
+                  "name": "Ground Mark",
+                  "effect": "reveal safe standing cells.",
+                  "requires": "planeswalker/paradox/convergence/fixed_point",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/fixed_point/stability_exchange",
+                  "name": "Stability Exchange",
+                  "effect": "spend charge to hold ring briefly.",
+                  "requires": "planeswalker/paradox/convergence/fixed_point",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/fixed_point/field_break",
+                  "name": "Field Break",
+                  "effect": "show enemy counterplay to disrupt it.",
+                  "requires": "planeswalker/paradox/convergence/fixed_point",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/paradox/convergence/unwritten_hour",
+              "name": "Unwritten Hour",
+              "behavior": "Manipulate resolution order of eligible projectiles and movement inside the field, without rewinding world state.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/paradox/convergence/unwritten_hour/deferred_arrow",
+                  "name": "Deferred Arrow",
+                  "effect": "queue a permitted projectile briefly.",
+                  "requires": "planeswalker/paradox/convergence/unwritten_hour",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/unwritten_hour/first_exit",
+                  "name": "First Exit",
+                  "effect": "privilege safe civilian movement over combat impacts.",
+                  "requires": "planeswalker/paradox/convergence/unwritten_hour",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/unwritten_hour/afterimage_ledger",
+                  "name": "Afterimage Ledger",
+                  "effect": "show impending released events.",
+                  "requires": "planeswalker/paradox/convergence/unwritten_hour",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/unwritten_hour/cause_line",
+                  "name": "Cause Line",
+                  "effect": "connect delayed effect to its origin.",
+                  "requires": "planeswalker/paradox/convergence/unwritten_hour",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/unwritten_hour/forced_resolution",
+                  "name": "Forced Resolution",
+                  "effect": "discharge pending events when field closes.",
+                  "requires": "planeswalker/paradox/convergence/unwritten_hour",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/paradox/convergence/unwritten_hour/no_double_hit",
+                  "name": "No Double Hit",
+                  "effect": "enforce once-only event consumption.",
+                  "requires": "planeswalker/paradox/convergence/unwritten_hour",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planeswalker/worldbreaker",
+      "name": "Worldbreaker",
+      "theme": "Risk/reward gravity, fractures, unstable summons and temporary devastation.",
+      "skills": [
+        {
+          "id": "planeswalker/worldbreaker/gravity_well",
+          "name": "Gravity Well",
+          "base_mechanic": "Generate a visible short-duration vector field that pulls eligible mobs and loose entities toward a bounded center.",
+          "modifiers": [
+            {
+              "id": "planeswalker/worldbreaker/gravity_well/collapse_core",
+              "name": "Collapse Core",
+              "behavior": "A precise enemy grouping field with strong central attraction.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/collapse_core/center_weight",
+                  "name": "Center Weight",
+                  "effect": "hostiles nearest core pull first.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/collapse_core",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/collapse_core/tether_lines",
+                  "name": "Tether Lines",
+                  "effect": "render force direction on affected mobs.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/collapse_core",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/collapse_core/shell_limit",
+                  "name": "Shell Limit",
+                  "effect": "exclude protected allies and tame mobs.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/collapse_core",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/collapse_core/gravity_drag",
+                  "name": "Gravity Drag",
+                  "effect": "slow charges aimed away from core.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/collapse_core",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/collapse_core/heavy_anchor",
+                  "name": "Heavy Anchor",
+                  "effect": "resist displacement of the well itself.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/collapse_core",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/collapse_core/core_snap",
+                  "name": "Core Snap",
+                  "effect": "end with a nonterrain damaging shock pulse.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/collapse_core",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/gravity_well/inversion",
+              "name": "Inversion",
+              "behavior": "Flip gravity in a narrow upward column, then lower eligible entities safely.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/inversion/lift_column",
+                  "name": "Lift Column",
+                  "effect": "suspend permitted mobs upward.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/inversion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/inversion/safety_ceiling",
+                  "name": "Safety Ceiling",
+                  "effect": "stop upward motion before collision.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/inversion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/inversion/falling_halo",
+                  "name": "Falling Halo",
+                  "effect": "mark projected landing region.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/inversion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/inversion/feather_end",
+                  "name": "Feather End",
+                  "effect": "cap landing velocity.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/inversion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/inversion/projectile_rise",
+                  "name": "Projectile Rise",
+                  "effect": "curve arrows upward through column.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/inversion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/inversion/inverse_warning",
+                  "name": "Inverse Warning",
+                  "effect": "visible countdown before gravity restores.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/inversion",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/gravity_well/shear_orbit",
+              "name": "Shear Orbit",
+              "behavior": "Make approaching projectiles and enemies circulate the core rather than directly fall in.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/shear_orbit/orbit_ring",
+                  "name": "Orbit Ring",
+                  "effect": "display active capture radius.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/shear_orbit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/shear_orbit/arrow_spin",
+                  "name": "Arrow Spin",
+                  "effect": "curve eligible hostile arrows tangentially.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/shear_orbit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/shear_orbit/slingshot_exit",
+                  "name": "Slingshot Exit",
+                  "effect": "release stored projectile outward once.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/shear_orbit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/shear_orbit/mob_drift",
+                  "name": "Mob Drift",
+                  "effect": "shove approaching hostiles sideways.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/shear_orbit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/shear_orbit/ally_path",
+                  "name": "Ally Path",
+                  "effect": "show safe crossing lane.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/shear_orbit",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/gravity_well/shear_orbit/shatter_orbit",
+                  "name": "Shatter Orbit",
+                  "effect": "abruptly but safely dismiss vector field.",
+                  "requires": "planeswalker/worldbreaker/gravity_well/shear_orbit",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/worldbreaker/fractured_ground",
+          "name": "Fractured Ground",
+          "base_mechanic": "Project temporary phase-unstable tiles over valid surface; collision and movement effects expire without permanent block replacement.",
+          "modifiers": [
+            {
+              "id": "planeswalker/worldbreaker/fractured_ground/sinkhole",
+              "name": "Sinkhole",
+              "behavior": "Temporarily pull hostiles into shallow virtual depressions without changing terrain.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/sinkhole/edge_warning",
+                  "name": "Edge Warning",
+                  "effect": "paint unstable tile boundary.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/sinkhole",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/sinkhole/deep_step",
+                  "name": "Deep Step",
+                  "effect": "slow sprinting hostiles in zone.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/sinkhole",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/sinkhole/rescue_slot",
+                  "name": "Rescue Slot",
+                  "effect": "keep friendly path out of sink.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/sinkhole",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/sinkhole/false_floor",
+                  "name": "False Floor",
+                  "effect": "show illusion before activation.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/sinkhole",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/sinkhole/phase_grip",
+                  "name": "Phase Grip",
+                  "effect": "briefly catch eligible falling loot.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/sinkhole",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/sinkhole/earth_rejoin",
+                  "name": "Earth Rejoin",
+                  "effect": "smooth restoration of movement at expiry.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/sinkhole",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/fractured_ground/upthrust",
+              "name": "Upthrust",
+              "behavior": "Raise temporary illusion-solid pillars and short hazard platforms under targets.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/upthrust/pillar_pattern",
+                  "name": "Pillar Pattern",
+                  "effect": "select two safe rise points.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/upthrust",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/upthrust/launch_cushion",
+                  "name": "Launch Cushion",
+                  "effect": "clamp upward launch velocity.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/upthrust",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/upthrust/counter_tower",
+                  "name": "Counter Tower",
+                  "effect": "create anti-projectile raised cover.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/upthrust",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/upthrust/hinge_fall",
+                  "name": "Hinge Fall",
+                  "effect": "pillars lower before disappearing.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/upthrust",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/upthrust/crowd_split",
+                  "name": "Crowd Split",
+                  "effect": "separate a hostile pack safely.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/upthrust",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/upthrust/climb_marker",
+                  "name": "Climb Marker",
+                  "effect": "show allies usable platforms.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/upthrust",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/fractured_ground/broken_footing",
+              "name": "Broken Footing",
+              "behavior": "Transform a tactical region into shifting collision pads that disrupt hostile pathing.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/broken_footing/uncertain_step",
+                  "name": "Uncertain Step",
+                  "effect": "hostile AI hesitates before weak tile.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/broken_footing",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/broken_footing/rolling_crack",
+                  "name": "Rolling Crack",
+                  "effect": "effect propagates along limited line.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/broken_footing",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/broken_footing/firm_island",
+                  "name": "Firm Island",
+                  "effect": "leave a safe allied crossing lane.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/broken_footing",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/broken_footing/dust_echo",
+                  "name": "Dust Echo",
+                  "effect": "show previous crack path.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/broken_footing",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/broken_footing/rebuild_beat",
+                  "name": "Rebuild Beat",
+                  "effect": "tiles reset on predictable rhythm.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/broken_footing",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/fractured_ground/broken_footing/safe_release",
+                  "name": "Safe Release",
+                  "effect": "clear all debuffs as terrain visual ends.",
+                  "requires": "planeswalker/worldbreaker/fractured_ground/broken_footing",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/worldbreaker/spatial_collapse",
+          "name": "Spatial Collapse",
+          "base_mechanic": "Compress a cluster of eligible entities' relative positions, then release forces; never relocate into solid blocks or protected zones.",
+          "modifiers": [
+            {
+              "id": "planeswalker/worldbreaker/spatial_collapse/implosion",
+              "name": "Implosion",
+              "behavior": "Concentrate a crowd around a validated collision-safe point.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/implosion/crowd_budget",
+                  "name": "Crowd Budget",
+                  "effect": "cap max eligible enemies.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/implosion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/implosion/core_marker",
+                  "name": "Core Marker",
+                  "effect": "display chosen safe compression cell.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/implosion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/implosion/shield_tangle",
+                  "name": "Shield Tangle",
+                  "effect": "grouped hostiles briefly rotate aim.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/implosion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/implosion/collapse_delay",
+                  "name": "Collapse Delay",
+                  "effect": "telegraph before pull occurs.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/implosion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/implosion/packed_impact",
+                  "name": "Packed Impact",
+                  "effect": "single capped pulse from unique targets.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/implosion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/implosion/safe_scatter",
+                  "name": "Safe Scatter",
+                  "effect": "separate entities after collapse to avoid suffocation.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/implosion",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/spatial_collapse/outburst",
+              "name": "Outburst",
+              "behavior": "Spend collected compression as a radial knockback field.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/outburst/stored_force",
+                  "name": "Stored Force",
+                  "effect": "HUD shows force gained from unique targets.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/outburst",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/outburst/direction_wheel",
+                  "name": "Direction Wheel",
+                  "effect": "choose half-ring release direction.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/outburst",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/outburst/airspace_test",
+                  "name": "Airspace Test",
+                  "effect": "avoid sending targets into protected space.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/outburst",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/outburst/recoil_brace",
+                  "name": "Recoil Brace",
+                  "effect": "caster resists self-knockback.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/outburst",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/outburst/burst_ripple",
+                  "name": "Burst Ripple",
+                  "effect": "visible ring traces actual collision.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/outburst",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/outburst/slow_fade",
+                  "name": "Slow Fade",
+                  "effect": "release at safe velocity limit.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/outburst",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/spatial_collapse/rupture_chain",
+              "name": "Rupture Chain",
+              "behavior": "Create a bounded sequence of mini-collapse events across nearby valid ground.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/rupture_chain/three_seams",
+                  "name": "Three Seams",
+                  "effect": "place up to three linked legal points.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/rupture_chain",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/rupture_chain/chain_timing",
+                  "name": "Chain Timing",
+                  "effect": "stagger each collapse for counterplay.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/rupture_chain",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/rupture_chain/visible_fuse",
+                  "name": "Visible Fuse",
+                  "effect": "telegraph next location with line.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/rupture_chain",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/rupture_chain/link_sever",
+                  "name": "Link Sever",
+                  "effect": "enemies can disrupt a segment.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/rupture_chain",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/rupture_chain/momentum_relay",
+                  "name": "Momentum Relay",
+                  "effect": "displaced foes may enter next seam.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/rupture_chain",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/spatial_collapse/rupture_chain/final_seal",
+                  "name": "Final Seal",
+                  "effect": "automatically erase all remaining seams.",
+                  "requires": "planeswalker/worldbreaker/spatial_collapse/rupture_chain",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/worldbreaker/exile",
+          "name": "Exile",
+          "base_mechanic": "Isolate an eligible hostile entity in a temporary safe containment pocket or localized spatial cell; no infinite banishment, dupes or unauthorized player/boss displacement.",
+          "modifiers": [
+            {
+              "id": "planeswalker/worldbreaker/exile/banish",
+              "name": "Banish",
+              "behavior": "Quick non-damaging removal of an ordinary hostile mob for seconds, with safe return.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/exile/banish/exit_silhouette",
+                  "name": "Exit Silhouette",
+                  "effect": "show where mob will reappear.",
+                  "requires": "planeswalker/worldbreaker/exile/banish",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/banish/return_delay",
+                  "name": "Return Delay",
+                  "effect": "display exact remaining containment time.",
+                  "requires": "planeswalker/worldbreaker/exile/banish",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/banish/banish_limit",
+                  "name": "Banish Limit",
+                  "effect": "fail clearly on immune creatures.",
+                  "requires": "planeswalker/worldbreaker/exile/banish",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/banish/focus_cost",
+                  "name": "Focus Cost",
+                  "effect": "charge drains while pocket holds.",
+                  "requires": "planeswalker/worldbreaker/exile/banish",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/banish/safe_reentry",
+                  "name": "Safe Reentry",
+                  "effect": "validate collision-safe return coordinate.",
+                  "requires": "planeswalker/worldbreaker/exile/banish",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/banish/premature_release",
+                  "name": "Premature Release",
+                  "effect": "owner may end the pocket early.",
+                  "requires": "planeswalker/worldbreaker/exile/banish",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/exile/cage",
+              "name": "Cage",
+              "behavior": "Create a visible, breakable local extradimensional prison shell around eligible hostiles.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/exile/cage/windowed_walls",
+                  "name": "Windowed Walls",
+                  "effect": "players can view occupant inside.",
+                  "requires": "planeswalker/worldbreaker/exile/cage",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/cage/cage_integrity",
+                  "name": "Cage Integrity",
+                  "effect": "enemy attacks damage projection.",
+                  "requires": "planeswalker/worldbreaker/exile/cage",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/cage/ally_passage",
+                  "name": "Ally Passage",
+                  "effect": "friendly travelers do not become trapped.",
+                  "requires": "planeswalker/worldbreaker/exile/cage",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/cage/break_signal",
+                  "name": "Break Signal",
+                  "effect": "warn everyone before cage shatters.",
+                  "requires": "planeswalker/worldbreaker/exile/cage",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/cage/air_exchange",
+                  "name": "Air Exchange",
+                  "effect": "prevent suffocation or drowning exploits.",
+                  "requires": "planeswalker/worldbreaker/exile/cage",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/cage/no_captive_loot",
+                  "name": "No Captive Loot",
+                  "effect": "caged entity yields no duplicate drops.",
+                  "requires": "planeswalker/worldbreaker/exile/cage",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/exile/exchange",
+              "name": "Exchange",
+              "behavior": "Replace a single eligible hostile with a controlled Lost Echo decoy for a short interval.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/exile/exchange/echo_costume",
+                  "name": "Echo Costume",
+                  "effect": "clone only permitted visible silhouette.",
+                  "requires": "planeswalker/worldbreaker/exile/exchange",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/exchange/aggro_ledger",
+                  "name": "Aggro Ledger",
+                  "effect": "preserve original mob's combat target on return.",
+                  "requires": "planeswalker/worldbreaker/exile/exchange",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/exchange/decoy_taunt",
+                  "name": "Decoy Taunt",
+                  "effect": "false hostile draws nearby enemy attention.",
+                  "requires": "planeswalker/worldbreaker/exile/exchange",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/exchange/timer_ring",
+                  "name": "Timer Ring",
+                  "effect": "show original mob's return time.",
+                  "requires": "planeswalker/worldbreaker/exile/exchange",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/exchange/no_inventory_copy",
+                  "name": "No Inventory Copy",
+                  "effect": "echo never clones equipment inventory.",
+                  "requires": "planeswalker/worldbreaker/exile/exchange",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/exile/exchange/clean_return",
+                  "name": "Clean Return",
+                  "effect": "consume decoy and restore original exactly once.",
+                  "requires": "planeswalker/worldbreaker/exile/exchange",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "planeswalker/worldbreaker/worldbreak",
+          "name": "Worldbreak",
+          "base_mechanic": "Ultimate: fracture a bounded, telegraphed battlefield into multiple overlapping hazards; never destroy real terrain or spawn permanent unowned mobs.",
+          "modifiers": [
+            {
+              "id": "planeswalker/worldbreaker/worldbreak/rift_storm",
+              "name": "Rift Storm",
+              "behavior": "Spawn moving temporary fractures that modify travel and projectile paths.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/rift_storm/storm_front",
+                  "name": "Storm Front",
+                  "effect": "show motion direction before hazard arrives.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/rift_storm",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/rift_storm/rift_fork",
+                  "name": "Rift Fork",
+                  "effect": "bifurcate one legal projectile route.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/rift_storm",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/rift_storm/safe_eye",
+                  "name": "Safe Eye",
+                  "effect": "maintain a brief low-distortion center.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/rift_storm",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/rift_storm/storm_track",
+                  "name": "Storm Track",
+                  "effect": "render predicted moving zone.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/rift_storm",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/rift_storm/seam_close",
+                  "name": "Seam Close",
+                  "effect": "intentionally collapse one fracture to reduce danger.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/rift_storm",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/rift_storm/afterstorm",
+                  "name": "Afterstorm",
+                  "effect": "leave temporary cleansable scar event.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/rift_storm",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/worldbreak/planar_invasion",
+              "name": "Planar Invasion",
+              "behavior": "Call capped temporary extradimensional predators from a controlled breach; summons cannot be farmed for loot.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/planar_invasion/breach_horn",
+                  "name": "Breach Horn",
+                  "effect": "telegraph arrival with distant sound.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/planar_invasion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/planar_invasion/rift_spawn_cap",
+                  "name": "Rift Spawn Cap",
+                  "effect": "enforce per-player entity limit.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/planar_invasion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/planar_invasion/predator_recall",
+                  "name": "Predator Recall",
+                  "effect": "manually dismiss surviving creatures.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/planar_invasion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/planar_invasion/target_discipline",
+                  "name": "Target Discipline",
+                  "effect": "summons prefer marked ordinary hostiles.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/planar_invasion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/planar_invasion/ally_exclusion",
+                  "name": "Ally Exclusion",
+                  "effect": "summoned AI avoids approved friendlies.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/planar_invasion",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/planar_invasion/breach_seal",
+                  "name": "Breach Seal",
+                  "effect": "close source if claim or siege legality changes.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/planar_invasion",
+                  "default_point_cost": 1
+                }
+              ]
+            },
+            {
+              "id": "planeswalker/worldbreaker/worldbreak/ruined_horizon",
+              "name": "Ruined Horizon",
+              "behavior": "Transform perspective and spatial movement in a bounded projected field; no global world rewrite.",
+              "tertiaries": [
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/ruined_horizon/bent_line",
+                  "name": "Bent Line",
+                  "effect": "straighten projectile path for caster only.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/ruined_horizon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/ruined_horizon/horizon_lift",
+                  "name": "Horizon Lift",
+                  "effect": "create temporary rising safe platforms.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/ruined_horizon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/ruined_horizon/parallax_trap",
+                  "name": "Parallax Trap",
+                  "effect": "opponents see misleading nonblocking doubles.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/ruined_horizon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/ruined_horizon/distance_tax",
+                  "name": "Distance Tax",
+                  "effect": "hostiles require extra steps to cross zone.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/ruined_horizon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/ruined_horizon/anchor_fracture",
+                  "name": "Anchor Fracture",
+                  "effect": "eligible hostile gates become unstable but not unowned.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/ruined_horizon",
+                  "default_point_cost": 1
+                },
+                {
+                  "id": "planeswalker/worldbreaker/worldbreak/ruined_horizon/final_realignment",
+                  "name": "Final Realignment",
+                  "effect": "visibly restore all projected geometry on expiry.",
+                  "requires": "planeswalker/worldbreaker/worldbreak/ruined_horizon",
+                  "default_point_cost": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "declared_counts": {
+    "ascendancies": 5,
+    "skills": 25,
+    "modifiers": 75,
+    "tertiaries": 450
+  }
+}
