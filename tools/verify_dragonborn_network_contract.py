@@ -144,5 +144,21 @@ require_match(bridge,
 require("body.value().model().equals(preset.getModel())" in bridge,
         "appearance skin preset must match the selected body model")
 
+# Codec boundary regression checks: the newly registered handlers must retain their bounded readers.
+require_match(packets,
+              r"private static CompoundTag readCompound\(RegistryFriendlyByteBuf buf\)\s*\{"
+              r"\s*if\(buf\.readNbt\(NbtAccounter\.create\(65536\)\) instanceof CompoundTag tag\) return tag;"
+              r"\s*throw new io\.netty\.handler\.codec\.DecoderException",
+              "compound payloads must use a bounded NBT accounter and reject non-compound values")
+require_match(packets,
+              r"record OpenMenu[\s\S]*?buf\.writeNbt\(value\.ranks\)[\s\S]*?readCompound\(buf\)",
+              "OpenMenu ranks must use the bounded compound decoder")
+require_match(packets,
+              r"record SaveAppearance[\s\S]*?buf\.writeUtf\(value\.body,256\)[\s\S]*?buf\.writeNbt\(value\.skin\)[\s\S]*?buf\.readUtf\(256\)[\s\S]*?readCompound\(buf\)",
+              "appearance body text and skin must remain bounded by codec readers")
+require_match(packets,
+              r"record TrainingRank[\s\S]*?buf\.writeUtf\(value\.ability,256\)[\s\S]*?buf\.readUtf\(256\)",
+              "training ability text must retain its bounded codec")
+
 print("PASS: Dragonborn packet contract — 6 unique handlers/IDs, one registration entrypoint, "
-      "owner/range validation, bounded mount input, fresh wing-input safety and appearance validation.")
+      "owner/range validation, bounded mount input, fresh wing-input safety, appearance validation and bounded codec inputs.")
