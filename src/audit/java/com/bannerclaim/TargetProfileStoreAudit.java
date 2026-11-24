@@ -16,6 +16,16 @@ public final class TargetProfileStoreAudit {
         assertions++;
         if (!ok) throw new AssertionError(label);
     }
+    private static boolean wellFormedUtf16(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (Character.isHighSurrogate(c)) {
+                if (i + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(i + 1))) return false;
+                i++;
+            } else if (Character.isLowSurrogate(c)) return false;
+        }
+        return true;
+    }
     private static TargetProfileStore.Snapshot roundTrip(TargetProfileStore.Snapshot snapshot) throws Exception {
         Properties props = TargetProfileStore.write(snapshot);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -32,7 +42,7 @@ public final class TargetProfileStoreAudit {
         String emojiName = "🐉".repeat(31);
         String emojiNormalized = TargetProfileStore.normalizedName(emojiName);
         check(emojiNormalized.codePointCount(0, emojiNormalized.length()) == 30, "codepoint name limit");
-        check(!emojiNormalized.endsWith("\uD83D") && !emojiNormalized.endsWith("\uDE09"), "surrogate boundary");
+        check(wellFormedUtf16(emojiNormalized), "surrogate boundary");
         check(TargetProfileStore.validEntityId("minecraft:creeper"), "vanilla entity");
         check(TargetProfileStore.validEntityId("mod-example:boss/wyrm"), "modded path");
         check(!TargetProfileStore.validEntityId("minecraft:Capitals"), "uppercase reject");
