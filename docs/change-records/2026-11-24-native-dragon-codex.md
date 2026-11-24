@@ -15,8 +15,8 @@ Adds a native read-only Codex screen with a server-authoritative request/snapsho
 Recovered UI design cues from the archived feature/dragonborn-wyrmheart-v01 Codex screen, but deliberately did not port its DragonbornGraph purchase/unlock actions. The native screen uses current DragonCodex.CHAPTERS and Dragonborn.view() instead, avoiding the stale branch's discovery/progression dependency.
 
 ### Validation
-- Static audit: 25 source-contract predicates.
-- Python 3.13 syntax/self-test and predicate execution are available locally.
+- Static audit: 27 source-contract predicates.
+- Python 3.13 source-contract audit; 27 predicate checks manually cross-verified against exact fetched branch sources. Java 21 synthetic API-stub compilation and snapshot codec round-trip/array defensive-copy/decoder-bounds harness passed.
 - NOT VERIFIED: full Java/NeoForge compile, client classloading, payload codec execution, screen rendering or multiplayer playtest. GitHub Actions has repeatedly failed before runner assignment.
 
 ### Rollback
