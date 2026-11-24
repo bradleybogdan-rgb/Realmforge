@@ -1,5 +1,6 @@
 package com.bannerclaim;
 
+import com.bannerclaim.ascendancy.dragonborn.DragonPackets;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +23,7 @@ public final class ClaimMapNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("12");
         UnifiedWheelNet.register(registrar);
+        DragonPackets.register(registrar);
         registrar.playToClient(HoldSelectionPayload.TYPE,HoldSelectionPayload.STREAM_CODEC,
             (payload,context)->context.enqueueWork(()->PatrolMapClick.beginHolding(payload.name(),payload.dimension())));
         registrar.playToServer(RegimentLODInterestPayload.TYPE,RegimentLODInterestPayload.STREAM_CODEC,
