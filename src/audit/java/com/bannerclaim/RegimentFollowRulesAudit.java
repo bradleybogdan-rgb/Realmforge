@@ -52,6 +52,7 @@ public final class RegimentFollowRulesAudit {
         check(RegimentFollowRules.decide(true,true,true,Double.POSITIVE_INFINITY,10) == STOP, "infinite separation");
         check(RegimentFollowRules.decide(true,true,true,10000,Double.NaN) == RETARGET, "NaN drift forces retarget");
         check(RegimentFollowRules.decide(true,true,true,10000,Double.POSITIVE_INFINITY) == RETARGET, "infinite drift forces retarget");
+        check(RegimentFollowRules.decide(true,true,true,10000,-1.0) == RETARGET, "negative drift square forces retarget");
         for (var a : RegimentFollowRules.Action.values()) {
             check(a.name().length() >= 4, "stable enum action " + a);
         }
