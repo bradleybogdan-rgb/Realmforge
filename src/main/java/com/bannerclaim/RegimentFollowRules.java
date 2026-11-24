@@ -22,7 +22,7 @@ public final class RegimentFollowRules {
             return Action.STOP;
         if (!marching)
             return separationSq > (double)START_RADIUS * START_RADIUS ? Action.START : Action.KEEP;
-        if (!Double.isFinite(targetDriftSq) || targetDriftSq >= (double)RETARGET_RADIUS * RETARGET_RADIUS)
+        if (!Double.isFinite(targetDriftSq) || targetDriftSq < 0.0 || targetDriftSq >= (double)RETARGET_RADIUS * RETARGET_RADIUS)
             return Action.RETARGET;
         return Action.KEEP;
     }
