@@ -1,0 +1,44 @@
+# Dragonborn V18 instant sea-lightning trunk recovery — 2026-11-24
+
+**Status:** Recovered production-source method proposed; exact-source contract audited; Java/NeoForge build and in-world verification pending.
+**Date (UTC):** 2026-11-24
+**Issue / PR / source commit:** Recovery from the archived V18 sea-lightning patch; PR pending creation.
+**Resulting artifact:** None built.
+
+## Intent / requested behavior
+
+Restore the V18 reliability fallback that emits a full-length, immediate luminous particle trunk alongside the persistent connected lightning mesh, so sea-dragon lightning remains visible when a graphics mod does not draw the long custom ribbon.
+
+## Before and after
+
+Before: DragonBreathLightningV16.emit calls pulseVisibleTrunk, but the current main implementation of that method is empty. The archived V18 source supplies the missing method. After: the exact archived method is transplanted into the empty main method, emitting a bounded set of billboard fallback particles over the entire mouth-to-hit path on the same tick. The connected V19 mesh renderer, channel behavior, ground residue and sound logic remain unchanged.
+
+## Files and systems touched
+
+- src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonBreathLightningV16.java: restore the exact archived pulseVisibleTrunk method.
+- tools/audit_v18_lightning_fallback.py: add a source-contract audit for segment bounds, endpoint inclusion, path envelope, sprite layers, existing emitter call and existing TrunkSpark lifetime/fullbright/fade.
+- .github/workflows/source-build-and-traceability.yml: run the source-contract audit in CI.
+- This dated record.
+
+## Save and network compatibility
+
+No NBT, SavedData, entity IDs, registries, payloads, network protocol or server gameplay changes. This is a client-side visual-only recovery. It adds no damage, attack, collision or world mutation path. No save or network migration.
+
+## Tests and results
+
+- PASS: 16/16 connected exact-source contract assertions against fetched current main and archived V18 source blobs, before creating the branch. Verified the empty main method, archived replacement, 112-step bound, minimum/spacing, endpoint-inclusive loop, sinusoidal envelope, tick phase, crosswind basis, two atlas layers, two particle-add sites, existing emitter call, existing TrunkSpark lifetime/fullbright/fade, and absence of a damage path.
+- PASS: Python audit syntax and block-parser were checked against a synthetic fixture earlier in this run; this does not execute the audit against a Realmforge checkout.
+- PENDING: Committed audit execution from a checkout, Java 21 NeoForge compilation, GPU/shader rendering, particle/resource registration, server/client test and in-world sea-dragon breath test. Hosted Actions jobs remain failing before steps, so they do not provide a compile verdict.
+
+## Artifact provenance
+
+- Base main SHA: ac93b6f1a9b41559bbb973c7c01f6b41a1c00e55.
+- Current main file blob: 7cfa46a0f82ffdf2f7305ad7164a47d3482451f3.
+- Archived V18 file blob: 443d14f207f8adb086485f8363b36df1dab4d578.
+- Original V18 test source blob: f398c58dbb141a7e0942ddde364e4e0c3f5a8b93.
+- Archived patch source: recovery/2026-11-dragonborn/by-patch/Realmforge-V18-Lightning-Patch/developer_source/DragonBreathLightningV16.java.
+- No source-built JAR or runtime test result.
+
+## Rollback / removal
+
+Revert the production-file method transplant and remove the audit/workflow step and record. No save or network migration is required.
