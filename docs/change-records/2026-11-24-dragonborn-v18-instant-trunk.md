@@ -50,3 +50,10 @@ Revert the production-file method transplant and remove the audit/workflow step 
 - The 48-block simulation emits 141 fallback particles per method invocation; the hard 112-segment cap yields 170. This is a bounded synthetic particle-count result, not a client-performance benchmark.
 - The script was tested against a synthetic fixture containing the recovered method. It is now wired into the workflow for execution against the repository checkout; that checkout execution and hosted CI remain pending.
 - Stubs do not verify real Minecraft particle lifecycle, graphics/resource loading, or GPU rendering.
+
+
+## Archive source cross-check
+
+- Fetched the archived patch source at \`recovery/2026-11-dragonborn/by-patch/Realmforge-V18-Lightning-Patch/developer_source/DragonBreathLightningV16.java\`, blob \`443d14f207f8adb086485f8363b36df1dab4d578\`.
+- Fetched the recovered production source on the PR branch, blob \`3e25bc480303b56ac64937548488d944b8be41e0\`.
+- **PASS:** Extracted \`private static void pulseVisibleTrunk\` methods compared equal byte-for-byte (1,572 characters); this confirms the method transplant matches the archived method exactly.
