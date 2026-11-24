@@ -28,3 +28,10 @@ Remove DragonCodexNetwork.java, DragonCodexScreen.java, the audit, workflow and 
 - Correct the self-test's stale printed count (it claimed 21 despite 27 predicates).
 - Self-test now asserts the expected predicate count, unique labels, and boolean predicate shape, and prints the actual count.
 - The source-contract workflow executes self-test before the full audit. No production, save, payload or runtime behavior changes.
+
+
+### Payload protocol compatibility — November 24, 2026
+
+- Bumped the shared `ProgressSync` registrar from protocol `11` to `12` because the native Codex adds two non-optional payload IDs.
+- The committed source-contract audit now requires version 12 and rejects the prior value; the audit count is 28.
+- Updated client and server are required for this Codex integration. Older payload-set compatibility is not implemented or tested.
