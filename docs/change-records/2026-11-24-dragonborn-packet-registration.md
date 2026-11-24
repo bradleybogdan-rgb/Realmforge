@@ -51,3 +51,11 @@ The existing payload protocol version `12` is retained because this change does 
 ## Rollback / removal
 
 Revert this PR to remove the import/registration call, static audit, workflow step and this record. No world-save migration or cleanup is required. Reverting restores the previous unregistered Dragonborn packet state, so companion menus, orders, visuals and wing input will again be unavailable.
+
+
+## Follow-up — bounded codec regression coverage (November 24, 2026)
+
+- Expanded the source-contract audit to verify the 65,536-byte NBT accounter and reject non-compound reads, confirm the OpenMenu rank tag and SaveAppearance skin use the bounded compound reader, and preserve 256-character bounds on appearance-body and training-ability codec strings.
+- **PASS:** 34/34 exact-source contract checks executed in the connected-source harness against fetched GitHub source (the four codec-boundary checks included). This is a source inspection harness, not a local checkout execution of the committed Python audit and not a Java/NeoForge build.
+- The committed Python audit now contains these additional checks and remains wired into the PR workflow. Full checkout execution, Java 21 build and dedicated-server/client tests remain pending.
+- No runtime code, payload IDs, codec wire format, protocol version, save data or registry changes were made. Rollback remains the targeted revert of PR #108.
