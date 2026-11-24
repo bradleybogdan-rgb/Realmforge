@@ -9,13 +9,13 @@ Adds a native read-only Codex screen with a server-authoritative request/snapsho
 - Server validates Dragonborn primary calling, alive status and spectator status before sending a snapshot.
 - Snapshot is bounded: five fixed research arrays, five prophecy strings maximum, capped string lengths, and decoder clamps for numeric research values.
 - /ascendancy codex and desk interaction retain the optional WebGUI attempt, then fall back to the native screen when that bridge cannot open.
-- Client refresh requests are read-only; the server recomputes the view from its current persistent research data.
+- Client refresh requests are read-only; the server recomputes the view from its current persistent research data and applies a 10-tick request cooldown, cleared on logout.
 
 ### Provenance
 Recovered UI design cues from the archived feature/dragonborn-wyrmheart-v01 Codex screen, but deliberately did not port its DragonbornGraph purchase/unlock actions. The native screen uses current DragonCodex.CHAPTERS and Dragonborn.view() instead, avoiding the stale branch's discovery/progression dependency.
 
 ### Validation
-- Static audit: 21 source-contract predicates.
+- Static audit: 25 source-contract predicates.
 - Python 3.13 syntax/self-test and predicate execution are available locally.
 - NOT VERIFIED: full Java/NeoForge compile, client classloading, payload codec execution, screen rendering or multiplayer playtest. GitHub Actions has repeatedly failed before runner assignment.
 

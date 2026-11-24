@@ -16,6 +16,7 @@ public final class DragonCodexScreen extends Screen {
     public DragonCodexScreen(DragonCodexNetwork.Snapshot snapshot) {
         super(Component.literal("The First Wyrm Codex"));
         this.snapshot = snapshot;
+        this.selected = Math.clamp(snapshot.chapter(), 0, DragonCodex.CHAPTERS.size() - 1);
     }
     public void update(DragonCodexNetwork.Snapshot snapshot) { this.snapshot = snapshot; }
     @Override public boolean isPauseScreen() { return false; }
@@ -85,6 +86,8 @@ public final class DragonCodexScreen extends Screen {
         label(g, "Stage " + snapshot.stage() + " · care " + snapshot.care() + "/3 · " + (snapshot.staying() ? "staying" : "mobile"), rx, py, MUTED); py += 13;
         if (snapshot.hasDesk()) label(g, "Desk: " + snapshot.deskDimension() + " " + snapshot.deskX() + ", "
                 + snapshot.deskY() + ", " + snapshot.deskZ() + (snapshot.deskNearby() ? " · nearby" : ""), rx, py, MUTED);
+        if (snapshot.prophecy().size() > selected) wrapped(g, snapshot.prophecy().get(selected), rx, bottom - 32, rw, MUTED, 12);
+        if (snapshot.memory() == selected) label(g, "Memory active · " + snapshot.memoryStep() + "/3", rx, bottom - 18, GOLD);
         label(g, "Select a plate · R refresh · Esc close", x + 18, y + h - 19, MUTED);
         super.render(g, mx, my, frame);
     }

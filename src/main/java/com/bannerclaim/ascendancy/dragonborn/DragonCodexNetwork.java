@@ -8,9 +8,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /** Read-only server-authoritative Dragonborn Codex snapshots for the native multiplayer screen. */
 public final class DragonCodexNetwork {
+    private static final Map<UUID, Long> LAST_REQUEST = new HashMap<>();
+    private static final int REQUEST_COOLDOWN_TICKS = 10;
     public record Request() implements CustomPacketPayload {
         public static final Type<Request> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("bannerclaim", "dragon_codex_request"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Request> CODEC =
@@ -65,12 +70,15 @@ public final class DragonCodexNetwork {
                     java.util.List.copyOf(prophecy), survival);
             });
         public Snapshot {
-            primary = primary == null ? "" : primary;
-            archetype = archetype == null ? "" : archetype;
-            deskDimension = deskDimension == null ? "" : deskDimension;
+            primary = boundedText(primary, 64); archetype = boundedText(archetype, 64);
+            deskDimension = boundedText(deskDimension, 128);
+            chapter = clamp(chapter, 0, 4); completed &= 31;
             evidence = bounded(evidence, 7); modulation = bounded(modulation, 3);
             refinements = bounded(refinements, 0x3FFFF); merit = bounded(merit, 12);
-            prophecy = java.util.List.copyOf(prophecy == null ? java.util.List.of() : prophecy);
+            stage = clamp(stage, 0, 3); care = clamp(care, 0, 3);
+            memory = clamp(memory, -1, 4); memoryStep = clamp(memoryStep, 0, 3);
+            trial = clamp(trial, -1, 4); trialMod = clamp(trialMod, 0, 3);
+            prophecy = java.util.List.copyOf((prophecy == null ? java.util.List.<String>of() : prophecy).stream().limit(5).map(s -> boundedText(s, 256)).toList());
         }
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
         @Override public int[] evidence() { return evidence.clone(); }
@@ -95,6 +103,7 @@ public final class DragonCodexNetwork {
             for (int i = 0; i < result.length; i++) result[i] = clamp(buf.readVarInt(), 0, max);
             return result;
         }
+        private static String boundedText(String value, int max) { return value == null ? "" : value.length() > max ? value.substring(0, max) : value; }
         private static int[] bounded(int[] values, int max) {
             int[] result = new int[5];
             if (values != null) for (int i = 0; i < Math.min(5, values.length); i++) result[i] = clamp(values[i], 0, max);
@@ -105,9 +114,18 @@ public final class DragonCodexNetwork {
 
     public static void register(PayloadRegistrar registrar) {
         registrar.playToServer(Request.TYPE, Request.CODEC, (payload, context) ->
-            context.enqueueWork(() -> { if (context.player() instanceof ServerPlayer player) send(player); }));
+            context.enqueueWork(() -> { if (context.player() instanceof ServerPlayer player) requestSnapshot(player); }));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> LAST_REQUEST.remove(event.getEntity().getUUID()));
         registrar.playToClient(Snapshot.TYPE, Snapshot.CODEC, (payload, context) ->
             context.enqueueWork(() -> receive(payload)));
+    }
+    private static void requestSnapshot(ServerPlayer player) {
+        long now = player.serverLevel().getGameTime();
+        long previous = LAST_REQUEST.getOrDefault(player.getUUID(), -1000L);
+        if (now - previous < REQUEST_COOLDOWN_TICKS) return;
+        LAST_REQUEST.put(player.getUUID(), now);
+        send(player);
     }
     public static boolean send(ServerPlayer player) {
         Progress progress = Progress.load(player);
