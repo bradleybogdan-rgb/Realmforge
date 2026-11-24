@@ -126,7 +126,7 @@ def self_test() -> None:
     assert extracted.endswith("}") and re.search(r"if\s*\(true\)", extracted)
     for _, pattern, _ in CHECKS:
         re.compile(pattern)
-    count_pattern = r"DragonGameplayV21\\.targetAllowed\\(dragon, target, level\\)"
+    count_pattern = r"DragonGameplayV21\.targetAllowed\(dragon, target, level\)"
     re.compile(count_pattern)
     print(f"PASS: parser self-test and {len(CHECKS) + 1} regex compilations")
 
@@ -154,7 +154,7 @@ def main() -> int:
     counter = [0]
     for key, pattern, label in CHECKS:
         require(m[key], pattern, label, counter)
-    require_count(m["call4"], r"DragonGameplayV21\\.targetAllowed\\(dragon, target, level\\)", 2, "both target-policy callsites", counter)
+    require_count(m["call4"], r"DragonGameplayV21\.targetAllowed\(dragon, target, level\)", 2, "both target-policy callsites", counter)
     print(f"PASS: {counter[0]} Dragonborn V21 source-contract assertions")
     return 0
 
