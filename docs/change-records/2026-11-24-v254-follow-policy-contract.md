@@ -23,7 +23,11 @@ Only the dependency-free decision contract and standalone audit were recovered:
 
 ## Validation and limitations
 
-The local Java 21 audit is a dependency-free decision simulation. It is not a full source build or an integration test of BannerAI/PatrolManager. The helper does not authorize movement by itself; the server caller must validate owner identity, dimension, world-border destination, active battlefield and manual-order cancellation. Runtime integration remains in the stacked recovery PR and is deliberately excluded here.
+- **PASS:** Local OpenJDK 21.0.12.1 `javac --release 21` + `java com.bannerclaim.RegimentFollowRulesAudit`: 39 assertions.
+- **PASS:** The locally tested source and audit Git blob hashes exactly match the fetched stacked-PR blobs (`7fbfa0845dd4ee8501e26e91b4468c0be4d79963` and `d53d542b24327fa0310fd4da99fd168042fd916f`).
+- **PENDING:** Gradle task wiring, full NeoForge source build and Actions runner execution.
+
+This is a dependency-free decision simulation, not an integration test of BannerAI/PatrolManager. The helper does not authorize movement by itself; the server caller must validate owner identity, dimension, world-border destination, active battlefield and manual-order cancellation. Runtime integration remains in the stacked recovery PR and is deliberately excluded here.
 
 ## Compatibility / rollback
 
