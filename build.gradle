@@ -691,3 +691,22 @@ tasks.named('check') {
               tasks.named('auditVampireBatArtUpgradeIntegrationAudit'),
               tasks.named('auditVampireManeuverRulesTest')
 }
+
+// Standalone, dependency-free regression for continuous player-regiment follow policy.
+tasks.register('compileRegimentFollowRulesAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/RegimentFollowRules.java',
+        'src/audit/java/com/bannerclaim/RegimentFollowRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('regiment-follow-rules-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditRegimentFollowRules', JavaExec) {
+    group = 'verification'
+    description = 'Checks owner-follow deadbands, retargeting, invalid destinations and bounded separation.'
+    dependsOn tasks.named('compileRegimentFollowRulesAudit')
+    classpath = files(layout.buildDirectory.dir('regiment-follow-rules-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentFollowRulesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditRegimentFollowRules') }
+
