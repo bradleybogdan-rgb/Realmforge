@@ -26,7 +26,8 @@ def checks():
         ("fixed five-entry arrays", "for (int i = 0; i < 5; i++) buf.writeVarInt" in network),
         ("bounded prophecy decoder", "count > 5" in network),
         ("bounded strings", "readUtf(256)" in network and "writeUtf(text, 256)" in network),
-        ("bounded text truncation preserves Unicode codepoints", "codePointCount(0, value.length())" in network and "offsetByCodePoints(0, max)" in network),
+        ("bounded text truncation preserves Unicode codepoints and pair boundaries", "value.codePointAt(end)" in network and "Character.charCount(codePoint)" in network and "value.substring(0, end)" in network),
+        ("bounded text caps UTF-16 writeUtf units without splitting pairs", "end + chars > max" in network and "end < value.length()" in network and "Character.charCount(codePoint)" in network),
         ("payload copies arrays", all(s in network for s in ["evidence.clone()", "modulation.clone()", "refinements.clone()", "merit.clone()"])),
         ("request packet codec has no state fields", "StreamCodec.of((buf, value) -> {}, buf -> new Request())" in network),
         ("inbound array decoder is fixed-length and clamped", "int[] result = new int[5]" in network and "result[i] = clamp(buf.readVarInt(), 0, max)" in network),
@@ -65,7 +66,7 @@ def self_test():
     assert depth==0
     items = checks()
     names = [name for name, _ in items]
-    assert len(items) == 39, f"expected 39 source-contract predicates, found {len(items)}"
+    assert len(items) == 40, f"expected 40 source-contract predicates, found {len(items)}"
     assert len(set(names)) == len(names), "duplicate source-contract predicate names"
     assert all(name and isinstance(ok, bool) for name, ok in items), "invalid predicate shape"
     print(f"PASS audit self-test; {len(items)} source-contract predicates loaded")
