@@ -14,17 +14,17 @@ The branch now dispatches `HUNT_NEUTRAL` through `DragonGameplayV21.issueSelecte
 
 ## Validation and limits
 
-- **PASS:** Independent exact-source contract port: **14/14** predicates against the fetched current-main source blobs and the modified branch's exact server-handler blob. Checks include owner/range gates, order wrapper and enum, guard mode/anchor, tick handler, packet path, and both wheel intents. This port was run in the tool runtime, not from a full checkout.
+- **PASS:** Independent exact-source contract port: **15/15** predicates against the fetched current-main source blobs and the modified branch's exact server-handler blob. Checks include owner/range gates, order wrapper and enum, guard mode/anchor, tick handler, packet path, and both wheel intents. This port was run in the tool runtime, not from a full checkout.
 - **PASS:** Updated committed audit `tools/audit_dragon_companion_guard.py` self-test executed from an isolated temporary file after exact Git-blob SHA verification (`4cb0d45bf4dc0885022e10596558ebe37965c4f1`): **13 assertions**, exit code 0.
 - **PENDING:** committed Python audit from a full checkout, Java/NeoForge build, actual packet/GUI path, dedicated-server and in-world behavior. Hosted runnerless failures are not compilation verdicts.
-- **CI:** runs `45645241099` (Guard contract) and `45645240918` (source build) completed as failures with `steps:null`; their jobs and logs could not be retrieved. No retries were initiated.
+- **CI:** current-main PR runs [45708510962](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/45708510962) (Guard contract) and [45708511239](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/45708511239) (source build) completed as failures before recorded steps; job payloads were `steps:null` and log retrieval returned 404. No retries were initiated.
 - **Compatibility:** no new payload, protocol, NBT key, registry, entity, SavedData or world migration. Existing `unit_guard` client intent remains the same.
 - **Rollback:** revert the single runtime change and remove the audit, workflow and this record. No save cleanup required.
 
 ## Files
 
 - `src/main/java/com/bannerclaim/UnifiedWheelServer.java` — one-line dispatch replacement.
-- `tools/audit_dragon_companion_guard.py` — 14 exact-source contract predicates and 13 self-test assertions.
+- `tools/audit_dragon_companion_guard.py` — 15 exact-source contract predicates and 13 self-test assertions.
 - `.github/workflows/dragon-companion-guard-contract.yml` — source contract CI.
 - This record.
 
