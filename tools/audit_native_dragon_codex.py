@@ -38,7 +38,7 @@ def checks():
         ("screen opens on current server chapter", "snapshot.chapter()" in screen),
         ("screen is read-only", not re.search(r"sendCommand|\.manage\(|\.seal\(|\.unlock\(",screen)),
         ("screen refresh only uses request", "DragonCodexNetwork.request()" in screen),
-        ("screen selection is bounded", "Math.min(DragonCodex.CHAPTERS.size() - 1" in screen),
+        ("screen selection is bounded", "Math.clamp(snapshot.chapter(), 0, DragonCodex.CHAPTERS.size() - 1)" in screen),
         ("mouse selection only chooses fully visible rows", "my < bottom" in screen and "top + row * 34 + 30 <= bottom" in screen),
         ("keyboard selection is limited to fully visible chapters", "Math.min(visibleChapterCount() - 1, selected + 1)" in screen),
         ("bounds clamp existing selection after resize", "selected = Math.min(selected, visibleChapterCount() - 1)" in screen),
