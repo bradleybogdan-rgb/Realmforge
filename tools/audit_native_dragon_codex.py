@@ -6,12 +6,14 @@ ROOT=Path(__file__).resolve().parents[1]
 NETWORK=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexNetwork.java"
 SCREEN=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexScreen.java"
 PROGRESS=ROOT/"src/main/java/com/bannerclaim/ascendancy/network/ProgressSync.java"
+CLAIM_MAP=ROOT/"src/main/java/com/bannerclaim/ClaimMapNetwork.java"
 COMMAND=ROOT/"src/main/java/com/bannerclaim/ascendancy/command/AscendancyCommands.java"
 DRAGON=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java"
 def checks():
     network=NETWORK.read_text(encoding="utf-8")
     screen=SCREEN.read_text(encoding="utf-8")
     progress=PROGRESS.read_text(encoding="utf-8")
+    claim_map=CLAIM_MAP.read_text(encoding="utf-8")
     command=COMMAND.read_text(encoding="utf-8")
     dragon=DRAGON.read_text(encoding="utf-8")
     tests=[
@@ -50,6 +52,8 @@ def checks():
         ("adaptive rows fit all five chapters at minimum panel height", "rowStep = Math.max(22, Math.min(34, (bottom - top) / DragonCodex.CHAPTERS.size()))" in screen and "rowHeight = Math.min(28, rowStep - 2)" in screen),
         ("bounds clamp existing selection after resize", "selected = Math.min(selected, visibleChapterCount() - 1)" in screen),
         ("visible-row count uses same adaptive render predicate", "top + i * rowStep + rowHeight > bottom" in screen and "break;" in screen),
+        ("DragonPackets is registered through the ascendancy registrar", "DragonPackets.register(registrar)" in progress),
+        ("DragonPackets is not duplicated in ClaimMapNetwork registrar", "DragonPackets.register(registrar)" not in claim_map),
         ("payload registration called", "DragonCodexNetwork.register(registrar)" in progress),
         ("shared payload protocol bumped to 12", 'event.registrar("12")' in progress and 'event.registrar("11")' not in progress),
         ("command falls back to native snapshot", "DragonCodexNetwork.send(p)" in command),
@@ -66,7 +70,7 @@ def self_test():
     assert depth==0
     items = checks()
     names = [name for name, _ in items]
-    assert len(items) == 40, f"expected 40 source-contract predicates, found {len(items)}"
+    assert len(items) == 42, f"expected 42 source-contract predicates, found {len(items)}"
     assert len(set(names)) == len(names), "duplicate source-contract predicate names"
     assert all(name and isinstance(ok, bool) for name, ok in items), "invalid predicate shape"
     print(f"PASS audit self-test; {len(items)} source-contract predicates loaded")
