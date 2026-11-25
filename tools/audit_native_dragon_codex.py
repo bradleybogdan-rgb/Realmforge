@@ -46,7 +46,7 @@ def checks():
         ("screen selection is bounded", "Math.clamp(snapshot.chapter(), 0, DragonCodex.CHAPTERS.size() - 1)" in screen),
         ("mouse selection only chooses fully visible rows", "my < bottom" in screen and "top + row * rowStep + rowHeight <= bottom" in screen),
         ("keyboard selection is limited to fully visible chapters", "Math.min(visibleChapterCount() - 1, selected + 1)" in screen),
-        ("adaptive rows fit all five chapters at minimum panel height", "rowStep = Math.max(22, Math.min(34, (bottom - top) / DragonCodex.CHAPTERS.size()))" in screen and "rowHeight = rowStep - 2" in screen),
+        ("adaptive rows fit all five chapters at minimum panel height", "rowStep = Math.max(22, Math.min(34, (bottom - top) / DragonCodex.CHAPTERS.size()))" in screen and "rowHeight = Math.min(28, rowStep - 2)" in screen),
         ("bounds clamp existing selection after resize", "selected = Math.min(selected, visibleChapterCount() - 1)" in screen),
         ("visible-row count uses same adaptive render predicate", "top + i * rowStep + rowHeight > bottom" in screen and "break;" in screen),
         ("payload registration called", "DragonCodexNetwork.register(registrar)" in progress),
