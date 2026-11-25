@@ -8,7 +8,7 @@
 - Reconcile the read-only native Codex recovery with current main without carrying the old base's unrelated changes.
 - Keep the request/snapshot payloads, server calling/alive/spectator gate, 10-tick refresh throttle, read-only screen and protocol 12 registration.
 - Change snapshot string truncation to count Unicode code points and cut only at code-point boundaries, preventing a high/low surrogate from being split at the 256-character prophecy or other bounded text fields.
-- Increase the source-contract audit from 32 to 33 predicates for the code-point-safe bound.
+- Increase the source-contract audit from 32 to 33 predicates for the code-point-safe bound.\n- Correct the old audit's chapter-selection predicate: the screen bounds the initial selection with `Math.clamp`, not the stale `Math.min` source anchor. The rebase audit now checks the actual expression.
 
 ## Validation
 
