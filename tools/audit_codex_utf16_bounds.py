@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Compile and execute the exact boundedText method extracted from Codex source."""
+from pathlib import Path
+import subprocess, tempfile
+ROOT=Path(__file__).resolve().parents[1]
+NETWORK=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexNetwork.java"
+
+def extract_method(src):
+    marker="private static String boundedText(String value, int max)"
+    start=src.index(marker)
+    opening=src.index("{",start)
+    depth=0
+    for i in range(opening,len(src)):
+        if src[i]=="{": depth+=1
+        elif src[i]=="}":
+            depth-=1
+            if depth==0: return src[start:i+1]
+    raise AssertionError("boundedText method body not balanced")
+
+def main():
+    method=extract_method(NETWORK.read_text(encoding="utf-8"))
+    java=f'''public final class CodexUtf16BoundsAudit {{
+{method}
+    private static int assertions=0;
+    private static void check(String input,int cap,String expected,String label) {{
+        String actual=boundedText(input,cap);
+        assertions++;
+        if(!expected.equals(actual)) throw new AssertionError(label+" expected "+expected.length()+" units, got "+actual.length());
+        assertions++;
+        if(cap>=0 && actual.length()>cap) throw new AssertionError(label+" exceeded UTF-16 cap "+cap+" with "+actual.length());
+        assertions++;
+        if(cap>=0 && actual.codePointCount(0,actual.length())>cap) throw new AssertionError(label+" exceeded codepoint cap");
+        assertions++;
+        for(int i=0;i<actual.length();i++) {{
+            char c=actual.charAt(i);
+            if(Character.isHighSurrogate(c)) {{ if(i+1>=actual.length()||!Character.isLowSurrogate(actual.charAt(i+1))) throw new AssertionError(label+" split high surrogate"); i++; }}
+            else if(Character.isLowSurrogate(c)) throw new AssertionError(label+" orphan low surrogate");
+        }}
+    }}
+    public static void main(String[] args) {{
+        check(null,64,"","null");
+        check("abc",3,"abc","exact BMP cap");
+        check("abcdef",3,"abc","ASCII truncation");
+        check("😀".repeat(64),64,"😀".repeat(32),"supplementary cap");
+        check("😀".repeat(32),64,"😀".repeat(32),"supplementary exact units");
+        check("a".repeat(63)+"😀",64,"a".repeat(63),"pair doesn't split at final unit");
+        check("a".repeat(62)+"😀",64,"a".repeat(62)+"😀","pair fits exact units");
+        check("a😀b".repeat(32),64,"a😀b".repeat(16),"mixed cap");
+        check("😀".repeat(256),256,"😀".repeat(128),"prophecy cap");
+        check("😀".repeat(255),256,"😀".repeat(128),"prophecy odd pair boundary");
+        check("x😀y",0,"","zero cap");
+        check("x😀y",-1,"","negative cap");
+        check("x😀y",1,"x","single UTF-16 unit cap");
+        check("x😀y",2,"x","two-unit cap");
+        check("x😀y",3,"x😀","three-unit cap");
+        check("x😀y",4,"x😀y","four-unit cap");
+        System.out.println("PASS "+assertions+" assertions; extracted boundedText method compiled with Java 21");
+    }}}}'''
+    with tempfile.TemporaryDirectory(prefix="codex-utf16-") as td:
+        p=Path(td)/"CodexUtf16BoundsAudit.java"
+        p.write_text(java,encoding="utf-8")
+        subprocess.run(["javac","--release","21",str(p)],check=True)
+        subprocess.run(["java","-cp",td,"CodexUtf16BoundsAudit"],check=True)
+if __name__=="__main__": main()
