@@ -1,7 +1,7 @@
 # 2026-11-25 — Unified Dragon companion Guard dispatch correction
 
 **Status:** Draft source recovery. Static exact-source integration review found a no-op path; corrected on an isolated branch. Full NeoForge compilation and in-world testing remain unverified.
-**Base / merge-base:** `98e7da42db2e3927da7cddbb7df87aa57e14ffb0`; current-main base is `98e7da42db2e3927da7cddbb7df87aa57e14ffb0`.
+**Base / merge-base:** `98e7da42db2e3927da7cddbb7df87aa57e14ffb0`.
 **Affected runtime file:** `src/main/java/com/bannerclaim/UnifiedWheelServer.java`.
 **Original main blob:** `b70d106fa8d2d3a962ced71fe980d2aacac20adb`.
 **No save or protocol changes.**
@@ -30,4 +30,4 @@ The branch now dispatches `HUNT_NEUTRAL` through `DragonGameplayV21.issueSelecte
 
 ## Provenance
 
-The original v25.4 quick-wheel archive in `recovery/2026-11-v254-command-wheel/authored/` remains untouched. The recovered five-command wheel remains incomplete for Follow and original companion outer-ring actions; this correction only fixes current Guard dispatch. The PR branch is **10 commits behind current main** and has not been rebased; no merge is authorized by these static checks alone.
+The original v25.4 quick-wheel archive in `recovery/2026-11-v254-command-wheel/authored/` remains untouched. The recovered five-command wheel remains incomplete for Follow and original companion outer-ring actions; this correction only fixes current Guard dispatch. The original draft PR #121 branch is retained for provenance; this current branch is based directly on `main` at `98e7da42db2e3927da7cddbb7df87aa57e14ffb0`.
