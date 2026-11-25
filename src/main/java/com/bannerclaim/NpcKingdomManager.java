@@ -4427,15 +4427,18 @@ public final class NpcKingdomManager {
         if(level==null||!canDeployBattleCompany(server,p,baseX,baseZ))return false;
         boolean complete=spawnPhysical(level,kingdom,p,baseX,baseZ)
             && p.deployedUnits.size()==p.strength;
-        // NPC siege attackers receive HYW attack-move to the active red flag.
-        // Ordinary battle companies keep their independent local battle AI.
+        // All physical battlefield companies remain under BannerAI. The
+        // battle general, not each soldier's independent random target AI,
+        // will issue regiment-level orders after whole-field deployment.
+        // Siege banner objectives retain priority over general pursuit.
         int[] objective=ClaimEvents.npcSiegeFlagForCompany(server,kingdom.name,p.dimension,p.x,p.z);
         if(complete&&objective!=null){
             if("battery".equals(p.formation))RegimentArtilleryCrew.assign(level,p.deployedUnits);
             RegimentArtilleryCrew.ensureNpcDestructionMode(level,p.deployedUnits);
             BannerAI.register("npc:"+p.id,level,p.deployedUnits.values(),objective[0],objective[1]);
-            BannerAI.labFormation("npc:"+p.id,p.formation);}
-        else BannerAI.unregister("npc:"+p.id);
+            BannerAI.labFormation("npc:"+p.id,p.formation);
+        }
+        if(!complete)BannerAI.unregister("npc:"+p.id);
         return complete;
     }
     /** Preserve the saved battlefield position, not the temporary physical staging line. */

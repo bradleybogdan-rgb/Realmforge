@@ -3185,6 +3185,38 @@ public final class PatrolManager {
         }
         return true;
     }
+    /**
+     * A single commander tick per physically deployed battlefield, not one
+     * omniscient AI per soldier. The general sees actual hostile entities via
+     * allied regiments' real block-ray observations and assigns whole enemy
+     * forces. Player-controlled armies contribute sight but keep player orders.
+     */
+    private static void commandPhysicalBattlefieldGenerals(MinecraftServer server){
+        for(PhysicalBattlezone zone:DEPLOYED_BATTLEZONES.values()){
+            ResourceLocation dim=ResourceLocation.tryParse(zone.dimension);
+            if(dim==null)continue;
+            ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dim));
+            if(level==null)continue;
+            List<RegimentBattlefieldGeneral.Force> forces=new ArrayList<>();
+            for(Patrol p:zone.players)if(p.deployed && !p.active.isEmpty())
+                forces.add(new RegimentBattlefieldGeneral.Force("player:"+p.id,
+                    p.owner,p.active.values(),false,false,false));
+            for(int i=0;i<zone.npcs.size();i++){
+                NpcKingdomManager.NpcPatrol p=zone.npcs.get(i);
+                if(!p.deployed||p.deployedUnits.isEmpty())continue;
+                NpcKingdomManager.Kingdom kingdom=zone.npcOwners.get(i);
+                int[] siegeFlag=ClaimEvents.npcSiegeFlagForCompany(server,
+                    kingdom.name,p.dimension,p.x,p.z);
+                boolean withdrawing=p.battlefieldRetreating
+                    ||"REORGANIZE".equals(p.order)||"WITHDRAW".equals(p.order);
+                forces.add(new RegimentBattlefieldGeneral.Force("npc:"+p.id,
+                    ownerOf(kingdom),p.deployedUnits.values(),true,withdrawing,siegeFlag!=null));
+            }
+            if(forces.size()>=2)
+                RegimentBattlefieldGeneral.command(level,zone.x,zone.z,forces);
+        }
+    }
+
     private static void updatePhysicalBattlezones(MinecraftServer server,State state,List<List<Patrol>> battles){
         if(physicalBattleServer!=server){
             DEPLOYED_BATTLEZONES.clear();PLAYER_BATTLEZONE_SELECTION.clear();
@@ -3254,6 +3286,7 @@ public final class PatrolManager {
             }else BATTLE_DEPLOY_RETRY.put(zone.key,now+100L);
         }
         BATTLE_DEPLOY_RETRY.keySet().retainAll(candidates.keySet());
+        commandPhysicalBattlefieldGenerals(server);
     }
 
     private static void recoverPlayerRegiments(MinecraftServer server,State state){

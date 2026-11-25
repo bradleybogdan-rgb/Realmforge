@@ -283,6 +283,7 @@ final class SiegePhysicalTrace {
 
         JsonArray changes = new JsonArray();
         JsonArray flags = new JsonArray();
+        int roofedClearanceColumns = 0;
         for (int z = scanZ; z < scanZ + scanD; z++)
             for (int x = scanX; x < scanX + scanW; x++) {
                 int mask = 0;
@@ -298,6 +299,10 @@ final class SiegePhysicalTrace {
                         flags.add(flag);
                     }
                 }
+                // A roofed doorway looks solid from above. Explicitly count
+                // cells with a real overhang but clear infantry feet + head.
+                // The viewer uses the same first two height-mask bits.
+                if (mask != 0 && (mask & 0b11) == 0) roofedClearanceColumns++;
                 int i = (z - scanZ) * scanW + (x - scanX);
                 if (mask != previousWideMasks[i]) {
                     JsonArray diff = new JsonArray();
@@ -308,6 +313,7 @@ final class SiegePhysicalTrace {
                 }
             }
         frame.add("terrain_updates", changes);
+        frame.addProperty("roofed_two_high_passage_columns", roofedClearanceColumns);
         frame.add("flags", flags);
         frame.addProperty("attacker_alive", attackers.stream().filter(Entity::isAlive).count());
         frame.addProperty("defender_alive", defenders.stream().filter(Entity::isAlive).count());

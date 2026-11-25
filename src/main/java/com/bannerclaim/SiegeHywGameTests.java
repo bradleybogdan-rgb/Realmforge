@@ -705,4 +705,200 @@ public final class SiegeHywGameTests {
         engine.discard();
         helper.succeed();
     }
+
+    /**
+     * Regression for rigid-formation corner clipping. Two identical real
+     * NeoForge/HYW regiments assault a stone enclosure; one has no opening.
+     * A passing sealed-wall case proves the troops cannot slip through via
+     * formation rotation, local steering, group-path anchor, or native motion.
+     * The open-gate variant proves narrowing lets the rear ranks follow.
+     *
+     * This focused fixture is intentionally separate from the 384x384 battle
+     * replay; it is cheap enough to run alongside the existing HYW GameTests.
+     */
+    private static void physicalRegimentVersusWall(GameTestHelper helper, boolean gateway) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level = helper.getLevel();
+        buildDeepBattlefieldFloor(helper, 15, 24);
+        for (int x = 0; x < 15; x++) for (int z = 0; z < 24; z++)
+            for (int y = 1; y <= 8; y++)
+                helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.AIR);
+        // A fully enclosed five-high stone perimeter cannot be flanked.
+        for (int x = 2; x <= 12; x++) for (int z = 10; z <= 20; z++) {
+            boolean perimeter = x == 2 || x == 12 || z == 10 || z == 20;
+            if (perimeter && !(gateway && z == 10 && x >= 6 && x <= 8))
+                for (int y = 1; y <= 5; y++)
+                    helper.setBlock(new BlockPos(x, y, z).above(64), Blocks.STONE);
+        }
+        java.util.List<Mob> soldiers = new java.util.ArrayList<>();
+        java.util.List<java.util.UUID> soldierIds = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            Entity entity = BuiltInRegistries.ENTITY_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("hundred_years_war", "warrior")).create(level);
+            helper.assertTrue(entity instanceof Mob, "Required real HYW warrior not registered");
+            Mob soldier = (Mob) entity;
+            BlockPos start = helper.absolutePos(
+                new BlockPos(4 + (i % 4) * 2, 1, 3 + (i / 4) * 2)).above(64);
+            soldier.moveTo(start.getX() + .5, start.getY(), start.getZ() + .5, 0, 0);
+            soldier.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(soldier), "Failed to spawn real HYW formation member");
+            soldiers.add(soldier);
+            soldierIds.add(soldier.getUUID());
+        }
+        String key = "lab:wall-regression:" + (gateway ? "gate:" : "sealed:") + soldierIds.get(0);
+        BlockPos start = helper.absolutePos(new BlockPos(7, 1, 5)).above(64);
+        BlockPos goal = helper.absolutePos(new BlockPos(7, 1, 16)).above(64);
+        BannerAI.register(key, level, soldierIds, start.getX(), start.getZ(),
+            Vec3.atCenterOf(start), 0.0);
+        BannerAI.labOrder(key, new Vec3(goal.getX() + .5, goal.getY(), goal.getZ() + .5), true);
+        BlockPos insideMin = helper.absolutePos(new BlockPos(3, 1, 11)).above(64);
+        BlockPos insideMax = helper.absolutePos(new BlockPos(11, 1, 19)).above(64);
+        helper.onEachTick(() -> {
+            for (Mob soldier : soldiers) {
+                if (!soldier.isAlive()) continue;
+                // Validate entire hitbox, not merely the blue marker/leader.
+                helper.assertTrue(!level.getBlockCollisions(soldier,
+                    soldier.getBoundingBox().inflate(-.025)).iterator().hasNext(),
+                    "Real HYW soldier overlapped a solid wall during rotation: "
+                        + soldier.position());
+                boolean inside = soldier.getX() >= insideMin.getX()
+                    && soldier.getX() <= insideMax.getX() + 1
+                    && soldier.getZ() >= insideMin.getZ()
+                    && soldier.getZ() <= insideMax.getZ() + 1;
+                if (!gateway) helper.assertTrue(!inside,
+                    "Sealed stone wall penetrated by regiment at tick "
+                        + helper.getTick() + ": " + soldier.position());
+            }
+        });
+        helper.runAfterDelay(gateway ? 1050 : 700, () -> {
+            long entered = soldiers.stream().filter(Mob::isAlive)
+                .filter(soldier -> soldier.getX() >= insideMin.getX()
+                    && soldier.getX() <= insideMax.getX() + 1
+                    && soldier.getZ() >= insideMin.getZ()
+                    && soldier.getZ() <= insideMax.getZ() + 1).count();
+            int wallBlocks = 0;
+            for (int y = 1; y <= 5; y++)
+                for (int x = 6; x <= 8; x++)
+                    if (level.getBlockState(helper.absolutePos(
+                        new BlockPos(x, y, 10)).above(64)).is(Blocks.STONE)) wallBlocks++;
+            helper.assertTrue(wallBlocks == (gateway ? 0 : 15),
+                "Unexpected wall destruction in formation-only regression");
+            helper.assertTrue(gateway ? entered >= 8 : entered == 0,
+                "Regiment crossing test " + (gateway ? "gate" : "sealed")
+                    + " arrived=" + entered + "/12"
+                    + " positions=" + soldiers.stream().map(Entity::position).toList()
+                    + " AI=" + BannerAI.status());
+            BannerClaim.LOGGER.info("PHYSICAL_REGIMENT_WALL_PASS variant={} arrived={}/12; real HYW bounding boxes remained collision-safe",
+                gateway ? "three-wide-gate" : "sealed", entered);
+            BannerAI.unregister(key);
+            soldiers.forEach(Entity::discard);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 900)
+    public static void physical_twelve_warriors_cannot_cross_sealed_stone_wall(GameTestHelper helper) {
+        physicalRegimentVersusWall(helper, false);
+    }
+
+    @GameTest(template = "siege_lane", timeoutTicks = 1250)
+    public static void physical_twelve_warriors_use_three_wide_gateway(GameTestHelper helper) {
+        physicalRegimentVersusWall(helper, true);
+    }
+
+    /**
+     * Physical battlefield-general sight regression. The commander has three
+     * real HYW eyes, a pair of visible hostile mobs, a hostile behind a solid
+     * wall, and a neutral cow. ONLY the commander surveys, chooses one opposing
+     * force, and distributes attack targets. No synthetic combat or wall edits.
+     */
+    @GameTest(template = "siege_lane", timeoutTicks = 120)
+    public static void physical_commander_detects_visible_enemies_not_through_stone(GameTestHelper helper) {
+        if (!requireHyw(helper)) return;
+        ServerLevel level=helper.getLevel();
+        buildDeepBattlefieldFloor(helper,15,24);
+        for(int x=0;x<15;x++)for(int z=0;z<24;z++)
+            for(int y=1;y<=7;y++)
+                helper.setBlock(new BlockPos(x,y,z).above(64),Blocks.AIR);
+        for(int x=0;x<15;x++)for(int y=1;y<=5;y++)
+            helper.setBlock(new BlockPos(x,y,12).above(64),Blocks.STONE);
+        java.util.List<Mob> eyes=new java.util.ArrayList<>();
+        for(int i=0;i<3;i++){
+            Entity created=BuiltInRegistries.ENTITY_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("hundred_years_war","warrior")).create(level);
+            helper.assertTrue(created instanceof Mob,"Real HYW warrior missing");
+            Mob troop=(Mob)created;
+            BlockPos p=helper.absolutePos(new BlockPos(6+i,1,5+i)).above(64);
+            troop.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            troop.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(troop),"Failed to spawn HYW sight observer");
+            eyes.add(troop);
+        }
+        java.util.List<Mob> near=new java.util.ArrayList<>();
+        for(int i=0;i<2;i++){
+            Mob enemy=EntityType.HUSK.create(level);
+            helper.assertTrue(enemy!=null,"Missing vanilla hostile test entity");
+            BlockPos p=helper.absolutePos(new BlockPos(5+i,1,9)).above(64);
+            enemy.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            enemy.setNoAi(true);enemy.setPersistenceRequired();
+            helper.assertTrue(level.addFreshEntity(enemy),"Failed to spawn visible hostile");
+            near.add(enemy);
+        }
+        Mob hidden=EntityType.HUSK.create(level);
+        helper.assertTrue(hidden!=null,"Missing hidden hostile");
+        BlockPos behind=helper.absolutePos(new BlockPos(7,1,17)).above(64);
+        hidden.moveTo(behind.getX()+.5,behind.getY(),behind.getZ()+.5,0,0);
+        hidden.setNoAi(true);hidden.setPersistenceRequired();
+        helper.assertTrue(level.addFreshEntity(hidden),"Failed spawning hidden hostile");
+        Mob cow=EntityType.COW.create(level);
+        helper.assertTrue(cow!=null,"Missing neutral cow");
+        BlockPos peaceful=helper.absolutePos(new BlockPos(9,1,9)).above(64);
+        cow.moveTo(peaceful.getX()+.5,peaceful.getY(),peaceful.getZ()+.5,0,0);
+        cow.setNoAi(true);cow.setPersistenceRequired();
+        helper.assertTrue(level.addFreshEntity(cow),"Failed spawning neutral bystander");
+
+        String key="npc:commander-test:"+eyes.get(0).getUUID();
+        java.util.UUID ally=java.util.UUID.randomUUID();
+        java.util.List<RegimentBattlefieldGeneral.Force> forces=List.of(
+            new RegimentBattlefieldGeneral.Force(key,ally,
+                eyes.stream().map(Entity::getUUID).toList(),true,false,false),
+            new RegimentBattlefieldGeneral.Force("enemy-visible",
+                java.util.UUID.randomUUID(),
+                near.stream().map(Entity::getUUID).toList(),false,false,false),
+            new RegimentBattlefieldGeneral.Force("enemy-hidden",
+                java.util.UUID.randomUUID(),
+                List.of(hidden.getUUID()),false,false,false));
+        BlockPos anchor=helper.absolutePos(new BlockPos(7,1,6)).above(64);
+        BannerAI.register(key,level,eyes.stream().map(Entity::getUUID).toList(),
+            anchor.getX(),anchor.getZ(),Vec3.atCenterOf(anchor),0.0);
+        helper.runAfterDelay(5,()->{
+            int centerX=anchor.getX(),centerZ=helper.absolutePos(
+                new BlockPos(7,1,12)).above(64).getZ();
+            RegimentBattlefieldGeneral.SightReport picture=
+                RegimentBattlefieldGeneral.observe(level,centerX,centerZ,forces);
+            var threats=picture.seenBySide.getOrDefault(ally.toString(),java.util.Map.of());
+            helper.assertTrue(threats.containsKey("enemy-visible"),
+                "General missed a real visible enemy regiment");
+            helper.assertTrue(threats.get("enemy-visible").members.size()==2,
+                "General did not recognize both soldiers of visible hostile force");
+            helper.assertTrue(!threats.containsKey("enemy-hidden"),
+                "General saw through a completely sealed five-high stone wall");
+            helper.assertTrue(threats.values().stream().noneMatch(
+                seen->seen.members.contains(cow.getUUID())),
+                "General misidentified a neutral animal as hostile");
+            var decision=RegimentBattlefieldGeneral.command(level,centerX,centerZ,forces);
+            helper.assertTrue("enemy-visible".equals(decision.assignedEnemyForces.get(key)),
+                "General failed to assign the visible hostile force");
+            helper.assertTrue(eyes.stream().anyMatch(mob->mob.getTarget()!=null
+                && near.stream().anyMatch(enemy->enemy.getUUID().equals(mob.getTarget().getUUID()))),
+                "General did not distribute a physical native-HYW attack target");
+            BannerClaim.LOGGER.info("PHYSICAL_GENERAL_SIGHT_PASS visible={} hiddenExcluded=true neutralExcluded=true assignment={}",
+                threats.get("enemy-visible").members.size(),decision.assignedEnemyForces.get(key));
+            BannerAI.unregister(key);
+            eyes.forEach(Entity::discard);
+            near.forEach(Entity::discard);
+            hidden.discard();cow.discard();
+            helper.succeed();
+        });
+    }
 }
