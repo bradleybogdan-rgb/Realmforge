@@ -34,7 +34,7 @@ public final class DragonCodexScreen extends Screen {
         left = x + 18; right = x + w - 18; top = y + 58; bottom = y + h - 30;
         divider = x + Math.min(210, Math.max(130, w / 3));
         rowStep = Math.max(22, Math.min(34, (bottom - top) / DragonCodex.CHAPTERS.size()));
-        rowHeight = rowStep - 2;
+        rowHeight = Math.min(28, rowStep - 2);
         selected = Math.min(selected, visibleChapterCount() - 1);
     }
     private void label(GuiGraphics g, String text, int px, int py, int color) {
