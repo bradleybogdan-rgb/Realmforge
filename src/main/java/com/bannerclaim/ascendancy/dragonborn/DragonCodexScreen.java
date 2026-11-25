@@ -11,7 +11,7 @@ public final class DragonCodexScreen extends Screen {
     private static final int PAPER = 0xFFD8BD8B, PAGE = 0xFFE3CAA0;
     private DragonCodexNetwork.Snapshot snapshot;
     private int selected;
-    private int x, y, w, h, left, right, top, bottom, divider;
+    private int x, y, w, h, left, right, top, bottom, divider, rowStep, rowHeight;
 
     public DragonCodexScreen(DragonCodexNetwork.Snapshot snapshot) {
         super(Component.literal("The First Wyrm Codex"));
@@ -23,7 +23,7 @@ public final class DragonCodexScreen extends Screen {
     private int visibleChapterCount() {
         int count = 0;
         for (int i = 0; i < DragonCodex.CHAPTERS.size(); i++) {
-            if (top + i * 34 + 30 > bottom) break;
+            if (top + i * rowStep + rowHeight > bottom) break;
             count++;
         }
         return Math.max(1, count);
@@ -33,6 +33,8 @@ public final class DragonCodexScreen extends Screen {
         x = (width - w) / 2; y = (height - h) / 2;
         left = x + 18; right = x + w - 18; top = y + 58; bottom = y + h - 30;
         divider = x + Math.min(210, Math.max(130, w / 3));
+        rowStep = Math.max(22, Math.min(34, (bottom - top) / DragonCodex.CHAPTERS.size()));
+        rowHeight = rowStep - 2;
         selected = Math.min(selected, visibleChapterCount() - 1);
     }
     private void label(GuiGraphics g, String text, int px, int py, int color) {
@@ -62,14 +64,14 @@ public final class DragonCodexScreen extends Screen {
         centered(g, "Server-authored research · read-only", x + w / 2, y + 31, MUTED);
         g.fill(divider, top - 5, divider + 1, bottom, 0x667A603E);
         for (int i = 0; i < DragonCodex.CHAPTERS.size(); i++) {
-            int yy = top + i * 34;
-            if (yy + 30 > bottom) break;
+            int yy = top + i * rowStep;
+            if (yy + rowHeight > bottom) break;
             boolean done = (snapshot.completed() & (1 << i)) != 0;
-            g.fill(left, yy, divider - 10, yy + 28, i == selected ? 0xAA9E7953 : 0x33754F2D);
-            if (i == selected) g.renderOutline(left, yy, divider - 10 - left, 28, INK);
-            label(g, done ? "✓" : "·", left + 6, yy + 8, done ? 0xFF426D55 : MUTED);
-            label(g, DragonCodex.CHAPTERS.get(i).title(), left + 22, yy + 7, INK);
-            label(g, Integer.bitCount(snapshot.evidence()[i]) + "/3 impressions", left + 22, yy + 18, MUTED);
+            g.fill(left, yy, divider - 10, yy + rowHeight, i == selected ? 0xAA9E7953 : 0x33754F2D);
+            if (i == selected) g.renderOutline(left, yy, divider - 10 - left, rowHeight, INK);
+            label(g, done ? "✓" : "·", left + 6, yy + 5, done ? 0xFF426D55 : MUTED);
+            label(g, DragonCodex.CHAPTERS.get(i).title(), left + 22, yy + 5, INK);
+            label(g, Integer.bitCount(snapshot.evidence()[i]) + "/3 impressions", left + 22, yy + rowHeight - 10, MUTED);
         }
         int rx = divider + 12, rw = right - rx;
         var chapter = DragonCodex.CHAPTERS.get(selected);
@@ -104,9 +106,9 @@ public final class DragonCodexScreen extends Screen {
         if (button == 0) {
             bounds();
             if (mx >= left && mx < divider - 10 && my >= top && my < bottom) {
-                int row = (int)((my - top) / 34);
+                int row = (int)((my - top) / rowStep);
                 if (row >= 0 && row < DragonCodex.CHAPTERS.size()
-                        && top + row * 34 + 30 <= bottom) {
+                        && top + row * rowStep + rowHeight <= bottom) {
                     selected = row;
                     return true;
                 }
