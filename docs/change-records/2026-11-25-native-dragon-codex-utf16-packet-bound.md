@@ -15,7 +15,7 @@ The recovered boundedText helper capped strings by Unicode codepoint count. Mine
 
 - **Regression reproduced:** the previous helper fails the supplementary-string UTF-16 length case (64 emoji -> 128 UTF-16 units with a 64-unit cap).
 - **PASS (local fixture):** extracted-method Java 21 harness: 64 assertions over null, BMP/exact/truncated strings, supplementary and mixed strings, 64/256 limits, odd pair boundaries, and zero/negative caps. The harness was run against a local fixture copied from the reviewed method, not the branch checkout.
-- The source-contract audit is updated to 40 predicates and includes the UTF-16 packet-length bound; it was not executed from a full checkout in this environment.
+- **PASS:** Independent exact-fetched-source port of the updated 40 source-contract predicates: 40/40. The committed Python audit itself was not executed from a full checkout.
 - **NOT VERIFIED:** this environment could not clone the GitHub branch because DNS/network access is unavailable; the 64-assertion harness was run against a local source fixture. The committed extraction harness is wired into the PR workflow but has not run against the branch checkout in hosted CI. NeoForge build, packet codec roundtrip and multiplayer remain unverified.
 
 ## Compatibility and rollback
