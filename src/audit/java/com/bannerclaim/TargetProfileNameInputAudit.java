@@ -21,6 +21,8 @@ public final class TargetProfileNameInputAudit {
     public static void main(String[] args) {
         TargetProfileNameInput input = new TargetProfileNameInput();
         check(input.value().isEmpty(), "empty initial");
+        for (char c = 0; c < 0x20; c++) check(!input.append(c), "reject ASCII control U+" + Integer.toHexString(c));
+        for (char c = 0x7f; c <= 0x9f; c++) check(!input.append(c), "reject C1 control U+" + Integer.toHexString(c));
         check(input.append('A'), "ascii append");
         check(input.value().equals("A"), "ascii value");
         check(!input.append('\n'), "control reject");
@@ -74,6 +76,9 @@ public final class TargetProfileNameInputAudit {
         check(input.append('c'), "normal char after incomplete pair");
         check(input.value().equals("abc"), "incomplete pair discarded before normal char");
         check(wellFormed(input.value()), "normal replacement wellformed");
+        input.set("A\u0000B\u001FC\u007FD\u0085E\u009FF");
+        check(input.value().equals("ABCDEF"), "set sanitizes embedded ISO controls");
+        check(input.codePointCount() == 6, "sanitized codepoint count");
         input.set("x".repeat(30));
         check(input.codePointCount() == 30, "exact cap");
         input.set("x".repeat(30) + "y");
