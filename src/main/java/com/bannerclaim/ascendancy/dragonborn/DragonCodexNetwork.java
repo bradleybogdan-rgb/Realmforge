@@ -104,10 +104,15 @@ public final class DragonCodexNetwork {
             return result;
         }
         private static String boundedText(String value, int max) {
-            if (value == null) return "";
-            int count = value.codePointCount(0, value.length());
-            if (count <= max) return value;
-            return value.substring(0, value.offsetByCodePoints(0, max));
+            if (value == null || max <= 0) return "";
+            int end = 0;
+            while (end < value.length()) {
+                int codePoint = value.codePointAt(end);
+                int chars = Character.charCount(codePoint);
+                if (end + chars > max) break;
+                end += chars;
+            }
+            return end == value.length() ? value : value.substring(0, end);
         }
         private static int[] bounded(int[] values, int max) {
             int[] result = new int[5];
