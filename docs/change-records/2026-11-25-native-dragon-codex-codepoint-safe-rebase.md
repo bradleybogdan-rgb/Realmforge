@@ -1,6 +1,16 @@
+# 2026-11-25 — Current-main reconciliation for the native Dragonborn Codex draft
+
+- Original branch base: `7de51e2e0a073f23601d73dec61147abe87dec72`.
+- Current main merged into this recovery branch: `98e7da42db2e3927da7cddbb7df87aa57e14ffb0`.
+- Branch-only two-parent merge preserves the PR history; main itself is unchanged.
+- Main's six changed paths since the original base were compared to the Codex PR's changed-file list; the intersection is empty.
+- Source-contract, geometry and UTF-16 harness results remain the earlier evidence. Full checkout, NeoForge compilation, classloading, multiplayer negotiation and in-world rendering remain unverified.
+
+---
+
 # 2026-11-25 — Rebase native Dragonborn Codex and preserve UTF-16 boundaries
 
-**Current main base:** `7de51e2e0a073f23601d73dec61147abe87dec72`  
+**Original base / merge-base:** `7de51e2e0a073f23601d73dec61147abe87dec72`  
 **Superseded draft:** PR #112, original head `97d06ab76b8ec5860184290ba6f0de7e3f69d403`, merge-base `ac93b6f1a9b41559bbb973c7c01f6b41a1c00e55`.
 
 ## Rebase and bounded correction
