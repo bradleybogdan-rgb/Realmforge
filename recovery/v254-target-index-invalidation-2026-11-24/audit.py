@@ -8,7 +8,7 @@ if not source_path.is_file():
     print(f"missing source: {source_path}", file=sys.stderr)
     raise SystemExit(2)
 source = source_path.read_text(encoding="utf-8")
-mutation = re.compile(r"(?P<state>\\b[A-Za-z_]\\w*)\\.patrols\\.(?:add|remove)\\([^;\\n]*\\);")
+mutation = re.compile(r"(?P<state>\b[A-Za-z_]\w*)\.patrols\.(?:add|remove)\([^;\n]*\);")
 matches = list(mutation.finditer(source))
 if not matches:
     print("no patrol roster mutations found", file=sys.stderr)
@@ -20,6 +20,6 @@ for match in matches:
     if not tail.lstrip().startswith(expected):
         errors.append(f"line {source.count(chr(10), 0, match.start()) + 1}: expected {expected} immediately after roster mutation")
 if errors:
-    print("\\n".join(errors), file=sys.stderr)
+    print("\n".join(errors), file=sys.stderr)
     raise SystemExit(1)
 print(f"Target-index roster invalidation audit passed: {len(matches)} mutation sites")
