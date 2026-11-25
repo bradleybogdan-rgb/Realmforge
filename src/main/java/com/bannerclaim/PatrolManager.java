@@ -269,7 +269,7 @@ public final class PatrolManager {
         p.marching=false;p.formation=role==RegimentTypes.Role.ARTILLERY?"battery":"square";
         if(composition.equalsIgnoreCase("RESERVE")||composition.equalsIgnoreCase("SPECIAL"))
             p.deploymentDesignation="SPECIAL";
-        data.patrols.add(p);data.setDirty();
+        data.patrols.add(p);data.targetIndex.invalidate();data.setDirty();
         spawn(player.server,p);
         snapshot(player);
         return "Created player-owned "+composition+" regiment ("+count(p)+" HYW troops, "+p.active.size()+" physical).";
@@ -1181,7 +1181,7 @@ public final class PatrolManager {
         if (!s.patrols.contains(loser)) return;
         if(victor!=null)rewardVictory(server,s,victor);
         if (loser.deployed) virtualize(server, loser);
-        s.patrols.remove(loser);s.setDirty();
+        s.patrols.remove(loser);s.targetIndex.invalidate();s.setDirty();
         // Combat history is available from the map; routine casualties do not flood chat.
     }
     private static void rewardVictory(MinecraftServer server,State state,Patrol victor){
@@ -1389,7 +1389,7 @@ public final class PatrolManager {
                         playerPatrol.name+" lost 1 troop; "+count(playerPatrol)+" remaining.");
                     if(count(playerPatrol)==0){
                         NpcKingdomManager.rewardVictory(server,npcKingdom,npc);
-                        s.patrols.remove(playerPatrol);s.setDirty();
+                        s.patrols.remove(playerPatrol);s.targetIndex.invalidate();s.setDirty();
                         battleLog(key,playerPatrol.name+" vs "+NpcKingdomManager.battleDisplayName(npc.id),
                             playerPatrol.name+" defeated. Battle over.");
                     }
@@ -1504,7 +1504,7 @@ public final class PatrolManager {
                     " troops after "+p.miasmaExposureCycles+" exposure cycles");
                 s.setDirty();
             }
-            if(count(p)==0){s.patrols.remove(p);s.setDirty();}
+            if(count(p)==0){s.patrols.remove(p);s.targetIndex.invalidate();s.setDirty();}
         }
     }
 
@@ -1628,7 +1628,7 @@ public final class PatrolManager {
         returned.reconcileSoldierIds();returned.soldierIds.set(0,entry.getUUID("soldier"));
         returned.veterans=hero;hero.heroSlot=0;hero.rebuilding=true;
         returned.ledgerEquipped=true;
-        state.patrols.add(returned);state.setDirty();
+        state.patrols.add(returned);state.targetIndex.invalidate();state.setDirty();
         return true;
     }
 
@@ -1702,7 +1702,7 @@ public final class PatrolManager {
                         && !p.troops.get(slot).isEmpty())p.active.put(slot,soldier.getUUID("uuid"));
                 }
                 p.deployed=t.getBoolean("deployed") && !p.active.isEmpty();
-                state.patrols.add(p);
+                state.patrols.add(p);state.targetIndex.invalidate();
             }
             for(Tag entry:tag.getList("battleZones",Tag.TAG_COMPOUND)) {
                 CompoundTag zt=(CompoundTag)entry;
@@ -2147,7 +2147,7 @@ public final class PatrolManager {
         created.dimension=dimension;created.x=x;created.y=y;created.z=z;
         created.originX=x;created.originY=y;created.originZ=z;
         created.targetX=x;created.targetY=y;created.targetZ=z;
-        s.patrols.add(created);s.setDirty();
+        s.patrols.add(created);s.targetIndex.invalidate();s.setDirty();
         snapshot(player);
         return "Mustered "+name+" with the complete doctrine outfit ("+outfitRole+") for "+charge+" emeralds.";
     }
@@ -2506,7 +2506,7 @@ public final class PatrolManager {
                 for(String unit:preset)created.unitSpecs.add(new FactionBlueprints.UnitSpec(unit));
                 created.dimension=packet.dimension();created.x=packet.x();created.y=packet.y();created.z=packet.z();
                 created.originX=created.x;created.originY=created.y;created.originZ=created.z;created.targetX=created.x;created.targetY=created.y;created.targetZ=created.z;
-                s.patrols.add(created);s.setDirty();
+                s.patrols.add(created);s.targetIndex.invalidate();s.setDirty();
                 player.sendSystemMessage(Component.literal("Infantry regiment mustered at its holding: "+name));
             }
             case "inventory" -> {
@@ -2657,7 +2657,7 @@ public final class PatrolManager {
                 for(ItemStack stack:p.troops) if(!stack.isEmpty() && !p.ledgerEquipped) {
                     ItemStack refund=stack.copy(); if(!player.getInventory().add(refund)) player.drop(refund,false);
                 }
-                s.patrols.remove(p);s.setDirty();
+                s.patrols.remove(p);s.targetIndex.invalidate();s.setDirty();
                 player.sendSystemMessage(Component.literal(p.ledgerEquipped ?
                     "Regiment disbanded. Doctrine-equipped units were retired." :
                     "Patrol disbanded; surviving troop scrolls returned."));
@@ -3241,7 +3241,7 @@ public final class PatrolManager {
                 if(victor!=null)battleLog(groupKey(java.util.List.of(p,victor)),"Physical battle",
                     "Regiment defeated: "+p.name+" by "+victor.name+".");
                 else battleLog("loss:"+p.id,"Physical battle","Regiment lost: "+p.name+".");
-                state.patrols.remove(p);state.setDirty();
+                state.patrols.remove(p);state.targetIndex.invalidate();state.setDirty();
             }
             break;
         }
@@ -3889,8 +3889,8 @@ public final class PatrolManager {
                 .then(Commands.literal("friendly").then(Commands.argument("count",IntegerArgumentType.integer(1,10)).executes(ctx->testSpawn(ctx.getSource().getPlayerOrException(),false,IntegerArgumentType.getInteger(ctx,"count"))))))
             .then(Commands.literal("list").executes(ctx->{ServerPlayer player=ctx.getSource().getPlayerOrException();for(Patrol p:state(player.server).patrols)if(p.adminTest)player.sendSystemMessage(Component.literal(p.name+" ["+p.id+"] "+p.x+","+p.z+" troops="+count(p)));return 1;}))
             .then(Commands.literal("info").then(Commands.argument("id",StringArgumentType.word()).executes(ctx->{ServerPlayer player=ctx.getSource().getPlayerOrException();String id=StringArgumentType.getString(ctx,"id");for(Patrol p:state(player.server).patrols)if(p.adminTest && (p.id.toString().equals(id)||p.name.equals(id))){position(player.server,p);player.sendSystemMessage(Component.literal(p.name+" at "+p.x+","+p.y+","+p.z+" destination "+p.targetX+","+p.targetZ+" remaining="+(p.durationTicks/20)+"s soldiers="+count(p)+" active="+p.deployed+" marching="+p.marching));return 1;}return 0;})))
-            .then(Commands.literal("remove").then(Commands.argument("id",StringArgumentType.word()).executes(ctx->{ServerPlayer player=ctx.getSource().getPlayerOrException();String id=StringArgumentType.getString(ctx,"id");State s=state(player.server);for(Patrol p:new ArrayList<>(s.patrols))if(p.adminTest && (p.id.toString().equals(id)||p.name.equals(id))){if(p.deployed)virtualize(player.server,p);s.patrols.remove(p);s.setDirty();return 1;}return 0;})))
-            .then(Commands.literal("clear").executes(ctx->{ServerPlayer player=ctx.getSource().getPlayerOrException();State s=state(player.server);for(Patrol p:new ArrayList<>(s.patrols))if(p.adminTest){if(p.deployed)virtualize(player.server,p);s.patrols.remove(p);}s.setDirty();return 1;}))
+            .then(Commands.literal("remove").then(Commands.argument("id",StringArgumentType.word()).executes(ctx->{ServerPlayer player=ctx.getSource().getPlayerOrException();String id=StringArgumentType.getString(ctx,"id");State s=state(player.server);for(Patrol p:new ArrayList<>(s.patrols))if(p.adminTest && (p.id.toString().equals(id)||p.name.equals(id))){if(p.deployed)virtualize(player.server,p);s.patrols.remove(p);s.targetIndex.invalidate();s.setDirty();return 1;}return 0;})))
+            .then(Commands.literal("clear").executes(ctx->{ServerPlayer player=ctx.getSource().getPlayerOrException();State s=state(player.server);for(Patrol p:new ArrayList<>(s.patrols))if(p.adminTest){if(p.deployed)virtualize(player.server,p);s.patrols.remove(p);s.targetIndex.invalidate();}s.setDirty();return 1;}))
             .then(Commands.literal("move").then(Commands.argument("id",StringArgumentType.word()).then(Commands.argument("x",IntegerArgumentType.integer(-29999984,29999984)).then(Commands.argument("z",IntegerArgumentType.integer(-29999984,29999984)).executes(ctx->{ServerPlayer player=ctx.getSource().getPlayerOrException();String id=StringArgumentType.getString(ctx,"id");for(Patrol p:state(player.server).patrols)if(p.adminTest && (p.id.toString().equals(id)||p.name.equals(id))){position(player.server,p);if(inCombat(player.server,state(player.server),p)) return 0;p.targetX=IntegerArgumentType.getInteger(ctx,"x");p.targetZ=IntegerArgumentType.getInteger(ctx,"z");p.targetY=p.y;p.durationTicks=travelTicks(Math.hypot(p.targetX-p.x,p.targetZ-p.z),p.order,p.role);p.departureTick=player.server.overworld().getGameTime();p.marching=p.durationTicks>0;state(player.server).setDirty();return 1;}return 0;}))))));
     }
     private static int testSpawn(ServerPlayer player,boolean enemy,int n) {
@@ -3900,7 +3900,7 @@ public final class PatrolManager {
         p.targetX=p.x;p.targetY=p.y;p.targetZ=p.z;
         ItemStack marker=new ItemStack(net.minecraft.world.item.Items.PAPER);
         for(int i=0;i<n;i++)p.troops.set(i,marker.copy());
-        s.patrols.add(p);s.setDirty();
+        s.patrols.add(p);s.targetIndex.invalidate();s.setDirty();
         player.sendSystemMessage(Component.literal("Spawned "+p.name+" ID "+p.id+" ("+n+" militia)."));return 1;
     }
 
