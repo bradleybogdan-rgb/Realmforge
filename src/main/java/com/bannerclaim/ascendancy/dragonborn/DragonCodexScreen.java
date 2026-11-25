@@ -94,9 +94,13 @@ public final class DragonCodexScreen extends Screen {
     @Override public boolean mouseClicked(double mx, double my, int button) {
         if (button == 0) {
             bounds();
-            if (mx >= left && mx < divider - 10 && my >= top && my < top + DragonCodex.CHAPTERS.size() * 34) {
-                selected = Math.clamp((int)((my - top) / 34), 0, DragonCodex.CHAPTERS.size() - 1);
-                return true;
+            if (mx >= left && mx < divider - 10 && my >= top && my < bottom) {
+                int row = (int)((my - top) / 34);
+                if (row >= 0 && row < DragonCodex.CHAPTERS.size()
+                        && top + row * 34 + 30 <= bottom) {
+                    selected = row;
+                    return true;
+                }
             }
         }
         return super.mouseClicked(mx, my, button);
