@@ -57,3 +57,12 @@ Revert the production-file method transplant and remove the audit/workflow step 
 - Fetched the archived patch source at \`recovery/2026-11-dragonborn/by-patch/Realmforge-V18-Lightning-Patch/developer_source/DragonBreathLightningV16.java\`, blob \`443d14f207f8adb086485f8363b36df1dab4d578\`.
 - Fetched the recovered production source on the PR branch, blob \`3e25bc480303b56ac64937548488d944b8be41e0\`.
 - **PASS:** Extracted \`private static void pulseVisibleTrunk\` methods compared equal byte-for-byte (1,572 characters); this confirms the method transplant matches the archived method exactly.
+
+
+## Additional geometry revalidation — November 24
+
+- Recompiled a local Java 21 synthetic harness from the recovered method text with a stub matching the current `CompanionBreath.crosswind` normalization/fallback shape.
+- **PASS:** 2,197 assertions across six path cases: minimum-length, 48-block reach, hard segment cap, vertical, near-vertical and diagonal. Assertions covered segment/particle counts, endpoints, finite coordinates, bounded lateral jitter and deterministic positions.
+- Updated `tools/audit_v18_lightning_simulation.py` to add the near-vertical and diagonal paths and to model the crosswind normalization/fallback more closely.
+- **Limitation:** The locally executed harness used a manually copied method text and synthetic APIs; it was not executed from a Realmforge checkout. The committed script remains the checkout-based verifier. Minecraft/NeoForge compilation, actual particle lifecycle/rendering and GPU performance remain unverified.
+- Branch script update commit: `7e46d611e6f388b23764f471f4fef79da868fbb3`.
