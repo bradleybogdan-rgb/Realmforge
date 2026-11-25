@@ -710,3 +710,38 @@ tasks.register('auditRegimentTargetIndex', JavaExec) {
     mainClass = 'com.bannerclaim.RegimentTargetIndexAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditRegimentTargetIndex') }
+
+
+// Isolated pure-Java Dragonborn graph, breath and wing regression audits.
+// These compile against Java 21 without NeoForge or Minecraft API dependencies.
+tasks.register('compileDragonbornFoundationRulesAudits', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/ascendancy/progression/DragonbornGraph.java',
+        'src/audit/java/com/bannerclaim/DragonbornFoundationAudit.java',
+        'src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java',
+        'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java',
+        'src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
+        'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java'
+    )
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonborn-foundation-rules-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+['DragonbornFoundationAudit', 'DragonBreathRulesAudit', 'DragonWingPhysicsAudit'].each { auditClass ->
+    tasks.register("audit${auditClass}", JavaExec) {
+        group = 'verification'
+        description = "Runs isolated Dragonborn pure-Java regression ${auditClass}."
+        dependsOn tasks.named('compileDragonbornFoundationRulesAudits')
+        classpath = files(layout.buildDirectory.dir('dragonborn-foundation-rules-audit-classes'))
+        mainClass = "com.bannerclaim.${auditClass}"
+        workingDir = project.projectDir
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('auditDragonbornFoundationAudit'),
+              tasks.named('auditDragonBreathRulesAudit'),
+              tasks.named('auditDragonWingPhysicsAudit')
+}
