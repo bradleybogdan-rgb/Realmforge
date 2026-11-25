@@ -5,7 +5,7 @@ Make all five read-only Codex chapter rows fit inside the screen's existing mini
 
 ## Change
 - Derive chapter row stride from the available list area and chapter count, clamped to a 22–34 px range.
-- Use a two-pixel inset row height and compact title/impression baselines when the screen is short.
+- Use a two-pixel inset row height capped at the previous 28 px size, with compact title/impression baselines when the screen is short.
 - Use the same adaptive row geometry for drawing, visible-row count and mouse selection; keyboard bounds follow that visible-row count.
 - Extend the source-contract audit by one predicate.
 
