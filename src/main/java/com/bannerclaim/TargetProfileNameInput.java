@@ -18,7 +18,7 @@ public final class TargetProfileNameInput {
     public int codePointCount() { return text.codePointCount(0, text.length()); }
 
     public boolean append(char ch) {
-        if (ch < 32 || ch == 127) return false;
+        if (Character.isISOControl(ch)) return false;
         if (pendingHighSurrogate != 0) {
             if (Character.isLowSurrogate(ch)) {
                 text.append(pendingHighSurrogate).append(ch);
@@ -62,7 +62,7 @@ public final class TargetProfileNameInput {
                 if (i + 1 < input.length() && Character.isLowSurrogate(input.charAt(i + 1))) {
                     out.append(c).append(input.charAt(++i));
                 }
-            } else if (!Character.isLowSurrogate(c)) {
+            } else if (!Character.isLowSurrogate(c) && !Character.isISOControl(c)) {
                 out.append(c);
             }
         }
