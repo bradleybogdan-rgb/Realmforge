@@ -710,3 +710,34 @@ tasks.register('auditRegimentTargetIndex', JavaExec) {
     mainClass = 'com.bannerclaim.RegimentTargetIndexAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditRegimentTargetIndex') }
+
+ 
+// Isolated v25.4 target-policy and owner-order gate audits (pure Java, no Minecraft bootstrap).
+tasks.register('compileV254TargetOrderPolicyAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/RegimentTargetPolicy.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetPolicyAudit.java',
+        'src/main/java/com/bannerclaim/RegimentTargetOrderGate.java',
+        'src/audit/java/com/bannerclaim/RegimentTargetOrderGateAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v254-target-order-policy-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV254TargetPolicy', JavaExec) {
+    group = 'verification'
+    description = 'Checks the recovered target-policy classification and override semantics.'
+    dependsOn tasks.named('compileV254TargetOrderPolicyAudit')
+    classpath = files(layout.buildDirectory.dir('v254-target-order-policy-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetPolicyAudit'
+}
+tasks.register('auditV254TargetOrderGate', JavaExec) {
+    group = 'verification'
+    description = 'Checks owner-validated target-mode/rule authorization and capacity.'
+    dependsOn tasks.named('compileV254TargetOrderPolicyAudit')
+    classpath = files(layout.buildDirectory.dir('v254-target-order-policy-audit-classes'))
+    mainClass = 'com.bannerclaim.RegimentTargetOrderGateAudit'
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditV254TargetPolicy'), tasks.named('auditV254TargetOrderGate')
+}
