@@ -20,11 +20,20 @@ public final class DragonCodexScreen extends Screen {
     }
     public void update(DragonCodexNetwork.Snapshot snapshot) { this.snapshot = snapshot; }
     @Override public boolean isPauseScreen() { return false; }
+    private int visibleChapterCount() {
+        int count = 0;
+        for (int i = 0; i < DragonCodex.CHAPTERS.size(); i++) {
+            if (top + i * 34 + 30 > bottom) break;
+            count++;
+        }
+        return Math.max(1, count);
+    }
     private void bounds() {
         w = Math.min(780, Math.max(280, width - 20)); h = Math.min(460, Math.max(220, height - 20));
         x = (width - w) / 2; y = (height - h) / 2;
         left = x + 18; right = x + w - 18; top = y + 58; bottom = y + h - 30;
         divider = x + Math.min(210, Math.max(130, w / 3));
+        selected = Math.min(selected, visibleChapterCount() - 1);
     }
     private void label(GuiGraphics g, String text, int px, int py, int color) {
         g.drawString(font, text, px, py, color, false);
@@ -106,9 +115,10 @@ public final class DragonCodexScreen extends Screen {
         return super.mouseClicked(mx, my, button);
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        bounds();
         if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
         if (key == GLFW.GLFW_KEY_LEFT) { selected = Math.max(0, selected - 1); return true; }
-        if (key == GLFW.GLFW_KEY_RIGHT) { selected = Math.min(DragonCodex.CHAPTERS.size() - 1, selected + 1); return true; }
+        if (key == GLFW.GLFW_KEY_RIGHT) { selected = Math.min(visibleChapterCount() - 1, selected + 1); return true; }
         if (key == GLFW.GLFW_KEY_R) { DragonCodexNetwork.request(); return true; }
         return super.keyPressed(key, scan, modifiers);
     }
