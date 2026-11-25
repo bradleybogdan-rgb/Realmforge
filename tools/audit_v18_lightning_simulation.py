@@ -38,7 +38,7 @@ class ClientLevel {long tick; long getGameTime(){return tick;}}
 class TextureAtlasSprite {final int id; TextureAtlasSprite(int id){this.id=id;}}
 interface SpriteSet {TextureAtlasSprite get(int a,int b);}
 class SimpleSpriteSet implements SpriteSet {public TextureAtlasSprite get(int a,int b){return new TextureAtlasSprite(a);}}
-class CompanionBreath {static Vec3 crosswind(Vec3 axis){return axis.cross(new Vec3(0,1,0));}}
+class CompanionBreath {static Vec3 crosswind(Vec3 aim){Vec3 side=aim.cross(new Vec3(0,1,0)).normalize();return side.lengthSqr()<.01?new Vec3(1,0,0):side;}}
 class Minecraft {static final Engine engine=new Engine(); static final Minecraft INSTANCE=new Minecraft(); Engine particleEngine=engine; static Minecraft getInstance(){return INSTANCE;}}
 class Engine {final List<TrunkSpark> particles=new ArrayList<>(); void add(TrunkSpark p){particles.add(p);}}
 class TrunkSpark {final Vec3 pos;final TextureAtlasSprite sprite;final float size; TrunkSpark(ClientLevel l,Vec3 p,TextureAtlasSprite s,float size,float alpha,float r,float g,float b){pos=p;sprite=s;this.size=size;}}
@@ -75,7 +75,9 @@ TEST = r''' private static int checks;
   run(new Vec3(0,0,0),new Vec3(48,0,0),93,"48-block reach");
   run(new Vec3(0,0,0),new Vec3(200,0,0),112,"hard segment cap");
   run(new Vec3(0,0,0),new Vec3(0,48,0),93,"vertical basis fallback");
-  System.out.println("V18 fallback simulation passed: "+checks+" assertions; 48-block path emits 141 particles, hard cap emits 170");
+  run(new Vec3(0,0,0),new Vec3(.05,48,0),93,"near-vertical fallback");
+  run(new Vec3(0,0,0),new Vec3(24,24,24),80,"diagonal basis");
+  System.out.println("V18 fallback simulation passed: "+checks+" assertions; six path cases");
  }
 '''
 
