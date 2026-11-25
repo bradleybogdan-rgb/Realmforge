@@ -32,8 +32,10 @@ def checks(server, gameplay, orders, packets, actions):
     guard = block_after(server, 'else if (var2.equals("unit_guard"))')
     order = block_after(gameplay, "public static boolean order(ServerPlayer")
     special = block_after(gameplay, "public static boolean specialTick(")
+    issue_selected = block_after(gameplay, "public static boolean issueSelected(ServerPlayer")
     war_tick = block_after(orders, "boolean tick(DragonCompanion")
     packet_handler = block_after(packets, "registrar.playToServer(Order.TYPE")
+    action_enum = block_after(packets, "enum CompanionAction")
     client = block_after(actions, "public static void command(Entity")
     return [
         ("server command handler exists", handle is not None),
@@ -49,20 +51,26 @@ def checks(server, gameplay, orders, packets, actions):
         ("Order payload handler routes to companionOrder", packet_handler is not None and "Dragonborn.companionOrder(player,payload.entity,payload.action)" in packet_handler),
         ("specific companion wheel emits unit_guard intent", client is not None and 'var1.equals("guard")' in client and 'send(var7.getUUID(), "unit_guard", playerPos())' in client),
         ("selected-dragon wheel emits unit_guard intent", client is not None and 'sendSelected("unit_guard", playerPos())' in client),
+        ("issueSelected wrapper converts the action to CompanionAction", issue_selected is not None and "CompanionAction.valueOf(var2)" in issue_selected and "order(var0, var1.getId()" in issue_selected),
+        ("CompanionAction enum includes HUNT_NEUTRAL", action_enum is not None and "HUNT_NEUTRAL" in action_enum),
     ]
 
 def self_test():
     fake_server = 'public static boolean handle(ServerPlayer p){ if (owned) { else if (var2.equals("unit_guard")) { DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL"); return true; } } }'
-    fake_gameplay = 'public static boolean order(ServerPlayer p){ if (var2 == CompanionAction.HUNT_NEUTRAL) { var3.orders.mode = "guard"; var3.orders.anchor = var3.blockPosition(); } } public static boolean specialTick(){ if ("guard".equals(var3)) return true; }'
+    fake_gameplay = 'public static boolean order(ServerPlayer p){ if (var2 == CompanionAction.HUNT_NEUTRAL) { var3.orders.mode = "guard"; var3.orders.anchor = var3.blockPosition(); } } public static boolean specialTick(){ if ("guard".equals(var3)) return true; } public static boolean issueSelected(ServerPlayer p, DragonCompanion d, String a){ return order(p,d.getId(),CompanionAction.valueOf(a)); }'
     fake_orders = 'boolean tick(DragonCompanion d, ServerLevel l){ return DragonGameplayV21.specialTick(this,d,l) ? true : rf$oldTick(d,l); }'
-    fake_packets = 'registrar.playToServer(Order.TYPE,Order.CODEC,(payload,context) -> context.enqueueWork(() -> { if (context.player() instanceof ServerPlayer player) Dragonborn.companionOrder(player,payload.entity,payload.action); }));'
+    fake_packets = 'registrar.playToServer(Order.TYPE,Order.CODEC,(payload,context) -> context.enqueueWork(() -> { if (context.player() instanceof ServerPlayer player) Dragonborn.companionOrder(player,payload.entity,payload.action); })); enum CompanionAction { HUNT_NEUTRAL; }'
     fake_actions = 'public static void command(Entity e){ if(e instanceof DragonCompanion d){ if(var1.equals("guard")) send(d.getUUID(), "unit_guard", playerPos()); } else sendSelected("unit_guard",playerPos()); }'
-    for source, marker in [(fake_server,"public static boolean handle(ServerPlayer"),(fake_server,'else if (var2.equals("unit_guard"))'),(fake_gameplay,"public static boolean order(ServerPlayer"),(fake_gameplay,"public static boolean specialTick("),(fake_orders,"boolean tick(DragonCompanion"),(fake_packets,"registrar.playToServer(Order.TYPE"),(fake_actions,"public static void command(Entity")]:
+    for source, marker in [(fake_server,"public static boolean handle(ServerPlayer"),(fake_server,'else if (var2.equals("unit_guard"))'),(fake_gameplay,"public static boolean order(ServerPlayer"),(fake_gameplay,"public static boolean specialTick("),(fake_gameplay,"public static boolean issueSelected(ServerPlayer"),(fake_orders,"boolean tick(DragonCompanion"),(fake_packets,"registrar.playToServer(Order.TYPE"),(fake_packets,"enum CompanionAction"),(fake_actions,"public static void command(Entity")]:
         assert block_after(source,marker) is not None, marker
     guard=block_after(fake_server,'else if (var2.equals("unit_guard"))')
     assert 'DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL")' in guard
     assert "rf_wheel_order" not in guard
-    print("PASS audit parser/self-test fixture (9 assertions)")
+    issue_selected=block_after(fake_gameplay,"public static boolean issueSelected(ServerPlayer")
+    assert issue_selected is not None and "CompanionAction.valueOf(a)" in issue_selected
+    action_enum=block_after(fake_packets,"enum CompanionAction")
+    assert action_enum is not None and "HUNT_NEUTRAL" in action_enum
+    print("PASS audit parser/self-test fixture (13 assertions)")
 
 def main():
     if "--self-test" in sys.argv:
