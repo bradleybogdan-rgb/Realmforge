@@ -1,8 +1,8 @@
 # 2026-11-25 — Unified Dragon companion Guard dispatch correction
 
 **Status:** Draft source recovery. Static exact-source integration review found a no-op path; corrected on an isolated branch. Full NeoForge compilation and in-world testing remain unverified.
-**Baseline main:** `7de51e2e0a073f23601d73dec61147abe87dec72`.
-**Affected file:** `src/main/java/com/bannerclaim/UnifiedWheelServer.java`.
+**Base / merge-base:** `7de51e2e0a073f23601d73dec61147abe87dec72`; current main is `98e7da42db2e3927da7cddbb7df87aa57e14ffb0`.
+**Affected runtime file:** `src/main/java/com/bannerclaim/UnifiedWheelServer.java`.
 **Original main blob:** `b70d106fa8d2d3a962ced71fe980d2aacac20adb`.
 **No save or protocol changes.**
 
@@ -14,11 +14,20 @@ The branch now dispatches `HUNT_NEUTRAL` through `DragonGameplayV21.issueSelecte
 
 ## Validation and limits
 
-- **PASS (exact source contract port):** Independently reviewed the fetched main handler, DragonGameplayV21 order/tick, DragonWarOrders tick, DragonPackets handler and UnifiedWheelActions caller. The replacement removes the stale marker write and reaches the existing authoritative order path.
-- **PENDING:** committed Python audit from full checkout, Java/NeoForge build, actual packet/GUI path, dedicated-server and in-world behavior. Hosted runnerless failures are not compilation verdicts.
-- Compatibility: no new payload, protocol, NBT key, registry, entity, SavedData or world migration. Existing `unit_guard` command remains the same client intent.
-- Rollback: revert the single production change and remove the audit, workflow and this record. No save cleanup required.
+- **PASS:** Independent exact-source contract port: **14/14** predicates against the fetched current-main source blobs and the modified branch's exact server-handler blob. Checks include owner/range gates, order wrapper and enum, guard mode/anchor, tick handler, packet path, and both wheel intents. This port was run in the tool runtime, not from a full checkout.
+- **PASS:** Updated committed audit `tools/audit_dragon_companion_guard.py` self-test executed from an isolated temporary file after exact Git-blob SHA verification (`4cb0d45bf4dc0885022e10596558ebe37965c4f1`): **13 assertions**, exit code 0.
+- **PENDING:** committed Python audit from a full checkout, Java/NeoForge build, actual packet/GUI path, dedicated-server and in-world behavior. Hosted runnerless failures are not compilation verdicts.
+- **CI:** runs `45645241099` (Guard contract) and `45645240918` (source build) completed as failures with `steps:null`; their jobs and logs could not be retrieved. No retries were initiated.
+- **Compatibility:** no new payload, protocol, NBT key, registry, entity, SavedData or world migration. Existing `unit_guard` client intent remains the same.
+- **Rollback:** revert the single runtime change and remove the audit, workflow and this record. No save cleanup required.
+
+## Files
+
+- `src/main/java/com/bannerclaim/UnifiedWheelServer.java` — one-line dispatch replacement.
+- `tools/audit_dragon_companion_guard.py` — 14 exact-source contract predicates and 13 self-test assertions.
+- `.github/workflows/dragon-companion-guard-contract.yml` — source contract CI.
+- This record.
 
 ## Provenance
 
-The original v25.4 quick-wheel archive in `recovery/2026-11-v254-command-wheel/authored/` remains untouched. The recovered five-command wheel remains incomplete for Follow and original companion outer-ring actions; this correction only fixes current Guard dispatch.
+The original v25.4 quick-wheel archive in `recovery/2026-11-v254-command-wheel/authored/` remains untouched. The recovered five-command wheel remains incomplete for Follow and original companion outer-ring actions; this correction only fixes current Guard dispatch. The PR branch is **10 commits behind current main** and has not been rebased; no merge is authorized by these static checks alone.
