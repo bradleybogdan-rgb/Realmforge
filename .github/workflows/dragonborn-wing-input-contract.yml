@@ -1,0 +1,31 @@
+name: Dragonborn wing-input contract
+on:
+  pull_request:
+    paths:
+      - tools/audit_dragon_wing_input_contract.py
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonVisuals.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPackets.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPowers.java
+      - .github/workflows/dragonborn-wing-input-contract.yml
+      - docs/change-records/2026-11-26-dragon-wing-input-packet-contract.md
+  push:
+    branches: [main]
+    paths:
+      - tools/audit_dragon_wing_input_contract.py
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonVisuals.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPackets.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPowers.java
+      - .github/workflows/dragonborn-wing-input-contract.yml
+      - docs/change-records/2026-11-26-dragon-wing-input-packet-contract.md
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python tools/audit_dragon_wing_input_contract.py --self-test
+      - run: python tools/audit_dragon_wing_input_contract.py
