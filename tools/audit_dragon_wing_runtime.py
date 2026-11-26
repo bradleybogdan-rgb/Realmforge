@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Static contract audit for the controlled-descent helper wired into mode-1 glide."""
+from pathlib import Path
+import sys
+
+ROOT=Path(__file__).resolve().parents[1]
+DRAGONBORN=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java"
+POWERS=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPowers.java"
+HELPER=ROOT/"src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java"
+PROGRESS=ROOT/"src/main/java/com/bannerclaim/ascendancy/progression/Progress.java"
+
+def checks_from(dragonborn,powers,helper,progress):
+    return [
+        ("Activity owns an ephemeral glide-open counter", "int glideOpenTicks;" in dragonborn),
+        ("glide activation resets the counter", "a.glideOpenTicks = 0;" in powers),
+        ("counter is capped to eight ticks", "Math.min(8, a.glideOpenTicks + 1)" in powers),
+        ("controlled helper is imported", "import com.bannerclaim.ascendancy.ability.DragonWingPhysics;" in powers),
+        ("helper is limited to mode 1", "if (a.glideMode == 1)" in powers and "DragonWingPhysics.advanceDeployed" in powers),
+        ("shift selects controlled dive rather than glide", "true, !p.isShiftKeyDown(), false, a.glideOpenTicks" in powers),
+        ("motion is applied from helper result", "motion(p, new Vec3(controlled.x(), controlled.y(), controlled.z()));" in powers),
+        ("fall-distance reset is gated by stabilization", "if (result.stabilized()) p.fallDistance = 0;" in powers),
+        ("mode 2/3 legacy path remains", "else if (velocity.y < -.14) {\n                double limit = -.16;" in powers),
+        ("shift-cancel clears both timer and counter", "a.glideEnd = 0;\n                a.glideOpenTicks = 0;" in powers),
+        ("helper has eight-tick deployment bound", "Math.max(0,Math.min(1,ticks / 8.0))" in helper),
+        ("helper retains controlled-descent stabilization threshold", "openTicks>=8&&motion.y()>=-.22" in helper),
+        ("helper rejects non-finite inputs", "Double.isFinite" in helper),
+        ("counter is not persisted", "glideOpenTicks" not in progress),
+    ]
+
+def self_test():
+    dragonborn="int glideOpenTicks;"
+    powers="""import com.bannerclaim.ascendancy.ability.DragonWingPhysics;
+a.glideOpenTicks = 0;
+Math.min(8, a.glideOpenTicks + 1);
+if (a.glideMode == 1) {
+DragonWingPhysics.advanceDeployed(true, !p.isShiftKeyDown(), false, a.glideOpenTicks, 0,0,0,0,0,0);
+motion(p, new Vec3(controlled.x(), controlled.y(), controlled.z()));
+if (result.stabilized()) p.fallDistance = 0;
+} else if (velocity.y < -.14) {
+                double limit = -.16;
+a.glideEnd = 0;
+                a.glideOpenTicks = 0;"""
+    helper="Math.max(0,Math.min(1,ticks / 8.0)); openTicks>=8&&motion.y()>=-.22; Double.isFinite"
+    progress=""
+    results=checks_from(dragonborn,powers,helper,progress)
+    if not all(ok for _,ok in results):
+        raise SystemExit("SELF-TEST FAILED: "+", ".join(name for name,ok in results if not ok))
+    print(f"Controlled glide source-contract self-test passed: {len(results)} assertions")
+
+def main():
+    if "--self-test" in sys.argv:
+        self_test()
+        return
+    results=checks_from(DRAGONBORN.read_text(),POWERS.read_text(),HELPER.read_text(),PROGRESS.read_text())
+    for name,ok in results:
+        print(("PASS" if ok else "FAIL")+": "+name)
+    if not all(ok for _,ok in results):
+        raise SystemExit(1)
+    print(f"Controlled glide source-contract audit passed: {len(results)} assertions")
+
+if __name__=="__main__":
+    main()
