@@ -77,7 +77,18 @@ TEST = r''' private static int checks;
   run(new Vec3(0,0,0),new Vec3(0,48,0),93,"vertical basis fallback");
   run(new Vec3(0,0,0),new Vec3(.05,48,0),93,"near-vertical fallback");
   run(new Vec3(0,0,0),new Vec3(24,24,24),80,"diagonal basis");
-  System.out.println("V18 fallback simulation passed: "+checks+" assertions; six path cases");
+  // Deterministic randomized endpoint sweep: direction, length and translated origins.
+  Random rng=new Random(0x5631384c49474854L);
+  for(int i=0;i<2000;i++){
+    double u=rng.nextDouble()*2-1,phi=rng.nextDouble()*Math.PI*2;
+    double radial=Math.sqrt(Math.max(0,1-u*u));
+    Vec3 dir=new Vec3(radial*Math.cos(phi),u,radial*Math.sin(phi));
+    double length=.201+rng.nextDouble()*250;
+    Vec3 start=new Vec3(rng.nextDouble()*1000-500,rng.nextDouble()*500-250,rng.nextDouble()*1000-500);
+    Vec3 end=start.add(dir.scale(length));
+    run(start,end,steps(start,end),"fuzz-"+i);
+  }
+  System.out.println("V18 fallback simulation passed: "+checks+" assertions; six path cases + 2,000 random endpoints");
  }
 '''
 
