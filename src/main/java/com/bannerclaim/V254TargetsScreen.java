@@ -18,6 +18,7 @@ public final class V254TargetsScreen extends Screen {
   private int mobScroll,profileScroll;
   private boolean typing;
   private String typedName="";
+  private final TargetProfileNameInput nameInput=new TargetProfileNameInput();
   public V254TargetsScreen(Entity target){super(Component.literal("Realmforge Target Profiles"));this.target=target;}
   @Override protected void init(){
     List<V254TargetsClient.Profile> list=V254TargetsClient.profiles();
@@ -96,13 +97,14 @@ public final class V254TargetsScreen extends Screen {
   }
   private void renamed(){
     if(editing==null)return;
-    String text=typedName.trim();
-    if(!text.isEmpty())editing.name=text.substring(0,Math.min(30,text.length()));
+    String text=nameInput.commit().trim();
+    if(!text.isEmpty())editing.name=TargetProfileStore.normalizedName(text);
+    typedName=editing.name;
     typing=false;V254TargetsClient.save();
   }
   private void newProfile(boolean copy){
     V254TargetsClient.Profile next=V254TargetsClient.create("New Target Profile",copy?editing:null);
-    if(next!=null){editing=next;typedName=next.name;typing=true;profileScroll=Math.max(0,V254TargetsClient.profiles().size()-rows());}
+    if(next!=null){editing=next;nameInput.set(next.name);typedName=nameInput.value();typing=true;profileScroll=Math.max(0,V254TargetsClient.profiles().size()-rows());}
   }
   @Override public boolean mouseClicked(double mx,double my,int button){
     if(button!=0)return true;
@@ -115,7 +117,7 @@ public final class V254TargetsScreen extends Screen {
         if(mx<l+60)newProfile(false);
         else if(mx<l+122)newProfile(true);
         else if(editing!=null){V254TargetsClient.delete(editing);editing=V254TargetsClient.profiles().isEmpty()?null:V254TargetsClient.profiles().get(0);}
-      }else if(my>=height-66&&my<height-46 && editing!=null){typing=true;typedName=editing.name;}
+      }else if(my>=height-66&&my<height-46 && editing!=null){nameInput.set(editing.name);typedName=nameInput.value();typing=true;}
       return true;
     }
     if(my>=70&&my<94){String[] tabs={"hostile","neutral","peaceful"};int i=(int)((mx-mid)*3/(panelWidth()-194));if(i>=0&&i<3){tab=tabs[i];mobScroll=0;}return true;}
@@ -159,11 +161,11 @@ public final class V254TargetsScreen extends Screen {
     return true;
   }
   @Override public boolean charTyped(char ch,int mods){
-    if(typing && ch>=32 && ch!=127 && typedName.length()<30){typedName+=ch;return true;}return super.charTyped(ch,mods);
+    if(typing && nameInput.append(ch)){typedName=nameInput.value();return true;}return super.charTyped(ch,mods);
   }
   @Override public boolean keyPressed(int key,int scan,int mods){
-    if(typing){if(key==259 && !typedName.isEmpty())typedName=typedName.substring(0,typedName.length()-1);
-      else if(key==257||key==335)renamed();else if(key==256)typing=false;return true;}
+    if(typing){if(key==259){nameInput.backspace();typedName=nameInput.value();}
+       else if(key==257||key==335)renamed();else if(key==256){typedName=nameInput.commit();typing=false;}return true;}
     if(key==256){Minecraft.getInstance().setScreen(null);return true;}
     return super.keyPressed(key,scan,mods);
   }
