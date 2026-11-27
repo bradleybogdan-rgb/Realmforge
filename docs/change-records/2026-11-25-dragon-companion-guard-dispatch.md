@@ -31,3 +31,11 @@ The branch now dispatches `HUNT_NEUTRAL` through `DragonGameplayV21.issueSelecte
 ## Provenance
 
 The original v25.4 quick-wheel archive in `recovery/2026-11-v254-command-wheel/authored/` remains untouched. The recovered five-command wheel remains incomplete for Follow and original companion outer-ring actions; this correction only fixes current Guard dispatch. The original draft PR #121 branch is retained for provenance; this current branch is based directly on `main` at `98e7da42db2e3927da7cddbb7df87aa57e14ffb0`.
+
+
+## 2026-11-27 — isolated Java 21 dispatch compile fixture
+
+- Fresh exact-source contract recheck against current main 10cf79c135fd0994fdfa96ae10bffc5ee82ff38c and the PR handler/dependency blobs: 15/15 predicates passed.
+- A temporary javac --release 21 harness compiled the copied Guard branch body against synthetic API stubs and executed 9 assertions. It verified the call compiles with the issueSelected(ServerPlayer, DragonCompanion, String) shape, forwards player/entity and HUNT_NEUTRAL, dispatches once, and does not consume a non-Guard intent. This is a branch-body fixture, not a production-file or NeoForge compile.
+- Added tools/audit_dragon_companion_guard_dispatch_compile.py to extract and compile the exact branch body from a full checkout. Its synthetic checkout self-test passed the same 9 assertions. The CI workflow now installs Java 21 and runs this audit.
+- Still unverified: full Gradle/NeoForge compile, actual packet/client/server behavior, and in-world Guard response. Hosted runner allocation remains blocked before steps; no retry was initiated.
