@@ -47,6 +47,57 @@ public final class DragonWingLandingSweepAudit {
             }
             check(tick<200,"scenario terminates");
         }
+        // Second sweep models the actual airborne mode-1 activation impulse (+0.16),
+        // the counter's eight-tick precharge, and a range of already-accumulated fallDistance.
+        int launchLandings=0, launchResetsBeforeLanding=0, launchLandingsWithoutReset=0;
+        double maxLaunchFallBeforeReset=0, maxLaunchResetHeight=0;
+        int maxLaunchHeight=0, maxLaunchTick=0, maxLaunchDirection=-1;
+        double maxLaunchInitialFall=0, maxLaunchPitch=0, maxLaunchVelocity=0;
+        double[] priorFall={0,1,2,3,4,5,6,8};
+        for (int height=1;height<=12;height++) for (double initialFall:priorFall)
+                for (double pitch:pitches) for (int direction=0;direction<2;direction++) {
+            double y=height, vy=.16, vx=direction==0?.15:-.15, vz=0, fall=initialFall;
+            int opened=0,tick=0; boolean reset=false;
+            while(y>0 && tick<200) {
+                tick++;
+                opened=Math.min(8,opened+1);
+                if(vy<-.14) {
+                    var result=DragonWingPhysics.advanceDeployed(true,true,false,opened,
+                        vx,vy,vz,direction==0?1:0,pitch,direction==1?1:0);
+                    vx=result.motion().x();vy=result.motion().y();vz=result.motion().z();
+                    if(result.stabilized()) {
+                        if(!reset) {
+                            reset=true; launchResetsBeforeLanding++;
+                            if(fall>maxLaunchFallBeforeReset) {
+                                maxLaunchFallBeforeReset=fall;maxLaunchHeight=height;
+                                maxLaunchInitialFall=initialFall;maxLaunchPitch=pitch;
+                                maxLaunchDirection=direction;maxLaunchTick=tick;
+                                maxLaunchResetHeight=y;maxLaunchVelocity=vy;
+                            }
+                        }
+                        fall=0;
+                    }
+                } else {vy-=.08;vx*=.98;vz*=.98;}
+                y+=vy;
+                if(y<=0) {
+                    launchLandings++;
+                    if(!reset) launchLandingsWithoutReset++;
+                } else fall+=Math.max(0,-vy);
+            }
+            check(tick<200,"launch scenario terminates");
+        }
+        check(launchLandings==576,"all 576 activation-impulse scenarios land");
+        check(launchResetsBeforeLanding==576,"all activation-impulse scenarios reset before modeled landing");
+        check(launchLandingsWithoutReset==0,"no activation-impulse scenario lands before modeled reset");
+        check(Math.abs(maxLaunchFallBeforeReset-8.763500061035158)<1e-9,
+            "launch-sweep maximum pre-reset fallDistance metric");
+        check(maxLaunchHeight==1 && maxLaunchInitialFall==8 && maxLaunchPitch==-1
+                && maxLaunchDirection==0 && maxLaunchTick==8,
+            "launch-sweep maximum-case coordinates");
+        check(Math.abs(maxLaunchResetHeight-.31649993896484374)<1e-9
+                && Math.abs(maxLaunchVelocity-(-.18590638732910159))<1e-9,
+            "launch-sweep maximum case height/velocity at reset");
+        // Expected model baselines; neither is a Minecraft safety assertion.
         check(landings==576,"all 576 modeled scenarios land");
         // Expected model baseline; this finding is not a safety assertion.
         check(modeledOverThreeBlocks==48,"baseline reproduces 48 modeled >3-block falls before reset");
@@ -54,9 +105,14 @@ public final class DragonWingLandingSweepAudit {
             "baseline maximum pre-reset fall-distance metric");
         check(maximumCaseHeight==8 && maximumCaseInitialVelocity==-1.4,
             "baseline maximum-case coordinates");
-        System.out.println("Simplified landing sweep: "+assertions+" assertions, "+landings+" landings, "+
-            stabilizingTicks+" modeled stabilization ticks, "+modeledOverThreeBlocks+
-            " cases >3 blocks before reset; max "+maximumFallBeforeReset+" at height "+
-            maximumCaseHeight+", initial vy "+maximumCaseInitialVelocity);
+        System.out.println("Simplified landing sweep: "+assertions+" assertions, "+landings+" fall-only landings, "+
+            stabilizingTicks+" fall-only stabilization ticks, "+modeledOverThreeBlocks+
+            " fall-only cases >3 blocks before reset; max "+maximumFallBeforeReset+" at height "+
+            maximumCaseHeight+", initial vy "+maximumCaseInitialVelocity+"; activation-impulse sweep "+
+            launchLandings+" landings, "+launchResetsBeforeLanding+" resets before landing, "+
+            launchLandingsWithoutReset+" without reset, max pre-reset metric "+maxLaunchFallBeforeReset+
+            " at height "+maxLaunchHeight+", prior fallDistance "+maxLaunchInitialFall+", pitch "+
+            maxLaunchPitch+", tick "+maxLaunchTick+", reset height "+maxLaunchResetHeight+", velocity "+
+            maxLaunchVelocity);
     }
 }
