@@ -19,3 +19,4 @@ jobs:
       - run: python tools/audit_dragon_companion_guard.py --self-test
       - run: python tools/audit_dragon_companion_guard.py
       - run: python tools/audit_dragon_companion_guard_dispatch_compile.py
+      - run: python tools/audit_dragon_companion_guard_order_compile.py
