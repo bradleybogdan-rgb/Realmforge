@@ -14,7 +14,9 @@ The prior UTF-16 length cap correctly avoided splitting valid supplementary pair
 
 - The audit now includes an independent prefix oracle that rejects malformed surrogate sequences.
 - Added explicit orphan-high, orphan-low, pair-at-boundary and ordinary-BMP-after-malformation cases.
-- Full-checkout audit execution and exact-source Java 21 extracted-method compile remain to be run locally against a synthetic checkout fixture; hosted CI/full NeoForge compile remain unavailable.
+- **PASS:** OpenJDK 21 synthetic extracted-method harness, copied from the fetched branch method and independently modeled oracle: **100,088 assertions**, including six malformed/valid surrogate boundary cases and 25,000 deterministic Unicode fuzz inputs.
+- The local harness is a reconstructed fixture; the committed Python extractor was not executed from a full checkout, and the compiled method copy was not full-file blob-verified locally.
+- Full NeoForge compilation, packet/classloading, GUI rendering, multiplayer negotiation and in-world behavior remain unverified; hosted CI runner allocation remains blocked before recorded steps.
 
 ## Compatibility and rollback
 
