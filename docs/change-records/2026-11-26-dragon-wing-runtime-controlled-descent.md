@@ -43,3 +43,13 @@ Revert the two production source changes, remove the source-contract audit and w
 - This is a simplified model (helper-returned velocity, fixed gravity only when the runtime gate skips the helper); it is **not** Minecraft collision, gravity, fall-damage or in-world validation. The 48 cases are a risk finding, not proof of actual damage or a safety verdict.
 - Added the model audit to the existing isolated Dragonborn audit compile/run wiring. Compatibility remains unchanged: transient runtime state only, no NBT/save, packet, protocol, registry or progression change.
 - **NOT VERIFIED:** Gradle wiring/full NeoForge build, in-world landing/fall-damage, dedicated server, multiplayer or dimension/teleport lifecycle. The hosted runner blocker remains pre-step.
+
+
+## November 27, 2026 — activation-impulse sweep added
+
+- The earlier 576-case fall-only sweep remains as a deliberately no-activation baseline (48 modeled cases exceed three accumulated blocks before reset); it is not a Minecraft damage verdict.
+- Added a second 576-case sweep using the active mode-1 airborne launch impulse (+0.16), the eight-tick counter precharge, fixed -0.08 gravity only while the helper gate is skipped, and preexisting fallDistance values 0–8. The helper is the exact source under audit; the sweep is a simplified vertical model, not collision/fall-damage/world testing.
+- Exact helper + updated audit compiled with OpenJDK 21 (javac --release 21) and executed locally: **1,161 assertions**. The activation-impulse sweep reported 576/576 modeled resets before landing and 0 modeled landings without reset; maximum pre-reset metric **8.763500061035158** at starting height 1, preexisting fallDistance 8, pitch -1, tick 8, with **0.31649993896484374** modeled height remaining and velocity **-0.18590638732910159**. These results are model observations, not safety proof.
+- Added three source-contract predicates tying the simulation assumptions to the exact runtime activation impulse, counter precharge ordering and descent threshold; total contract is 17 predicates. The workflow already invokes this audit and the landing-sweep Java task is already wired to check.
+- **Not verified:** Gradle/full NeoForge build, real collision/fall-damage, dedicated server, multiplayer or in-world testing. Hosted runner provisioning remains blocked before steps. No production gameplay code changed in this iteration.
+- Compatibility and rollback: audit/docs only; no save, packet, registry, NBT or gameplay change. Revert this audit/record update; no cleanup or migration.
