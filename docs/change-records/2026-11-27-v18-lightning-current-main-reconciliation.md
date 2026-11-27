@@ -17,6 +17,13 @@
 - Source contract: 13 predicates (prior evidence).
 - This reconciliation did not rerun those audits or the full checkout.
 
+## November 27 — randomized geometry audit increment
+
+- Added **2,000 deterministic random endpoint cases** (seed 0x5631384c49474854) across translated origins, random unit directions and lengths from 0.201 to 250 blocks. Each case checks expected segment count, total/halo/white particle count, the 112-segment/170-particle ceiling, exact endpoints, finite coordinates, lateral jitter bounds and repeatable geometry.
+- OpenJDK 21 synthetic compile and execution of the exact fetched pulseVisibleTrunk method: **923,090 assertions** across the six fixed path cases plus the 2,000 random cases.
+- Method blob used: 3e25bc480303b56ac64937548488d944b8be41e0. This is an isolated stub/API geometry simulation, not a full Minecraft/NeoForge build or render/performance test.
+- The committed simulation script now includes the randomized sweep; hosted CI/full checkout execution remains unverified.
+
 ## Compatibility and limitations
 - Visual-only fallback particles. No damage, collision, world mutation, NBT, SavedData, entity, registry, packet or protocol change.
 - Full Gradle/NeoForge build, real renderer/particle lifecycle, shader interaction, performance and in-world breath test remain unverified.
