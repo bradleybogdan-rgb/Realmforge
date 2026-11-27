@@ -8,8 +8,9 @@ DRAGONBORN=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.
 POWERS=ROOT/"src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPowers.java"
 HELPER=ROOT/"src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java"
 PROGRESS=ROOT/"src/main/java/com/bannerclaim/ascendancy/progression/Progress.java"
+BUILD=ROOT/"build.gradle"
 
-def checks_from(dragonborn,powers,helper,progress):
+def checks_from(dragonborn,powers,helper,progress,build):
     return [
         ("Activity owns an ephemeral glide-open counter", "int glideOpenTicks;" in dragonborn),
         ("glide activation resets the counter", "a.glideOpenTicks = 0;" in powers),
@@ -28,6 +29,10 @@ def checks_from(dragonborn,powers,helper,progress):
         ("mode1 counter precharges before descent helper gate", "if (a.glideMode == 1) {\n                a.glideOpenTicks = Math.min(8, a.glideOpenTicks + 1);\n                if (velocity.y < -.14)" in powers),
         ("descent helper gate is the negative-velocity threshold", "if (velocity.y < -.14)" in powers and "DragonWingPhysics.advanceDeployed" in powers),
         ("counter is not persisted", "glideOpenTicks" not in progress),
+        ("landing and fuzz audit sources are comma-separated", "'src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java',\\n        'src/audit/java/com/bannerclaim/DragonWingPhysicsFuzzAudit.java'" in build),
+        ("landing and fuzz audits are included in the runner list", "'DragonWingLandingSweepAudit', 'DragonWingPhysicsFuzzAudit'].each" in build),
+        ("audit JavaExec tasks depend on the shared compile task", "dependsOn tasks.named('compileDragonbornFoundationRulesAudits')" in build and 'tasks.register("audit' in build and ', JavaExec)' in build),
+        ("check includes both landing and fuzz audit tasks", "tasks.named('auditDragonWingLandingSweepAudit'),\\n              tasks.named('auditDragonWingPhysicsFuzzAudit')" in build),
     ]
 
 def self_test():
@@ -49,21 +54,46 @@ a.glideEnd = 0;
                 a.glideOpenTicks = 0;"""
     helper="Math.max(0,Math.min(1,ticks / 8.0)); openTicks>=8&&motion.y()>=-.22; Double.isFinite"
     progress=""
-    results=checks_from(dragonborn,powers,helper,progress)
+    build="""source = files(
+        'src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java',
+        'src/audit/java/com/bannerclaim/DragonWingPhysicsFuzzAudit.java')
+['DragonWingLandingSweepAudit', 'DragonWingPhysicsFuzzAudit'].each { auditClass ->
+    tasks.register("audit${auditClass}", JavaExec) {
+        dependsOn tasks.named('compileDragonbornFoundationRulesAudits')
+        mainClass = "com.bannerclaim.${auditClass}"
+    }
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditDragonWingLandingSweepAudit'),
+              tasks.named('auditDragonWingPhysicsFuzzAudit')
+}"""
+    results=checks_from(dragonborn,powers,helper,progress,build)
     if not all(ok for _,ok in results):
         raise SystemExit("SELF-TEST FAILED: "+", ".join(name for name,ok in results if not ok))
-    print(f"Controlled glide source-contract self-test passed: {len(results)} assertions")
+    negatives = [
+        build.replace("'src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java',\\n        'src/audit/java/com/bannerclaim/DragonWingPhysicsFuzzAudit.java'",
+                     "'src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java'\\n        'src/audit/java/com/bannerclaim/DragonWingPhysicsFuzzAudit.java'"),
+        build.replace("'DragonWingLandingSweepAudit', 'DragonWingPhysicsFuzzAudit'].each",
+                     "'DragonWingLandingSweepAudit'].each"),
+        build.replace("dependsOn tasks.named('compileDragonbornFoundationRulesAudits')", "dependsOn tasks.named('compileMissingTask')"),
+        build.replace("tasks.named('auditDragonWingPhysicsFuzzAudit')\\n}", "tasks.named('missingAudit')\\n}"),
+    ]
+    for fixture_index, fixture in enumerate(negatives):
+        negative = checks_from(dragonborn,powers,helper,progress,fixture)
+        if negative[16+fixture_index][1]:
+            raise SystemExit(f"SELF-TEST FAILED: negative Gradle fixture {fixture_index} was not rejected")
+    print(f"Controlled glide source-contract self-test passed: {len(results)} assertions + 4 negative wiring fixtures")
 
 def main():
     if "--self-test" in sys.argv:
         self_test()
         return
-    results=checks_from(DRAGONBORN.read_text(),POWERS.read_text(),HELPER.read_text(),PROGRESS.read_text())
+    results=checks_from(DRAGONBORN.read_text(),POWERS.read_text(),HELPER.read_text(),PROGRESS.read_text(),BUILD.read_text())
     for name,ok in results:
         print(("PASS" if ok else "FAIL")+": "+name)
     if not all(ok for _,ok in results):
         raise SystemExit(1)
-    print(f"Controlled glide source-contract audit passed: {len(results)} assertions")
+    print(f"Controlled glide source-contract audit passed: {len(results)} assertions (including Gradle wiring)")
 
 if __name__=="__main__":
     main()
