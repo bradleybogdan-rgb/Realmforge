@@ -24,18 +24,25 @@ def checks_from(dragonborn,powers,helper,progress):
         ("helper has eight-tick deployment bound", "Math.max(0,Math.min(1,ticks / 8.0))" in helper),
         ("helper retains controlled-descent stabilization threshold", "openTicks>=8&&motion.y()>=-.22" in helper),
         ("helper rejects non-finite inputs", "Double.isFinite" in helper),
+        ("mode1 launch impulse and initial motion are source-backed", "double rise = (mode == 2 ? .78 : grounded ? .40 : .16)" in powers and "motion(p, push.add(0, rise, 0));" in powers),
+        ("mode1 counter precharges before descent helper gate", "if (a.glideMode == 1) {\n                a.glideOpenTicks = Math.min(8, a.glideOpenTicks + 1);\n                if (velocity.y < -.14)" in powers),
+        ("descent helper gate is the negative-velocity threshold", "if (velocity.y < -.14)" in powers and "DragonWingPhysics.advanceDeployed" in powers),
         ("counter is not persisted", "glideOpenTicks" not in progress),
     ]
 
 def self_test():
     dragonborn="int glideOpenTicks;"
     powers="""import com.bannerclaim.ascendancy.ability.DragonWingPhysics;
+double rise = (mode == 2 ? .78 : grounded ? .40 : .16);
+motion(p, push.add(0, rise, 0));
 a.glideOpenTicks = 0;
-Math.min(8, a.glideOpenTicks + 1);
 if (a.glideMode == 1) {
+                a.glideOpenTicks = Math.min(8, a.glideOpenTicks + 1);
+                if (velocity.y < -.14) {
 DragonWingPhysics.advanceDeployed(true, !p.isShiftKeyDown(), false, a.glideOpenTicks, 0,0,0,0,0,0);
 motion(p, new Vec3(controlled.x(), controlled.y(), controlled.z()));
 if (result.stabilized()) p.fallDistance = 0;
+}
 } else if (velocity.y < -.14) {
                 double limit = -.16;
 a.glideEnd = 0;
