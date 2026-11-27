@@ -28,6 +28,10 @@ public final class CodexUtf16BoundsAudit {{
         StringBuilder out=new StringBuilder();
         int remaining=cap;
         for(int i=0;i<input.length();) {{
+            char current=input.charAt(i);
+            if(Character.isHighSurrogate(current)) {{
+                if(i+1>=input.length()||!Character.isLowSurrogate(input.charAt(i+1)))break;
+            }} else if(Character.isLowSurrogate(current)) break;
             int cp=input.codePointAt(i); int units=Character.charCount(cp);
             if(units>remaining)break;
             out.appendCodePoint(cp); remaining-=units; i+=units;
@@ -71,6 +75,12 @@ public final class CodexUtf16BoundsAudit {{
         check("x😀y",2,"x","two-unit cap");
         check("x😀y",3,"x😀","three-unit cap");
         check("x😀y",4,"x😀y","four-unit cap");
+        check(String.valueOf((char)0xD800)+"abc",64,"","orphan high surrogate at start");
+        check("abc"+String.valueOf((char)0xD800),64,"abc","orphan high surrogate at end");
+        check("abc"+String.valueOf((char)0xDC00)+"def",64,"abc","orphan low surrogate");
+        check("a"+String.valueOf((char)0xD800)+"b",64,"a","high surrogate before BMP");
+        check("a"+String.valueOf((char)0xDC00)+"b",64,"a","low surrogate before BMP");
+        check("a"+new String(Character.toChars(0x1F600))+"b",64,"a"+new String(Character.toChars(0x1F600))+"b","valid supplementary pair");
         Random r=new Random(0xC0DE_2026L);
         for(int n=0;n<25000;n++) {{
             int length=r.nextInt(700);
