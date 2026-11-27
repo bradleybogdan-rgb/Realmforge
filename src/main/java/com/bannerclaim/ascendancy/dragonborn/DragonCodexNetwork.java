@@ -107,6 +107,12 @@ public final class DragonCodexNetwork {
             if (value == null || max <= 0) return "";
             int end = 0;
             while (end < value.length()) {
+                char current = value.charAt(end);
+                if (Character.isHighSurrogate(current)) {
+                    if (end + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(end + 1))) break;
+                } else if (Character.isLowSurrogate(current)) {
+                    break;
+                }
                 int codePoint = value.codePointAt(end);
                 int chars = Character.charCount(codePoint);
                 if (end + chars > max) break;
