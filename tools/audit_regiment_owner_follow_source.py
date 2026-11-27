@@ -55,6 +55,7 @@ def contract(pm, bridge, wheel):
     tick = block_after(pm, "static void onTick(ServerTickEvent.Post event)")
     bridge_body = block_after(bridge, "static void command(ServerPlayer player,RegimentCommandPayload order)")
     wheel_body = block_after(wheel, "public static boolean handle(ServerPlayer var0, RegimentCommandPayload var1)")
+    follow_dispatch = block_after(wheel_body or "", 'var8.equals("follow")')
     tick_wheel = block_after(wheel, "public static void tick(Post var0)")
     return [
         ("saved follow field", "boolean followOwner;" in pm),
@@ -78,8 +79,8 @@ def contract(pm, bridge, wheel):
         ("server action whitelist", bridge_body is not None and '"follow_owner"' in bridge_body),
         ("server dispatch invokes saved follow", bridge_body is not None and "PatrolManager.commanderFollowOwner" in bridge_body),
         ("server ownership/range validation precedes dispatch", bridge_body is not None and "PatrolManager.regimentOwnedBy(player,order.company())" in bridge_body and "mob.distanceToSqr(player)>256*256" in bridge_body),
-        ("wheel follow action routed to server follow", wheel_body is not None and '"follow_owner"' in wheel_body and 'var8.equals("follow")' in wheel_body),
-        ("follow no longer enters transient map", wheel_body is not None and 'var8.equals("follow")' in wheel_body and "REGIMENTS.put(var1.company()" not in wheel_body),
+        ("wheel follow action routed to server follow", follow_dispatch is not None and '"follow_owner"' in follow_dispatch and "RegimentCommandBridge.command" in follow_dispatch),
+        ("follow no longer enters transient map", follow_dispatch is not None and "REGIMENTS.put" not in follow_dispatch and "REGIMENTS.remove" in follow_dispatch),
         ("hunt cancels follow route", wheel_body is not None and "PatrolManager.cancelCommanderRoute(var0,var1.company())" in wheel_body),
         ("transient follow tick removed", tick_wheel is not None and 'var15.mode.equals("follow")' not in tick_wheel),
     ]
