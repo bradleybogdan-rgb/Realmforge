@@ -58,6 +58,7 @@ public final class CodexUtf16BoundsAudit {{
         do {{ cp=r.nextInt(0x110000); }} while(cp>=0xD800&&cp<=0xDFFF);
         return cp;
     }}
+    private static int randomCodeUnit(Random r) {{ return r.nextInt(0x10000); }}
     public static void main(String[] args) {{
         check(null,64,"","null");
         check("abc",3,"abc","exact BMP cap");
@@ -91,7 +92,17 @@ public final class CodexUtf16BoundsAudit {{
             String value=input.toString();
             check(value,cap,oracle(value,cap),"fuzz-"+n);
         }}
-        System.out.println("PASS "+assertions+" assertions; extracted boundedText method compiled with Java 21; 25,000 deterministic Unicode fuzz cases");
+        Random raw=new Random(0xBADC0DE2026L);
+        for(int n=0;n<25000;n++) {{
+            int length=raw.nextInt(700);
+            StringBuilder input=new StringBuilder(length);
+            for(int i=0;i<length;i++) input.append((char)randomCodeUnit(raw));
+            int cap=raw.nextInt(257);
+            if((n%97)==0) cap=-1;
+            String value=input.toString();
+            check(value,cap,oracle(value,cap),"raw-utf16-"+n);
+        }}
+        System.out.println("PASS "+assertions+" assertions; extracted boundedText method compiled with Java 21; 25,000 valid-Unicode + 25,000 raw-UTF16 fuzz cases");
     }}
 }}'''
     with tempfile.TemporaryDirectory(prefix="codex-utf16-") as td:
