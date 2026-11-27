@@ -722,7 +722,7 @@ tasks.register('compileDragonbornFoundationRulesAudits', JavaCompile) {
         'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java',
         'src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
         'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java',
-        'src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java'
+        'src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java',
         'src/audit/java/com/bannerclaim/DragonWingPhysicsFuzzAudit.java'
     )
     classpath = files()
@@ -746,7 +746,8 @@ tasks.named('check') {
     dependsOn tasks.named('auditDragonbornFoundationAudit'),
               tasks.named('auditDragonBreathRulesAudit'),
               tasks.named('auditDragonWingPhysicsAudit'),
-              tasks.named('auditDragonWingLandingSweepAudit')
+              tasks.named('auditDragonWingLandingSweepAudit'),
+              tasks.named('auditDragonWingPhysicsFuzzAudit')
 }
 
 // Isolated v25.4 target-policy and owner-order gate audits (pure Java, no Minecraft bootstrap).
