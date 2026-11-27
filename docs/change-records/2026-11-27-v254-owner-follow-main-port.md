@@ -19,10 +19,11 @@ Optional boolean key in the existing `bannerclaim_patrols` SavedData; old saves 
 
 ## Validation
 
-- **PASS (local exact source helper):** OpenJDK 21 `javac --release 21` + `RegimentFollowRulesAudit` — 40 assertions (expected to be reproduced before PR integration).
-- **PASS (source contract):** 25 predicates against the exact fetched main source blobs and ported source in this branch, covering owner/range gate, follow dispatch, persistence, dimension/border, combat/routed, no teleport/chunk ticket, 40-tick cadence, cancellation paths and Hunt dispatch.
-- **PASS (audit self-test):** `audit_regiment_owner_follow_source.py --self-test`.
+- **PASS:** Exact fetched main helper and audit reproduced locally, Git blob hashes verified; OpenJDK 21 `javac --release 21` + `RegimentFollowRulesAudit` — **40 assertions**.
+- **PASS:** Exact-source contract recheck against the fetched branch source — **25/25 predicates** covering ownership/range gate, follow dispatch, persistence, dimension/border, combat/routed, no teleport/chunk ticket, 40-tick cadence, cancellation paths and Hunt dispatch.
+- **PASS:** Audit self-test reproduced locally — **26 assertions**.
 - **NOT VERIFIED:** Full NeoForge/Gradle build, NBT save/load round-trip, physical BannerAI movement, virtualized route state, combat interruption, dimension/world-border behavior, multiplayer packet path, in-world performance. Hosted runner allocation has repeatedly failed before steps; this is not a compile verdict.
+- The committed Python audit has not yet been executed against a full checkout; the exact-source check above was run in the tool runtime against the fetched branch blobs.
 
 ## Files
 
