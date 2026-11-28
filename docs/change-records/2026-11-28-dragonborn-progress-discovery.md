@@ -1,6 +1,6 @@
 # 2026-11-28 — Dragonborn discovery persistence and progression safety
 
-**Status:** Draft source recovery; pure-Java rules audit and source-contract audit are pending local execution in this run. Full NeoForge build and in-world Dragonborn discovery remain unverified.
+**Status:** Draft source recovery; standalone rules audit passed (100,019 assertions), and 19 source-contract predicates passed against exact fetched files. The Java source-audit class compiled but was not executed against a local repository tree. Full NeoForge build and in-world Dragonborn discovery remain unverified.
 **Baseline:** main `43372f93af8ae8a771da5d0c5d47defe6c91d65e`.
 **Provenance:** Additive `Progress` data and safety gates adapted from preserved PR #53 head `c0dc7e0a8322066c1bde98afe7744c63d7c791c1`. The current-main `DragonbornGraph` is byte-identical to that branch; no older Graph, ClassCatalog, Vampire, Lich or Lycan source was transplanted.
 
@@ -18,9 +18,9 @@ Both new NBT keys are optional inside the existing `ascendancy_data` compound. O
 
 ## Tests and results
 
-- Standalone Java 21 deterministic rules audit: 50,000 discovery-key fuzz cases and 50,000 point-bound fuzz cases plus fixed gate/boundary assertions.
-- Static source audit verifies `Progress` load/save integration, limits, point reward and gate wiring.
-- Full Gradle/NeoForge build, save round-trip, player discovery events, Codex display and in-world progression remain unverified; hosted CI runner allocation is a known infrastructure blocker.
+- Standalone Java 21 rules audit: **100,019 assertions passed**, including 50,000 discovery-key fuzz cases, 50,000 point-bound fuzz cases and fixed gate/boundary assertions. The local helper and rules-audit Git blob hashes match the exact fetched PR files.
+- **19/19** source-contract predicates passed against exact fetched PR source. The source-audit Java class compiled, but it was not run against a locally materialized repository tree.
+- Gradle was not run locally (no Gradle installation; container networking cannot resolve GitHub to clone the private repo). Hosted CI failed before runner steps. Full NeoForge build, save round-trip, player discovery events, Codex display and in-world progression remain unverified.
 
 ## Rollback
 
