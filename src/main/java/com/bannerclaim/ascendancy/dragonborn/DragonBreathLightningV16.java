@@ -65,8 +65,52 @@ public final class DragonBreathLightningV16 {
       }
    }
 
-   private static void pulseVisibleTrunk(ClientLevel var0, Vec3 var1, Vec3 var2, SpriteSet var3, float var4, int var5) {
-   }
+   private static void pulseVisibleTrunk(ClientLevel level, Vec3 from, Vec3 end,
+                                         SpriteSet sprites, float strength, int ticks) {
+        Vec3 delta=end.subtract(from);
+        double length=Math.sqrt(delta.lengthSqr());
+        if(length<.2) return;
+        Vec3 axis=delta.scale(1.0/length);
+        Vec3 side=CompanionBreath.crosswind(axis).normalize();
+        if(side.lengthSqr()<.001) side=new Vec3(1,0,0);
+        Vec3 up=axis.cross(side).normalize();
+        int steps=Math.min(112,Math.max(1,(int)Math.ceil(length/.52)));
+        double phase=level.getGameTime()*1.37 + ticks*.21;
+        for(int i=0;i<=steps;i++) {
+            double t=i/(double)steps;
+            double envelope=Math.sin(Math.PI*t);
+            double bend=Math.sin(i*1.69+phase)*.17 + Math.cos(i*.91+phase*1.3)*.11;
+            Vec3 pos=from.add(axis.scale(t*length))
+               .add(side.scale(envelope*bend))
+               .add(up.scale(envelope*.11*Math.sin(i*2.19+phase)));
+            // Slightly larger blue halo every other segment, compact bright white
+            // segments at all positions. Both use the proven vanilla billboard path.
+            if(i%2==0) Minecraft.getInstance().particleEngine.add(
+                new TrunkSpark(level,pos,sprites.get(20,ATLAS_LAST),
+                    .56f+.38f*strength, .70f, .70f, .91f, 1f));
+            Minecraft.getInstance().particleEngine.add(
+                new TrunkSpark(level,pos,sprites.get(19,ATLAS_LAST),
+                    .24f+.27f*strength, 1f, .91f, .99f, 1f));
+        }
+    }
+
+   static final class TrunkSpark extends TextureSheetParticle {
+        TrunkSpark(ClientLevel level, Vec3 at,
+                   net.minecraft.client.renderer.texture.TextureAtlasSprite texture,
+                   float radius, float alpha, float red,float green,float blue) {
+            super(level, at.x, at.y, at.z);
+            this.hasPhysics=false;
+            this.setLifetime(3);
+            this.quadSize=radius;
+            this.setSprite(texture);
+            this.setAlpha(alpha);
+            this.rCol=red;this.gCol=green;this.bCol=blue;
+        }
+        @Override public ParticleRenderType getRenderType() {return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;}
+        @Override protected int getLightColor(float partial) {return 15728880;}
+        @Override public void tick() {super.tick(); if (age>1) this.setAlpha(.35f);}
+    }
+
 
    static double intensity(int var0) {
       return 0.24 + 0.76 * Math.min(1.0, (double)Math.max(0, var0 - 1) / 30.0);
