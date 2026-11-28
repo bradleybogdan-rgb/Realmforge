@@ -1,7 +1,8 @@
 # 2026-11-28 — Clean current-main reconciliation of V18 sea-lightning fallback
 
-**Status:** Draft source recovery, isolated from unrelated stacked changes; no production integration into main.
+**Status:** Merged to main via PR #110 at `bc3c89c9e529b84c3ccb8d1e85c8c14a91c3ca87`.
 **Base main SHA:** `43372f93af8ae8a771da5d0c5d47defe6c91d65e`
+**Merge commit:** `bc3c89c9e529b84c3ccb8d1e85c8c14a91c3ca87`
 **Original PR head preserved as second parent:** `2abf680322c4782a7553ab340428ddf196296862`
 **PR:** #110 — Recover V18 immediate sea-lightning fallback trunk.
 
@@ -18,9 +19,10 @@
 - Archived source file blob: `443d14f207f8adb086485f8363b36df1dab4d578`.
 - Fresh contract comparison: **20/20 assertions passed** (emitter, empty method, archived method identity, length/basis/endpoints, bounded segment count, sprites, particle path, lifetime/fullbright/fade, and no damage path).
 
-## Prior synthetic test evidence (carried, not rerun here)
-- OpenJDK 21 synthetic compile/simulation: **923,090 assertions** from six fixed geometry cases plus 2,000 seeded endpoint cases; tests particle counts, endpoint inclusion, finite coordinates, jitter bounds and deterministic positions.
-- The committed checkout-based audit and simulation scripts are added to the workflow but were not executed from a full checkout in this run.
+## Validation (fresh rerun before merge)
+- **PASS:** OpenJDK 21 `javac --release 21` independently reconstructed harness with the exact method copied from fetched production blob `50293e0c3ed01f9430fdb114244ea0f8f7453a73`.
+- **PASS:** **921,084 assertions** — six fixed geometry cases plus 2,000 seeded endpoint cases, covering particle counts/layers, endpoint inclusion, finite coordinates, bounded lateral displacement and deterministic repeat geometry.
+- This harness is independent of the committed checkout-based script; the script itself was not executed from a full checkout.
 - Full NeoForge compile, particle/render lifecycle, shader interaction, GPU performance, repeated channel particle load and in-world behavior remain **unverified**.
 
 ## Compatibility
@@ -28,3 +30,11 @@ Client-side visual fallback only. No NBT, SavedData, entity, registry, packet, p
 
 ## Rollback
 Revert the clean reconciliation commit or remove the fallback method/class, both audit scripts, workflow steps and this record. The previous PR head remains the second parent.
+
+
+## Merge and remaining verification
+
+- PR #110 was marked ready and merged after the bounded offline simulation and clean five-file compare.
+- The merge commit is `bc3c89c9e529b84c3ccb8d1e85c8c14a91c3ca87`.
+- Hosted CI run `46182729839` failed before runner assignment (`steps:null`); no compile verdict.
+- Full NeoForge build, particle/render lifecycle, GPU/shader interaction, repeated-channel performance and in-world checks remain unverified.
