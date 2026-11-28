@@ -36,3 +36,12 @@ No save/NBT, SavedData, packet/protocol, registry, progression or world migratio
 ## Rollback
 
 Revert these two production files, the landing audit, adapted source-contract audit, build wiring, workflow step and this record. No save cleanup.
+
+
+## 2026-11-28 follow-up — activation-window stress audit
+
+- Exact source identities verified for the main helper and original landing sweep before extending the audit; helper blob `dee8e00bb56d384d5c59d48141b0cdf371e46e31`, original audit blob `a0474cdbc6eaf075f8a8b24692f3356a01ecfca6`.
+- Added an adversarial mode-1 activation-window sweep: 3,192 bounded model cases covering ground/airborne launch impulse, initial fall-distance stress values, shift-dive, four pitches and horizontal/zero-look variants. The model asserts reset-before-land and modeled fall-distance ≤3 at landing.
+- Exact helper plus the extended landing audit were compiled with `javac --release 21` and executed in an isolated harness: **13,934 assertions passed**. The helper and original audit were hash-verified against Git blobs before extension; the extended audit blob is verified after the GitHub write.
+- **Model-only:** all 3,192 cases reset before modeled landing, none landed without reset, and maximum modeled fall-distance at landing was 0.1392220344543457. This does not prove Minecraft collision/fall damage, event ordering or player tick behavior.
+- Hosted Actions, Gradle, full NeoForge compile and in-world tests remain blocked/unverified.
