@@ -1,0 +1,29 @@
+# 2026-11-28 — Clean current-main reconciliation of V18 sea-lightning fallback
+
+**Status:** Draft source recovery, isolated from unrelated stacked changes; no production integration into main.
+**Base main SHA:** `43372f93af8ae8a771da5d0c5d47defe6c91d65e`
+**Original PR head preserved as second parent:** `2abf680322c4782a7553ab340428ddf196296862`
+**PR:** #110 — Recover V18 immediate sea-lightning fallback trunk.
+
+## Scope and reconciliation
+- Rebase the V18 recovery proposal onto current main, retaining the original PR head as parent 2 for provenance and rollback.
+- Isolate the diff to the visual fallback production source, its two audit/simulation scripts, the source-build workflow and this record. Remove unrelated stacked build.gradle, wing-input contract and change-record files from the PR diff.
+- Restore the archived V18 `pulseVisibleTrunk` method and archived `TrunkSpark` class. The current emitter already invokes the fallback; its implementation was empty on main.
+- The V19 connected mesh renderer, ground arcs, sound, damage, collision, and server behavior are unchanged.
+
+## Exact-source evidence
+- Main production file blob before recovery: `7cfa46a0f82ffdf2f7305ad7164a47d3482451f3`.
+- PR recovery production file blob: `3e25bc480303b56ac64948548488d944b8be41e0`.
+- Archived source file blob: `443d14f207f8adb086485f8363b36df1dab4d578`.
+- Fresh contract comparison: **20/20 assertions passed** (emitter, empty method, archived method identity, length/basis/endpoints, bounded segment count, sprites, particle path, lifetime/fullbright/fade, and no damage path).
+
+## Prior synthetic test evidence (carried, not rerun here)
+- OpenJDK 21 synthetic compile/simulation: **923,090 assertions** from six fixed geometry cases plus 2,000 seeded endpoint cases; tests particle counts, endpoint inclusion, finite coordinates, jitter bounds and deterministic positions.
+- The committed checkout-based audit and simulation scripts are added to the workflow but were not executed from a full checkout in this run.
+- Full NeoForge compile, particle/render lifecycle, shader interaction, GPU performance, repeated channel particle load and in-world behavior remain **unverified**.
+
+## Compatibility
+Client-side visual fallback only. No NBT, SavedData, entity, registry, packet, protocol, damage, collision or save/network migration.
+
+## Rollback
+Revert the clean reconciliation commit or remove the fallback method/class, both audit scripts, workflow steps and this record. The previous PR head remains the second parent.
