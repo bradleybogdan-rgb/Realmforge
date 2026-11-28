@@ -86,7 +86,7 @@ public final class UnifiedWheelServer {
                var12.putBoolean("rf_wheel_target_override", true);
                return true;
             } else if (var2.equals("unit_guard")) {
-               var10.getPersistentData().putString("rf_wheel_order", "guard");
+               DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL");
                return true;
             } else {
                if (var2.startsWith("unit_behavior_")) {
