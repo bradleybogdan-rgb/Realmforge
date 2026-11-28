@@ -105,6 +105,7 @@ public final class DragonWingLandingSweepAudit {
             "baseline maximum pre-reset fall-distance metric");
         check(maximumCaseHeight==8 && maximumCaseInitialVelocity==-1.4,
             "baseline maximum-case coordinates");
+        activationWindowSweep();
         System.out.println("Simplified landing sweep: "+assertions+" assertions, "+landings+" fall-only landings, "+
             stabilizingTicks+" fall-only stabilization ticks, "+modeledOverThreeBlocks+
             " fall-only cases >3 blocks before reset; max "+maximumFallBeforeReset+" at height "+
@@ -115,4 +116,58 @@ public final class DragonWingLandingSweepAudit {
             maxLaunchPitch+", tick "+maxLaunchTick+", reset height "+maxLaunchResetHeight+", velocity "+
             maxLaunchVelocity);
     }
+    /**
+     * Adversarial activation-window model: mode-1 activation overwrites vertical
+     * motion with the grounded/airborne impulse, then models the eight-tick open
+     * counter, shift-dive branch, look/pitch variants and fall-distance reset.
+     * This is a bounded mathematical model, not Minecraft movement/collision.
+     */
+    private static void activationWindowSweep() {
+        int scenarios=0, landings=0, resetsBeforeLanding=0, landingsWithoutReset=0;
+        double maximumFallAtLanding=0;
+        double[] priorFall={0,1,2,3,4,5,6,8,16,32,64};
+        double[] pitches={-1,-.5,0,1};
+        double[] horizontalLook={-1,0,1};
+        for(int height=0;height<=12;height++) for(double initialFall:height==0?new double[]{0}:priorFall)
+                for(boolean shiftDive:new boolean[]{false,true}) for(double pitch:pitches)
+                for(double lookX:horizontalLook) {
+            double y=height,vy=height==0?.40:.16,vx=.15,vz=0,fall=initialFall;
+            int openTicks=0,tick=0,resetTick=0; boolean reset=false,landed=false;
+            while(tick<200) {
+                tick++;
+                openTicks=Math.min(8,openTicks+1);
+                if(vy<-.14) {
+                    var result=DragonWingPhysics.advanceDeployed(true,!shiftDive,false,openTicks,
+                        vx,vy,vz,lookX,pitch,0);
+                    vx=result.motion().x();vy=result.motion().y();vz=result.motion().z();
+                    if(result.stabilized()) {
+                        fall=0;
+                        if(!reset){reset=true;resetTick=tick;resetsBeforeLanding++;}
+                    }
+                } else {vy-=.08;vx*=.98;vz*=.98;}
+                y+=vy;
+                if(y<=0) {
+                    landed=true;landings++;
+                    if(!reset)landingsWithoutReset++;
+                    maximumFallAtLanding=Math.max(maximumFallAtLanding,fall);
+                    break;
+                }
+                fall+=Math.max(0,-vy);
+            }
+            scenarios++;
+            check(tick<200,"activation-window stress scenario terminates");
+            check(landed,"activation-window stress scenario lands");
+            check(reset&&resetTick>0&&resetTick<tick,"reset precedes modeled landing");
+            check(fall<=3,"modeled fallDistance remains below three at landing");
+        }
+        check(scenarios==3192,"all activation-window stress cases executed");
+        check(landings==scenarios,"all activation-window cases land");
+        check(resetsBeforeLanding==scenarios,"all cases reset before modeled landing");
+        check(landingsWithoutReset==0,"no activation-window case lands without reset");
+        System.out.println("Mode-1 activation-window stress sweep: "+scenarios+" cases, "+resetsBeforeLanding+
+            " modeled resets before landing, "+landingsWithoutReset+" without reset; maximum modeled fallDistance at landing="+
+            maximumFallAtLanding);
+    }
+
+
 }
