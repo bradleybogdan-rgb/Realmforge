@@ -1,0 +1,38 @@
+# 2026-11-28 — Codepoint-safe v25.4 profile names, current-main port
+
+Status: Draft recovery; not merged.  
+Current main: 6ea5e07ca70f8e39ea532861b239ce0f7f493968  
+Preserved source: PR #132 head 699b9b42a0aa48e0c921b45fe7785c7a73d92ea0; earlier #126 source remains preserved.  
+Branch: recovery/v254-profile-name-codepoint-current-main-2026-11-28-r3
+
+## Scope
+
+Port the bounded Unicode correction for local v25.4 custom target-profile names onto current main. The 30-codepoint buffer holds incomplete surrogate pairs, rejects malformed/control input, backspaces supplementary characters as one codepoint and sanitizes legacy names on load. Existing client profile save/apply flow remains unchanged.
+
+## Files
+
+- src/main/java/com/bannerclaim/TargetProfileNameInput.java — pure Java name buffer.
+- src/audit/java/com/bannerclaim/TargetProfileNameInputAudit.java — deterministic UTF-16/codepoint invariant audit.
+- src/main/java/com/bannerclaim/V254TargetsClient.java — sanitized loaded-name handling.
+- src/main/java/com/bannerclaim/V254TargetsScreen.java — codepoint-aware append/backspace/commit.
+- build.gradle — standalone Java 21 audit wired to check.
+- This record.
+
+## Provenance
+
+The helper and audit source are fetched byte-for-byte from preserved PR #132, with exact blob IDs d71fb52ad2db790a3f6488f64c003c7832a3061a and f4a0d469571e1616c28b9d99e07eba30f0ab2d0d. Current-main UI/client edits use uniquely anchored replacements, not stale whole-file overwrites.
+
+## Validation
+
+- PASS: Exact helper/audit blobs independently reproduced and verified against the fetched Git blob SHA-1.
+- PASS: OpenJDK 21.0.12.1 javac --release 21 compile and execution: 300,112 assertions, including 75,000 seeded UTF-16 append/backspace/commit/reset steps with four invariants.
+- PASS: 36/36 source-contract predicates against the proposed current-main files, including old truncation-path removal, load sanitation, all screen edit paths, normalized-name bounds and isolated Java 21 task wiring.
+- NOT VERIFIED: Full Gradle/NeoForge compile, Minecraft Screen API compilation, GUI rendering/input events, client Properties round-trip and in-world behavior. Hosted Actions jobs continue failing before runner assignment; no retry.
+
+## Compatibility
+
+No profile property keys, rule encoding, packet/protocol, NBT, SavedData, registry, progression, server targeting policy or world-save changes. Existing local profile names may be sanitized/truncated on load and saved only via the existing client path. No migration.
+
+## Rollback
+
+Revert these six files. No world-save cleanup or migration.
