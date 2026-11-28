@@ -746,6 +746,26 @@ tasks.named('check') {
               tasks.named('auditDragonWingPhysicsAudit')
 }
 
+// Deterministic edge/fuzz coverage for the pure DragonWingPhysics helper.
+tasks.register('compileDragonWingPhysicsFuzzAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
+        'src/audit/java/com/bannerclaim/DragonWingPhysicsFuzzAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonwing-physics-fuzz-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonWingPhysicsFuzzAudit', JavaExec) {
+    group = 'verification'
+    description = 'Runs deterministic randomized Dragon Wing physics regressions.'
+    dependsOn tasks.named('compileDragonWingPhysicsFuzzAudit')
+    classpath = files(layout.buildDirectory.dir('dragonwing-physics-fuzz-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonWingPhysicsFuzzAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonWingPhysicsFuzzAudit') }
+
+
 // Isolated v25.4 target-policy and owner-order gate audits (pure Java, no Minecraft bootstrap).
 tasks.register('compileV254TargetOrderPolicyAudit', JavaCompile) {
     source = files(
