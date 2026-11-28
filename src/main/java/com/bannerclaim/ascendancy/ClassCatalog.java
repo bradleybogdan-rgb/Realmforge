@@ -13,6 +13,8 @@ public final class ClassCatalog {
         register("lich", "Lich", "Phylactery, inscriptions and soulcraft", "Ossuary Marshal", "Grave Jurist", "Tombwright", "Mortuary Broker", "Hollow Pilgrim");
         register("lycanthrope", "Lycanthrope", "Moon, spoor and beast form", "Packwarden", "Dire Hunt", "Mountain Warden", "Moonshaper", "White Stalker");
         register("vampire", "Vampire", "Blood, predation and dominion", "Blood Sovereign", "Nightstalker", "Crimson Alchemist", "Dreadlord", "Sanguine Oracle");
+        CLASSES.put("simbiote",new ClassDef("simbiote","Simbiote","Anatomical evolution, localized creep and parasitic existence",com.bannerclaim.ascendancy.simbiote.SimbioteDesign.PATHS.stream().map(com.bannerclaim.ascendancy.simbiote.SimbioteDesign.Path::name).toList()));
+        SKILLS.put("simbiote",List.of()); // Advanced paths stay non-purchasable until implemented.
         register("paladin", "Paladin", "Oaths, protection and judgment", "Dawnbringer", "Oathkeeper", "Inquisitor", "Martyr", "Templar Marshal");
         register("necromancer", "Necromancer", "Death, souls and forbidden rites", "Lich Aspirant", "Bone Architect", "Soul Shepherd", "Plaguebearer", "Grave Monarch");
         register("arcanist", "Arcanist", "Runes, space and spellcraft", "Spellweaver", "Chronomancer", "Riftwalker", "Runebinder", "Archmagus");

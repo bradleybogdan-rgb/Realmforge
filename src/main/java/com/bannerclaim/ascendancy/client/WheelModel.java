@@ -8,6 +8,14 @@ public final class WheelModel {
             "dragon_scales", "dragon_claws", "dragon_shift", "dragon_bloodline");
     public static final List<String> LICH_POWERS=com.bannerclaim.ascendancy.lich.LichDesign.CATALOGUE.skills().stream()
             .map(com.bannerclaim.ascendancy.lich.LichDesign.Skill::key).toList();
+    public static final List<String> SIMBIOTE_STARTERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover");
+    public static final List<String> SIMBIOTE_POWERS=List.of("simbiote_carapace","simbiote_talons","simbiote_tendril","simbiote_creep","simbiote_retract","simbiote_recover",
+        "simbiote_fleshshift","simbiote_borrowed_skin","simbiote_infectious_touch","simbiote_lurking_limb","simbiote_slipform",
+        "simbiote_bonecraft","simbiote_scentcraft","simbiote_parasitic_seed","simbiote_sinew_harpoon","simbiote_split_self",
+        "simbiote_tendon_engine","simbiote_mimic_anatomy","simbiote_cellular_rewriting","simbiote_bone_bloom","simbiote_empty_husk",
+        "simbiote_adaptive_organs","simbiote_false_flesh","simbiote_contagion","simbiote_creepweave","simbiote_inhabit",
+        "simbiote_apex_mutation","simbiote_perfect_impostor","simbiote_host_assimilation",
+        "simbiote_monstrous_emergence","simbiote_reconstitution");
     public static final int PER_PAGE = 8, PAGES = 3, CAPACITY = PER_PAGE * PAGES;
     public static final String COMBAT = "combat", TRAVEL = "travel";
     public static final List<String> VAMPIRE_POWERS = List.of(
@@ -85,7 +93,7 @@ public final class WheelModel {
     public static boolean valid(String spec) {
         if(spec == null || spec.equals("empty")) return true;
         if(spec.length()>150) return false;
-        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6))||LYCANTHROPE_POWERS.contains(spec.substring(6))||LICH_POWERS.contains(spec.substring(6))||DRAGON_POWERS.contains(spec.substring(6));
+        if(spec.startsWith("class:")) return VAMPIRE_POWERS.contains(spec.substring(6))||LYCANTHROPE_POWERS.contains(spec.substring(6))||LICH_POWERS.contains(spec.substring(6))||DRAGON_POWERS.contains(spec.substring(6))||SIMBIOTE_POWERS.contains(spec.substring(6));
         return spec.matches("spell:[a-z0-9_.-]+:[a-z0-9_./-]+");
     }
     public static boolean isClass(String spec) { return spec!=null && spec.startsWith("class:"); }
@@ -99,6 +107,40 @@ public final class WheelModel {
             default -> com.bannerclaim.ascendancy.dragonborn.DragonCodex.CHAPTERS
                     .get(com.bannerclaim.ascendancy.dragonborn.DragonCodex.chapter(ability.substring(7))).gift();
         };
+        if(ability.startsWith("simbiote_"))return switch(ability){
+            case "simbiote_carapace"->"Reactive Carapace";
+            case "simbiote_talons"->"Predatory Talons";
+            case "simbiote_tendril"->"Tendon Lash";
+            case "simbiote_creep"->"Sensory Creep";
+            case "simbiote_retract"->"Full Retraction";
+            case "simbiote_recover"->"Digestive Recovery";
+            case "simbiote_fleshshift"->"Fleshshift";
+            case "simbiote_borrowed_skin"->"Borrowed Skin";
+            case "simbiote_infectious_touch"->"Infectious Touch";
+            case "simbiote_lurking_limb"->"Lurking Limb";
+            case "simbiote_slipform"->"Slipform";
+            case "simbiote_bonecraft"->"Bonecraft";
+            case "simbiote_scentcraft"->"Scentcraft";
+            case "simbiote_parasitic_seed"->"Parasitic Seed";
+            case "simbiote_sinew_harpoon"->"Sinew Harpoon";
+            case "simbiote_split_self"->"Split Self";
+            case "simbiote_tendon_engine"->"Tendon Engine";
+            case "simbiote_mimic_anatomy"->"Mimic Anatomy";
+            case "simbiote_cellular_rewriting"->"Cellular Rewriting";
+            case "simbiote_bone_bloom"->"Bone Bloom";
+            case "simbiote_empty_husk"->"Empty Husk";
+            case "simbiote_adaptive_organs"->"Adaptive Organs";
+            case "simbiote_false_flesh"->"False Flesh";
+            case "simbiote_contagion"->"Contagion";
+            case "simbiote_creepweave"->"Creepweave";
+            case "simbiote_inhabit"->"Inhabit (Neural Link)";
+            case "simbiote_apex_mutation"->"Apex Mutation";
+            case "simbiote_perfect_impostor"->"Perfect Impostor";
+            case "simbiote_host_assimilation"->"Host Assimilation";
+            case "simbiote_monstrous_emergence"->"Monstrous Emergence";
+            case "simbiote_reconstitution"->"Reconstitution";
+            default->ability;
+        };
         if(ability.startsWith("lich_")){
             var art=com.bannerclaim.ascendancy.lich.LichDesign.skill(ability.substring(5));
             return art==null?spec:art.title();
@@ -110,6 +152,8 @@ public final class WheelModel {
     public static boolean unlocked(String spec, String primary, Collection<String> unlocked) {
         if (!isClass(spec)) return true;
         String ability = spec.substring(6);
+        if("simbiote".equals(primary))return SIMBIOTE_STARTERS.contains(ability)
+            || SIMBIOTE_POWERS.contains(ability) && unlocked.contains("sim_skill_"+ability.substring("simbiote_".length()));
         if("lich".equals(primary))return LICH_POWERS.contains(ability)&&unlocked.contains(ability);
         if("dragonborn".equals(primary))return DRAGON_POWERS.contains(ability)&&unlocked.contains(ability);
         if("lycanthrope".equals(primary))return LYCANTHROPE_POWERS.contains(ability)&&unlocked.contains(ability);

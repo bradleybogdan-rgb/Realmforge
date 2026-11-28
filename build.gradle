@@ -110,6 +110,125 @@ neoForge {
     }
 }
 
+// The pinned compile APIs are fetched by Gradle itself, so Python is optional.
+// Existing JARs are SHA-256-checked at every build. No network is used on a
+// repeat build if those checksum-verified jars are already present in libs/.
+abstract class FetchRealmforgeCompileDependencies extends DefaultTask {
+    @org.gradle.api.tasks.Input
+    abstract org.gradle.api.provider.Property<Boolean> getFetchPinnedJars()
+
+    @org.gradle.api.tasks.Internal
+    abstract org.gradle.api.file.DirectoryProperty getDependencyDir()
+
+    static String sha256(File file) {
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        file.withInputStream { input ->
+            byte[] buffer = new byte[65536]
+            int n
+            while ((n = input.read(buffer)) != -1) digest.update(buffer, 0, n)
+        }
+        digest.digest().encodeHex().toString()
+    }
+
+    static String sha256(byte[] bytes) {
+        java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+    }
+
+    // Public to Gradle's decorated task type: Groovy closure dispatch cannot resolve private task helpers.
+    void downloadVerified(File dir, String id, String filename, String expected) {
+        def dest = new File(dir, filename)
+        if (dest.isFile() && sha256(dest).equalsIgnoreCase(expected)) {
+            logger.lifecycle("Verified cached Realmforge API: ${filename}")
+            return
+        }
+        def encoded = java.net.URLEncoder.encode(filename, 'UTF-8').replace('+', '%20')
+        def endpoint = new URI("https://edge.forgecdn.net/files/${id}/${encoded}").toURL()
+        def tmp = java.nio.file.Files.createTempFile(dir.toPath(), 'realmforge-api-', '.part')
+        try {
+            def connection = endpoint.openConnection()
+            connection.connectTimeout = 30000
+            connection.readTimeout = 120000
+            connection.setRequestProperty('User-Agent', 'Realmforge-Gradle-DependencyFetcher/1.0')
+            connection.inputStream.withCloseable { input ->
+                java.nio.file.Files.copy(input, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+            def actual = sha256(tmp.toFile())
+            if (!expected.equalsIgnoreCase(actual))
+                throw new GradleException("SHA-256 mismatch for ${filename}: expected ${expected}, received ${actual}")
+            java.nio.file.Files.move(tmp, dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            logger.lifecycle("Downloaded and checksum-verified Realmforge API: ${filename}")
+        } catch (Exception e) {
+            throw new GradleException("Unable to download/check ${filename}: ${e.message}", e)
+        } finally {
+            java.nio.file.Files.deleteIfExists(tmp)
+        }
+    }
+
+    @org.gradle.api.tasks.TaskAction
+    void prepare() {
+        if (!fetchPinnedJars.get()) {
+            logger.lifecycle('All three custom compile API paths are set; skipping pinned dependency download.')
+            return
+        }
+        def dir = dependencyDir.get().asFile
+        dir.mkdirs()
+        def archives = [
+            ['9539/454', 'DragonSurvival-1.21.1-v2.0.74-09.11.2026-all.jar',
+                'a9acbb500a98087cbaf2ad545eeecc4f0fdc6d33f893bd564374a183bfbc75a2'],
+            ['8893/490', 'geckolib-neoforge-1.21.1-4.9.3.jar',
+                '20a1995e4074f387ff549e2c57ea79dd7d41ee83c6afb9dd6a6e840e592d1c47'],
+            ['8780/227', 'lambdynamiclights-4.8.11+1.21.1.jar',
+                '913b0358b1031828f1e060ea0ee361232dc2a1c82464f488a0a920739ce7c763']
+        ]
+        // Qualify the receiver to keep calls out of Gradle's closure/delegate lookup.
+        archives.each { row -> this.downloadVerified(dir, row[0], row[1], row[2]) }
+
+        // LambDynamicLights' Mojang-mapped API is nested inside its NeoForge
+        // mod jar, which is itself nested inside the downloaded distribution.
+        def apiName = 'lambdynamiclights-api-4.8.11+1.21.1-mojmap.jar'
+        def apiDigest = 'b5f2224f1c0a5dd3d94009bd4d559e7560b5acc80d68525f10482d1b2dd25c18'
+        def apiFile = new File(dir, apiName)
+        if (apiFile.isFile() && sha256(apiFile).equalsIgnoreCase(apiDigest)) {
+            logger.lifecycle("Verified cached Realmforge API: ${apiName}")
+            return
+        }
+        byte[] nestedMod
+        new java.util.zip.ZipFile(new File(dir, archives[2][1])).withCloseable { zip ->
+            def jar = zip.getEntry('META-INF/jars/lambdynamiclights-4.8.11+1.21.1-neoforge.jar')
+            if (jar == null) throw new GradleException('LambDynamicLights lacks the pinned nested NeoForge JAR.')
+            nestedMod = zip.getInputStream(jar).withCloseable { it.readAllBytes() }
+        }
+        byte[] apiBytes
+        new java.util.zip.ZipInputStream(new ByteArrayInputStream(nestedMod)).withCloseable { zip ->
+            def entry
+            while ((entry = zip.nextEntry) != null) {
+                if (entry.name == "META-INF/jars/${apiName}") {
+                    apiBytes = zip.readAllBytes()
+                    break
+                }
+            }
+        }
+        if (apiBytes == null) throw new GradleException("Missing nested lighting API: ${apiName}")
+        def actual = sha256(apiBytes)
+        if (!apiDigest.equalsIgnoreCase(actual))
+            throw new GradleException("SHA-256 mismatch for extracted ${apiName}: ${actual}")
+        java.nio.file.Files.write(apiFile.toPath(), apiBytes)
+        logger.lifecycle("Extracted checksum-verified Realmforge API: ${apiName}")
+    }
+}
+
+tasks.register('fetchPinnedCompileDependencies', FetchRealmforgeCompileDependencies) {
+    group = 'build setup'
+    description = 'Download/check pinned compile API JARs using Gradle and Java, without Python.'
+    dependencyDir.set(layout.projectDirectory.dir('libs'))
+    fetchPinnedJars.set(!['dragonSurvivalJar', 'geckoLibJar', 'lambDynamicLightsApiJar']
+            .every { providers.gradleProperty(it).isPresent() })
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn tasks.named('fetchPinnedCompileDependencies')
+}
+
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
 // a dependency that will be present for runtime testing but that is

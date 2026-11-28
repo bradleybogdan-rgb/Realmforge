@@ -25,19 +25,19 @@ const callings = [
     premise:'Anchor your soul, recover echoes from the fallen, and inscribe the arts that will outlast your body.'
   },
   {
-    id:'simbiote', name:'Simbiote', mark:'✣', role:'Parasitic infection', mechanic:'Biomass and host control',
-    premise:'A parasite infects a human host and grows beneath their skin. Feed it to shape its growths. Starve it, and it starts feeding on the host.',
+    id:'simbiote', name:'Simbiote', mark:'✣', role:'The Other Flesh', mechanic:'Anatomy, strain and local creep',
+    premise:'Host and parasite are one will. Bend anatomy into living weapons, graft temporary tissue onto nearby ground, and evolve beyond the body you were born with.',
     build:[
-      ['Carapace','Defense','Grow a shield from the parasite. If it runs out of biomass while absorbing blows, it draws on the host’s stamina.'],
-      ['Tendril','Mobility','Spend biomass to latch onto ledges, pull equipment back, or drag an enemy out of position.'],
-      ['Sporecaster','Scouting','Shed a brood to scout ahead. Until it returns, the infection leaves the host weaker and short on biomass.']
+      ['Chimera','Anatomy','Remodel limbs, skeleton and organs to solve physical challenges.'],
+      ['The Extruded','Environment','Grow tendons, carapace and localized creep as extensions of your body.'],
+      ['The Unbound','Separation','Develop the possibility of existence beyond your original host.']
     ],
     quests:[
-      ['The Second Pulse','Survive the initial infection after a larva burrows into your skin in a collapsed cavern.','Infection journal'],
-      ['Learn Its Hunger','Survive a cave expedition by alternating feeding, armor, and escape growths.','Rose Chitin'],
-      ['A Body for Two','Recover a separated brood before it finds another human host. Decide whether to contain it or let it grow back into you.','Starless Membrane']
+      ['The Other Flesh','Awaken as Simbiote and enter the Living Laboratory.','The anatomical archive'],
+      ['First Extrusion','Try reactive carapace, tendon travel and localized sensory creep.','Morphological record'],
+      ['A Shape Not Yet Born','Learn the five evolutionary paths.','Genetic archive']
     ],
-    looks:[['Night Chitin','Dark plates around the shoulder and forearm.','#ca8ce9','✣'],['Rose Chitin','Translucent burgundy armor with bright veins.','#f46e9d','✿'],['Starless Membrane','Glossy black folds with a violet edge.','#8f85ff','✦']]
+    looks:[['Contained','Hidden anatomy beneath the host.','#95c6aa','✣'],['Emerged','Sinew, talons and carapace.','#ca9d9d','◇'],['Unbound','An advanced autonomous organism.','#b5c0ff','✦']]
   },
   {
     id:'dragonborn', name:'Dragonborn', mark:'▲', role:'Draconic archaeologist', mechanic:'Expeditions and soul bonding',

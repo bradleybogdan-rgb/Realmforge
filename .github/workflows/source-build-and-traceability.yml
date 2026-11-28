@@ -24,6 +24,21 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: python3 tools/verify_source_change_record.py --base origin/main
+      - name: Verify Simbiote source and Ledger integration
+        shell: bash
+        run: python3 tools/verify_simbiote_foundation.py
+      - name: Audit evolutionary skill and research integration
+        run: python3 tools/verify_simbiote_progression.py
+      - name: Verify Morphogenesis loadouts and reward gating
+        run: python3 tools/verify_simbiote_morphogenesis.py
+      - name: Verify Mutation Stabilization solvability and one-time rewards
+        run: python3 tools/verify_simbiote_stabilization.py
+      - name: Audit complete Simbiote genome and six laboratory experiences
+        run: python3 tools/verify_simbiote_final.py
+      - name: Validate embedded Ledger JavaScript syntax
+        run: |
+          node --check src/main/resources/assets/bannerclaim/web-ledger/simbiote-ledger.js
+          node --check src/main/resources/assets/bannerclaim/web-ledger/simbiote-advanced-labs.js
       - name: Fetch and verify pinned compile dependencies
         run: python3 tools/fetch_build_dependencies.py
       - name: Build mod and run configured Gradle audits

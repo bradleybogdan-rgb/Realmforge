@@ -6,14 +6,17 @@ The [v25.4 change record](docs/change-records/2026-11-15-v254-source-baseline.md
 
 ## Build
 
-Install JDK 21 and Python 3. From the repository root, fetch the pinned compile dependencies, then build and run the audits.
+Install **JDK 21**. Python is no longer required. From the repository root run:
 
 ~~~powershell
-python tools/fetch_build_dependencies.py
-.\gradlew.bat build
+.\gradlew.bat build --no-configuration-cache
 ~~~
 
-On Linux or macOS, use `python3` and `./gradlew build`. The build writes the mod to `build/libs/`. Existing local dependency files can be supplied with the Gradle properties `dragonSurvivalJar`, `geckoLibJar`, and `lambDynamicLightsApiJar`.
+The `fetchPinnedCompileDependencies` Gradle task automatically downloads the exact pinned Dragon Survival, GeckoLib and LambDynamicLights JARs and extracts the mapped LambDynamicLights API. All four final JAR files are SHA-256-verified. Previously verified copies in `libs/` are reused. On Linux or macOS use `./gradlew build --no-configuration-cache`.
+
+If you explicitly supply all three custom API paths via `-PdragonSurvivalJar`, `-PgeckoLibJar`, and `-PlambDynamicLightsApiJar`, the default fetch is skipped. The optional legacy `python tools/fetch_build_dependencies.py` remains available for manual use but is not needed for the normal build.
+
+The compiled mod, if compilation succeeds, appears under `build/libs/`. This change removes the Python prerequisite, not any other potential source compilation errors.
 
 ## Updating main
 

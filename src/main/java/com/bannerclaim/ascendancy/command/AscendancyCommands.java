@@ -2,6 +2,7 @@ package com.bannerclaim.ascendancy.command;
 
 import com.bannerclaim.ascendancy.ClassCatalog;
 import com.bannerclaim.ascendancy.dragonborn.Dragonborn;
+import com.bannerclaim.ascendancy.simbiote.Simbiote;
 import com.bannerclaim.ascendancy.dragonborn.DragonCodex;
 import com.bannerclaim.ascendancy.lycanthrope.Lycanthrope;
 import com.bannerclaim.ascendancy.lycanthrope.LycanthropeDesign;
@@ -30,6 +31,12 @@ public final class AscendancyCommands {
         }
     }
     private static void tell(net.minecraft.commands.CommandSourceStack s, String message) { s.sendSuccess(() -> Component.literal(message), false); }
+    private static int simbioteCommand(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx,String value)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        try {tell(ctx.getSource(),Simbiote.manage(ctx.getSource().getPlayerOrException(),
+            StringArgumentType.getString(ctx,"action"),value));return 1;}
+        catch(IllegalArgumentException ex){ctx.getSource().sendFailure(Component.literal(ex.getMessage()));return 0;}
+    }
     private static int dragon(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, String value, int choice)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         try {
@@ -126,6 +133,9 @@ public final class AscendancyCommands {
             if(id.equals("lich")&&p.primary.isBlank()){
                 tell(ctx.getSource(),Lich.manage(player,"choose","",0));return 1;
             }
+            if(id.equals("simbiote")&&p.primary.isBlank()){
+                tell(ctx.getSource(),Simbiote.manage(player,"choose"));return 1;
+            }
             if (!p.primary.isEmpty() || ClassCatalog.get(id)==null) { tell(ctx.getSource(),"Invalid class or primary already chosen. Admins can reset for testing."); return 0; }
             p.primary=id; p.points=1; if ("vampire".equals(id)) p.blood=com.bannerclaim.ascendancy.ability.VampireBalance.INITIAL_BLOOD; p.save(player); ProgressSync.send(player); tell(ctx.getSource(),"You awakened as a " + ClassCatalog.get(id).name() + ". You received 1 point."); return 1;
         })));
@@ -143,6 +153,12 @@ public final class AscendancyCommands {
         })));
         root.then(Commands.literal("tree").executes(ctx -> {
             var p = Progress.load(ctx.getSource().getPlayerOrException());
+            if ("simbiote".equals(p.primary)) {
+                var v=Simbiote.view(ctx.getSource().getPlayerOrException());
+                tell(ctx.getSource(),"Simbiote · "+v.form()+" · biomass "+v.biomass()+"/100 · strain "+v.strain()+"/100.");
+                tell(ctx.getSource(),"Use /ascendancy simbiote carapace, talons, tendril, creep, retract, or recover. Use observe, weave_begin, weave_rotate <0..2>, weave_seal, evolve <path>, integrate <node>. Open Pacts for the Living Laboratory.");
+                return 1;
+            }
             if (Dragonborn.CLASS.equals(p.primary)) {
                 var view = Dragonborn.view(ctx.getSource().getPlayerOrException(), p);
                 var plate = DragonCodex.CHAPTERS.get(view.chapter());
@@ -215,10 +231,15 @@ public final class AscendancyCommands {
                             java.util.stream.Stream.of("feed", "blood_drain", "heart_rupture", "predators_leap", "bloodrush", "monstrous_strength", "mesmerize", "mist_form"),
                             LycanthropeDesign.CATALOGUE.skills().stream().map(LycanthropeDesign.Skill::key)),
                             LichDesign.CATALOGUE.skills().stream().map(LichDesign.Skill::key)),
-                            com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream()), b))
+                            java.util.stream.Stream.concat(com.bannerclaim.ascendancy.client.WheelModel.DRAGON_POWERS.stream(),
+                                com.bannerclaim.ascendancy.client.WheelModel.SIMBIOTE_POWERS.stream())), b))
                 .executes(ctx -> {
                     var player = ctx.getSource().getPlayerOrException();
                     String ability = StringArgumentType.getString(ctx, "ability");
+                    if (ability.startsWith("simbiote_")){
+                        try{player.displayClientMessage(Component.literal(Simbiote.manage(player,ability.substring(9))),true);return 1;}
+                        catch(IllegalArgumentException err){ctx.getSource().sendFailure(Component.literal(err.getMessage()));return 0;}
+                    }
                     if (ability.startsWith("dragon_")) {
                         player.displayClientMessage(Component.literal(Dragonborn.cast(player, ability)), true);
                         return 1;
@@ -231,6 +252,23 @@ public final class AscendancyCommands {
                     tell(ctx.getSource(), result);
                     return 1;
                 })));
+        root.then(Commands.literal("simbiote").then(Commands.argument("action",StringArgumentType.word())
+            .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(
+                java.util.List.of("choose","carapace","talons","tendril","creep","retract","recover",
+                        "observe","weave_begin","weave_rotate","weave_seal","morph_begin","morph_change","morph_test","morph_seal","stability_begin","stability_tune","stability_advance",
+                        "mimic_begin","mimic_cancel",
+                        "invasion_begin","invasion_choose","invasion_cancel",
+                        "recon_begin","recon_intervene","recon_seal","recon_cancel",
+                        "evolve","integrate",
+                        "fleshshift","borrowed_skin","infectious_touch","lurking_limb","slipform",
+                        "bonecraft","scentcraft","parasitic_seed","sinew_harpoon","split_self",
+                        "tendon_engine","mimic_anatomy","cellular_rewriting","bone_bloom","empty_husk",
+                        "adaptive_organs","false_flesh","contagion","creepweave","inhabit",
+                        "apex_mutation","perfect_impostor","host_assimilation","monstrous_emergence",
+                        "reconstitution"),b))
+            .executes(ctx->simbioteCommand(ctx,""))
+            .then(Commands.argument("value",StringArgumentType.word())
+                .executes(ctx->simbioteCommand(ctx,StringArgumentType.getString(ctx,"value"))))));
         root.then(Commands.literal("lycan").then(Commands.argument("action",StringArgumentType.word())
             .then(Commands.argument("choice",StringArgumentType.word()).executes(ctx->lycan(ctx,0))
                 .then(Commands.argument("index",IntegerArgumentType.integer(0,5))
@@ -249,7 +287,7 @@ public final class AscendancyCommands {
                 ProgressSync.send(player); tell(ctx.getSource(),"Granted " + n + " points."); return 1;
             })))
             .then(Commands.literal("reset").executes(ctx -> {
-                var player=ctx.getSource().getPlayerOrException(); Dragonborn.reset(player); Lycanthrope.reset(player); Lich.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
+                var player=ctx.getSource().getPlayerOrException(); Dragonborn.reset(player); Lycanthrope.reset(player); Lich.reset(player); Simbiote.reset(player); VampireAbilities.clear(player); new Progress().save(player); ProgressSync.send(player);
                 tell(ctx.getSource(),"Ascendancy progression reset."); return 1;
             })));
         event.getDispatcher().register(root);

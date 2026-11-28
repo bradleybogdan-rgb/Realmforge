@@ -113,7 +113,7 @@ public final class Progress {
         player.getPersistentData().put(ROOT, tag);
     }
     public boolean unlock(String id) {
-        if ("lycanthrope".equals(primary)||"lich".equals(primary)) return false;
+        if ("lycanthrope".equals(primary)||"lich".equals(primary)||"simbiote".equals(primary)) return false;
         if ("vampire".equals(primary)) {
             if (VampireGraph.get(id)==null) return false; // never resurrect retired Pass10 nodes through ClassCatalog
             String reason = VampireGraph.check(this, id);
@@ -129,7 +129,7 @@ public final class Progress {
         points -= skill.cost(); unlocked.add(id); return true;
     }
     public boolean selectArchetype(String slug) {
-        if ("lycanthrope".equals(primary)||"lich".equals(primary)) return false;
+        if ("lycanthrope".equals(primary)||"lich".equals(primary)||"simbiote".equals(primary)) return false;
         if (!archetype.isEmpty() || ("vampire".equals(primary)
                 ? VampireGraph.sharedPowerCount(unlocked) < 5 : !unlocked.contains("mastery"))) return false;
         boolean exists = ClassCatalog.skills(primary).stream().anyMatch(s -> slug.equals(s.archetype()));
