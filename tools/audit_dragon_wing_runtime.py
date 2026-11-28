@@ -30,7 +30,7 @@ def checks_from(dragonborn,powers,helper,progress,build):
         ("descent helper gate is the negative-velocity threshold", "if (velocity.y < -.14)" in powers and "DragonWingPhysics.advanceDeployed" in powers),
         ("counter is not persisted", "glideOpenTicks" not in progress),
         ("landing sweep source is in shared compile", "src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java" in build),
-        ("landing sweep audit is in JavaExec runner list", "'DragonWingLandingSweepAudit'.each" in build),
+        ("landing sweep audit is in JavaExec runner list", "['DragonbornFoundationAudit', 'DragonBreathRulesAudit', 'DragonWingPhysicsAudit', 'DragonWingLandingSweepAudit'].each" in build),
         ("JavaExec audits depend on shared compile", "dependsOn tasks.named('compileDragonbornFoundationRulesAudits')" in build),
         ("check includes landing sweep audit", "tasks.named('auditDragonWingLandingSweepAudit')" in build),
         ("existing wing fuzz audit remains separately wired", "tasks.register('compileDragonWingPhysicsFuzzAudit', JavaCompile)" in build and "tasks.named('auditDragonWingPhysicsFuzzAudit')" in build),
@@ -57,7 +57,7 @@ a.glideEnd = 0;
     progress=""
     build="""source = files(
         'src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java')
-['DragonWingLandingSweepAudit'].each { auditClass ->
+['DragonbornFoundationAudit', 'DragonBreathRulesAudit', 'DragonWingPhysicsAudit', 'DragonWingLandingSweepAudit'].each { auditClass ->
     tasks.register('auditDragonWingLandingSweepAudit', JavaExec) {
         dependsOn tasks.named('compileDragonbornFoundationRulesAudits')
     }
@@ -75,7 +75,7 @@ tasks.named('check') { dependsOn tasks.named('auditDragonWingPhysicsFuzzAudit') 
         raise SystemExit("SELF-TEST FAILED: "+", ".join(name for name,ok in results if not ok))
     negatives=[
         build.replace("src/audit/java/com/bannerclaim/DragonWingLandingSweepAudit.java","src/audit/java/com/bannerclaim/Other.java"),
-        build.replace("'DragonWingLandingSweepAudit'.each","'OtherAudit'.each"),
+        build.replace("['DragonbornFoundationAudit', 'DragonBreathRulesAudit', 'DragonWingPhysicsAudit', 'DragonWingLandingSweepAudit'].each","['OtherAudit'].each"),
         build.replace("dependsOn tasks.named('compileDragonbornFoundationRulesAudits')","dependsOn tasks.named('missingCompile')"),
         build.replace("tasks.named('auditDragonWingLandingSweepAudit')","tasks.named('missingAudit')"),
     ]
