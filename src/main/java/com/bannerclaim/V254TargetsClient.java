@@ -63,9 +63,9 @@ public final class V254TargetsClient {
 
             for (int var3 = 0; var3 < var16; var3++) {
                String var4 = var1.getProperty("profile." + var3, "Custom " + (var3 + 1)).trim();
-               V254TargetsClient.Profile var5 = new V254TargetsClient.Profile(
-                  var4.isEmpty() ? "Custom " + (var3 + 1) : var4.substring(0, Math.min(var4.length(), 30))
-               );
+                TargetProfileNameInput varName = new TargetProfileNameInput();
+                varName.set(var4.isEmpty() ? "Custom " + (var3 + 1) : var4);
+                V254TargetsClient.Profile var5 = new V254TargetsClient.Profile(varName.value());
                String var6 = "rule." + var3 + ".";
 
                for (String var8 : var1.stringPropertyNames()) {
