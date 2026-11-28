@@ -28,6 +28,10 @@ jobs:
         run: python3 tools/audit_v18_lightning_fallback.py
       - name: Compile and simulate V18 immediate trunk source
         run: python3 tools/audit_v18_lightning_simulation.py
+      - name: Audit controlled Dragonborn glide integration
+        run: |
+          python3 tools/audit_dragon_wing_runtime.py --self-test
+          python3 tools/audit_dragon_wing_runtime.py
       - name: Fetch and verify pinned compile dependencies
         run: python3 tools/fetch_build_dependencies.py
       - name: Build mod and run configured Gradle audits

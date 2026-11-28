@@ -51,6 +51,7 @@ public final class Dragonborn {
         boolean wingInput;
         long wingInputAt;
         long gestureEnd, glideEnd, guardEnd, gripEnd, rushEnd, chargedAt = -100;
+        int glideOpenTicks;
         int glideMode;
         Vec3 rush, fold;
         long foldEnd;
