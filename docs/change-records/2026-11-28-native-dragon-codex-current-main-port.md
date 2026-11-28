@@ -24,3 +24,8 @@ No persistent player/world data keys, registries or entities are added. Network 
 ## Rollback
 
 Revert this PR: remove `DragonCodexNetwork.java` and `DragonCodexScreen.java`, restore protocol version 11 and the prior command/desk fallback, and remove the two Codex audit scripts, workflow and change record. No save migration or data deletion is needed. Keep PR #119 and its historical branch intact.
+
+
+## Hosted validation attempt
+
+PR #134 triggered runs **46149685599**, **46149685580**, **46149685607** and **46149685561**. All completed as failures before runner assignment; each job response had `steps:null` and `logs_url:null`. No retries were initiated. This is not a Java/NeoForge compile verdict.
