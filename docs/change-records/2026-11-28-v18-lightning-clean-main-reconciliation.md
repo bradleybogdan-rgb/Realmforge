@@ -13,7 +13,8 @@
 
 ## Exact-source evidence
 - Main production file blob before recovery: `7cfa46a0f82ffdf2f7305ad7164a47d3482451f3`.
-- PR recovery production file blob: `3e25bc480303b56ac64948548488d944b8be41e0`.
+- Original recovered-branch production file blob: `3e25bc480303b56ac64948548488d944b8be41e0` (method candidate).
+- Clean reconciliation production file blob: `50293e0c3ed01f9430fdb114244ea0f8f7453a73` (current-main source with the exact archived fallback method and class).
 - Archived source file blob: `443d14f207f8adb086485f8363b36df1dab4d578`.
 - Fresh contract comparison: **20/20 assertions passed** (emitter, empty method, archived method identity, length/basis/endpoints, bounded segment count, sprites, particle path, lifetime/fullbright/fade, and no damage path).
 
