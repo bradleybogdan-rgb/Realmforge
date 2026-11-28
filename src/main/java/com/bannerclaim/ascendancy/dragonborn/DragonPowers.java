@@ -3,6 +3,7 @@ package com.bannerclaim.ascendancy.dragonborn;
 import static com.bannerclaim.ascendancy.dragonborn.Dragonborn.*;
 
 import com.bannerclaim.DiplomacyManager;
+import com.bannerclaim.ascendancy.ability.DragonWingPhysics;
 import com.bannerclaim.KingdomMobAllegiance;
 import java.util.Comparator;
 import java.util.List;
@@ -159,6 +160,7 @@ final class DragonPowers {
         double rise = (mode == 2 ? .78 : grounded ? .40 : .16) + s.refinement(2, 2) * (mode == 2 ? .13 : .08);
         motion(p, push.add(0, rise, 0));
         a.glideMode = mode;
+        a.glideOpenTicks = 0;
         a.glideEnd = now(p) + (mode == 1 ? 65 : mode == 2 ? 16 : 28) + 14 * s.refinement(2, 0);
         a.cooldown[2] = now(p) + 140 - 24 * s.refinement(2, 3);
         if (mode == 1 && falling || mode == 2 && p.getY() >= 95 || mode == 3 && !falling) prove(p, s, a, 2, mode);
@@ -343,14 +345,28 @@ final class DragonPowers {
         } else if (a.form != 0 && p.tickCount % 20 == 0) visual(p, a.form, a.gesture);
         if (a.glideEnd > time && !p.isPassenger() && !p.isFallFlying()) {
             var velocity = p.getDeltaMovement();
-            if (velocity.y < -.14) {
-                double limit = a.glideMode == 1 && !p.isShiftKeyDown() ? -.08 : -.16;
+            if (a.glideMode == 1) {
+                a.glideOpenTicks = Math.min(8, a.glideOpenTicks + 1);
+                if (velocity.y < -.14) {
+                    var look = p.getLookAngle();
+                    var result = DragonWingPhysics.advanceDeployed(
+                            true, !p.isShiftKeyDown(), false, a.glideOpenTicks,
+                            velocity.x, velocity.y, velocity.z, look.x, look.y, look.z);
+                    var controlled = result.motion();
+                    motion(p, new Vec3(controlled.x(), controlled.y(), controlled.z()));
+                    if (result.stabilized()) p.fallDistance = 0;
+                }
+            } else if (velocity.y < -.14) {
+                double limit = -.16;
                 var look = p.getLookAngle();
-                double control = a.glideMode == 1 ? .044 : .019;
+                double control = .019;
                 motion(p, new Vec3(velocity.x * .92 + look.x * control, limit, velocity.z * .92 + look.z * control));
                 p.fallDistance = 0;
             }
-            if (p.isShiftKeyDown() && DragonResearch.load(p).refinement(2, 5) == 1) a.glideEnd = 0;
+            if (p.isShiftKeyDown() && DragonResearch.load(p).refinement(2, 5) == 1) {
+                a.glideEnd = 0;
+                a.glideOpenTicks = 0;
+            }
         }
         if (a.form != 0) {
             if (p.onGround()) a.lift = Math.min(liftCapacity(a.form), a.lift + 4);
