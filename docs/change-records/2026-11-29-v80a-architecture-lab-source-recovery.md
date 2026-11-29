@@ -38,3 +38,11 @@ ArchitectureLab source ported from the direct Git source of PR #90 (blob 5cf4333
 ## Rollback / removal
 
 Remove ArchitectureLab.java, the claim guard helper, the dimension resource, the source-contract audit, the workflow step and this record. No save migration is required; if the dimension has been generated in a test world, preserve a backup and clean its dimension data only when safe. No deployment or release.
+
+
+## ArchitectureLab source-contract audit correction (2026-11-29)
+
+- The first hosted audit attempt, run [46294601593](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46294601593), stopped at Python parsing: the RFH1 path assertion used a double quote inside a double-quoted Python literal. No source-contract predicate ran in that attempt.
+- Corrected the assertion to use a single-quoted Python literal; production source is unchanged.
+- This correction is test-only and does not establish Minecraft runtime, dimension, placement or save safety. The source audit explicitly pins the current lab's partial-write/no-rollback warning.
+- Rollback: revert the audit-script correction and this record subsection; no save cleanup.
