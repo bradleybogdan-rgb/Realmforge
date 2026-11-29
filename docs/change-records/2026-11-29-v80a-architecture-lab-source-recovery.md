@@ -54,3 +54,10 @@ Remove ArchitectureLab.java, the claim guard helper, the dimension resource, the
 - Changed only the resolver's visibility from private to package-private; added a source-contract predicate pinning the package-visible signature. No public API, save, packet, registry or runtime behavior change is intended.
 - The subsequent hosted full build is still required; this correction is expected to remove those two access errors but does not resolve the unrelated missing feudal/tower/territory APIs.
 - Rollback: restore the private modifier and remove the audit predicate and this subsection; no save cleanup.
+
+
+## Hosted validation after resolver visibility correction
+
+- Run [46295869367](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46295869367): reversible-record gate, ArchitectureLab source contract (**26 predicates**), V18 fallback contract/simulation, pinned dependencies, holding-footprint audit, catalogue metadata/parser audit and terrain math audit all passed. No source-built JAR or runtime/in-world test was produced.
+- Full Gradle compilation failed with **8 missing-symbol error sites**: two `FeudalIndependenceV94` references, one `PlayerWarFatigueV94`, `Territory.legacyFootprint`, `Territory.bufferedFootprint`, `NpcHoldTower.canReplace`, and two `NpcHoldTower.revisionFor` references. The two ArchitectureLab resolver-visibility errors from the previous run are gone.
+- No merge. These remaining APIs require exact source recovery and save/feudal reconciliation; no stub or guessed behavior was introduced.
