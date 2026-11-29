@@ -46,3 +46,11 @@ Remove ArchitectureLab.java, the claim guard helper, the dimension resource, the
 - Corrected the assertion to use a single-quoted Python literal; production source is unchanged.
 - This correction is test-only and does not establish Minecraft runtime, dimension, placement or save safety. The source audit explicitly pins the current lab's partial-write/no-rollback warning.
 - Rollback: revert the audit-script correction and this record subsection; no save cleanup.
+
+
+## Package-visible palette resolver compatibility fix (2026-11-29)
+
+- Hosted run [46295621284](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46295621284) passed the 25-predicate ArchitectureLab source contract and the preceding isolated audits, but `compileJava` reported two access errors: current `LedgerV94Ext` calls `ArchitectureLab.resolve` from the same package while the recovered method was private.
+- Changed only the resolver's visibility from private to package-private; added a source-contract predicate pinning the package-visible signature. No public API, save, packet, registry or runtime behavior change is intended.
+- The subsequent hosted full build is still required; this correction is expected to remove those two access errors but does not resolve the unrelated missing feudal/tower/territory APIs.
+- Rollback: restore the private modifier and remove the audit predicate and this subsection; no save cleanup.
