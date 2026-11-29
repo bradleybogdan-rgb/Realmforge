@@ -20,7 +20,7 @@
 
 ## Compatibility / limitations
 
-Both new NBT keys are optional. Old saves default to an empty discovery set and cooldown sentinel. No registry, entity, packet, protocol, world-level SavedData or migration. Existing Vampire/Lich/Lycanthrope progression and `unlocked` data are untouched. Discovery award hooks remain unactivated.
+Both new NBT keys are optional. Old saves default to an empty discovery set and cooldown sentinel. No registry, entity, packet, protocol, world-level SavedData or migration. Existing Vampire/Lich/Lycanthrope progression and `unlocked` data are untouched. Discovery award hooks remain unactivated. `discoverDragon` is a data-layer helper, not a server-side guard; future event wiring must call it only from authoritative server hooks.
 
 ## Validation
 
