@@ -1,0 +1,43 @@
+name: Dragon companion Guard source contract
+on:
+  pull_request:
+    paths:
+      - src/main/java/com/bannerclaim/UnifiedWheelServer.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPackets.java
+      - src/main/java/com/bannerclaim/UnifiedWheelActions.java
+      - tools/audit_dragon_companion_guard.py
+      - tools/audit_dragon_companion_guard_dispatch_compile.py
+      - tools/audit_dragon_companion_guard_order_compile.py
+      - .github/workflows/dragon-companion-guard-contract.yml
+      - docs/change-records/2026-11-29-dragon-companion-guard-current-main.md
+  push:
+    branches: [main]
+    paths:
+      - src/main/java/com/bannerclaim/UnifiedWheelServer.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPackets.java
+      - src/main/java/com/bannerclaim/UnifiedWheelActions.java
+      - tools/audit_dragon_companion_guard.py
+      - tools/audit_dragon_companion_guard_dispatch_compile.py
+      - tools/audit_dragon_companion_guard_order_compile.py
+      - .github/workflows/dragon-companion-guard-contract.yml
+      - docs/change-records/2026-11-29-dragon-companion-guard-current-main.md
+jobs:
+  guard-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python tools/audit_dragon_companion_guard.py --self-test
+      - run: python tools/audit_dragon_companion_guard.py
+      - run: python tools/audit_dragon_companion_guard_dispatch_compile.py
+      - run: python tools/audit_dragon_companion_guard_order_compile.py
