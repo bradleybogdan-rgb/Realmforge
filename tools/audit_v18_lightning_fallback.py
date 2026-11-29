@@ -25,7 +25,7 @@ def main() -> int:
     source = SOURCE_PATH.read_text(encoding="utf-8")
     emit = extract_block(source, "public static void emit")
     fallback = extract_block(source, "private static void pulseVisibleTrunk")
-    spark = extract_block(source, "static final class TrunkSpark")
+    spark = extract_block(source, "static final class TrunkSparkV18")
     checks = [
         ("emitter calls fallback", "pulseVisibleTrunk(" in emit),
         ("short-strike guard", "if(length<.2) return;" in fallback),
@@ -36,6 +36,8 @@ def main() -> int:
         ("crosswind basis", "CompanionBreath.crosswind(axis)" in fallback),
         ("both fallback sprites", "sprites.get(20,ATLAS_LAST)" in fallback and "sprites.get(19,ATLAS_LAST)" in fallback),
         ("two particle additions", fallback.count("Minecraft.getInstance().particleEngine.add") == 2),
+        ("two renamed V18 trunk spark additions", fallback.count("new TrunkSparkV18") == 2),
+        ("legacy ground spark class preserved", "static final class TrunkSpark extends TextureSheetParticle" in source),
         ("spark lifetime", "setLifetime(3)" in spark),
         ("spark fullbright", "15728880" in spark),
         ("spark fades after first tick", "age>1" in spark or "age > 1" in spark),
