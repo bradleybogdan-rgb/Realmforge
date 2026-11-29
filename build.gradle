@@ -795,3 +795,37 @@ tasks.register('auditV254TargetOrderGate', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('auditV254TargetPolicy'), tasks.named('auditV254TargetOrderGate')
 }
+
+
+// Isolated pure Java 21 source recovery audit for Dragonborn breath math.
+// No client/server runtime, progression or NeoForge dependencies.
+def dragonBreathRulesRecoverySources = files(
+        'src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java',
+        'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java',
+        'src/audit/java/com/bannerclaim/DragonBreathRulesFuzzAudit.java'
+)
+tasks.register('compileDragonBreathRulesRecoveryAudit', JavaCompile) {
+    source = dragonBreathRulesRecoverySources
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonbreath-rules-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonBreathRulesRecovery', JavaExec) {
+    group = 'verification'
+    description = 'Checks recovered Dragonborn breath-charge math without NeoForge.'
+    dependsOn tasks.named('compileDragonBreathRulesRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonbreath-rules-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonBreathRulesAudit'
+}
+tasks.register('auditDragonBreathRulesFuzzRecovery', JavaExec) {
+    group = 'verification'
+    description = 'Runs deterministic boundary-weighted fuzzing for DragonBreathRules.'
+    dependsOn tasks.named('compileDragonBreathRulesRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonbreath-rules-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonBreathRulesFuzzAudit'
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditDragonBreathRulesRecovery'),
+        tasks.named('auditDragonBreathRulesFuzzRecovery')
+}
