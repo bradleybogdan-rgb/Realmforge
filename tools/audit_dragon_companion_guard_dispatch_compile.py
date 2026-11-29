@@ -25,13 +25,14 @@ def extract_block(source: str, marker: str) -> str:
     raise AssertionError("unbalanced source block")
 
 STUBS = r'''import java.util.UUID;
-class ServerPlayer { final UUID id; ServerPlayer(UUID id){this.id=id;} UUID getUUID(){return id;} }
+class Component { final String text; Component(String text){this.text=text;} static Component literal(String text){return new Component(text);} }
+class ServerPlayer { final UUID id; int messages; String lastMessage; ServerPlayer(UUID id){this.id=id;} UUID getUUID(){return id;} void sendSystemMessage(Component c){messages++;lastMessage=c.text;} }
 class DragonCompanion { final UUID id; DragonCompanion(UUID id){this.id=id;} }
 class DragonGameplayV21 {
-  static int calls; static UUID player, dragon; static String action, mode; static int anchor;
+  static int calls; static UUID player, dragon; static String action, mode; static int anchor; static boolean accepted=true;
   static boolean issueSelected(ServerPlayer p, DragonCompanion d, String a){
     calls++; player=p.getUUID(); dragon=d.id; action=a;
-    mode=a.equals("HUNT_NEUTRAL")?"guard":"other"; anchor=42; return true;
+    mode=a.equals("HUNT_NEUTRAL")?"guard":"other"; anchor=42; return accepted;
   }
 }
 '''
@@ -51,8 +52,15 @@ TEST = r'''public final class GuardDispatchCompileHarness {
     check("HUNT_NEUTRAL".equals(DragonGameplayV21.action),"authoritative action");
     check("guard".equals(DragonGameplayV21.mode),"guard mode mapping fixture");
     check(DragonGameplayV21.anchor==42,"anchor fixture");
+    check(p.messages==0,"successful Guard dispatch has no failure message");
+    DragonGameplayV21.accepted=false;
+    check(guard(p,d,"unit_guard"),"failed Guard order remains consumed");
+    check(DragonGameplayV21.calls==2,"second dispatch attempted");
+    check(p.messages==1,"failed order reports one message");
+    check(p.lastMessage.contains("32 blocks"),"failure message explains authoritative range");
     check(!guard(p,d,"unit_follow"),"non-Guard intent not consumed");
-    check(DragonGameplayV21.calls==1,"non-Guard intent does not dispatch");
+    check(DragonGameplayV21.calls==2,"non-Guard intent does not dispatch");
+    check(p.messages==1,"non-Guard intent does not add feedback");
     System.out.println("Guard dispatch compile fixture passed: "+checks+" assertions");
   }
 }
@@ -64,7 +72,7 @@ def main() -> int:
     opening = branch.find("{")
     body = branch[opening + 1 : -1].strip()
     compact = "".join(body.split())
-    expected = 'DragonGameplayV21.issueSelected(var0,var10,"HUNT_NEUTRAL");returntrue;'
+    expected = 'if(!DragonGameplayV21.issueSelected(var0,var10,"HUNT_NEUTRAL")){var0.sendSystemMessage(Component.literal("Guardorderfailed:dragonmustbealiveandwithin32blocks."));}returntrue;'
     if compact != expected:
         raise AssertionError(f"unexpected Guard branch body: {compact}")
     with tempfile.TemporaryDirectory(prefix="realmforge-guard-compile-") as tmp:
