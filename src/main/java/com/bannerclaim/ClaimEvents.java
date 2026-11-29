@@ -166,6 +166,12 @@ public class ClaimEvents {
         return cx >= minChunkX(claim) && cx <= maxChunkX(claim) && cz >= minChunkZ(claim) && cz <= maxChunkZ(claim);
     }
 
+    /** Experimental void lab refuses all work if any real claim exists in its dimension. */
+    static boolean architectureLabHasClaims(ServerLevel level) {
+        String dimension = level.dimension().location().toString();
+        return data(level).claims.stream().anyMatch(c -> dimension.equals(c.dimension));
+    }
+
     private static Claim findClaim(ClaimData data, ServerLevel level, BlockPos pos) {
         String dimension = level.dimension().location().toString();
         for (Claim claim : data.claims) {
