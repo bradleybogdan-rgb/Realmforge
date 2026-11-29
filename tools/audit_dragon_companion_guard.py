@@ -43,6 +43,9 @@ def checks(server, gameplay, orders, packets, actions):
         ("guard dispatch block exists", guard is not None),
         ("guard calls the authoritative HUNT_NEUTRAL order", 'DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL")' in guard),
         ("guard no longer writes an unconsumed rf_wheel_order marker", "rf_wheel_order" not in guard),
+        ("guard reports a rejected order to the player", guard is not None and 'if (!DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL"))' in guard and "Guard order failed: dragon must be alive and within 32 blocks." in guard),
+        ("guard rejection is consumed after feedback", guard is not None and guard.rfind("return true;") > guard.find("Guard order failed:")),
+        ("authoritative Dragon order retains 32-block range", order is not None and "var3.distanceToSqr(var0) > 1024.0" in order),
         ("guard dispatch remains inside the dragon ownership gate", handle is not None and handle.find("var10.belongsTo(var0.getUUID())") < handle.find(guard or "ZZZ")),
         ("entity range gate precedes dispatch", handle is not None and "var3.distanceToSqr(var0) > 16384.0" in handle and handle.find("var3.distanceToSqr(var0) > 16384.0") < handle.find(guard or "ZZZ")),
         ("authoritative order accepts HUNT_NEUTRAL", order is not None and "CompanionAction.HUNT_NEUTRAL" in order),
@@ -57,8 +60,8 @@ def checks(server, gameplay, orders, packets, actions):
     ]
 
 def self_test():
-    fake_server = '''public static boolean handle(ServerPlayer var0){ if (var3 == null || var3.distanceToSqr(var0) > 16384.0) return true; else if (var10 instanceof DragonCompanion) { if (!var10.belongsTo(var0.getUUID())) return true; else if (var2.equals("unit_guard")) { DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL"); return true; } } }'''
-    fake_gameplay = '''public static boolean order(ServerPlayer var0, int var1, CompanionAction var2){ if (var2 == CompanionAction.HUNT_NEUTRAL) { boolean var9 = false; String var12 = var9 ? "follow" : (var2 == CompanionAction.STAY ? "stay" : (var2 == CompanionAction.HUNT_NEUTRAL ? "guard" : "hunt")); var3.orders.anchor = var3.blockPosition(); } } public static boolean specialTick(){ if ("guard".equals(var3)) return true; } public static boolean issueSelected(ServerPlayer var0, DragonCompanion var1, String var2){ return order(var0, var1.getId(),CompanionAction.valueOf(var2)); }'''
+    fake_server = '''public static boolean handle(ServerPlayer var0){ if (var3 == null || var3.distanceToSqr(var0) > 16384.0) return true; else if (var10 instanceof DragonCompanion) { if (!var10.belongsTo(var0.getUUID())) return true; else if (var2.equals("unit_guard")) { if (!DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL")) { var0.sendSystemMessage(Component.literal("Guard order failed: dragon must be alive and within 32 blocks.")); } return true; } } }'''
+    fake_gameplay = '''public static boolean order(ServerPlayer var0, int var1, CompanionAction var2){ if (var3 == null || var3.distanceToSqr(var0) > 1024.0) return false; if (var2 == CompanionAction.HUNT_NEUTRAL) { boolean var9 = false; String var12 = var9 ? "follow" : (var2 == CompanionAction.STAY ? "stay" : (var2 == CompanionAction.HUNT_NEUTRAL ? "guard" : "hunt")); var3.orders.anchor = var3.blockPosition(); } } public static boolean specialTick(){ if ("guard".equals(var3)) return true; } public static boolean issueSelected(ServerPlayer var0, DragonCompanion var1, String var2){ return order(var0, var1.getId(),CompanionAction.valueOf(var2)); }'''
     fake_orders = '''boolean tick(DragonCompanion var1, ServerLevel var2){ return DragonGameplayV21.specialTick(this, var1, var2) ? true : rf$oldTick(var1, var2); }'''
     fake_packets = '''registrar.playToServer(Order.TYPE,Order.CODEC,(payload,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player) Dragonborn.companionOrder(player,payload.entity,payload.action);})); enum CompanionAction { HUNT_NEUTRAL; }'''
     fake_actions = '''public static void command(Entity var0, String var1, boolean var2){ if(var0 instanceof DragonCompanion var7){if(var1.equals("guard")) send(var7.getUUID(), "unit_guard", playerPos());} else if(var2 && var0 == null && RegimentLabClient.hasSelectedDragon()){switch(var1){case "guard":sendSelected("unit_guard", playerPos());break;}} }'''
@@ -66,8 +69,8 @@ def self_test():
     failed = [name for name, ok in items if not ok]
     for name, ok in items:
         print(("PASS " if ok else "FAIL ") + name)
-    assert len(items) == 15 and not failed, failed
-    print("PASS audit self-test fixture (15/15 predicates)")
+    assert len(items) == 18 and not failed, failed
+    print("PASS audit self-test fixture (18/18 predicates)")
 
 def main():
     if "--self-test" in sys.argv:
