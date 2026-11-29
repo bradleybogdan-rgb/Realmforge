@@ -28,9 +28,11 @@ No UI callsite, profile property key, command, targeting rule, packet/protocol, 
 
 ## Tests and results
 
-- PASS: local OpenJDK 21 compile/execution of a copied helper/audit harness: **300,112 assertions**. The local helper blob was reproduced exactly; the local audit copy passed but its whitespace differed from the pinned original blob.
-- PENDING: hosted exact-source contract and audit run against the exact pinned helper/audit blobs.
-- NOT VERIFIED: full NeoForge/Gradle compilation, screen API integration, UI rendering/input, client Properties round-trip and in-world behavior. The current-main build has separate Dragonborn compile blockers; this test-only increment does not repair them.
+- PASS: local OpenJDK 21 compile/execution: **300,112 assertions**. Both local helper and audit blobs were reproduced exactly.
+- PASS: hosted run [46326002720](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46326002720), exact-source contract **19 checks** and Java 21 audit **300,112 assertions** against the pinned helper/audit blobs.
+- PASS: the same run's V18 source contract, isolated simulation and pinned dependency fetch completed successfully.
+- FAIL: full `clean build` stopped at `compileJava` on the two existing main errors: `DragonCompanion.java:60` cannot resolve `DragonWarOrders`, and `DragonBreathLightningV16.java:347` duplicates `TrunkSpark`. Neither file is changed by this PR; the isolated helper/audit completed before the full compile. No JAR artifact was produced.
+- NOT VERIFIED: full NeoForge/Screen API integration, GUI rendering/input, client Properties round-trip and in-world behavior. This test-only increment does not repair the unrelated Dragonborn compile blockers.
 
 ## Artifact provenance
 
