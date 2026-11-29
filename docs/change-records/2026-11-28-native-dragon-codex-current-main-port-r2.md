@@ -29,3 +29,12 @@
 
 ## Compatibility / rollback
 No NBT/world-save or registry changes. The network protocol advances from 11 to 12, requiring compatible clients/server; rollback removes the two new classes and audits/workflow, restores the prior protocol registration and fallback behavior. No save migration is needed.
+
+
+## November 29 — clock-rewind-safe request cooldown
+
+- Extract the 10-tick request cooldown into `DragonCodexRequestCooldownRules` and use it from the server request path.
+- If a server/dimension game clock moves backward, reset the throttle instead of treating the negative elapsed value as an indefinitely long cooldown. Overflowed signed-long elapsed values do not incorrectly count as a short interval.
+- Added a deterministic Java 21 audit and workflow verifier: 13 fixed cases, 100,000 full-range signed-long random cases, and 50,000 boundary sweeps (six points each), using a `BigInteger` elapsed-time oracle.
+- **Offline evidence:** exact pure-Java helper/audit compiled with OpenJDK 21.0.12.1; **400,013 assertions passed** (seed `0x434f444558434f4f`). Python 3.13 `py_compile` passed. The full network source, payload registration/codec, Gradle/NeoForge build and in-world behavior remain unverified.
+- Compatibility: no NBT, registry, payload schema or protocol change. Rollback removes the helper/audit/verifier and restores the original cooldown conditional.
