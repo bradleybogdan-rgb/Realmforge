@@ -27,7 +27,12 @@ No NBT/SavedData keys, registries, packets, entities, world writes, construction
 
 ## Tests and results
 
-OpenJDK 21.0.12.1, `javac --release 21`, exact archived helper and audit source: **8,802 assertions passed** across all 264 catalogue dimension entries, including buffered/legacy width, fort gate, price/growth, identity rounding and margin boundaries. Full current-main compile remains blocked by other missing Holding/Ledger/V94 APIs. Hosted run 46278012747 passed the record gate, V18 contract/simulation and dependency fetch, but stopped at compileJava before this isolated Gradle audit could execute. The workflow now runs the footprint audit in a dedicated step before full compilation.
+OpenJDK 21.0.12.1, `javac --release 21`, exact archived helper and audit source: **8,802 assertions passed** across all 264 catalogue dimension entries, including buffered/legacy width, fort gate, price/growth, identity rounding and margin boundaries.
+
+Hosted run [46278163381](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46278163381) passed the reversible-record gate, V18 source contract/simulation, pinned dependency fetch, and the dedicated `auditHoldingFootprintPolicy` step (**8,802 assertions, 264 configurations**). Full Gradle compilation still failed on other missing Holding/Ledger/V94 APIs; no source JAR was built.
+
+Earlier run [46278012747](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46278012747) passed the record gate and V18 audits but stopped at `compileJava` before the policy audit was isolated. The subsequent workflow step now preserves policy-audit evidence independently of full compilation.
+
 
 ## Artifact provenance
 
