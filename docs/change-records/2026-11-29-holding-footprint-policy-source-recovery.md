@@ -27,7 +27,7 @@ No NBT/SavedData keys, registries, packets, entities, world writes, construction
 
 ## Tests and results
 
-OpenJDK 21.0.12.1, `javac --release 21`, exact archived helper and audit source: **8,802 assertions passed** across all 264 catalogue dimension entries, including buffered/legacy width, fort gate, price/growth, identity rounding and margin boundaries. Full current-main compile remains blocked by other missing Holding/Ledger/V94 APIs. Hosted validation is pending record-gate correction.
+OpenJDK 21.0.12.1, `javac --release 21`, exact archived helper and audit source: **8,802 assertions passed** across all 264 catalogue dimension entries, including buffered/legacy width, fort gate, price/growth, identity rounding and margin boundaries. Full current-main compile remains blocked by other missing Holding/Ledger/V94 APIs. Hosted run 46278012747 passed the record gate, V18 contract/simulation and dependency fetch, but stopped at compileJava before this isolated Gradle audit could execute. The workflow now runs the footprint audit in a dedicated step before full compilation.
 
 ## Artifact provenance
 
