@@ -30,7 +30,7 @@ require("dimension and opt-in rechecked at start", "!enabled()||!lab(src.getLeve
 require("single active-job guard", "if(active!=null)throw new IllegalArgumentException" in lab)
 require("bounded fixture ID", 'id.matches("[a-z0-9_-]{1,160}")' in lab)
 require("symlink fixture directory refused", "Files.isSymbolicLink(dir)" in lab)
-require("bounded RFH1 reader used", "ArchitectureLabPlan.read(dir.resolve(id+".rfhold"))" in lab)
+require("bounded RFH1 reader used", 'ArchitectureLabPlan.read(dir.resolve(id+".rfhold"))' in lab)
 require("claim guard invoked", "ClaimEvents.architectureLabHasClaims(level)" in lab)
 require("build height and world border", "getMinBuildHeight()" in lab and "getMaxBuildHeight()" in lab and "getWorldBorder().isWithinBounds" in lab)
 require("loaded chunks only, no force-load API", "level.hasChunk(x,z)" in lab and "level.getChunk(" not in lab and "forceChunk" not in lab)
