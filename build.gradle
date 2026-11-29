@@ -797,3 +797,24 @@ tasks.register('auditV254TargetOrderGate', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('auditV254TargetPolicy'), tasks.named('auditV254TargetOrderGate')
 }
+
+ 
+// Exact V80a buffered footprint policy audit (source archive recovery).
+tasks.register('compileHoldingFootprintPolicyAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/HoldingFootprintPolicy.java',
+        'src/audit/java/com/bannerclaim/HoldingFootprintPolicyAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('holding-footprint-policy-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditHoldingFootprintPolicy', JavaExec) {
+    group = 'verification'
+    description = 'Checks the recovered buffered/legacy holding footprint policy against the 264-fixture dimension catalogue.'
+    dependsOn tasks.named('compileHoldingFootprintPolicyAudit')
+    classpath = files(layout.buildDirectory.dir('holding-footprint-policy-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldingFootprintPolicyAudit'
+    args 'docs/architecture-lab-v80a-catalogue.csv'
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldingFootprintPolicy') }
