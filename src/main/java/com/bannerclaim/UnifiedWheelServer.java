@@ -86,7 +86,9 @@ public final class UnifiedWheelServer {
                var12.putBoolean("rf_wheel_target_override", true);
                return true;
             } else if (var2.equals("unit_guard")) {
-               DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL");
+               if (!DragonGameplayV21.issueSelected(var0, var10, "HUNT_NEUTRAL")) {
+               var0.sendSystemMessage(Component.literal("Guard order failed: dragon must be alive and within 32 blocks."));
+            }
                return true;
             } else {
                if (var2.startsWith("unit_behavior_")) {
