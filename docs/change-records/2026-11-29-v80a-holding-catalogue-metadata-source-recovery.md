@@ -4,40 +4,51 @@
 **Baseline main:** `4530b803ed66440a90489b4c4fcb3fa0dbd41607`.  
 **Branch:** `fix/dragonborn-v18-trunkspark-duplicate-2026-11-29` (PR #143).
 
-## Scope
+## Intent / requested behavior
 
-Recover the exact bounded metadata catalogue loader and RFH1 parser sources into the isolated PR branch, then audit the current catalogue metadata and the parser with synthetic fixtures. This does **not** recover or activate the 264 original `.rfhold` assets or construction/terrain integration.
+Recover the exact bounded holding-catalogue metadata loader and RFH1 parser source into the isolated branch, and validate metadata selection plus parser bounds with a pure Java 21 audit. This does not restore or activate the 264 original RFH1 pack assets or construction/terrain integration.
 
-Files added:
-- `src/main/java/com/bannerclaim/HoldingCatalogue.java`: exact V80a metadata loader/selection source.
-- `src/main/java/com/bannerclaim/ArchitectureLabPlan.java`: exact bounded RFH1 parser source with stream and path entry points.
-- `src/audit/java/com/bannerclaim/HoldingCatalogueMetadataAudit.java`: metadata selection and synthetic parser audit.
-- `build.gradle`: standalone Java 21 compile/run tasks and `check` wiring.
-- `.github/workflows/source-build-and-traceability.yml`: independent pre-build audit step.
-- This record.
+## Before and after
 
-The main catalogue CSV is already present and unchanged. Git blob SHA: `1fa5e92808f4e9e63bf4301cd7d97b38a63dde33`. The exact current-main CSV was checked through GitHub: 264 rows, 22 cultures, 88 groups, three variants per group, and zero footprint-margin failures under the recovered policy.
+- **Before:** current main has the 264-row catalogue CSV index, but the `HoldingCatalogue` and `ArchitectureLabPlan` source files are absent. The intended loader/parser compile dependency is missing, and the pack assets are absent.
+- **After (draft branch only):** exact metadata loader and bounded parser sources are added with a standalone audit and pre-build workflow step. The 264 RFH1 pack assets remain absent, so fixture readback/construction is not usable or validated.
 
-## Provenance
+## Files and systems touched
+
+- `src/main/java/com/bannerclaim/HoldingCatalogue.java`
+- `src/main/java/com/bannerclaim/ArchitectureLabPlan.java`
+- `src/audit/java/com/bannerclaim/HoldingCatalogueMetadataAudit.java`
+- `build.gradle`
+- `.github/workflows/source-build-and-traceability.yml`
+- This change record.
+
+The main catalogue CSV is already present and unchanged: Git blob SHA `1fa5e92808f4e9e63bf4301cd7d97b38a63dde33`.
+
+## Save and network compatibility
+
+No NBT, SavedData, registry, packet, protocol, entity, progression, world migration, or save format changes. No construction or terrain runtime integration is activated on main. The source loader reads catalogue metadata and the parser handles bounded RFH1 bytes; the original pack assets are not available in this branch.
+
+## Tests and results
+
+- OpenJDK 21.0.12.1 local exact-source compile and execution: **24,842 assertions passed** using the overlay archive catalogue CSV. The audit covers 264 metadata entries, 22 cultures, 88 groups, deterministic selection/upgrade selection, all three variants reachable, synthetic valid RFH1 parsing, path read, and malformed/bounds rejection.
+- The local audit reports **264 packaged RFH1 resources missing**; it does not read back any original fixture.
+- The current-main CSV was separately validated via GitHub: 264 rows, 22 cultures, 88 groups, three variants per group, and zero footprint-margin failures under the recovered policy.
+- Hosted run [46286977769](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46286977769) failed at the reversible-source-record gate before the audit step because this record lacked required headings. No test step executed. The record is being corrected; no compile verdict is inferred from that gate failure.
+- Full NeoForge compile and in-world placement/terrain restoration remain unverified.
+
+## Artifact provenance
 
 - Holding integration overlay archive SHA-256: `1d730bd0a45f3fbfa782da295a3c923d641d648bddd9f35c8320b1d8f50ab5e8`.
 - Archive source SHA-256: catalogue `c100884acddb686c6a8ab61cfdcc4a3c7dda4f96d3639eec9b3bea0197316dde`; parser `5860ca7590c93a5e9f3f117b60d43cdedf2bbb7ce604c839330add0801af639e`; audit `3adbda5b2200914e091624bd2c1654afe676ba2e1c06af6facc33cd62d545a65`.
-- GitHub branch source SHA-256 (contents API omits the terminal LF): catalogue `797c5209e12856b29f0323c6df224cad5c3ac354b56affb330ebeb7a85aa59e`; parser `325b135399fe6fc3d942f0e2613e08d5cde3d1ff439bc299d57ff1955e9fd0db`; audit `9076ad24c8d72ade2894e7b81346d3eaef418c4db58503869c9c0d4fc2b19bd1`.
-- The footprint policy remains the exact source already recovered in PR #143 from the full-source archive (SHA-256 `3701dce10f4b6b3021e7971b5d1a0870029f02e64d4323b3a7bdd3763ef4eb14`).
-
-## Tests
-
-- OpenJDK 21.0.12.1, exact archive sources, `javac --release 21` and execution: **24,842 assertions passed** using the overlay archive's catalogue CSV. Checks include 264 metadata rows, 22 cultures, 88 groups, deterministic selections, all three variants reachable, synthetic valid RFH1 parsing, path read, and bounds/invalid-header/occupancy/palette/entity/trailing-data/file-size rejection.
-- The local audit reports **264 packaged RFH1 resources missing**. This local run does not read back any original pack.
-- The current-main CSV was separately validated against GitHub's exact current content; the hosted task will read that current resource rather than the older archive CSV.
-- Full NeoForge compilation and in-world placement remain blocked/unverified.
+- GitHub branch source SHA-256 (contents API omits the terminal LF): catalogue `797c5209e12856b29f0323c6df224cad5c3ac354b56affb330ebeb7a85aa59e0`; parser `325b135399fe6fc3d942f0e2613e08d5cde3d1ff439bc299d57ff1955e9fd0db`; audit `9076ad24c8d72ade2894e7b81346d3eaef418c4db58503869c9c0d4fc2b19bd1`.
+- The policy helper remains the exact source already recovered in PR #143 from the full-source archive (SHA-256 `3701dce10f4b6b3021e7971b5d1a0870029f02e64d4323b3a7bdd3763ef4eb14`).
 
 ## Missing assets and integration blocker
 
-The catalogue loader's `read(Fixture)` method requires `src/main/resources/data/bannerclaim/hold_catalogue/<id>.rfhold`. The current main branch has the catalogue index but not the 264 pack files (sample paths returned 404; the audit reports 264 absent). The current connector workflow cannot transfer the archive's binary pack files into a GitHub commit in this bounded run. Therefore the recovered loader is **not safe to merge or use for actual construction yet**. The parser is tested with synthetic packs only.
+The catalogue loader's `read(Fixture)` requires `src/main/resources/data/bannerclaim/hold_catalogue/<id>.rfhold`. Current main has the catalogue index but not the 264 packs; the sample resource paths returned 404. The current connector workflow cannot transfer the archive's binary pack files into a GitHub commit in this bounded run. Therefore the recovered loader is not safe to merge or use for actual construction yet. The parser is tested with synthetic packs only.
 
-The full compile still has the other missing APIs documented in PR #143: `HoldingTerrain`, `ArchitectureLab`, `FeudalIndependenceV94`, `PlayerWarFatigueV94`, `NpcHoldTower.canReplace/revisionFor`, and `Territory.legacyFootprint/bufferedFootprint`.
+The remaining compile dependencies documented on PR #143 are `HoldingTerrain`, `ArchitectureLab`, `FeudalIndependenceV94`, `PlayerWarFatigueV94`, `NpcHoldTower.canReplace/revisionFor`, and `Territory.legacyFootprint/bufferedFootprint`. The new metadata helper and parser are in the draft branch; hosted compile has not yet verified the reduced dependency set.
 
-## Compatibility / rollback
+## Rollback / removal
 
-No NBT, SavedData, registry, packet, protocol, entity, progression, or world migration changes. No construction/terrain runtime integration is activated on main. Roll back this draft by removing the two main source files, audit, Gradle tasks, workflow step, and this record; no save cleanup is required.
+Remove the two main source files, audit, Gradle tasks, workflow step, and this record. No save cleanup or migration is needed.
