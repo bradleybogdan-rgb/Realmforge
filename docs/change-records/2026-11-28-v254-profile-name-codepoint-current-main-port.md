@@ -27,7 +27,7 @@ The helper and audit source are fetched byte-for-byte from preserved PR #132, wi
 - PASS: Exact helper/audit blobs independently reproduced and verified against the fetched Git blob SHA-1.
 - PASS: OpenJDK 21.0.12.1 javac --release 21 compile and execution: 300,112 assertions, including 75,000 seeded UTF-16 append/backspace/commit/reset steps with four invariants.
 - PASS: 36/36 source-contract predicates against the proposed current-main files, including old truncation-path removal, load sanitation, all screen edit paths, normalized-name bounds and isolated Java 21 task wiring.
-- NOT VERIFIED: Full Gradle/NeoForge compile, Minecraft Screen API compilation, GUI rendering/input events, client Properties round-trip and in-world behavior. Hosted Actions jobs continue failing before runner assignment; no retry.
+- NOT VERIFIED: Full Gradle/NeoForge compile, Minecraft Screen API compilation, GUI rendering/input events, client Properties round-trip and in-world behavior. Hosted run 46256699962 was runner-assigned but stopped at the source-change-record gate because the required section headings were absent; no compilation or Gradle steps ran. This record correction is being pushed to trigger one new validation run.
 
 ## Compatibility
 
