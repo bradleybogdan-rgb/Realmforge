@@ -33,7 +33,7 @@ def checks():
         ("payload copies arrays", all(s in network for s in ["evidence.clone()", "modulation.clone()", "refinements.clone()", "merit.clone()"])),
         ("request packet codec has no state fields", "StreamCodec.of((buf, value) -> {}, buf -> new Request())" in network),
         ("inbound array decoder is fixed-length and clamped", "int[] result = new int[5]" in network and "result[i] = clamp(buf.readVarInt(), 0, max)" in network),
-        ("constructor bounds all four research arrays", all(s in network for s in ["evidence = bounded(evidence, 7)", "modulation = bounded(modulation, 3)", "refinements = bounded(refinements, 0x3FFFF)", "merit = bounded(merit, 12"]))),
+        ("constructor bounds all four research arrays", all(s in network for s in ["evidence = bounded(evidence, 7)", "modulation = bounded(modulation, 3)", "refinements = bounded(refinements, 0x3FFFF)", "merit = bounded(merit, 12)"]))),
         ("cooldown keyed by player UUID", "LAST_REQUEST.getOrDefault(player.getUUID()" in network and "LAST_REQUEST.put(player.getUUID(), now)" in network),
         ("server sends only validated authoritative view", "Progress progress = Progress.load(player)" in network and "PacketDistributor.sendToPlayer(player, Snapshot.from(Dragonborn.view(player, progress)))" in network and "!player.isAlive()" in network and "player.isSpectator()" in network),
         ("snapshot constructor clamps scalar values", "chapter = clamp(chapter, 0, 4)" in network and "stage = clamp(stage, 0, 3)" in network),
