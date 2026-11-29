@@ -721,7 +721,8 @@ tasks.register('compileDragonbornFoundationRulesAudits', JavaCompile) {
         'src/main/java/com/bannerclaim/ascendancy/ability/DragonBreathRules.java',
         'src/audit/java/com/bannerclaim/DragonBreathRulesAudit.java',
         'src/main/java/com/bannerclaim/ascendancy/ability/DragonWingPhysics.java',
-        'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java'
+        'src/audit/java/com/bannerclaim/DragonWingPhysicsAudit.java',
+        'src/audit/java/com/bannerclaim/DragonBreathRulesFuzzAudit.java'
     )
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('dragonborn-foundation-rules-audit-classes')
@@ -729,7 +730,7 @@ tasks.register('compileDragonbornFoundationRulesAudits', JavaCompile) {
     options.encoding = 'UTF-8'
 }
 
-['DragonbornFoundationAudit', 'DragonBreathRulesAudit', 'DragonWingPhysicsAudit'].each { auditClass ->
+['DragonbornFoundationAudit', 'DragonBreathRulesAudit', 'DragonWingPhysicsAudit', 'DragonBreathRulesFuzzAudit'].each { auditClass ->
     tasks.register("audit${auditClass}", JavaExec) {
         group = 'verification'
         description = "Runs isolated Dragonborn pure-Java regression ${auditClass}."
@@ -743,7 +744,8 @@ tasks.register('compileDragonbornFoundationRulesAudits', JavaCompile) {
 tasks.named('check') {
     dependsOn tasks.named('auditDragonbornFoundationAudit'),
               tasks.named('auditDragonBreathRulesAudit'),
-              tasks.named('auditDragonWingPhysicsAudit')
+              tasks.named('auditDragonWingPhysicsAudit'),
+              tasks.named('auditDragonBreathRulesFuzzAudit')
 }
 
 // Deterministic edge/fuzz coverage for the pure DragonWingPhysics helper.
