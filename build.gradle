@@ -797,3 +797,21 @@ tasks.register('auditV254TargetOrderGate', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('auditV254TargetPolicy'), tasks.named('auditV254TargetOrderGate')
 }
+
+// Pure-Java codepoint-safe v25.4 local profile-name editing regression.
+tasks.register('compileTargetProfileNameInputAudit', JavaCompile) {
+    source = files('src/main/java/com/bannerclaim/TargetProfileNameInput.java',
+        'src/audit/java/com/bannerclaim/TargetProfileNameInputAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('target-profile-name-input-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditTargetProfileNameInput', JavaExec) {
+    group = 'verification'
+    description = 'Checks 30-codepoint local target-profile name editing without Minecraft dependencies.'
+    dependsOn tasks.named('compileTargetProfileNameInputAudit')
+    classpath = files(layout.buildDirectory.dir('target-profile-name-input-audit-classes'))
+    mainClass = 'com.bannerclaim.TargetProfileNameInputAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditTargetProfileNameInput') }
