@@ -32,6 +32,8 @@ jobs:
         run: python3 tools/fetch_build_dependencies.py
       - name: Run isolated V80a holding footprint policy audit
         run: ./gradlew --no-configuration-cache --no-daemon auditHoldingFootprintPolicy
+      - name: Run isolated holding catalogue metadata and RFH1 parser audit
+        run: ./gradlew --no-configuration-cache --no-daemon auditHoldingCatalogueMetadata
       - name: Build mod and run configured Gradle audits
         shell: bash
         run: ./gradlew --no-configuration-cache --no-daemon clean build
