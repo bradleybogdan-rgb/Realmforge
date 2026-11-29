@@ -38,8 +38,8 @@ No NBT, SavedData, registry, packet, protocol, entity, progression, world migrat
 ## Artifact provenance
 
 - Holding integration overlay archive SHA-256: `1d730bd0a45f3fbfa782da295a3c923d641d648bddd9f35c8320b1d8f50ab5e8`.
-- Archive source SHA-256: catalogue `c100884acddb686c6a8ab61cfdcc4a3c7dda4f96d3639eec9b3bea0197316dde`; parser `5860ca7590c93a5e9f3f117b60d43cdedf2bbb7ce604c839330add0801af639e`; audit `3adbda5b2200914e091624bd2c1654afe676ba2e1c06af6facc33cd62d545a65`.
-- GitHub branch source SHA-256 (contents API omits the terminal LF): catalogue `797c5209e12856b29f0323c6df224cad5c3ac354b56affb330ebeb7a85aa59e0`; parser `325b135399fe6fc3d942f0e2613e08d5cde3d1ff439bc299d57ff1955e9fd0db`; audit `9076ad24c8d72ade2894e7b81346d3eaef418c4db58503869c9c0d4fc2b19bd1`.
+- Catalogue source archive SHA-256: `c100884acddb686c6a8ab61cfdcc4a3c7dda4f96d3639eec9b3bea0197316dde`; RFH1 parser source archive SHA-256: `5860ca7590c93a5e9f3f117b60d43cdedf2bbb7ce604c839330add0801af639e`.
+- Metadata audit authored in this recovery; branch SHA-256 (contents API omits terminal LF): `e69a7841e413e0477ef59c9d89054c47e95a5b88d79313a5b333ba004cd60094`; Git blob SHA: `ad455baafda001e5fcf8facf14814d2ab6acd78c`.
 - The policy helper remains the exact source already recovered in PR #143 from the full-source archive (SHA-256 `3701dce10f4b6b3021e7971b5d1a0870029f02e64d4323b3a7bdd3763ef4eb14`).
 
 ## Missing assets and integration blocker
