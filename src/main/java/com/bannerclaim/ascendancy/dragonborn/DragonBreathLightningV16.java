@@ -86,16 +86,16 @@ public final class DragonBreathLightningV16 {
             // Slightly larger blue halo every other segment, compact bright white
             // segments at all positions. Both use the proven vanilla billboard path.
             if(i%2==0) Minecraft.getInstance().particleEngine.add(
-                new TrunkSpark(level,pos,sprites.get(20,ATLAS_LAST),
+                new TrunkSparkV18(level,pos,sprites.get(20,ATLAS_LAST),
                     .56f+.38f*strength, .70f, .70f, .91f, 1f));
             Minecraft.getInstance().particleEngine.add(
-                new TrunkSpark(level,pos,sprites.get(19,ATLAS_LAST),
+                new TrunkSparkV18(level,pos,sprites.get(19,ATLAS_LAST),
                     .24f+.27f*strength, 1f, .91f, .99f, 1f));
         }
     }
 
-   static final class TrunkSpark extends TextureSheetParticle {
-        TrunkSpark(ClientLevel level, Vec3 at,
+   static final class TrunkSparkV18 extends TextureSheetParticle {
+        TrunkSparkV18(ClientLevel level, Vec3 at,
                    net.minecraft.client.renderer.texture.TextureAtlasSprite texture,
                    float radius, float alpha, float red,float green,float blue) {
             super(level, at.x, at.y, at.z);
