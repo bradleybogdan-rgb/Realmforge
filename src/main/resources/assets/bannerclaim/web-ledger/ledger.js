@@ -14,10 +14,14 @@ let politicsSub = 'relations', workshopUrl = null, chronicleData = null;
 let mySub = 'kingdom', adminSub = 'overview', adminKingdom = '', adminIntel = 'economy', adminData = null, catalog = null;
 let selectedWarHolding = '';
 let pactCategory = 'callings', vampireAtlasOpen = false;
+let kingdomWizard = null;
 const linkedCalling=new URLSearchParams(location.search).get('calling');
 if(['lycanthrope','lich','dragonborn'].includes(linkedCalling)){
   activeTab='ascendancy';
   openCalling=linkedCalling;
+}else if(linkedCalling==='holdings'){
+  activeTab='mykingdom';
+  mySub='holdings';
 }
 const titles = {
   mykingdom:['My Kingdom','THE KINGDOM DOMAIN','Holdings, treasuries, and kingdom affairs.'],
@@ -51,13 +55,13 @@ function restoreLedgerBookmark(){
   if(typeof bookmark.kingdom==='string')mySub=bookmark.kingdom;
   if(typeof bookmark.politics==='string')politicsSub=bookmark.politics;
   if(typeof bookmark.admin==='string')adminSub=bookmark.admin;
-  if(Number.isInteger(bookmark.leaf)&&bookmark.leaf>=0&&bookmark.leaf<8)dragonLeaf=bookmark.leaf;
+  if(Number.isInteger(bookmark.leaf)&&bookmark.leaf>=0&&bookmark.leaf<8&&typeof dragonLeaf!=='undefined')dragonLeaf=bookmark.leaf;
   return bookmark;
 }
 function rememberLedger(){
   if(!ledgerRestored||ledgerRestoringScroll||!world||world.paused)return;
   const bookmark={tab:activeTab,pacts:pactCategory,calling:openCalling,atlas:vampireAtlasOpen,
-    holding:selectedHolding,faith:openFaith,kingdom:mySub,politics:politicsSub,admin:adminSub,leaf:dragonLeaf,
+    holding:selectedHolding,faith:openFaith,kingdom:mySub,politics:politicsSub,admin:adminSub,leaf:typeof dragonLeaf!=='undefined'?dragonLeaf:0,
     scroll:window.scrollY,recto:content.querySelector('.dragon-recto')?.scrollTop||0};
   ledgerBookmarkPending=JSON.stringify(bookmark);
   try{localStorage.setItem(ledgerBookmarkKey,ledgerBookmarkPending);}catch(_){}
@@ -139,21 +143,23 @@ async function refresh(silent=false,purchaseId=null){
 // Chromium embedded in WebGUI does not reliably support native JS confirm() dialogs.
 // Use a real in-page confirmation panel so the click can reach the server.
 function ledgerConfirm(message){
+  return Promise.resolve(true);
+}
+function ledgerAlert(heading,message){
   return new Promise(resolve=>{
     const shade=E('div','bc-confirm-shade');
     const panel=E('div','bc-confirm-panel');
     panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
-    const title=E('h3','','Confirm royal order');
+    const title=E('h3','',heading||'Notice');
     const body=E('p','',message);
     const controls=E('div','button-group');
     let settled=false;
-    function done(answer){if(settled)return;settled=true;document.removeEventListener('keydown',onKey);shade.remove();resolve(answer);}
-    function onKey(e){if(e.key==='Escape'){e.preventDefault();done(false);}}
-    const cancel=btn('Cancel',()=>done(false),'secondary');
-    const accept=btn('Confirm',()=>done(true),'gold');
-    controls.append(cancel,accept);panel.append(title,body,controls);shade.append(panel);
-    shade.addEventListener('click',e=>{if(e.target===shade)done(false);});
-    document.body.append(shade);document.addEventListener('keydown',onKey);accept.focus();
+    function done(){if(settled)return;settled=true;document.removeEventListener('keydown',onKey);shade.remove();resolve();}
+    function onKey(e){if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();done();}}
+    const ok=btn('OK',()=>done(),'gold');
+    controls.append(ok);panel.append(title,body,controls);shade.append(panel);
+    shade.addEventListener('click',e=>{if(e.target===shade)done();});
+    document.body.append(shade);document.addEventListener('keydown',onKey);ok.focus();
   });
 }
 async function action(type,data={},confirmMessage=''){
@@ -180,7 +186,7 @@ function render(){
   document.body.classList.toggle('moon-ledger-active',showingMoon);
   document.body.classList.toggle('lich-ledger-active',showingLich);
   document.body.classList.toggle('dragon-codex-active',showingDragon);
-  cryptAudio.sync(showingLich);
+  if(typeof cryptAudio!=='undefined')cryptAudio.sync(showingLich);
   // The Bloodline Web uses a Realmforge identity without renaming unrelated tabs.
   const brandName=document.querySelector('.brand h1');
   const brandSubtitle=document.querySelector('.brand .overline');
@@ -256,11 +262,31 @@ function renderConstructionManager(){
   const panel=section('Establish a Holding');
   if(!dip.myTeam){panel.append(info('Register a kingdom to establish holdings.'));return panel;}
   if(dip.leader){
-    const name=field('New holding name','e.g. Westwatch');
+    const foundingCost=Number(world.foundingCost)||300;
+    const playerEmeralds=Number(world.playerEmeralds)||0;
+    const canAfford=playerEmeralds>=foundingCost;
     const controls=E('div','button-group');
-    controls.append(btn('Choose site on Xaero Map',()=>action('establish_hold',{name:name.input.value}),'gold'),
+    const establishBtn=btn(`Establish Hold on Xaero Map (${safeNumber(foundingCost)} emeralds)`,async()=>{
+      if(!canAfford){
+        await ledgerAlert('Construction refused',`Founding with the initial ten guards costs ${safeNumber(foundingCost)} emeralds (you have ${safeNumber(playerEmeralds)}).`);
+        return;
+      }
+      try{
+        status('Sending request to Minecraft…');
+        const result=await request('/api/action',{type:'establish_hold'});
+        status(result.message||'Opening Xaero\'s World Map…');
+      }catch(e){
+        status(e.message,true);
+        await ledgerAlert('Construction refused',e.message);
+      }
+    },'gold');
+    establishBtn.disabled=!canAfford;
+    establishBtn.title=canAfford
+      ?`Costs ${safeNumber(foundingCost)} emeralds (you have ${safeNumber(playerEmeralds)} emeralds)`
+      :`Insufficient funds: Founding with the initial ten guards costs ${safeNumber(foundingCost)} emeralds (you have ${safeNumber(playerEmeralds)})`;
+    controls.append(establishBtn,
       btn('Design garrison doctrine',()=>openRegimentWorkshop(),'secondary'));
-    panel.append(name.root,controls,info('A 3 × 3 holding costs 300 emeralds before modifiers, includes ten garrison soldiers, and takes three economic cycles to build.'));
+    panel.append(controls,info(`Costs ${safeNumber(foundingCost)} emeralds including the initial 10 guards (you have ${safeNumber(playerEmeralds)} emeralds). Opens Xaero's World Map — left-click a site to name and establish a 3 × 3 holding (3 economic cycles). Right-click cancels.`));
   }else panel.append(info('Your kingdom leader can establish holdings.'));
   const queue=section('Construction',projects.length+' active');
   for(const p of projects){
@@ -409,6 +435,14 @@ function renderInfrastructure(e){
  for(const entry of cat){const building=owned.get(entry.id);if(building){const b=entry.branches.find(b=>b.id===building.charter);used+=building.tier>1?(building.tier===3?b?.slotsIII:b?.slotsII)||1:1;}}
  const header=E('div','notice',`Building slots: ${used} / ${slots} · Growth points: ${e.mine?safeNumber(e.growth):'Private'} · One building per category; charter choices are exclusive.`);
  panel.append(header);
+ if(e.mine&&!e.poi){
+   const next=Number(e.nextClaimWidth)||0;
+   const tierName=({11:'Outpost',14:'Fort',18:'Castle',22:'Citadel'})[next]||'Holding';
+   const upgradePanel=E('div','dossier');
+   upgradePanel.append(E('strong','','Holding tier upgrade'),E('p','trait-detail',next?`${tierName} · ${next}×${next} protected chunks (includes one-chunk buffer on each side).`:'Maximum holding tier reached.'));
+   if(next){const b=btn(`Upgrade · ${e.nextClaimPrice} E / ${e.nextClaimGrowth} growth`,()=>invoke('FORT','expand','',`Upgrade this hold to ${tierName} with ${next}×${next} protected chunks? Managed holding structures are rebuilt; empty storage containers and move valuable builds outside the construction area first.`),'gold compact');b.disabled=!e.canUpgradeClaim;upgradePanel.append(b);if(!e.canUpgradeClaim)upgradePanel.append(E('small','','Upgrade Defensive Works first.'));}
+   panel.append(upgradePanel);
+ }
  function invoke(category,operation,charter='',warning=''){
    action('infrastructure',{...coords(e),category,operation,charter},warning);
  }
@@ -456,7 +490,7 @@ function renderInfrastructure(e){
     b.disabled=!e.mine;unique.append(b);
  } else unique.append(E('small','',`Location: ${great.dimension} · ${great.x}, ${great.z}`));
  panel.append(unique);
- panel.append(info('All upgrades use your real inventory emeralds and stored development growth. Infrastructure development is virtual; no chunks are loaded or physical structures created.'));
+ panel.append(info('All upgrades use your real inventory emeralds and stored development growth. Infrastructure charters are virtual; holding-tier upgrades queue physical construction when its chunks are available.'));
  return panel;
 }
 
@@ -576,10 +610,38 @@ function explainPool(title,items,selected=''){
 }
 function catalogReady(){if(catalog)return Promise.resolve(catalog);return request('/api/catalog').then(d=>{catalog=d;return d;});}
 // The previous 9×9 CSS banner designer has been replaced by the layered Web Ledger Studio.
+const _loadedAssets=new Map();
+function ensureModule(cssList,jsList){
+  const promises=[];
+  for(const href of cssList){
+    if(_loadedAssets.has(href)){promises.push(_loadedAssets.get(href));continue;}
+    const p=new Promise(resolve=>{
+      const link=document.createElement('link');
+      link.rel='stylesheet';link.href=href;
+      link.onload=resolve;link.onerror=resolve;
+      document.head.append(link);
+    });
+    _loadedAssets.set(href,p);promises.push(p);
+  }
+  const loadScripts=async()=>{
+    for(const src of jsList){
+      if(_loadedAssets.has(src)){await _loadedAssets.get(src);continue;}
+      const p=new Promise((resolve,reject)=>{
+        const s=document.createElement('script');
+        s.src=src;s.async=false;
+        s.onload=resolve;s.onerror=()=>reject(new Error('Failed to load '+src));
+        document.head.append(s);
+      });
+      _loadedAssets.set(src,p);
+      await p;
+    }
+  };
+  promises.push(loadScripts());
+  return Promise.all(promises);
+}
+
 function heraldryStudio(dip){
-  if(typeof window.RealmforgeHeraldryStudio==='undefined')
-    return E('div','notice','Heraldry Studio resources did not load. Reopen the web ledger.');
-  return window.RealmforgeHeraldryStudio.mount({
+  const mount=()=>window.RealmforgeHeraldryStudio.mount({
     recipe:world.heraldryStudio,leader:!!dip.leader,kingdom:dip.displayName||'Your Kingdom',
     save:async design=>{
       const result=await request('/api/action',{type:'heraldry_studio',recipe:design});
@@ -588,9 +650,205 @@ function heraldryStudio(dip){
       return world.heraldryStudio;
     }
   });
+  if(typeof window.RealmforgeHeraldryStudio!=='undefined')return mount();
+  const host=E('div','stack');
+  host.append(info('Loading Heraldry Studio…'));
+  ensureModule(['heraldry-studio.css'],['heraldry-studio.js'])
+    .then(()=>{if(typeof window.RealmforgeHeraldryStudio!=='undefined')host.replaceChildren(mount());else host.replaceChildren(E('div','notice','Heraldry Studio resources did not load.'));})
+    .catch(e=>host.replaceChildren(E('div','notice',e.message)));
+  return host;
 }
+function rgbColorPicker(labelText,initialHex,onChange){
+  const wrap=E('div','field');
+  const lbl=E('label','',labelText);
+  const row=E('div','button-group');
+  row.style.alignItems='center';row.style.gap='8px';row.style.flexWrap='wrap';
+  const norm=h=>(/^#[0-9a-fA-F]{6}$/.test(h)?h.toUpperCase():'#C8A24A');
+  let hex=norm(initialHex);
+  const toRgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+  const toHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Number(v)||0)).toString(16).padStart(2,'0')).join('').toUpperCase();
+  const colorInput=document.createElement('input');
+  colorInput.type='color';colorInput.value=hex;colorInput.style.width='44px';colorInput.style.height='32px';colorInput.style.cursor='pointer';
+  const hexLabel=E('small','',hex);hexLabel.style.fontFamily='monospace';hexLabel.style.minWidth='64px';
+  const channels=['R','G','B'].map((ch,idx)=>{
+    const box=E('label','');box.style.display='inline-flex';box.style.alignItems='center';box.style.gap='4px';box.style.margin='0';
+    const inp=document.createElement('input');inp.type='number';inp.min='0';inp.max='255';inp.value=String(toRgb(hex)[idx]);
+    inp.style.width='56px';
+    box.append(E('small','',ch),inp);
+    return inp;
+  });
+  const sync=(newHex)=>{
+    hex=norm(newHex);
+    colorInput.value=hex;hexLabel.textContent=hex;
+    const [r,g,b]=toRgb(hex);
+    channels[0].value=String(r);channels[1].value=String(g);channels[2].value=String(b);
+    if(onChange)onChange(hex);
+  };
+  colorInput.addEventListener('input',()=>sync(colorInput.value));
+  channels.forEach(inp=>inp.addEventListener('input',()=>sync(toHex(channels[0].value,channels[1].value,channels[2].value))));
+  row.append(colorInput,hexLabel,...channels.map(c=>c.parentElement));
+  wrap.append(lbl,row);
+  return {root:wrap,get value(){return hex;},setDisabled(d){colorInput.disabled=d;channels.forEach(c=>c.disabled=d);}};
+}
+
+const CULTURE_INFO={
+  ashspire:{desc:'Volcanic basalt and blackstone keeps with ember-lit spires and steep obsidian ramparts.',img:'/culture-art/ashspire.png'},
+  canopyhewn:{desc:'Sylvan timber-and-stone strongholds woven beneath leafy boughs with elevated wooden halls and living roofs.',img:'/culture-art/canopyhewn.png'},
+  cloudstep:{desc:'High-altitude terraced citadels carved in pale stone with stepped parapets and airy watchtowers.',img:'/culture-art/cloudstep.png'},
+  crescentvault:{desc:'Arched sandstone and terracotta strongholds with sweeping domes, cloistered courts, and vaulted towers.',img:'/culture-art/crescentvault.png'},
+  crownvault:{desc:'Regal stone fortresses with vaulted halls, broad battlements, and stately royal courtyards.',img:'/culture-art/crownvault.png'},
+  crownward:{desc:'Classic feudal stone keeps with crenellated curtain walls, timber barracks, and broad market courtyards.',img:'/culture-art/crownward.png'},
+  crowstep:{desc:'Gothic highland strongholds — steep crimson roofs with bone-white stepped gables, cylindrical stone towers, and half-timbered wattle-and-daub halls.',img:'/culture-art/crowstep.png'},
+  deephewn:{desc:'Dwarven subterranean masonry — dark deepslate brick bastions, oxidized copper ribbing, crenellated parapets, and fortified lantern cupolas.',img:'/culture-art/deephewn.png'},
+  earthpylon:{desc:'Monolithic terraced bastions anchored by heavy earthen walls, mud-brick pylons, and sturdy courtyard halls.',img:'/culture-art/earthpylon.png'},
+  eavecrest:{desc:'Sweeping curved-eave timber strongholds with layered tile roofs, stone foundations, and ornate gatehouses.',img:'/culture-art/eavecrest.png'},
+  granitecoil:{desc:'Rugged granite-and-copper highland forts with concentric ring walls and fortified terrace keeps.',img:'/culture-art/granitecoil.png'},
+  gravevault:{desc:'Somber gothic stone sanctuaries with iron-barred crypt towers, dark slate roofs, and cloistered walls.',img:'/culture-art/gravevault.png'},
+  hearthring:{desc:'Warm hearth-centered ring forts built of timber and river stone around a bustling central hall.',img:'/culture-art/hearthring.png'},
+  ironbraced:{desc:'Heavy industrial borderland fortresses reinforced with iron bands, thick deepslate bastions, and siege yards.',img:'/culture-art/ironbraced.png'},
+  luminarch:{desc:'Radiant pale-stone and quartz citadels crowned with gilded arches, sunlit plazas, and tall beacon spires.',img:'/culture-art/luminarch.png'},
+  reedbound:{desc:'Marshland and riverside timber keeps on sturdy pilings with thatched roofs and woven palisades.',img:'/culture-art/reedbound.png'},
+  ridgehall:{desc:'Mountain-ridge stone halls with steep slate gables, heavy buttresses, and cliffside watchtowers.',img:'/culture-art/ridgehall.png'},
+  stavecrest:{desc:'Nordic stave-timber halls and stone bastions featuring steep shingled roofs, carved beams, and tall watchtowers.',img:'/culture-art/stavecrest.png'},
+  sunstep:{desc:'Stepped sandstone pyramids and warm desert citadels with shaded colonnades and ochre battlements.',img:'/culture-art/sunstep.png'},
+  tideward:{desc:'Coastal limestone and prismarine-trimmed forts with lighthouse watchtowers and sea-weathered timber halls.',img:'/culture-art/tideward.png'},
+  vaultspan:{desc:'Grand arched-bridge fortresses built from cut stone with ribbed vaults and soaring corner turrets.',img:'/culture-art/vaultspan.png'},
+  veilarch:{desc:'Slender alabaster and amethyst-accented sanctuaries with graceful pointed arches and high curtain walls.',img:'/culture-art/veilarch.png'}
+};
+
+function renderKingdomWizard(){
+  const wiz=kingdomWizard;
+  const header=section('Establish a Kingdom',`Step ${wiz.step} of 3`);
+  const topActions=E('div','button-group');
+  topActions.append(btn('← Cancel & Return to Ledger',()=>{kingdomWizard=null;render();},'secondary compact'));
+  header.append(topActions);
+  content.append(header);
+
+  const draw=data=>{
+    const cultures=data.cultures||['crownward'];
+    const primaries=data.playerTraits?.primary||[];
+    const secondaries=data.playerTraits?.secondary||[];
+    if(!wiz.culture||!cultures.includes(wiz.culture))wiz.culture=cultures[0];
+    if(!wiz.primary&&primaries.length)wiz.primary=primaries[0].id;
+    if(!wiz.secondary&&secondaries.length)wiz.secondary=secondaries[0].id;
+
+    if(wiz.step===1){
+      const card=section('Step 1 · Kingdom Identity & Culture Style');
+      const name=field('Kingdom Name','3–32 letters, numbers, spaces, underscores, apostrophes or hyphens',wiz.name||'');
+      name.input.maxLength=32;
+      name.input.addEventListener('input',()=>{wiz.name=name.input.value;});
+      const colorPick=rgbColorPicker('Faction Color (8-bit RGB)',wiz.color||'#C8A24A',h=>{wiz.color=h;});
+      const culturePick=selectField('Culture Style (permanent once established)',cultures,wiz.culture,pretty);
+      const culturePreview=E('div','notice');
+      const updateCulturePreview=()=>{
+        wiz.culture=culturePick.select.value;
+        const meta=CULTURE_INFO[wiz.culture]||{desc:`${pretty(wiz.culture)} architectural style — determines the walls, towers, gatehouses, and keeps built across all your holdings.`,img:`/culture-art/${wiz.culture}.png`};
+        culturePreview.replaceChildren();
+        culturePreview.append(E('strong','',pretty(wiz.culture)),E('p','',meta.desc));
+        if(meta.img){
+          const img=document.createElement('img');
+          img.src=meta.img;img.alt=pretty(wiz.culture)+' preview';
+          img.style.cssText='max-width:100%;max-height:240px;border-radius:6px;margin-top:8px;display:block;object-fit:contain;border:1px solid rgba(255,255,255,0.15);';
+          img.onerror=()=>img.remove();
+          culturePreview.append(img);
+        }
+      };
+      culturePick.select.addEventListener('change',updateCulturePreview);
+      updateCulturePreview();
+      card.append(name.root,colorPick.root,culturePick.root,culturePreview,
+        info('Your Culture Style determines the architecture of all holdings your kingdom builds and cannot be changed after establishment.'));
+
+      const nav=E('div','button-group');
+      nav.append(btn('Next: Choose Traditions →',()=>{
+        const clean=(wiz.name||'').trim();
+        if(!/^[A-Za-z0-9][A-Za-z0-9 _'-]{2,31}$/.test(clean)){
+          status('Enter a valid kingdom name (3–32 characters).',true);return;
+        }
+        wiz.name=clean;wiz.step=2;render();
+      },'gold'));
+      card.append(nav);
+      content.append(card);
+    }else if(wiz.step===2){
+      const card=section('Step 2 · Starting Kingdom Traditions');
+      card.append(info('Choose your Major and Minor Traditions. These grant permanent buffs and debuffs and cannot be changed once your kingdom is established.'));
+      const fields=E('div','stack');
+      for(const [key,label,kinds] of [['primary','Major Tradition',primaries],['secondary','Minor Tradition',secondaries]]){
+        if(!kinds.length)continue;
+        const choice=selectField(label,kinds.map(k=>k.id),wiz[key]||kinds[0].id,id=>kinds.find(k=>k.id===id)?.name||pretty(id));
+        const notes=E('div','notice');
+        const update=()=>{
+          wiz[key]=choice.select.value;
+          const selected=kinds.find(k=>k.id===choice.select.value);
+          notes.replaceChildren();
+          if(selected)add(notes,E('p','',selected.lore),E('p','','Benefit: '+selected.boon),E('p','','Drawback: '+selected.bane));
+        };
+        choice.select.addEventListener('change',update);
+        update();
+        fields.append(choice.root,notes);
+      }
+      const nav=E('div','button-group');
+      nav.append(
+        btn('← Back to Identity',()=>{wiz.step=1;render();},'secondary'),
+        btn('Next: Design Heraldry →',()=>{wiz.step=3;render();},'gold')
+      );
+      card.append(fields,nav);
+      content.append(card);
+    }else{
+      const card=section('Step 3 · Kingdom Heraldry & Finalize');
+      const summary=E('div','notice');
+      const priName=primaries.find(k=>k.id===wiz.primary)?.name||pretty(wiz.primary||'');
+      const secName=secondaries.find(k=>k.id===wiz.secondary)?.name||pretty(wiz.secondary||'');
+      summary.append(E('p','',`Kingdom: ${wiz.name} · Color: ${wiz.color} · Hold Style: ${pretty(wiz.culture)} · Traditions: ${priName} / ${secName}`));
+
+      const heraldrySec=section('Kingdom Heraldry');
+      const mountWizHeraldry=()=>window.RealmforgeHeraldryStudio.mount({
+        recipe:wiz.recipe||world.heraldryStudio,
+        leader:true,
+        kingdom:wiz.name||'New Kingdom',
+        save:async design=>{
+          wiz.recipe=design;
+          status('Heraldry draft saved for your new kingdom.');
+          return design;
+        }
+      });
+      if(typeof window.RealmforgeHeraldryStudio!=='undefined'){
+        heraldrySec.append(mountWizHeraldry());
+      }else{
+        const hHost=E('div','stack');hHost.append(info('Loading Heraldry Studio…'));
+        heraldrySec.append(hHost);
+        ensureModule(['heraldry-studio.css'],['heraldry-studio.js'])
+          .then(()=>{if(typeof window.RealmforgeHeraldryStudio!=='undefined')hHost.replaceChildren(mountWizHeraldry());else hHost.replaceChildren(E('div','notice','Heraldry Studio resources did not load.'));})
+          .catch(e=>hHost.replaceChildren(E('div','notice',e.message)));
+      }
+
+      const nav=E('div','button-group');
+      nav.append(
+        btn('← Back to Traditions',()=>{wiz.step=2;render();},'secondary'),
+        btn('Finalize & Establish Kingdom',async()=>{
+          const payload={name:wiz.name,color:wiz.color,culture:wiz.culture,primary:wiz.primary,secondary:wiz.secondary};
+          if(wiz.recipe)payload.recipe=wiz.recipe;
+          await action('establish_kingdom',payload);
+          if(world?.diplomacy?.myTeam){kingdomWizard=null;render();}
+        },'gold')
+      );
+      card.append(summary,nav);
+      content.append(card,heraldrySec);
+    }
+  };
+
+  if(catalog)draw(catalog);
+  else{
+    content.append(info('Loading kingdom traditions & culture styles…'));
+    catalogReady().then(draw).catch(error=>content.append(info(error.message)));
+  }
+}
+
 function renderMyKingdom(){
   const dip=world.diplomacy||{};
+  if(!dip.myTeam&&kingdomWizard){
+    renderKingdomWizard();
+    return;
+  }
   content.append(subtabs([['kingdom','Kingdom'],['holdings','Holdings']],mySub,v=>{mySub=v;render();}));
   if(mySub==='holdings'){
     const treasuries=holdings().filter(e=>e.treasury);
@@ -600,40 +858,69 @@ function renderMyKingdom(){
     const pending=(world.construction||[]).filter(p=>!p.completed).length;
     const metrics=add(E('div','facts'),fact('Your holdings',holdings().filter(e=>e.mine).length),
       fact('Treasury emeralds',safeNumber(balance)),fact('Under construction',pending));
-    const construction=dip.leader||pending?inlinePanel('holding-construction','Establish a holding','Close construction',renderConstructionManager):null;
-    if(construction)actions.append(construction.button);
-    content.append(add(E('div','kingdom-dashboard'),metrics,actions),...(construction?[construction.panel]:[]));
+    const constructionPanel=(dip.leader||pending)?renderConstructionManager():null;
+    content.append(add(E('div','kingdom-dashboard'),metrics,actions),...(constructionPanel?[constructionPanel]:[]));
     renderHoldings();
     return;
   }
 
   const invitations=dip.invites||[];
   const memberSummary=dip.myTeam?(dip.members||[]).length+' members':'';
-  content.append(disclosure('kingdom-members','Members & invitations','territory',()=>renderKingdomMembers(dip),
-    [memberSummary,invitations.length?invitations.length+' pending':''].filter(Boolean).join(' · ')));
+  const membersDropdown=disclosure('kingdom-members','Members & invitations','territory',()=>renderKingdomMembers(dip),
+    [memberSummary,invitations.length?invitations.length+' pending':''].filter(Boolean).join(' · '));
   if(!dip.myTeam){
-    const found=section('Found your kingdom');
-    const name=field('Kingdom name','3–24 letters, numbers, or underscores');
-    found.append(name.root,btn('Register kingdom',()=>action('diplomacy',{operation:'create',value:name.input.value}),'gold'));
-    content.append(found);
+    const found=section('Establish a Kingdom');
+    found.append(
+      info('Found your own kingdom by choosing a name, 8-bit RGB faction color, architectural culture style, heraldry, and permanent major & minor traditions.'),
+      btn('Establish a Kingdom',()=>{
+        kingdomWizard={step:1,name:'',color:'#C8A24A',culture:'',primary:'',secondary:'',recipe:world.heraldryStudio||null};
+        render();
+      },'gold')
+    );
+    content.append(found,membersDropdown);
   }else{
-    const grid=E('div','grid');
     const identity=section('Royal Identity');
     identity.classList.add('royal-identity');
-    const rename=field('Public kingdom name','A name shown to other realms',dip.displayName||'');
-    rename.input.maxLength=32;
-    const saveName=btn('Save kingdom name',()=>action('diplomacy',{operation:'rename',value:rename.input.value}),'gold');
-    const colors=['white','gray','dark_gray','black','red','dark_red','gold','yellow','green','dark_green','aqua','dark_aqua','blue','dark_blue','light_purple','dark_purple'];
-    const pick=selectField('Heraldic team color',colors,dip.color||'white',pretty);
-    const saveColor=btn('Apply color',()=>action('diplomacy',{operation:'color',value:pick.select.value}),'secondary');
-    saveName.disabled=saveColor.disabled=rename.input.disabled=pick.select.disabled=!dip.leader;
+    const hexColor=world.playerRgbColor||'#C8A24A';
+    const summary=E('div','notice');
+    const swatch=E('span','');
+    swatch.style.cssText=`display:inline-block;width:12px;height:12px;border-radius:3px;background:${hexColor};vertical-align:middle;margin-right:6px;border:1px solid rgba(255,255,255,0.25);`;
+    const head=E('p','');
+    const cultureId=world.playerCulture||'crownward';
+    const cultureMeta=CULTURE_INFO[cultureId]||{desc:`${pretty(cultureId)} architectural style — determines the walls, towers, gatehouses, and keeps built across all your holdings.`};
+    head.append(swatch,E('strong','',dip.displayName||'Your Kingdom'),document.createTextNode(` · ${hexColor}`));
+    summary.append(head,E('p','',`Hold Style: ${pretty(cultureId)} — ${cultureMeta.desc}`));
+    if(cultureMeta.img){
+      const img=document.createElement('img');
+      img.src=cultureMeta.img;img.alt=pretty(cultureId)+' hold style';
+      img.style.cssText='max-width:100%;max-height:180px;border-radius:6px;margin-top:8px;display:block;object-fit:cover;border:1px solid rgba(255,255,255,0.15);';
+      img.onerror=()=>img.remove();
+      summary.append(img);
+    }
     const heraldry=inlinePanel('kingdom-heraldry','Open Heraldry Studio','Close Heraldry Studio',()=>heraldryStudio(dip));
-    identity.append(bindPreviewBanner(rename.input,pick.select,dip.displayName||'Your kingdom'),
-      rename.root,saveName,pick.root,add(E('div','button-group'),saveColor,heraldry.button));
-    if(!dip.leader)identity.append(info('Your kingdom leader can change the kingdom’s name and colors.'));
-    const traditions=section('Kingdom Traditions');
-    renderKingdomTraits(traditions,dip);
-    content.append(add(grid,identity,traditions),heraldry.panel);
+    identity.append(summary,add(E('div','button-group'),heraldry.button));
+
+    const editDropdown=disclosure('kingdom-identity-edit','Edit kingdom name & color','territory',()=>{
+      const box=E('div','stack');
+      const rename=field('Kingdom Name','3–32 letters, numbers, spaces, underscores, apostrophes or hyphens',dip.displayName||'');
+      rename.input.maxLength=32;
+      const saveName=btn('Save kingdom name',()=>action('diplomacy',{operation:'rename',value:rename.input.value}),'gold');
+      const rgbPick=rgbColorPicker('Faction Color (8-bit RGB)',hexColor);
+      const saveColor=btn('Apply color',()=>action('diplomacy',{operation:'color',value:rgbPick.value}),'secondary');
+      saveName.disabled=saveColor.disabled=rename.input.disabled=!dip.leader;
+      rgbPick.setDisabled(!dip.leader);
+      box.append(rename.root,saveName,rgbPick.root,saveColor);
+      if(!dip.leader)box.append(info('Your kingdom leader can change the kingdom’s name and colors.'));
+      return box;
+    },hexColor);
+
+    const traditionsDropdown=disclosure('kingdom-traditions','Traditions','territory',()=>{
+      const box=E('div','stack');
+      renderKingdomTraits(box,dip);
+      return box;
+    },pretty(world.playerCulture||'crownward'));
+
+    content.append(identity,heraldry.panel,editDropdown,traditionsDropdown,membersDropdown);
   }
 }
 
@@ -642,22 +929,16 @@ function renderKingdomTraits(panel,dip){
   panel.append(fields);
   const draw=data=>{
     fields.replaceChildren();
-    for(const [group,label] of [['primary','Primary kingdom type'],['secondary','Secondary kingdom type'],['personality','Personality']]){
+    fields.append(E('div','notice',`Culture Style: ${pretty(world.playerCulture||'crownward')} (permanent)`));
+    for(const [group,label] of [['primary','Major Tradition'],['secondary','Minor Tradition']]){
       const kinds=data.playerTraits?.[group]||[];
       if(!kinds.length)continue;
-      const choice=selectField(label,kinds.map(k=>k.id),dip[group]||kinds[0].id,id=>kinds.find(k=>k.id===id)?.name||pretty(id));
-      const notes=E('div','notice');
-      const update=()=>{
-        const selected=kinds.find(k=>k.id===choice.select.value);
-        notes.replaceChildren();
-        if(selected)add(notes,E('p','',selected.lore),E('p','','Benefit: '+selected.boon),E('p','','Drawback: '+selected.bane));
-      };
-      const save=btn('Adopt '+label.toLowerCase(),()=>action('diplomacy',{operation:group,value:choice.select.value}),'secondary compact');
-      choice.select.disabled=save.disabled=!dip.leader;
-      choice.select.addEventListener('change',update);
-      update();
-      fields.append(choice.root,notes,save);
+      const selected=kinds.find(k=>k.id===dip[group])||kinds[0];
+      const card=E('div','notice');
+      add(card,E('strong','',`${label}: ${selected.name}`),E('p','',selected.lore),E('p','','Benefit: '+selected.boon),E('p','','Drawback: '+selected.bane));
+      fields.append(card);
     }
+    fields.append(info('Kingdom traditions and culture style are locked once established.'));
   };
   if(catalog)draw(catalog);
   else{
@@ -1374,18 +1655,29 @@ const pactCategories = {
 
 function renderPacts(){
   if(pactCategory==='callings'&&openCalling==='dragonborn'&&!vampireAtlasOpen){
-    content.append(renderDragonCodex());
+    if(typeof renderDragonCodex==='function'){content.append(renderDragonCodex());return;}
+    content.append(info('Loading Dragon Codex…'));
+    ensureModule(['dragon-codex.css'],['dragon-codex.js']).then(()=>render()).catch(e=>content.replaceChildren(E('div','notice',e.message)));
     return;
   }
   if(pactCategory==='callings'&&openCalling==='lich'&&!vampireAtlasOpen){
-    content.append(renderLichLedger());
+    if(typeof renderLichLedger==='function'){content.append(renderLichLedger());return;}
+    content.append(info('Loading Ossuary…'));
+    ensureModule(['lich-ledger.css'],['lich-ledger.js']).then(()=>render()).catch(e=>content.replaceChildren(E('div','notice',e.message)));
     return;
   }
   if(pactCategory==='callings'&&openCalling==='lycanthrope'&&!vampireAtlasOpen){
-    content.append(renderMoonLedger());
+    if(typeof renderMoonLedger==='function'){content.append(renderMoonLedger());return;}
+    content.append(info('Loading Moon Ledger…'));
+    ensureModule(['moon-ledger.css'],['moon-ledger.js']).then(()=>render()).catch(e=>content.replaceChildren(E('div','notice',e.message)));
     return;
   }
   if(vampireAtlasOpen){
+    if(typeof window.renderBloodwebV2!=='function'){
+      content.append(info('Loading Vampire Bloodweb Atlas…'));
+      ensureModule(['bloodweb-v2.css'],['atlas-flow-data.js','atlas-effects.js','bloodweb-v2.js']).then(()=>render()).catch(e=>content.replaceChildren(E('div','notice',e.message)));
+      return;
+    }
     renderAscendancy();
     const back=btn('← Back to Vampire',()=>{
       vampireAtlasOpen=false;

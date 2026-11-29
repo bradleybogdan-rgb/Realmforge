@@ -38,7 +38,6 @@ public final class PlayerHoldingConstruction {
     private static final int STARTING_GUARDS=10;
     private static final int GUARD_COST=5;
     private static final String DEFAULT_TROOP="hundred_years_war:scroll_warrior";
-    private static final String DEFAULT_TEMPLATE="bannerclaim_rohan_keep72_tier1_outpost";
     private static final SavedData.Factory<State> FACTORY=new SavedData.Factory<>(State::new,State::load,null);
     private PlayerHoldingConstruction(){}
 
@@ -75,29 +74,32 @@ public final class PlayerHoldingConstruction {
     }
     static final class Project {
         UUID owner;boolean complete,instant;int workIndex;long started;
+        String requestedTemplate="";
         NpcKingdomManager.ConstructionSite site;
         NpcKingdomManager.Territory tower;
         final ArrayList<Detachment> garrisons=new ArrayList<>();
-        Project(UUID owner,String name,String dimension,int x,int z,long now,boolean instant){
+        Project(UUID owner,String name,String dimension,int x,int z,long now,boolean instant,String culture){
             this.owner=owner;this.instant=instant;started=now;
             this.site=new NpcKingdomManager.ConstructionSite(name,dimension,x,z,
                 now+HoldingConstructionMath.constructionDuration());
-            this.site.startedAt=now;this.site.template=DEFAULT_TEMPLATE;
+            this.site.startedAt=now;
+            String style=HoldingCatalogue.isCulture(culture)?culture:"crownward";
+            this.site.template=HoldingCatalogue.choose(style,1,owner+":"+dimension+":"+x+":"+z,"");
             this.tower=new NpcKingdomManager.Territory(name,dimension,x,z);
-            this.tower.towerTemplate=DEFAULT_TEMPLATE;this.tower.garrisonSoldiers=STARTING_GUARDS;
+            this.tower.towerTemplate=this.site.template;this.tower.garrisonSoldiers=STARTING_GUARDS;
             garrisons.add(new Detachment(1,true));
         }
         String id(){return owner+"|"+site.dimension+"|"+site.x+"|"+site.z;}
         int strength(){int n=0;for(Detachment d:garrisons)n+=d.strength();return n;}
         int capacity(){return garrisons.size()*10;}
         CompoundTag save(net.minecraft.core.HolderLookup.Provider registries){CompoundTag n=new CompoundTag();n.putUUID("owner",owner);n.putBoolean("complete",complete);
-            n.putBoolean("instant",instant);n.putLong("started",started);
+            n.putBoolean("instant",instant);n.putLong("started",started);n.putString("requestedTemplate",requestedTemplate);
             n.put("site",site.save());n.put("tower",tower.save());
             ListTag detachments=new ListTag();for(Detachment d:garrisons)detachments.add(d.save(registries));
             n.put("detachments",detachments);return n;}
         static Project load(CompoundTag t,net.minecraft.core.HolderLookup.Provider registries){NpcKingdomManager.ConstructionSite site=NpcKingdomManager.ConstructionSite.load(t.getCompound("site"));
-            Project p=new Project(t.getUUID("owner"),site.name,site.dimension,site.x,site.z,site.startedAt,t.getBoolean("instant"));
-            p.site=site;p.complete=t.getBoolean("complete");p.started=t.getLong("started");
+            Project p=new Project(t.getUUID("owner"),site.name,site.dimension,site.x,site.z,site.startedAt,t.getBoolean("instant"),"crownward");
+            p.site=site;p.complete=t.getBoolean("complete");p.started=t.getLong("started");p.requestedTemplate=t.getString("requestedTemplate");
             if(t.contains("tower",Tag.TAG_COMPOUND))p.tower=NpcKingdomManager.Territory.load(t.getCompound("tower"));
             p.garrisons.clear();ListTag detachments=t.getList("detachments",Tag.TAG_COMPOUND);
             for(int i=0;i<Math.min(5,detachments.size());i++)p.garrisons.add(Detachment.load(detachments.getCompound(i),i+1,registries));
@@ -144,6 +146,16 @@ public final class PlayerHoldingConstruction {
     static Project find(MinecraftServer server,UUID owner,String dim,int x,int z){
         Project p=find(server,dim,x,z);return p!=null&&DiplomacyManager.ownsHolding(server,owner,p.owner)?p:null;
     }
+    /** Queue the next visual tier only for managed player constructions. Manual legacy claims are not overwritten. */
+    static void requestTier(MinecraftServer server,UUID owner,String dim,int x,int z,int next){
+        Project p=find(server,owner,dim,x,z);if(p==null||!p.complete)return;
+        p.tower.sizeChunks=next;p.tower.legacyFootprint=false;p.tower.bufferedFootprint=true;
+        int tier=HoldingFootprintPolicy.visualTier(next,false,true);
+        var previous=HoldingCatalogue.get(p.tower.towerTemplate);
+        if(previous!=null){p.requestedTemplate=HoldingCatalogue.choose(previous.culture(),tier,owner+":"+dim+":"+x+":"+z,p.tower.towerTemplate);}
+        else{String suffix=switch(tier){case 1->"outpost";case 2->"fort";case 3->"castle";default->"citadel";};p.requestedTemplate="bannerclaim_rohan_keep72_tier"+tier+"_"+suffix;}
+        state(server).setDirty();
+    }
     private static ServerLevel level(MinecraftServer server,String dim){
         ResourceLocation id=ResourceLocation.tryParse(dim);
         return id==null?null:server.getLevel(ResourceKey.create(Registries.DIMENSION,id));
@@ -151,9 +163,9 @@ public final class PlayerHoldingConstruction {
     private static void checkLocation(MinecraftServer server,UUID owner,String dim,int x,int z){
         if(Math.abs(x)>29999984||Math.abs(z)>29999984||level(server,dim)==null)
             throw new IllegalArgumentException("Invalid world map dimension or coordinates");
-        if(!ClaimEvents.foundingInfluenceClear(level(server,dim),owner,x,z,3))
+        if(!ClaimEvents.foundingInfluenceClear(level(server,dim),owner,x,z,HoldingFootprintPolicy.BASE))
             throw new IllegalArgumentException("Construction enters foreign holding influence");
-        if(!ClaimEvents.npcLocationSeparated(server,dim,x,z,3)||locationReserved(server,dim,x,z)
+        if(!ClaimEvents.npcLocationSeparated(server,dim,x,z,HoldingFootprintPolicy.BASE)||locationReserved(server,dim,x,z)
             ||NpcKingdomManager.nearConstructionSite(server,dim,x,z))
             throw new IllegalArgumentException("Construction overlaps a holding or another reserved construction site (32-chunk clearance)");
     }
@@ -165,19 +177,23 @@ public final class PlayerHoldingConstruction {
                 &&(!p.complete||ClaimEvents.hasRegisteredPlayerHolding(server,p.owner,p.site.dimension,p.site.x,p.site.z)))
             throw new IllegalArgumentException("A holding or construction project named "+name+" already exists");
     }
+    static int foundingCost(ServerPlayer player){
+        return DiplomacyManager.playerCost(player,"founding",250)+STARTING_GUARDS*GUARD_COST;
+    }
     static String establish(ServerPlayer player,String name,String dim,int x,int z){
         if(!DiplomacyManager.isKingdomLeader(player.server,player.getUUID()))
             throw new IllegalArgumentException("Only your kingdom leader can establish a holding");
         if(name==null||!name.matches("[A-Za-z0-9][A-Za-z0-9 _'-]{0,31}"))
             throw new IllegalArgumentException("Holding names must be 1-32 characters");
         checkLocation(player.server,player.getUUID(),dim,x,z);checkName(player.server,player.getUUID(),name);
-        int cost=DiplomacyManager.playerCost(player,"founding",250)+STARTING_GUARDS*GUARD_COST;
+        int cost=foundingCost(player);
         if(ClaimEvents.countEmeralds(player)<cost)
             throw new IllegalArgumentException("Founding with the initial ten guards costs "+cost+" emeralds");
         ClaimEvents.consumeEmeralds(player,cost);
         long now=NpcKingdomManager.simulationNow(player.server);
-        Project project=new Project(player.getUUID(),name,dim,x,z,now,false);
-        state(player.server).projects.add(project);state(player.server).setDirty();
+        String culture=LedgerV94Ext.cultureForOwner(player.server,player.getUUID());
+        Project project=new Project(player.getUUID(),name,dim,x,z,now,false,culture);
+        state(player.server).projects.add(0,project);state(player.server).setDirty();
         WorldChronicle.publish(player.server,"Expansion",DiplomacyManager.kingdomName(player.server,player.getUUID()),"",dim,x,z,
             name+" construction begun", "A player kingdom establishes a frontier worksite.",
             name+" began construction at "+x+", "+z+".",2);
@@ -191,10 +207,11 @@ public final class PlayerHoldingConstruction {
         if(!DiplomacyManager.hasKingdom(server,owner))throw new IllegalArgumentException("Player must belong to a kingdom");
         if(!name.matches("[A-Za-z0-9][A-Za-z0-9 _'-]{0,31}"))throw new IllegalArgumentException("Invalid holding name");
         checkLocation(server,owner,dim,x,z);checkName(server,owner,name);
-        Project p=new Project(owner,name,dim,x,z,NpcKingdomManager.simulationNow(server),true);
-        if(!ClaimEvents.registerPlayerHolding(server,owner,dim,x,z,name,3))
+        String culture=LedgerV94Ext.cultureForOwner(server,owner);
+        Project p=new Project(owner,name,dim,x,z,NpcKingdomManager.simulationNow(server),true,culture);
+        if(!ClaimEvents.registerPlayerHolding(server,owner,dim,x,z,name,p.tower.sizeChunks))
             throw new IllegalArgumentException("Could not register player claim");
-        p.complete=true;state(server).projects.add(p);state(server).setDirty();
+        p.complete=true;state(server).projects.add(0,p);state(server).setDirty();
         for(ServerPlayer viewer:server.getPlayerList().getPlayers()){
             PatrolManager.snapshot(viewer);ClaimEvents.sendMapSnapshot(viewer);
         }
@@ -245,7 +262,7 @@ public final class PlayerHoldingConstruction {
                 if(owner!=null)owner.sendSystemMessage(Component.literal(p.site.name+": construction guards attacked; "+p.strength()+" survive."));
             }
             if(!HoldingConstructionMath.cycleCompleted(now,p.site.readyAt))continue;
-            if(ClaimEvents.registerPlayerHolding(server,p.owner,p.site.dimension,p.site.x,p.site.z,p.site.name,3)){
+            if(ClaimEvents.registerPlayerHolding(server,p.owner,p.site.dimension,p.site.x,p.site.z,p.site.name,p.tower.sizeChunks)){
                 p.complete=true;changed=true;ConstructionCrew.retire(server,p.id());
                 WorldChronicle.publish(server,"Expansion",DiplomacyManager.kingdomName(server,p.owner),"",
                     p.site.dimension,p.site.x,p.site.z,p.site.name+" completed",
@@ -262,22 +279,53 @@ public final class PlayerHoldingConstruction {
             PatrolManager.snapshot(viewer);ClaimEvents.sendMapSnapshot(viewer);
         }}
     }
-    /** Bounded physical stages and post-completion schematics; no forced chunk loads. */
+    static boolean hasPendingPhysicalWork(MinecraftServer server){
+        
+        for(Project p:state(server).projects){
+            if(p.complete&&(!p.tower.towerPlaced||!p.requestedTemplate.isBlank()))return true;
+        }
+        return false;
+    }
+    /** Bounded physical stages and post-completion schematics; no forced chunk loads.
+     * Player builds are processed with 1st priority and built layer-by-layer for performance. */
     private static void physicalTick(MinecraftServer server){
         State s=state(server);if(s.projects.isEmpty())return;
+        // First pass: prioritize completed player holdings awaiting layered placement or tier upgrade.
+        for(Project p:s.projects){
+            if(!p.complete||(p.tower.towerPlaced&&p.requestedTemplate.isBlank()))continue;
+            ServerLevel level=level(server,p.site.dimension);
+            if(level==null)continue;
+            if(!p.requestedTemplate.isBlank()){
+                if(p.requestedTemplate.equals(p.tower.towerTemplate)){p.requestedTemplate="";s.setDirty();}
+                else {
+                    if(!NpcHoldTower.footprintLoadedFor(level,p.tower,p.requestedTemplate)||!NpcHoldTower.footprintLoaded(level,p.tower))continue;
+                    if(!p.site.writtenIndices.isEmpty()&&!NpcHoldTower.revertConstruction(level,p.site,128)){s.setDirty();continue;}
+                    if(p.tower.towerPlaced&&HoldingCatalogue.get(p.requestedTemplate)!=null&&!NpcHoldTower.canReplace(level,p.tower,p.requestedTemplate))continue;
+                    if(p.tower.towerPlaced&&!NpcHoldTower.remove(level,p.tower))continue;
+                    p.site.template=p.requestedTemplate;p.site.baseY=0;p.tower.towerTemplate=p.requestedTemplate;p.requestedTemplate="";s.setDirty();
+                }
+            }
+            if(!NpcHoldTower.constructionFootprintLoaded(level,p.site))continue;
+            if(p.tower.claimed || ClaimEvents.hasRegisteredPlayerHolding(server,p.owner,p.site.dimension,p.site.x,p.site.z)){
+                if(LedgerV94Ext.finishPlayerHold(level,p.tower,p.site)){
+                    ClaimEvents.moveRegisteredPlayerBanner(level,p.owner,p.site.dimension,p.site.x,p.site.z,
+                        NpcHoldTower.core(level,p.tower));s.setDirty();
+                }
+                return;
+            }
+        }
         int count=s.projects.size(),start=Math.floorMod(server.getTickCount()/2,count);
         for(int i=0;i<count;i++){
             Project p=s.projects.get((start+i)%count);
             ServerLevel level=level(server,p.site.dimension);
-            if(level==null||!NpcHoldTower.constructionFootprintLoaded(level,p.site))continue;
+            if(level==null)continue;
+            if(!NpcHoldTower.constructionFootprintLoaded(level,p.site))continue;
             if(!p.complete){
-                if(NpcHoldTower.reconcileConstruction(level,p.site,NpcKingdomManager.simulationNow(server),128))s.setDirty();
+                if(LedgerV94Ext.preparePlayerSite(level,p.tower,p.site)&&NpcHoldTower.reconcileConstruction(level,p.site,NpcKingdomManager.simulationNow(server),256))s.setDirty();
             }else if(p.tower.claimed || ClaimEvents.hasRegisteredPlayerHolding(server,p.owner,p.site.dimension,p.site.x,p.site.z)){
-                // Completed projects commit directly over the staged work. A
-                // successful holding MUST NOT enter the demolition cleanup path.
-                if(NpcHoldTower.build(level,p.tower,DiplomacyManager.kingdomName(server,p.owner),p.site)){
-                    ClaimEvents.moveRegisteredPlayerBanner(level,p.owner,p.site.dimension,p.site.x,p.site.z,
-                        NpcHoldTower.core(level,p.tower));s.setDirty();
+                if(p.tower.towerPlaced&&p.tower.towerBuildRevision<NpcHoldTower.revisionFor(p.tower)){
+                    if(NpcHoldTower.repair(level,p.tower,DiplomacyManager.kingdomName(server,p.owner)))s.setDirty();
+                    else continue;
                 }
             }else if(!p.site.writtenIndices.isEmpty()){
                 // Only a truly abandoned/unregistered worksite is dismantled.
@@ -309,7 +357,7 @@ public final class PlayerHoldingConstruction {
             if(!claim.hasGarrison())continue;
             if(find(viewer.server,claim.owner(),claim.dimension(),claim.x(),claim.z())!=null)continue;
             Project site=new Project(claim.owner(),claim.name(),claim.dimension(),
-                claim.x(),claim.z(),NpcKingdomManager.simulationNow(viewer.server),true);
+                claim.x(),claim.z(),NpcKingdomManager.simulationNow(viewer.server),true,"crownward");
             site.complete=true;site.tower.claimed=false;site.tower.towerPlaced=true;
             site.garrisons.clear();
             Detachment old=new Detachment(1,false);old.name="Legacy Garrison";

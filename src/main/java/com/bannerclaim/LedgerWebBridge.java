@@ -14,6 +14,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -55,7 +56,8 @@ public final class LedgerWebBridge {
 
     /** One browser-open attempt. Browser readiness is acknowledged only after JS renders. */
     private record Session(UUID playerId, String token, LedgerPayload initial,
-                           AtomicBoolean ready, AtomicBoolean pageRequested) {}
+                           AtomicBoolean ready, AtomicBoolean pageRequested,
+                           long startedTick, AtomicBoolean diagnosticSent) {}
 
     public LedgerWebBridge() { instance = this; }
 
@@ -85,7 +87,7 @@ public final class LedgerWebBridge {
             int protocol = (int) api.getMethod("protocolVersion").invoke(null);
             if (protocol != 1) throw new IllegalStateException("Unsupported WebGUI protocol " + protocol);
             api.getMethod("openGui", ServerPlayer.class, String.class).invoke(null, player, url);
-            BannerClaim.LOGGER.info("WebGUI 2 embedded Ledger requested for {} (protocol {}, local HTTP page)",
+            BannerClaim.LOGGER.info("WebGUI embedded Ledger open request sent for {} (protocol {}, awaiting browser page request)",
                     player.getGameProfile().getName(), protocol);
             return true;
         } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError error) {
@@ -116,7 +118,8 @@ public final class LedgerWebBridge {
             String token = UUID.randomUUID().toString().replace("-", "")
                     + UUID.randomUUID().toString().replace("-", "");
             session = new Session(player.getUUID(), token, initial,
-                    new AtomicBoolean(false), new AtomicBoolean(false));
+                    new AtomicBoolean(false), new AtomicBoolean(false),
+                    player.server.overworld().getGameTime(), new AtomicBoolean(false));
             // Keep an explicit HTTP loopback address; old and new integrations can use it.
             // Do not log the URL: the fragment contains a bearer token.
             BannerClaim.LOGGER.info("Embedded Ledger local page listening at {} (session token omitted)", origin);
@@ -131,6 +134,39 @@ public final class LedgerWebBridge {
         }
     }
 
+    /**
+     * A WebviewApi.openGui call means the server handed WebGUI a payload; it
+     * does NOT prove Chromium displayed the page. Report a missing browser GET
+     * or an unacknowledged render only once per opening attempt. No tokens or
+     * URLs are emitted to the game log or chat.
+     */
+    @SubscribeEvent
+    public void onLedgerBrowserDiagnostic(ServerTickEvent.Post event) {
+        UUID playerId;
+        String message;
+        synchronized (lock) {
+            if (activeServer != event.getServer() || session == null || session.ready().get()) return;
+            Session current = session;
+            long age = event.getServer().overworld().getGameTime() - current.startedTick();
+            boolean missingRequest = !current.pageRequested().get() && age >= 100L;
+            boolean missingReady = current.pageRequested().get() && age >= 200L;
+            if ((!missingRequest && !missingReady) || !current.diagnosticSent().compareAndSet(false, true)) return;
+            playerId = current.playerId();
+            if (missingRequest) {
+                message = "Web Ledger: WebGUI received an open request, but its browser did not request the page. "
+                        + "Check WebGUI/Rinku and Java 21; test /webgui gui @s https://example.com";
+                BannerClaim.LOGGER.warn("Web Ledger browser did not request the local page within 5 seconds; "
+                        + "check client WebGUI/Rinku startup and Java version");
+            } else {
+                message = "Web Ledger: the browser requested the page but never confirmed rendering. "
+                        + "Enable WebGUI page developer tools and inspect the client log.";
+                BannerClaim.LOGGER.warn("Web Ledger page was requested but did not acknowledge readiness within 10 seconds");
+            }
+        }
+        ServerPlayer player = event.getServer().getPlayerList().getPlayer(playerId);
+        if (player != null) player.sendSystemMessage(Component.literal(message));
+    }
+
     private void shutdown() {
         if (http != null) http.stop(0);
         http = null;
@@ -139,6 +175,47 @@ public final class LedgerWebBridge {
         activeServer = null;
         origin = null;
         session = null;
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, byte[]> STATIC_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, byte[]> GZIP_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile long foreignRelationsCachedAt = 0L;
+    private static volatile int foreignRelationsRealmCount = -1;
+    private static volatile JsonArray foreignRelationsCache = null;
+
+    private byte[] loadCachedResource(String resourcePath) throws IOException {
+        byte[] cached = STATIC_CACHE.get(resourcePath);
+        if (cached != null) return cached;
+        try (InputStream stream = getClass().getResourceAsStream(resourcePath)) {
+            if (stream == null) return null;
+            byte[] bytes = stream.readAllBytes();
+            STATIC_CACHE.put(resourcePath, bytes);
+            return bytes;
+        }
+    }
+
+    private void respondStatic(HttpExchange exchange, String resourcePath, String mime, boolean compressible) throws IOException {
+        byte[] raw = loadCachedResource(resourcePath);
+        if (raw == null) { respond(exchange, 404, "text/plain", "Not found"); return; }
+        if (!resourcePath.endsWith("/index.html")) {
+            exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600, immutable");
+        }
+        String acceptEnc = exchange.getRequestHeaders().getFirst("Accept-Encoding");
+        if (compressible && raw.length >= 512 * 1024 && acceptEnc != null && acceptEnc.contains("gzip")) {
+            byte[] gz = GZIP_CACHE.get(resourcePath);
+            if (gz == null) {
+                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(raw.length / 4);
+                try (java.util.zip.GZIPOutputStream gzos = new java.util.zip.GZIPOutputStream(baos)) {
+                    gzos.write(raw);
+                }
+                gz = baos.toByteArray();
+                GZIP_CACHE.put(resourcePath, gz);
+            }
+            exchange.getResponseHeaders().set("Content-Encoding", "gzip");
+            respondBytes(exchange, 200, mime, gz);
+            return;
+        }
+        respondBytes(exchange, 200, mime, raw);
     }
 
     private void serve(HttpExchange exchange) throws IOException {
@@ -171,33 +248,25 @@ public final class LedgerWebBridge {
                 if (current != null) current.pageRequested().set(true);
                 BannerClaim.LOGGER.info("WebGUI 2 Ledger browser requested {}", path);
                 String name = path.equals("/") ? "index.html" : path.substring(1);
-                try (InputStream stream = getClass().getResourceAsStream("/assets/bannerclaim/web-ledger/" + name)) {
-                    if (stream == null) { respond(exchange, 404, "text/plain", "Not found"); return; }
-                    byte[] bytes = stream.readAllBytes();
-                    respondBytes(exchange, 200, name.endsWith(".js") ? "text/javascript" :
-                            name.endsWith(".css") ? "text/css" : "text/html", bytes);
-                }
+                String mime = name.endsWith(".js") ? "text/javascript" :
+                        name.endsWith(".css") ? "text/css" : "text/html";
+                respondStatic(exchange, "/assets/bannerclaim/web-ledger/" + name, mime, true);
                 return;
             }
             // Ledger artwork is served only from packaged resources.
             if ("GET".equals(method) && path.matches("^/ossuary-audio/(ambience|telekinesis|wheel|unlock|pickup-[1-6])\\.ogg$")) {
-                try (InputStream stream = getClass().getResourceAsStream("/assets/bannerclaim/web-ledger" + path)) {
-                    if (stream == null) { respond(exchange, 404, "text/plain", "Not found"); return; }
-                    respondBytes(exchange, 200, "audio/ogg", stream.readAllBytes());
-                }
+                respondStatic(exchange, "/assets/bannerclaim/web-ledger" + path, "audio/ogg", false);
                 return;
             }
             if ("GET".equals(method) && (path.matches("^/ascendancy/[a-zA-Z0-9_-]+\\.png$")
+                    || path.matches("^/culture-art/[a-z0-9_-]+\\.png$")
                     || path.matches("^/faith-art/[a-z]+-(patron|intervention)\\.jpg$")
                     || Set.of("/calling-art/moonrange.png", "/calling-art/moon-rites.png", "/calling-art/moon-constellations-outline.png",
                             "/calling-art/ossuary.png", "/calling-art/ossuary-plinths.png", "/calling-art/ossuary-objects.png",
                             "/calling-art/dragon-codex.png", "/calling-art/dragon-plates.png").contains(path)
                     || path.matches("^/(calling-art|ledger-art)/[a-z]+\\.jpg$"))) {
-                String resource = "/assets/bannerclaim/web-ledger" + path;
-                try (InputStream stream = getClass().getResourceAsStream(resource)) {
-                    if (stream == null) { respond(exchange, 404, "text/plain", "Not found"); return; }
-                    respondBytes(exchange, 200, path.endsWith(".jpg") ? "image/jpeg" : "image/png", stream.readAllBytes());
-                }
+                respondStatic(exchange, "/assets/bannerclaim/web-ledger" + path,
+                        path.endsWith(".jpg") ? "image/jpeg" : "image/png", false);
                 return;
             }
             // Only allow known built-in art categories and simple file names.
@@ -205,11 +274,7 @@ public final class LedgerWebBridge {
             if ("GET".equals(method) && path.matches(
                     "^/heraldry-assets/(fabric|trim|trim_strips|damage|effects|stamps|hardware/(poles|hangers|finials|braces))/[a-z_]+\\.png$")) {
                 String name=path.substring("/heraldry-assets/".length());
-                try(InputStream stream=getClass().getResourceAsStream(
-                        "/assets/bannerclaim/textures/heraldry_studio/"+name)) {
-                    if(stream==null){respond(exchange,404,"text/plain","Not found");return;}
-                    respondBytes(exchange,200,"image/png",stream.readAllBytes());
-                }
+                respondStatic(exchange, "/assets/bannerclaim/textures/heraldry_studio/"+name, "image/png", false);
                 return;
             }
             // Chromium/CEF can use an opaque (Origin: null) origin for pages opened
@@ -291,8 +356,8 @@ public final class LedgerWebBridge {
                 com.google.gson.JsonObject traits = new com.google.gson.JsonObject();
                 traits.add("primary",GSON.toJsonTree(PlayerKingdomIdentity.PRIMARY));
                 traits.add("secondary",GSON.toJsonTree(PlayerKingdomIdentity.SECONDARY));
-                traits.add("personality",GSON.toJsonTree(PlayerKingdomIdentity.PERSONALITY));
                 catalog.add("playerTraits",traits);
+                catalog.add("cultures",GSON.toJsonTree(HoldingCatalogue.cultures()));
                 catalog.add("units", units);
                 com.google.gson.JsonArray mobs=new com.google.gson.JsonArray();
                 net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet().stream()
@@ -435,7 +500,10 @@ public final class LedgerWebBridge {
         state.add("ledger", GSON.toJsonTree(ClaimEvents.ledgerSnapshotForWeb(player.serverLevel(), player)));
         DiplomacySnapshotPayload diplomacy=DiplomacyManager.snapshotForWeb(player);
         state.add("diplomacy", GSON.toJsonTree(diplomacy));
-        state.add("foreignRelations", foreignRelations(player.server, diplomacy));
+        state.addProperty("playerCulture", LedgerV94Ext.playerCulture(player));
+        state.addProperty("playerRgbColor", LedgerV94Ext.playerRgbColor(player));
+        state.add("foreignRelations", LedgerV94Ext.foreignRelationsCached(player.server, diplomacy));
+        state.add("feudal", FeudalIndependenceV94.buildFeudalSnapshot(player));
         state.add("heraldryStudio",GSON.toJsonTree(HeraldryStudioRecipe.fromHeraldry(diplomacy.heraldry())));
         state.add("ascendancy",ascendancyState(player));
         String bookmark=player.getPersistentData().getString("RealmforgeLedgerBookmark");
@@ -451,6 +519,8 @@ public final class LedgerWebBridge {
         state.add("dragonNotes",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.FIELD_NOTES));
         state.add("companies", PatrolManager.webCompanies(player));
         state.add("construction", PlayerHoldingConstruction.forWeb(player));
+        state.addProperty("foundingCost", PlayerHoldingConstruction.foundingCost(player));
+        state.addProperty("playerEmeralds", ClaimEvents.countEmeralds(player));
         state.add("pendingConquest",GSON.toJsonTree(ClaimEvents.pendingConquestForWeb(player)));
         state.add("worldStandings164",GSON.toJsonTree(NpcKingdomManager.publicStandings(player.server)));
         state.add("infrastructureCatalog",GSON.toJsonTree(HoldingInfrastructure.catalog()));
@@ -469,11 +539,16 @@ public final class LedgerWebBridge {
         state.addProperty("canEditFactions", player.hasPermissions(2));
         state.addProperty("creative", player.isCreative());
         state.addProperty("paused", false);
-        return GSON.toJson(state);
+        return PlayerWarFatigueV94.injectLedgerWeariness(expected, GSON.toJson(state));
     }
 
     private static JsonArray foreignRelations(MinecraftServer server, DiplomacySnapshotPayload diplomacy) {
         var realms = diplomacy.kingdoms();
+        long now = System.currentTimeMillis();
+        JsonArray cached = foreignRelationsCache;
+        if (cached != null && realms.size() == foreignRelationsRealmCount && (now - foreignRelationsCachedAt) < 5000L) {
+            return cached;
+        }
         JsonArray relations = new JsonArray();
         for (int i = 0; i < realms.size(); i++) {
             String first = realms.get(i).id();
@@ -490,6 +565,9 @@ public final class LedgerWebBridge {
                 relations.add(relation);
             }
         }
+        foreignRelationsCache = relations;
+        foreignRelationsRealmCount = realms.size();
+        foreignRelationsCachedAt = now;
         return relations;
     }
 
@@ -672,15 +750,33 @@ public final class LedgerWebBridge {
         int x = number(data, "x"), y = number(data, "y"), z = number(data, "z");
         // Construction and garrison commands are validated on the server; the
         // browser cannot choose its own kingdom or silently claim territory.
+        if(operation.equals("establish_kingdom")) {
+            String name=string(data,"name",32);
+            String colorHex=optional(data,"color",16);
+            int rgb=0xFFFFFF;
+            if(colorHex.matches("#?[0-9A-Fa-f]{6}"))rgb=Integer.parseInt(colorHex.startsWith("#")?colorHex.substring(1):colorHex,16)&0xFFFFFF;
+            String culture=string(data,"culture",32);
+            String primary=string(data,"primary",48);
+            String secondary=string(data,"secondary",48);
+            String heraldryEncoded="";
+            if(data.has("recipe")&&data.get("recipe").isJsonObject()){
+                HeraldryStudioRecipe.Recipe recipe=HeraldryStudioWebJson.fromWebJson(data.getAsJsonObject("recipe"));
+                heraldryEncoded=HeraldryStudioRecipe.encode(recipe);
+            }
+            String message=LedgerV94Ext.establishKingdom(player,name,colorHex,culture,primary,secondary,heraldryEncoded);
+            JsonObject reply=new JsonObject();reply.addProperty("message",message);
+            return GSON.toJson(reply);
+        }
         if(operation.equals("establish_hold")) {
             if(!DiplomacyManager.isKingdomLeader(player.server,player.getUUID()))
                 throw new IllegalArgumentException("Found a kingdom and become its leader before establishing holdings");
-            String name=string(data,"name",32);
-            if(!name.matches("[A-Za-z0-9][A-Za-z0-9 _'-]{0,31}"))
-                throw new IllegalArgumentException("Invalid holding name (1-32 letters, digits, spaces, apostrophes or hyphens)");
+            int cost=PlayerHoldingConstruction.foundingCost(player);
+            if(ClaimEvents.countEmeralds(player)<cost)
+                throw new IllegalArgumentException("Founding with the initial ten guards costs "+cost+" emeralds");
+            String name=optional(data,"name",32);
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                 new HoldSelectionPayload(name,player.serverLevel().dimension().location().toString()));
-            JsonObject reply=new JsonObject();reply.addProperty("message","Close the Ledger, open Xaero World Map, and left-click where "+name+" should be built. Right-click cancels.");
+            JsonObject reply=new JsonObject();reply.addProperty("message","Opening Xaero's World Map — click a location to establish a holding.");
             return GSON.toJson(reply);
         }
         if(operation.equals("regiment_transfer")){
@@ -718,6 +814,10 @@ public final class LedgerWebBridge {
                 string(data,"category",24),string(data,"operation",16),optional(data,"charter",32));
             JsonObject reply=new JsonObject();reply.addProperty("message",result);return GSON.toJson(reply);
         }
+        if(operation.equals("feudal")) {
+            String message=FeudalIndependenceV94.handlePlayerAction(player,string(data,"operation",24),optional(data,"target",128),number(data,"amount"));
+            JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
+        }
         if(operation.equals("muster")) {
             String doctrine=string(data,"doctrine",32);
             String company=optional(data,"name",32);
@@ -747,8 +847,12 @@ public final class LedgerWebBridge {
                 if(!DiplomacyManager.saveHeraldryStudio(player,HeraldryStudioRecipe.encode(recipe)))
                     throw new IllegalArgumentException("Only the kingdom leader can save a valid heraldry design");
             }
-            case "diplomacy" -> DiplomacyManager.act(player,
-                    new DiplomacyActionPayload(string(data, "operation", 32), optional(data, "value", 128)));
+            case "diplomacy" -> {
+                String dipOp = string(data, "operation", 32);
+                String dipVal = optional(data, "value", 128);
+                if ("color".equals(dipOp)) LedgerV94Ext.setPlayerRgbColor(player, dipVal);
+                else DiplomacyManager.act(player, new DiplomacyActionPayload(dipOp, dipVal));
+            }
             case "patrol" -> PatrolManager.action(player,
                     new PatrolPacket(string(data, "operation", 24), optional(data, "name", 32), dimension, x, y, z));
             case "chronicle" -> WorldChronicle.openJournal(player);

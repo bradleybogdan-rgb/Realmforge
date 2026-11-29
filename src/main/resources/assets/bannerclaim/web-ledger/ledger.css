@@ -18,7 +18,9 @@ dialog{max-width:450px;width:calc(100% - 30px);border:1px solid #bca17b;border-r
 /* EXP.248.9 — sovereign realms layout: consistent hierarchy, purposeful actions. */
 .tabs{display:flex;grid-template-columns:none;flex-wrap:wrap}.tab{flex:1 1 132px}.tab[hidden]{display:none!important}
 .subtabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 19px;padding:6px;border:1px solid #bda27c;border-radius:7px;background:#d7c09b}
-.subtabs .button.subtab{background:transparent;border-color:transparent;color:#785637;flex:1 1 auto;min-width:110px;font-size:.8rem;box-shadow:none}
+.subtabs .button.subtab{background:transparent;border-color:transparent;color:#785637;flex:1 1 0;min-width:110px;font-size:.8rem;box-shadow:none}
+html{overflow-y:scroll;scrollbar-gutter:stable}
+.paper-header{min-height:92px}
 .subtabs .button.subtab:hover{background:#eee0c6}.subtabs .button.subtab.on{background:#355d57;color:#f7ead8;border-color:#355d57;box-shadow:0 2px 4px #593c1c22}
 .stat-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 17px}.stat-tile{border:1px solid #baa07c;border-radius:7px;background:linear-gradient(150deg,#eddfc4,#decaac);min-width:0;padding:14px 15px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 1px #f8ebd5}
 .stat-label{text-transform:uppercase;letter-spacing:.09em;font-size:.65rem;color:#86694b;font-weight:800}.stat-value{font-family:Georgia,serif;font-weight:500;font-size:1.38rem;word-break:break-word;color:#5a4129}.stat-tile small{color:#8d7757;font-size:.7rem;line-height:1.4}

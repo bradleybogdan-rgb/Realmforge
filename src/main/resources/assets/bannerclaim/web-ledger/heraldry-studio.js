@@ -874,7 +874,8 @@ class Studio {
  }
 
  if(this.drag.kind==='pan'){this.drag=null;return;}this.saveHistory(this.drag.initial);this.drag=null;this.render();}
- paint(){if(!this.canvas)return;const ctx=this.canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,SW,SH);
+ paint(){if(this._paintRaf)return;this._paintRaf=requestAnimationFrame(()=>{this._paintRaf=0;this.paintNow();});}
+paintNow(){if(!this.canvas)return;const ctx=this.canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,SW,SH);
  const bg=ctx.createLinearGradient(0,0,0,SH);bg.addColorStop(0,'#111c22');bg.addColorStop(1,'#1d292c');ctx.fillStyle=bg;ctx.fillRect(0,0,SW,SH);
  if(this.grid){ctx.strokeStyle='#b6b7aa13';ctx.lineWidth=1;for(let x=0;x<SW;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,SH);ctx.stroke();}for(let y=0;y<SH;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(SW,y);ctx.stroke();}}
  // Offscreen cloth buffer isolates real alpha holes from the ledger background.
