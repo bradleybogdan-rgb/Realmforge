@@ -795,3 +795,31 @@ tasks.register('auditV254TargetOrderGate', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('auditV254TargetPolicy'), tasks.named('auditV254TargetOrderGate')
 }
+
+// Additive Dragonborn discovery persistence and progression-gate audits (pure Java).
+tasks.register('compileDragonbornProgressAudits', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/ascendancy/progression/DragonbornProgressRules.java',
+        'src/audit/java/com/bannerclaim/DragonbornProgressRulesAudit.java',
+        'src/audit/java/com/bannerclaim/DragonbornProgressSourceAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonborn-progress-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonbornProgressRules', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileDragonbornProgressAudits')
+    classpath = files(layout.buildDirectory.dir('dragonborn-progress-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornProgressRulesAudit'
+}
+tasks.register('auditDragonbornProgressSource', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileDragonbornProgressAudits')
+    classpath = files(layout.buildDirectory.dir('dragonborn-progress-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornProgressSourceAudit'
+    workingDir = project.projectDir
+}
+tasks.named('check') {
+    dependsOn tasks.named('auditDragonbornProgressRules'), tasks.named('auditDragonbornProgressSource')
+}
