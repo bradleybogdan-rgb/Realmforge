@@ -78,8 +78,13 @@ public final class AscendancyCommands {
         var root = Commands.literal("ascendancy");
         root.then(Commands.literal("codex").executes(ctx -> {
             var p = ctx.getSource().getPlayerOrException();
-            if (Dragonborn.CLASS.equals(Progress.load(p).primary) && com.bannerclaim.ClaimEvents.openDragonCodex(p)) return 1;
-            ctx.getSource().sendFailure(Component.literal("Open Dragonborn through Pacts in the Ledger, or use /ascendancy tree and /ascendancy dragon."));
+            if (!Dragonborn.CLASS.equals(Progress.load(p).primary)) {
+                ctx.getSource().sendFailure(Component.literal("Awaken as Dragonborn to use the Codex."));
+                return 0;
+            }
+            if (com.bannerclaim.ClaimEvents.openDragonCodex(p)) return 1;
+            if (com.bannerclaim.ascendancy.dragonborn.DragonCodexNetwork.send(p)) return 1;
+            ctx.getSource().sendFailure(Component.literal("The Dragonborn Codex could not be opened."));
             return 0;
         }));
         root.then(Commands.literal("dragon").then(Commands.argument("action", StringArgumentType.word())
