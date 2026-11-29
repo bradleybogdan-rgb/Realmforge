@@ -66,7 +66,7 @@ public final class ArchitectureLab {
             return 1;
         }catch(Exception e){src.sendFailure(Component.literal("Lab refused: "+e.getMessage()));return 0;}
     }
-    private static BlockState resolve(String text){
+    static BlockState resolve(String text){
         String[] parts=text.split("\\[",2);
         Block block=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(parts[0])).orElseThrow(()->new IllegalArgumentException("Missing block "+parts[0]));
         BlockState state=block.defaultBlockState();
