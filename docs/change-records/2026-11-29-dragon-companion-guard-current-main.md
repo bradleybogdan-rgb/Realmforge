@@ -37,3 +37,13 @@ No new packet, protocol, NBT, SavedData, registry, entity, world-save or migrati
 - `tools/audit_dragon_companion_guard_order_compile.py` — extracted order fixture.
 - `.github/workflows/dragon-companion-guard-contract.yml` — path-filtered source/Java fixture contract.
 - This record.
+
+ 
+## November 29 follow-up — failure feedback for the authoritative 32-block order gate
+
+- The Unified Wheel’s existing outer handler permits a companion within 128 blocks; `DragonGameplayV21.order` has the tighter authoritative 32-block gate. Previously, the Guard dispatch ignored `issueSelected` returning `false`, silently consuming the wheel intent.
+- The Guard branch now emits a concise failure message when the authoritative order rejects the request (dead dragon or outside 32 blocks), while still consuming the wheel intent and preserving the existing ownership/128-block handler checks and authoritative order gate.
+- The dispatch fixture now exercises success and rejected dispatch, feedback/no-feedback behavior and non-Guard pass-through. The source-contract audit additionally pins the rejection-feedback branch and the 32-block gate.
+- No save, NBT, packet, protocol, registry, entity, world migration or target-policy change.
+- Validation: exact fetched-source predicates and an independently reconstructed Java 21 branch fixture are to be executed after the commit; hosted Actions and full NeoForge build remain unavailable.
+- Rollback: revert the Guard branch feedback addition and the corresponding two audit updates; no save cleanup.
