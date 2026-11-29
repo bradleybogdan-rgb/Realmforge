@@ -26,6 +26,8 @@ jobs:
         run: python3 tools/verify_source_change_record.py --base origin/main
       - name: Audit V80a ArchitectureLab source contract
         run: python3 tools/audit_architecture_lab_source_contract.py
+      - name: Audit holding footprint state and tower replacement source contract
+        run: python3 tools/audit_v80a_holding_runtime_recovery.py
       - name: Audit V18 immediate sea-lightning fallback source contract
         run: python3 tools/audit_v18_lightning_fallback.py
       - name: Compile and simulate V18 immediate trunk source
