@@ -20,6 +20,9 @@ public final class Progress {
     public int bloodlineRank = 0;
     public int bloodlineExperience = 0;
     public long lastBloodlineKillTick = -1000000L;
+    /** Bounded, persistent Dragonborn clue IDs; unknown future IDs survive downgrade/recovery. */
+    public final Set<String> dragonDiscoveries = new LinkedHashSet<>();
+    public long lastDragonBreathTick = -1000000L;
     public int nextBloodlineThreshold() {return 12 + Math.min(800, bloodlineRank * 4);}
     public boolean gainBloodlineExperience(int amount) {
         bloodlineExperience=Math.max(0,Math.min(1000000,bloodlineExperience+Math.max(0,amount)));
@@ -56,6 +59,13 @@ public final class Progress {
         p.bloodlineRank=Math.max(0,Math.min(200,tag.getInt("bloodlineRank")));
         p.bloodlineExperience=Math.max(0,Math.min(1000000,tag.getInt("bloodlineExperience")));
         p.lastBloodlineKillTick=tag.contains("lastBloodlineKillTick")?tag.getLong("lastBloodlineKillTick"):-1000000L;
+        for (var v : tag.getList("dragonDiscoveries",8)) {
+            if (p.dragonDiscoveries.size()>=DragonbornProgressRules.MAX_DISCOVERIES) break;
+            String key=v.getAsString();
+            if (DragonbornProgressRules.validStoredDiscovery(key)) p.dragonDiscoveries.add(key);
+        }
+        p.lastDragonBreathTick=tag.contains("lastDragonBreathTick")
+            ?tag.getLong("lastDragonBreathTick"):-1000000L;
         p.lastBloodAbilityTick = tag.getLong("lastBloodAbilityTick");
         p.lastLeapTick = tag.contains("lastLeapTick") ? tag.getLong("lastLeapTick") : -1000000L;
         p.lastMesmerizeTick=tag.contains("lastMesmerizeTick") ? tag.getLong("lastMesmerizeTick") : -1000000L;
@@ -93,6 +103,14 @@ public final class Progress {
         tag.putInt("bloodlineRank",bloodlineRank);
         tag.putInt("bloodlineExperience",bloodlineExperience);
         tag.putLong("lastBloodlineKillTick",lastBloodlineKillTick);
+        ListTag dragonClues=new ListTag();
+        for(String key:dragonDiscoveries){
+            if(dragonClues.size()>=DragonbornProgressRules.MAX_DISCOVERIES)break;
+            if(DragonbornProgressRules.validStoredDiscovery(key))
+                dragonClues.add(StringTag.valueOf(key));
+        }
+        tag.put("dragonDiscoveries",dragonClues);
+        tag.putLong("lastDragonBreathTick",lastDragonBreathTick);
         tag.putInt("blood", blood);
         tag.putInt("focus", Math.max(0, Math.min(100, focus)));
         tag.putInt("resolve", Math.max(0, Math.min(100, resolve)));
@@ -112,7 +130,15 @@ public final class Progress {
         tag.put("unlocked", skills); tag.put("achievements", feats);
         player.getPersistentData().put(ROOT, tag);
     }
+    public boolean discoverDragon(String key) {
+        if(!DragonbornProgressRules.canDiscover(primary,key,
+                DragonbornGraph.knownDiscovery(key),dragonDiscoveries.contains(key))
+                || !dragonDiscoveries.add(key)) return false;
+        points=DragonbornProgressRules.rewardPoints(points,1);
+        return true;
+    }
     public boolean unlock(String id) {
+        if (!DragonbornProgressRules.canUnlockGenericSkill(primary)) return false;
         if ("lycanthrope".equals(primary)||"lich".equals(primary)) return false;
         if ("vampire".equals(primary)) {
             if (VampireGraph.get(id)==null) return false; // never resurrect retired Pass10 nodes through ClassCatalog
@@ -129,6 +155,7 @@ public final class Progress {
         points -= skill.cost(); unlocked.add(id); return true;
     }
     public boolean selectArchetype(String slug) {
+        if (!DragonbornProgressRules.canSelectArchetype(primary)) return false;
         if ("lycanthrope".equals(primary)||"lich".equals(primary)) return false;
         if (!archetype.isEmpty() || ("vampire".equals(primary)
                 ? VampireGraph.sharedPowerCount(unlocked) < 5 : !unlocked.contains("mastery"))) return false;
