@@ -79,24 +79,38 @@ public final class HoldingCatalogueMetadataAudit {
         expectFailure(new byte[]{1,2,3,4},"invalid gzip");
         expectFailure(new byte[ArchitectureLabPlan.MAX_FILE+1],"file bound");
     }
-    private static int catalogueAudit(){
+    private static int[] catalogueAudit(){
         Collection<HoldingCatalogue.Fixture> fixtures=HoldingCatalogue.fixtures();
         check(fixtures.size()==264,"fixture count");
         check(HoldingCatalogue.cultures().length==22,"culture count");
         check(HoldingCatalogue.isCulture("crownward"),"known culture");
         check(!HoldingCatalogue.isCulture("missing"),"unknown culture");
         check(HoldingCatalogue.get("missing")==null,"unknown fixture");
-        Set<String> ids=new HashSet<>();Map<String,Integer> groups=new HashMap<>();int missing=0;
+        Set<String> ids=new HashSet<>();Map<String,Integer> groups=new HashMap<>();int missing=0,verified=0;
+        List<String> missingIds=new ArrayList<>();
         for(var f:fixtures){
             check(ids.add(f.id()),"unique id");
             check(HoldingCatalogue.get(f.id())==f,"catalogue get");
             groups.merge(f.culture()+":"+f.tier(),1,Integer::sum);
+            boolean present;
             try(InputStream in=HoldingCatalogue.class.getResourceAsStream(HoldingCatalogue.DIRECTORY+f.id()+".rfhold")){
-                if(in==null)missing++;
+                present=in!=null;
             }catch(Exception e){throw new AssertionError(e);}
+            if(!present){missing++;missingIds.add(f.id());}
+            else{
+                try{
+                    ArchitectureLabPlan actual=HoldingCatalogue.read(f);
+                    check(actual.packSha.equals(f.digest()),"pack digest "+f.id());
+                    check(actual.w==f.width()&&actual.h==f.height()&&actual.d==f.depth(),"pack dimensions "+f.id());
+                    check(actual.occupied>0&&actual.claim>=0&&actual.claim<actual.cells.length,"pack occupancy/claim "+f.id());
+                    verified++;
+                }catch(Exception e){throw new AssertionError("pack readback "+f.id(),e);}
+            }
         }
         check(groups.size()==88,"group count");
         check(groups.values().stream().allMatch(v->v==3),"three variants/group");
+        check(verified+missing==264,"pack resource accounting");
+        if(!missingIds.isEmpty())System.out.println("Missing RFH1 sample: "+String.join(", ",missingIds.subList(0,Math.min(8,missingIds.size()))));
         for(String culture:HoldingCatalogue.cultures())for(int tier=1;tier<=4;tier++){
             Set<String> variations=new HashSet<>();
             for(int n=0;n<100;n++){
@@ -113,10 +127,10 @@ public final class HoldingCatalogueMetadataAudit {
             }
             check(variations.size()==3,"all three variations reachable");
         }
-        return missing;
+        return new int[]{verified,missing};
     }
     public static void main(String[] args)throws Exception{
-        int missing=catalogueAudit();parserAudit();
-        System.out.println("PASS: "+checks+" assertions; 264 metadata fixtures, 22 cultures, 88 groups; synthetic RFH1 reader bounds; missing packaged RFH1 resources="+missing+" (assets recovery remains incomplete)");
+        int[] packCounts=catalogueAudit();parserAudit();
+        System.out.println("PASS: "+checks+" assertions; 264 metadata fixtures, 22 cultures, 88 groups; RFH1 readback verified="+packCounts[0]+", missing="+packCounts[1]+"; synthetic parser bounds");
     }
 }
