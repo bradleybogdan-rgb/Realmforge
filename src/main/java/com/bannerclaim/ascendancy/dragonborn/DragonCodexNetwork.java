@@ -139,7 +139,7 @@ public final class DragonCodexNetwork {
     private static void requestSnapshot(ServerPlayer player) {
         long now = player.serverLevel().getGameTime();
         long previous = LAST_REQUEST.getOrDefault(player.getUUID(), -1000L);
-        if (now - previous < REQUEST_COOLDOWN_TICKS) return;
+        if (DragonCodexRequestCooldownRules.isCoolingDown(now, previous, REQUEST_COOLDOWN_TICKS)) return;
         LAST_REQUEST.put(player.getUUID(), now);
         send(player);
     }
