@@ -11,7 +11,7 @@ Recover the exact bounded holding-catalogue metadata loader and RFH1 parser sour
 ## Before and after
 
 - **Before:** current main has the 264-row catalogue CSV index, but the `HoldingCatalogue` and `ArchitectureLabPlan` source files are absent. The intended loader/parser compile dependency is missing, and the pack assets are absent.
-- **After (draft branch only):** exact metadata loader and bounded parser sources are added with a standalone audit and pre-build workflow step. The 264 RFH1 pack assets remain absent, so fixture readback/construction is not usable or validated.
+- **After (draft branch only):** exact metadata loader and bounded parser sources are added with a standalone audit and pre-build workflow step. The full overlay archive readback is locally verified; current main still lacks 240 of the 264 packs, so construction remains incomplete.
 
 ## Files and systems touched
 
@@ -30,11 +30,10 @@ No NBT, SavedData, registry, packet, protocol, entity, progression, world migrat
 
 ## Tests and results
 
-- OpenJDK 21.0.12.1 local exact-source compile and execution: **24,842 assertions passed** using the overlay archive catalogue CSV. The audit covers 264 metadata entries, 22 cultures, 88 groups, deterministic selection/upgrade selection, all three variants reachable, synthetic valid RFH1 parsing, path read, and malformed/bounds rejection.
-- The local audit reports **264 packaged RFH1 resources missing**; it does not read back any original fixture.
+- OpenJDK 21.0.12.1 local exact-source compile/execution with the overlay archive catalogue CSV and all 264 original RFH1 packs: **25,635 assertions passed**, readback verified=264, missing=0. Checks include 264 metadata entries, 22 cultures, 88 groups, deterministic selection/upgrade selection, all three variants reachable, pack digest/dimensions/occupied-claim readback, synthetic valid RFH1 parsing, path read, and malformed/bounds rejection.
 - The current-main CSV was separately validated via GitHub: 264 rows, 22 cultures, 88 groups, three variants per group, and zero footprint-margin failures under the recovered policy.
-- Hosted run [46286977769](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46286977769) failed at the reversible-source-record gate before the audit step because this record lacked required headings. No test step executed. The record is being corrected; no compile verdict is inferred from that gate failure.
-- Full NeoForge compile and in-world placement/terrain restoration remain unverified.
+- Hosted run [46287165809](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46287165809) passed the reversible-source-record gate, V18 audits, pinned dependencies, and the previous metadata-only catalogue audit. That audit reported **240 missing pack resources** (24 present); it did not yet read back the present packs. Full Gradle compile failed on the remaining Ledger/Holding/V94 APIs.
+- The audit source has now been upgraded to digest/dimension-read back every present pack and list a missing-ID sample. The next hosted run will validate the 24 present resources; 240 assets remain missing. Full compile and in-world placement/terrain restoration remain unverified.
 
 ## Artifact provenance
 
@@ -45,7 +44,7 @@ No NBT, SavedData, registry, packet, protocol, entity, progression, world migrat
 
 ## Missing assets and integration blocker
 
-The catalogue loader's `read(Fixture)` requires `src/main/resources/data/bannerclaim/hold_catalogue/<id>.rfhold`. Current main has the catalogue index but not the 264 packs; the sample resource paths returned 404. The current connector workflow cannot transfer the archive's binary pack files into a GitHub commit in this bounded run. Therefore the recovered loader is not safe to merge or use for actual construction yet. The parser is tested with synthetic packs only.
+The catalogue loader's `read(Fixture)` requires `src/main/resources/data/bannerclaim/hold_catalogue/<id>.rfhold`. Current main has the index and 24 pack resources; the prior hosted audit counted 240 missing. The new audit reads back any present resource and verifies digest/dimensions/occupancy, but it does not recover the missing 240 binary files. The current connector workflow cannot transfer the archive's binary pack files into a GitHub commit in this bounded run. Therefore the recovered loader is not safe to merge or use for actual construction yet.
 
 The remaining compile dependencies documented on PR #143 are `HoldingTerrain`, `ArchitectureLab`, `FeudalIndependenceV94`, `PlayerWarFatigueV94`, `NpcHoldTower.canReplace/revisionFor`, and `Territory.legacyFootprint/bufferedFootprint`. The new metadata helper and parser are in the draft branch; hosted compile has not yet verified the reduced dependency set.
 
