@@ -45,5 +45,5 @@ No new packet, protocol, NBT, SavedData, registry, entity, world-save or migrati
 - The Guard branch now emits a concise failure message when the authoritative order rejects the request (dead dragon or outside 32 blocks), while still consuming the wheel intent and preserving the existing ownership/128-block handler checks and authoritative order gate.
 - The dispatch fixture now exercises success and rejected dispatch, feedback/no-feedback behavior and non-Guard pass-through. The source-contract audit additionally pins the rejection-feedback branch and the 32-block gate.
 - No save, NBT, packet, protocol, registry, entity, world migration or target-policy change.
-- Validation: exact fetched-source predicates and an independently reconstructed Java 21 branch fixture are to be executed after the commit; hosted Actions and full NeoForge build remain unavailable.
+- Validation after fetch-back: 10/10 exact-source predicates executed against the fetched branch blobs; an independently reconstructed Java 21 branch fixture passed 13 assertions. The committed Python self-test was not executed from a full checkout. Hosted Actions and full NeoForge build remain unavailable.
 - Rollback: revert the Guard branch feedback addition and the corresponding two audit updates; no save cleanup.
