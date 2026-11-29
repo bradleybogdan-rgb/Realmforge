@@ -30,10 +30,10 @@ No NBT, SavedData, registry, packet, protocol, entity, progression, world migrat
 
 ## Tests and results
 
-- OpenJDK 21.0.12.1 local exact-source compile/execution with the overlay archive catalogue CSV and all 264 original RFH1 packs: **25,635 assertions passed**, readback verified=264, missing=0. Checks include 264 metadata entries, 22 cultures, 88 groups, deterministic selection/upgrade selection, all three variants reachable, pack digest/dimensions/occupied-claim readback, synthetic valid RFH1 parsing, path read, and malformed/bounds rejection.
+- OpenJDK 21.0.12.1 local exact-source compile/execution with the overlay archive CSV and all 264 original RFH1 packs: **25,635 assertions passed**, readback verified=264, missing=0. Checks include 264 metadata entries, 22 cultures, 88 groups, deterministic selection/upgrade selection, all three variants reachable, pack digest/dimensions/occupied-claim readback, synthetic valid RFH1 parsing, path read, and malformed/bounds rejection.
 - The current-main CSV was separately validated via GitHub: 264 rows, 22 cultures, 88 groups, three variants per group, and zero footprint-margin failures under the recovered policy.
-- Hosted run [46287165809](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46287165809) passed the reversible-source-record gate, V18 audits, pinned dependencies, and the previous metadata-only catalogue audit. That audit reported **240 missing pack resources** (24 present); it did not yet read back the present packs. Full Gradle compile failed on the remaining Ledger/Holding/V94 APIs.
-- The audit source has now been upgraded to digest/dimension-read back every present pack and list a missing-ID sample. The next hosted run will validate the 24 present resources; 240 assets remain missing. Full compile and in-world placement/terrain restoration remain unverified.
+- Hosted run [46287524198](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46287524198) passed the reversible-source-record gate, V18 audits, pinned dependencies, footprint-policy audit, and the updated catalogue readback audit: **24 pack readbacks passed, 240 missing**; it also printed the first eight missing IDs. Full Gradle compile failed on remaining Ledger/Holding/V94 APIs.
+- Full compile and in-world placement/terrain restoration remain unverified.
 
 ## Artifact provenance
 
@@ -44,7 +44,7 @@ No NBT, SavedData, registry, packet, protocol, entity, progression, world migrat
 
 ## Missing assets and integration blocker
 
-The catalogue loader's `read(Fixture)` requires `src/main/resources/data/bannerclaim/hold_catalogue/<id>.rfhold`. Current main has the index and 24 pack resources; the prior hosted audit counted 240 missing. The new audit reads back any present resource and verifies digest/dimensions/occupancy, but it does not recover the missing 240 binary files. The current connector workflow cannot transfer the archive's binary pack files into a GitHub commit in this bounded run. Therefore the recovered loader is not safe to merge or use for actual construction yet.
+The catalogue loader's `read(Fixture)` requires `src/main/resources/data/bannerclaim/hold_catalogue/<id>.rfhold`. Hosted readback now confirms **24 existing pack files are valid** and **240 are missing**. The first eight missing IDs reported are: `organic-ashspire-l1-trade-31-1007-axial-retain-ridge-304`, `organic-ashspire-l1-royal-37-307-offset-hillside-71`, `organic-ashspire-l1-industrial-37-1008-radial-retain-hillside-305`, `organic-ashspire-l2-royal-37-1014-bailey-notch-cross_slope-308`, `organic-ashspire-l2-trade-37-1012-offset-fit-ridge-306`, `organic-ashspire-l2-industrial-31-1013-radial-fit-hillside-307`, `organic-ashspire-l3-military-37-1020-bailey-fit-ridge-311`, and `organic-ashspire-l3-industrial-37-1018-offset-fit-hillside-309`. The current connector workflow cannot transfer the archive's binary pack files into a GitHub commit in this bounded run. Therefore the recovered loader is not safe to merge or use for actual construction yet.
 
 The remaining compile dependencies documented on PR #143 are `HoldingTerrain`, `ArchitectureLab`, `FeudalIndependenceV94`, `PlayerWarFatigueV94`, `NpcHoldTower.canReplace/revisionFor`, and `Territory.legacyFootprint/bufferedFootprint`. The new metadata helper and parser are in the draft branch; hosted compile has not yet verified the reduced dependency set.
 
