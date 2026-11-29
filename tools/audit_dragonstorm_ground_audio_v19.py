@@ -10,19 +10,19 @@ AUDIO = ROOT / "src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonStormG
 BUILD = ROOT / "build.gradle"
 WORKFLOW = ROOT / ".github/workflows/source-build-and-traceability.yml"
 CHECKS = [
-    (RULES, r"COOLDOWN_TICKS\\s*=\\s*55L", "55-tick constant"),
-    (RULES, r"tick\\s*<\\s*lastTick", "clock rollback resets"),
-    (RULES, r"Long\\.MAX_VALUE\\s*-\\s*COOLDOWN_TICKS", "overflow guard"),
-    (RULES, r"Math\\.floor\\(x\\).*Math\\.floor\\(z\\)", "floor-based chunk mapping"),
+    (RULES, r"COOLDOWN_TICKS\s*=\s*55L", "55-tick constant"),
+    (RULES, r"tick\s*<\s*lastTick", "clock rollback resets"),
+    (RULES, r"Long\.MAX_VALUE\s*-\s*COOLDOWN_TICKS", "overflow guard"),
+    (RULES, r"Math\.floor\(x\).*Math\.floor\(z\)", "floor-based chunk mapping"),
     (AUDIO, r"new WeakHashMap<ServerLevel, Map<Long, Long>>", "weak level tracking"),
-    (AUDIO, r"var2\\s*==\\s*Kind\\.STORM", "storm-only guard"),
-    (AUDIO, r"DragonStormGroundAudioRules\\.chunkKey\\(var1\\.x, var1\\.z\\)", "shared chunk-key helper"),
-    (AUDIO, r"DragonStormGroundAudioRules\\.shouldPlay\\(var3, var12\\)", "shared debounce helper"),
-    (AUDIO, r"var11\\.size\\(\\)\\s*>\\s*256", "bounded per-level map"),
-    (AUDIO, r"GROUND_ELECTROCUTE.*SoundSource\\.HOSTILE.*1\\.65F.*0\\.9F", "positional hostile electrocution sound"),
-    (AUDIO, r"Kind\\.STORM\\s*\\?\\s*0\\s*:\\s*6", "storm-only particle suppression"),
+    (AUDIO, r"var2\s*==\s*Kind\.STORM", "storm-only guard"),
+    (AUDIO, r"DragonStormGroundAudioRules\.chunkKey\(var1\.x, var1\.z\)", "shared chunk-key helper"),
+    (AUDIO, r"DragonStormGroundAudioRules\.shouldPlay\(var3, var12\)", "shared debounce helper"),
+    (AUDIO, r"var11\.size\(\)\s*>\s*256", "bounded per-level map"),
+    (AUDIO, r"GROUND_ELECTROCUTE.*SoundSource\.HOSTILE.*1\.65F.*0\.9F", "positional hostile electrocution sound"),
+    (AUDIO, r"Kind\.STORM\s*\?\s*0\s*:\s*6", "storm-only particle suppression"),
     (BUILD, r"auditDragonStormGroundAudioRulesAudit", "Gradle check audit wiring"),
-    (WORKFLOW, r"audit_dragonstorm_ground_audio_v19\\.py", "hosted source-contract wiring"),
+    (WORKFLOW, r"audit_dragonstorm_ground_audio_v19\.py", "hosted source-contract wiring"),
 ]
 
 def self_test() -> None:
