@@ -56,6 +56,10 @@ jobs:
         run: python3 tools/audit_v254_quick_wheel_screen_simulation.py
       - name: Run isolated v25.4 quick-wheel contract audit
         run: ./gradlew --no-configuration-cache --no-daemon auditV254QuickWheelContract
+      - name: Audit V80a catalogue readiness source contract
+        run: python3 tools/audit_v80a_catalogue_readiness_source_contract.py
+      - name: Run isolated V80a catalogue readiness audit
+        run: ./gradlew --no-configuration-cache --no-daemon auditHoldingCatalogueReadiness
       - name: Fetch and verify pinned compile dependencies
         run: python3 tools/fetch_build_dependencies.py
       - name: Build mod and run configured Gradle audits

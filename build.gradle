@@ -948,3 +948,25 @@ tasks.register('auditV251WheelLayout', JavaExec) {
     mainClass = 'com.bannerclaim.V251WheelLayoutAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditV251WheelLayout') }
+
+
+// Isolated Java 21 audit for the guarded V80a catalogue metadata source.
+tasks.register('compileHoldingCatalogueReadinessAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/HoldingCatalogue.java',
+        'src/main/java/com/bannerclaim/ArchitectureLabPlan.java',
+        'src/main/java/com/bannerclaim/HoldingFootprintPolicy.java',
+        'src/audit/java/com/bannerclaim/HoldingCatalogueReadinessAudit.java')
+    classpath = files('src/main/resources')
+    destinationDirectory = layout.buildDirectory.dir('holding-catalogue-readiness-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditHoldingCatalogueReadiness', JavaExec) {
+    group = 'verification'
+    description = 'Checks the recovered V80a metadata index and ensures partial RFH1 assets cannot activate construction.'
+    dependsOn tasks.named('compileHoldingCatalogueReadinessAudit')
+    classpath = files(layout.buildDirectory.dir('holding-catalogue-readiness-audit-classes'), 'src/main/resources')
+    mainClass = 'com.bannerclaim.HoldingCatalogueReadinessAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldingCatalogueReadiness') }
