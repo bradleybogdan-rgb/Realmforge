@@ -278,7 +278,7 @@ public final class NpcKingdomManager {
     }
 
     static class Territory {
-        String name, dimension; int x,y,z,reserve=0,active=0,capacity=100,garrisonLevel=1,garrisonSoldiers=10; int sizeChunks=3; boolean claimed=false, pending=false; int garrisonPolicyTarget=-1;
+        String name, dimension; int x,y,z,reserve=0,active=0,capacity=100,garrisonLevel=1,garrisonSoldiers=10; int sizeChunks=3; boolean claimed=false, pending=false; boolean legacyFootprint=false, bufferedFootprint=true; int garrisonPolicyTarget=-1;
         long lastGarrisonDownsizeTick=Long.MIN_VALUE/2,lastInfrastructureDemolitionTick=Long.MIN_VALUE/2;
         String lastInfrastructureDemolishedCategory="";
         // Saved separately from the virtual claim: actual tower blocks exist only in loaded terrain.
@@ -298,7 +298,7 @@ public final class NpcKingdomManager {
         String lastSacker="";
         void reconcileGarrisonRoster(){MilitaryGarrisonRoster.reconcile(garrisonRoster,garrisonSoldiers);}
         Territory(String n,String d,int a,int b){name=n;dimension=d;x=a;z=b;}
-        CompoundTag save(){reconcileGarrisonRoster();CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("dimension",dimension);t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);t.putInt("sizeChunks",sizeChunks);t.putString("npcSiegeAttacker",npcSiegeAttacker);t.putInt("npcSiegeProgress",npcSiegeProgress);t.putBoolean("claimed",claimed);t.putBoolean("pending",pending);t.putInt("reserve",reserve);t.putInt("active",active);t.putInt("capacity",capacity);t.putInt("garrisonLevel",garrisonLevel);t.putInt("garrisonSoldiers",garrisonSoldiers);t.putInt("garrisonPolicyTarget",garrisonPolicyTarget);
+        CompoundTag save(){reconcileGarrisonRoster();CompoundTag t=new CompoundTag();t.putString("name",name);t.putString("dimension",dimension);t.putInt("x",x);t.putInt("y",y);t.putInt("z",z);t.putInt("sizeChunks",sizeChunks);t.putBoolean("legacyFootprint",legacyFootprint);t.putBoolean("bufferedFootprint",bufferedFootprint);t.putString("npcSiegeAttacker",npcSiegeAttacker);t.putInt("npcSiegeProgress",npcSiegeProgress);t.putBoolean("claimed",claimed);t.putBoolean("pending",pending);t.putInt("reserve",reserve);t.putInt("active",active);t.putInt("capacity",capacity);t.putInt("garrisonLevel",garrisonLevel);t.putInt("garrisonSoldiers",garrisonSoldiers);t.putInt("garrisonPolicyTarget",garrisonPolicyTarget);
             t.putLong("lastGarrisonDownsizeTick",lastGarrisonDownsizeTick);
             t.putLong("lastInfrastructureDemolitionTick",lastInfrastructureDemolitionTick);
             t.putString("lastInfrastructureDemolishedCategory",lastInfrastructureDemolishedCategory);
@@ -309,7 +309,7 @@ public final class NpcKingdomManager {
             t.putBoolean("towerPlaced",towerPlaced);t.putInt("towerBaseY",towerBaseY);t.putInt("towerBuildRevision",towerBuildRevision);t.putString("towerTemplate",towerTemplate);
             if(towerPlaced){t.put("towerSnapshot",towerSnapshot);t.put("towerSupports",towerSupports);}
             return t;}
-        static Territory load(CompoundTag t){Territory v=new Territory(t.getString("name"),t.getString("dimension"),t.getInt("x"),t.getInt("z"));v.y=t.getInt("y");v.npcSiegeAttacker=t.getString("npcSiegeAttacker");v.npcSiegeProgress=Math.max(0,t.getInt("npcSiegeProgress"));v.sizeChunks=t.contains("sizeChunks")?Math.max(3,Math.min(12,t.getInt("sizeChunks"))):3;v.claimed=t.getBoolean("claimed");v.pending=t.getBoolean("pending");v.reserve=t.getInt("reserve");v.active=t.getInt("active");v.capacity=t.getInt("capacity");v.garrisonLevel=t.contains("garrisonLevel")?t.getInt("garrisonLevel"):1;v.garrisonSoldiers=t.contains("garrisonSoldiers")?t.getInt("garrisonSoldiers"):10;v.garrisonPolicyTarget=t.contains("garrisonPolicyTarget")?Math.max(-1,t.getInt("garrisonPolicyTarget")):-1;
+        static Territory load(CompoundTag t){Territory v=new Territory(t.getString("name"),t.getString("dimension"),t.getInt("x"),t.getInt("z"));v.y=t.getInt("y");v.npcSiegeAttacker=t.getString("npcSiegeAttacker");v.npcSiegeProgress=Math.max(0,t.getInt("npcSiegeProgress"));v.sizeChunks=t.contains("sizeChunks")?Math.max(3,Math.min(12,t.getInt("sizeChunks"))):3;v.legacyFootprint=!t.contains("legacyFootprint")||t.getBoolean("legacyFootprint");v.bufferedFootprint=t.getBoolean("bufferedFootprint");v.claimed=t.getBoolean("claimed");v.pending=t.getBoolean("pending");v.reserve=t.getInt("reserve");v.active=t.getInt("active");v.capacity=t.getInt("capacity");v.garrisonLevel=t.contains("garrisonLevel")?t.getInt("garrisonLevel"):1;v.garrisonSoldiers=t.contains("garrisonSoldiers")?t.getInt("garrisonSoldiers"):10;v.garrisonPolicyTarget=t.contains("garrisonPolicyTarget")?Math.max(-1,t.getInt("garrisonPolicyTarget")):-1;
             v.lastGarrisonDownsizeTick=t.contains("lastGarrisonDownsizeTick")?t.getLong("lastGarrisonDownsizeTick"):Long.MIN_VALUE/2;
             v.lastInfrastructureDemolitionTick=t.contains("lastInfrastructureDemolitionTick")?t.getLong("lastInfrastructureDemolitionTick"):Long.MIN_VALUE/2;
             v.lastInfrastructureDemolishedCategory=t.getString("lastInfrastructureDemolishedCategory");

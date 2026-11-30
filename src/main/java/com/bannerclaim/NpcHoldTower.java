@@ -28,6 +28,8 @@ import java.util.Map;
 final class NpcHoldTower {
     private NpcHoldTower() {}
     static final int REVISION=11;
+    static int revisionFor(NpcKingdomManager.Territory t){return HoldingCatalogue.get(t.towerTemplate)!=null?REVISION+1:REVISION;}
+
     private static final String LEGACY="npc_stone_tower";
     /** The eight cultural suites are used for newly constructed NPC holdings. */
     private static final Map<String,Template> CACHE=new HashMap<>();
@@ -134,6 +136,31 @@ final class NpcHoldTower {
         probe.towerTemplate=name;
         return footprintLoaded(level,probe);
     }
+    static boolean canReplace(ServerLevel level,NpcKingdomManager.Territory old,String name){
+        if(!footprintLoadedFor(level,old,name)||!footprintLoaded(level,old))return false;
+        var probe=new NpcKingdomManager.Territory(old.name,old.dimension,old.x,old.z);
+        probe.towerTemplate=name;probe.towerBaseY=old.towerBaseY;
+        Template next=template(level,probe),previous=template(level,old);
+        if(next==null||previous==null)return false;
+        int[] bounds=chunkBounds(level,probe);int minX=(old.x>>4)-old.sizeChunks/2,minZ=(old.z>>4)-old.sizeChunks/2;
+        if(bounds[0]<minX||bounds[1]>=minX+old.sizeChunks||bounds[2]<minZ||bounds[3]>=minZ+old.sizeChunks)return false;
+        // Never replace while a player stands inside the new template volume.
+        int lx=old.x-next.w/2,lz=old.z-next.d/2;
+        for(var player:level.players())if(player.getX()>=lx&&player.getX()<lx+next.w&&player.getZ()>=lz&&player.getZ()<lz+next.d)return false;
+        int px=old.x-previous.w/2,pz=old.z-previous.d/2,py=old.towerBaseY-verticalOffsetForRiverstoneHold(previous.h);
+        for(int i=0;i<next.cells.length;i++){
+            if(next.cells[i].is(Blocks.STRUCTURE_VOID))continue;
+            BlockPos at=pos(probe,next,i%next.w,i/(next.w*next.d),i/next.w%next.d);
+            var entity=level.getBlockEntity(at);
+            if(entity==null||entity instanceof net.minecraft.world.level.block.entity.BannerBlockEntity)continue;
+            if(entity instanceof net.minecraft.world.Container container&&!container.isEmpty())return false;
+            int x=at.getX()-px,y=at.getY()-py,z=at.getZ()-pz;
+            // Empty default containers from the old template can be replaced; unrelated ones cannot.
+            if(x<0||x>=previous.w||y<0||y>=previous.h||z<0||z>=previous.d||!previous.cell(x,y,z).equals(level.getBlockState(at)))return false;
+        }
+        return true;
+    }
+
     static boolean footprintLoaded(ServerLevel level,NpcKingdomManager.Territory t){
         int[] b=chunkBounds(level,t);
         for(int cx=b[0];cx<=b[1];cx++)for(int cz=b[2];cz<=b[3];cz++)if(!level.hasChunk(cx,cz))return false;
