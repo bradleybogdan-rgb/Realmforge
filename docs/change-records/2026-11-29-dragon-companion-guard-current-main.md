@@ -47,3 +47,10 @@ No new packet, protocol, NBT, SavedData, registry, entity, world-save or migrati
 - No save, NBT, packet, protocol, registry, entity, world migration or target-policy change.
 - Validation after fetch-back: 10/10 exact-source predicates executed against the fetched branch blobs; an independently reconstructed Java 21 branch fixture passed 13 assertions. The committed Python self-test was not executed from a full checkout. Hosted Actions and full NeoForge build remain unavailable.
 - Rollback: revert the Guard branch feedback addition and the corresponding two audit updates; no save cleanup.
+
+
+## November 30 follow-up — workflow action pinning
+
+- Replaced floating `checkout@v4`, `setup-python@v5`, and `setup-java@v4` references in the recovery-only contract workflow with the same SHA-pinned checkout and setup-java actions used by current main. The audit scripts use Python's standard library, so the separate setup-python action was removed; runner `python3` is used.
+- Added `permissions: contents: read` and shallow checkout.
+- Workflow-only hardening; production source and save/network behavior are unchanged. Hosted execution remains blocked before runner assignment, so this change has not been runner-validated.
