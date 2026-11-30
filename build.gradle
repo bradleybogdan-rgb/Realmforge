@@ -970,3 +970,27 @@ tasks.register('auditHoldingCatalogueReadiness', JavaExec) {
     mainClass = 'com.bannerclaim.HoldingCatalogueReadinessAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldingCatalogueReadiness') }
+
+ 
+// Isolated Java 21 source compilation for the recovered V80a terrain planner.
+// These sources are compiled against the actual NeoForge/Minecraft compile classpath,
+// independently of the unrelated missing V94 bridge sources in main.
+tasks.register('compileV80aHoldingTerrainSourceAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/HoldingTerrain.java',
+        'src/main/java/com/bannerclaim/HoldingTerrainMath.java')
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('v80a-holding-terrain-source-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('compileV80aArchitectureLabSourceAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/ArchitectureLab.java',
+        'src/main/java/com/bannerclaim/ArchitectureLabPlan.java',
+        'src/audit/java/com/bannerclaim/ArchitectureLabCompileStubs.java')
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('v80a-architecture-lab-source-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
