@@ -18,6 +18,7 @@ Complete the local v25.4 custom target-profile name editor integration: sanitize
 
 - src/main/java/com/bannerclaim/V254TargetsClient.java — sanitize profile names loaded from the existing Properties key.
 - src/main/java/com/bannerclaim/V254TargetsScreen.java — codepoint-safe rename/input/backspace/commit.
+- tools/audit_target_profile_name_input_source_contract.py — updated foundation contract to assert the now-integrated client callsites.
 - tools/audit_target_profile_name_ui_integration.py — exact-source predicates and Java 21 method harness.
 - .github/workflows/source-build-and-traceability.yml — pre-build integration audit.
 - this record.
