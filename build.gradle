@@ -858,3 +858,24 @@ tasks.register('auditDragonStormGroundAudioRulesAudit', JavaExec) {
     mainClass = 'com.bannerclaim.ascendancy.dragonborn.DragonStormGroundAudioRulesAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonStormGroundAudioRulesAudit') }
+
+
+
+// Exact V80a pure-terrain math audit; no Minecraft bootstrap or runtime call site.
+tasks.register('compileHoldingTerrainMathAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/HoldingTerrainMath.java',
+        'src/audit/java/com/bannerclaim/HoldingTerrainMathAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('holding-terrain-math-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditHoldingTerrainMath', JavaExec) {
+    group = 'verification'
+    description = 'Runs deterministic pure-Java regression tests for recovered V80a terrain mathematics.'
+    dependsOn tasks.named('compileHoldingTerrainMathAudit')
+    classpath = files(layout.buildDirectory.dir('holding-terrain-math-audit-classes'))
+    mainClass = 'com.bannerclaim.HoldingTerrainMathAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditHoldingTerrainMath') }
