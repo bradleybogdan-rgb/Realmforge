@@ -1,0 +1,41 @@
+name: v25.4 target-policy fuzz audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - src/main/java/com/bannerclaim/RegimentTargetPolicy.java
+      - src/audit/java/com/bannerclaim/RegimentTargetPolicyAudit.java
+      - src/audit/java/com/bannerclaim/RegimentTargetPolicyFuzzAudit.java
+      - .github/workflows/v254-target-policy-fuzz.yml
+      - docs/change-records/2026-11-30-v254-target-policy-fuzz-audit.md
+  push:
+    branches: [main]
+    paths:
+      - src/main/java/com/bannerclaim/RegimentTargetPolicy.java
+      - src/audit/java/com/bannerclaim/RegimentTargetPolicyAudit.java
+      - src/audit/java/com/bannerclaim/RegimentTargetPolicyFuzzAudit.java
+      - .github/workflows/v254-target-policy-fuzz.yml
+      - docs/change-records/2026-11-30-v254-target-policy-fuzz-audit.md
+permissions:
+  contents: read
+jobs:
+  target-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile isolated policy sources
+        run: |
+          mkdir -p build/target-policy-audit-classes
+          javac --release 21 -d build/target-policy-audit-classes \
+            src/main/java/com/bannerclaim/RegimentTargetPolicy.java \
+            src/audit/java/com/bannerclaim/RegimentTargetPolicyAudit.java \
+            src/audit/java/com/bannerclaim/RegimentTargetPolicyFuzzAudit.java
+      - name: Run fixed policy audit
+        run: java -cp build/target-policy-audit-classes com.bannerclaim.RegimentTargetPolicyAudit
+      - name: Run seeded independent-oracle fuzz audit
+        run: java -cp build/target-policy-audit-classes com.bannerclaim.RegimentTargetPolicyFuzzAudit
