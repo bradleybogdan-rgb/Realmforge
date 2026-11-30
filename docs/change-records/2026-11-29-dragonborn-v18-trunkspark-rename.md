@@ -16,6 +16,7 @@ Remove the duplicate nested `TrunkSpark` declaration collision in `DragonBreathL
 ## Files and systems touched
 
 - `src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonBreathLightningV16.java` — four identifier-only rename sites.
+- `tools/audit_v18_lightning_simulation.py` — renamed particle stub and harness references to match the extracted emitter.
 - This record.
 
 ## Save and network compatibility
@@ -25,7 +26,8 @@ Client-side particle class name only. No save/NBT/SavedData, network protocol, r
 ## Tests and results
 
 - PASS: exact four-line source diff verified against the recovered PR #143 current-main branch candidate.
-- PENDING: hosted V18 fallback source contract and simulation on this isolated PR.
+- PASS: hosted V18 fallback source contract on run [46326211463](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46326211463).
+- FAIL (harness only): the first isolated simulation run used a stub still named `TrunkSpark`, so the renamed emitter could not compile against that stub. This PR updates all simulation stub and test references to `TrunkSparkV18`; a fresh hosted simulation is pending.
 - NOT VERIFIED: full NeoForge compile or in-world lightning/particle rendering. Full compilation may still be blocked by the missing V94 Ledger/Holding source dependencies; no JAR is claimed.
 
 ## Artifact provenance
@@ -34,4 +36,4 @@ The four-line rename is sourced from PR #143 head `da45d91e47911efdca8948e799642
 
 ## Rollback / removal
 
-Revert this commit/PR; no world-save cleanup or migration is required.
+Revert this PR's particle rename, simulation-harness stub update and dated record; no world-save cleanup or migration is required.
