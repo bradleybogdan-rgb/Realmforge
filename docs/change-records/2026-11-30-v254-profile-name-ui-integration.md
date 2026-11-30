@@ -52,4 +52,4 @@ Full NeoForge Screen API compile/rendering, actual Properties round-trip and in-
 
 ## Rollback / removal
 
-Revert this increment: the two client/screen edits, contract script, workflow step and this record. No world-save cleanup or migration is required.
+Revert this increment: the two client/screen edits, foundation-contract update, integration-contract script, workflow step and this record. No world-save cleanup or migration is required.
