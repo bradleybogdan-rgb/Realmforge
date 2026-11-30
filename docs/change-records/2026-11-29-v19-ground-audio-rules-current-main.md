@@ -1,6 +1,6 @@
 # 2026-11-29 — V19 storm-ground audio debounce rules on current main
 
-**Status:** Bounded current-main refactor; exact source helper and audit passed locally. Hosted validation pending. Full NeoForge build remains blocked by unrelated Holding/Ledger/V94 dependencies.
+**Status:** Bounded current-main refactor; hosted isolated contracts and Java audit passed. Full NeoForge build remains blocked by unrelated Holding/Ledger/V94 dependencies.
 **Base main:** `1952c0a6458c13fa4270ecffc7e436cfd20e8d58`.
 
 ## Intent / requested behavior
@@ -29,8 +29,10 @@ No save/NBT, registry, entity, packet, protocol, progression, sound-registration
 ## Tests and results
 
 - OpenJDK 21.0.12.1 isolated compile/execution: **300,109 assertions passed**, fixed seed `0x563139415544494f`. The audit compares cooldown behavior against a `BigInteger` oracle across random signed tick pairs, checks exact 54/55-tick and rollback boundaries, and exercises packed chunk keys and floor-to-chunk coordinate boundaries.
-- Python 3.13 `py_compile` and audit self-test: **13 regexes compiled**; the pinned source contract passed **21 predicates** locally.
-- Full Gradle/NeoForge compilation, actual sound engine/3D attenuation, and in-world audio remain unverified; current full build has unrelated missing Holding/Ledger/V94 source symbols.
+- Python 3.13 \`py_compile\` and audit self-test: **13 regexes compiled**; the pinned source contract passed **21 predicates** locally.
+- Hosted PR run #46332510610: reversible record gate passed; target-profile contract/audit passed (300,112 assertions); HoldingFootprintPolicy contract/audit passed (20 predicates, 8,802 assertions); V19 hash contract, regex contract and Java audit passed (21 predicates, 13/13, 300,109 assertions); V18 fallback contract/simulation passed (13 checks, 921,084 assertions); pinned dependency fetch passed.
+- Full Gradle/NeoForge compilation failed on unrelated missing Holding/Ledger/V94 APIs: \`HoldingCatalogue\`, \`legacyFootprint\`, \`bufferedFootprint\`, \`NpcHoldTower.canReplace\`, \`NpcHoldTower.revisionFor\`, \`FeudalIndependenceV94\`, \`PlayerWarFatigueV94\`, \`ArchitectureLab\`, \`HoldingTerrain\`, and \`ArchitectureLabPlan\`. The V19 caller/helper/audit are not among the diagnostics.
+- Actual sound engine/3D attenuation and in-world audio remain unverified; no source-built JAR was produced.
 
 ## Artifact provenance
 
