@@ -32,7 +32,11 @@ No packets, protocol, registry, entity, or network changes. Two additive Territo
 - The existing main terrain-math and footprint-policy audits remain unchanged.
 - This branch adds source contracts for ArchitectureLab, Territory defaults/guard, and the terrain planner.
 - It adds isolated compilation of the exact `HoldingTerrain` and `ArchitectureLab` source against the NeoForge/Minecraft compile classpath.
-- Hosted validation is pending. Full `compileJava` is expected to remain blocked by the three unrecovered V94 bridge APIs `FeudalIndependenceV94` and `PlayerWarFatigueV94`. No source-built JAR, live placement, save round-trip, or multiplayer test is claimed.
+- Hosted source-build run [#46489648119](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46489648119): HoldingTerrain source contract (20 checks), ArchitectureLab contract (26 assertions), and holding footprint/tower contract (26 checks plus 4 NBT compatibility cases) all passed.
+- Both isolated Java 21/NeoForge compile tasks passed: `HoldingTerrain` and `ArchitectureLab` compiled against the actual compile classpath.
+- Full `compileJava` failed on 3 unique V94 bridge errors. Main baseline [#46477008775](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46477008775) had 15 unique errors / 21 warnings; this PR had 3 errors / 21 warnings. Twelve diagnostics were removed and no new error or warning diagnostics appeared. The remaining 3 errors are the missing `FeudalIndependenceV94` / `PlayerWarFatigueV94` calls in `LedgerWebBridge`.
+- Other hosted recovery audits on this head passed: Dragonborn graph fuzz [#46489648342](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46489648342), DragonBreathRules fuzz [#46489647930](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46489647930), and RFH1 bounded parser [#46489647956](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46489647956).
+- No source-built JAR, live placement, save round-trip, or multiplayer test is claimed.
 - Container Git clone was unavailable because network DNS failed; no local runtime compile was performed.
 
 ## Artifact provenance
