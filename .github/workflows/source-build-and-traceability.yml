@@ -44,6 +44,8 @@ jobs:
         run: python3 tools/audit_architecture_lab_source_contract.py
       - name: Audit V80a holding footprint/tower source contract
         run: python3 tools/audit_v80a_holding_runtime_recovery.py
+      - name: Audit Ledger V94 compile-blocker reconciliation
+        run: python3 tools/audit_ledger_v94_bridge_recovery.py
       - name: Audit V19 ground-audio source hash contract
         run: python3 tools/audit_v19_ground_audio_source_contract.py
       - name: Audit V19 storm-ground audio source contract

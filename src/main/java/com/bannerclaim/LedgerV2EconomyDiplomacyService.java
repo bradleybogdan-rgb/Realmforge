@@ -184,8 +184,9 @@ public final class LedgerV2EconomyDiplomacyService {
                 return ok(player, "Signed Trade Charter with " + realmId + ".");
             }
             case "vassalize" -> {
-                String msg = FeudalIndependenceV94.handlePlayerAction(player, "vassalize", realmId, 0);
-                return ok(player, msg != null && !msg.isBlank() ? msg : "Vassalage decree processed.");
+                // The V94 player-vassalization handler is not present in recovered source.
+                // Gate this action explicitly rather than referencing a missing class or minting a substitute effect.
+                throw new IllegalArgumentException("Player vassalization is not source-recovered yet; no action was applied.");
             }
             default -> {
                 return ok(player, "Executed decree '" + decree + "' on " + realmId + ".");

@@ -522,8 +522,8 @@ public final class LedgerWebBridge {
         state.add("holdingBlockades", HoldingInfraV94.blockadeMap(player, ledgerTree));
         DiplomacySnapshotPayload diplomacy=DiplomacyManager.snapshotForWeb(player);
         state.add("diplomacy", GSON.toJsonTree(diplomacy));
-        state.addProperty("playerCulture", DiplomacyManager.cultureForTeam(player.server, diplomacy.myTeam()));
-        state.addProperty("playerRgbColor", DiplomacyManager.rgbHexForTeam(player.server, diplomacy.myTeam()));
+        state.addProperty("playerCulture", LedgerV94Ext.playerCulture(player));
+        state.addProperty("playerRgbColor", LedgerV94Ext.playerRgbColor(player));
         state.add("foreignRelations", foreignRelations(player.server, diplomacy));
         state.add("heraldryStudio",GSON.toJsonTree(HeraldryStudioRecipe.fromHeraldry(diplomacy.heraldry())));
         state.add("ascendancy",ascendancyState(player));
@@ -779,8 +779,6 @@ public final class LedgerWebBridge {
         if(operation.equals("establish_kingdom")) {
             String name=string(data,"name",32);
             String colorHex=optional(data,"color",16);
-            int rgb=0xFFFFFF;
-            if(colorHex.matches("#?[0-9A-Fa-f]{6}"))rgb=Integer.parseInt(colorHex.startsWith("#")?colorHex.substring(1):colorHex,16)&0xFFFFFF;
             String culture=string(data,"culture",32);
             String primary=string(data,"primary",48);
             String secondary=string(data,"secondary",48);
@@ -789,7 +787,7 @@ public final class LedgerWebBridge {
                 HeraldryStudioRecipe.Recipe recipe=HeraldryStudioWebJson.fromWebJson(data.getAsJsonObject("recipe"));
                 heraldryEncoded=HeraldryStudioRecipe.encode(recipe);
             }
-            String message=DiplomacyManager.establishKingdom(player,name,rgb,culture,primary,secondary,heraldryEncoded);
+            String message=LedgerV94Ext.establishKingdom(player,name,colorHex,culture,primary,secondary,heraldryEncoded);
             JsonObject reply=new JsonObject();reply.addProperty("message",message);
             return GSON.toJson(reply);
         }

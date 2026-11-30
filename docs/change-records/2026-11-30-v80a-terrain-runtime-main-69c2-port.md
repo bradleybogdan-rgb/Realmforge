@@ -1,6 +1,6 @@
 # 2026-11-30 — V80a terrain and guarded ArchitectureLab port onto current main
 
-**Status:** Draft source recovery; not merged.
+**Status:** Draft source recovery; not merged. Current-main Ledger compile callsites reconciled; vassalization explicitly gated pending exact-source recovery.
 **Baseline main:** `69c2a0297cd77a70da92fd24148d8fc34e69b0a5`.
 **Branch:** `recovery/v80a-terrain-runtime-current-main-69c2-2026-11-30-r2`.
 **Supersedes:** PR #161's port based on `5fda31eea6b53c1da9310bed69205410a4283d87`; that older branch's full compile was blocked by three V94 bridge callsites on its stale base.
@@ -50,3 +50,13 @@ ArchitectureLab requires the explicit JVM property and permission 4, refuses dim
 ## Rollback / removal
 
 Revert this draft branch/PR. Remove the recovered terrain/lab source, dimension resource, claim guard, Territory flags and replacement APIs, compile-only stubs, source-contract tools, Gradle task/workflow wiring, and this record. No save migration or cleanup is required until the source is validated and integrated. The additive NBT fields and live restoration behavior have not been round-trip tested.
+
+
+## Current-main Ledger compile-blocker reconciliation (2026-11-30)
+
+- Replaced the missing `DiplomacyManager.cultureForTeam` / `rgbHexForTeam` calls with existing `LedgerV94Ext.playerCulture` and `playerRgbColor` methods.
+- Routed kingdom creation through the existing `LedgerV94Ext.establishKingdom` API, passing the validated hexadecimal color string instead of an integer to an absent overload.
+- The referenced `FeudalIndependenceV94.handlePlayerAction` source was not found in main, the visible recovery tree, or the searched source history. The Web Ledger vassalize action is therefore explicitly gated with a clear error; no replacement vassalization behavior or free transaction is invented.
+- Added a pinned source-contract audit for these callsites and gate. Hosted full compilation is pending after this correction.
+- No new NBT, SavedData, network, protocol, registry, entity, or world-write changes from the Ledger callsite correction. The vassalize action is unavailable until its source is recovered.
+
