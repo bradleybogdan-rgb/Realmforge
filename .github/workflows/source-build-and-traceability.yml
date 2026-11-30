@@ -24,6 +24,10 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: python3 tools/verify_source_change_record.py --base origin/main
+      - name: Audit v25.4 target-profile name source contract
+        run: python3 tools/audit_target_profile_name_input_source_contract.py
+      - name: Run isolated v25.4 target-profile name audit
+        run: ./gradlew --no-configuration-cache --no-daemon auditTargetProfileNameInput
       - name: Audit V18 immediate sea-lightning fallback source contract
         run: python3 tools/audit_v18_lightning_fallback.py
       - name: Compile and simulate V18 immediate trunk source
