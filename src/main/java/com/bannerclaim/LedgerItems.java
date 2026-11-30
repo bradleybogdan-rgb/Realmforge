@@ -16,5 +16,7 @@ public final class LedgerItems {
         () -> new KingdomBannerItem(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<Item> MOB_CONTRACT=ITEMS.register("mob_contract",
         ()->new MobContractItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<BlockItem> ARCHITECT_TABLE = ITEMS.register("architect_table",
+        () -> new BlockItem(ArchitectBlocks.ARCHITECT_TABLE.get(), new Item.Properties()));
     private LedgerItems() {}
 }
