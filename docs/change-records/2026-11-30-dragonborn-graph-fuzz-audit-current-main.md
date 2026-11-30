@@ -22,7 +22,7 @@ Add deterministic, isolated Java 21 prerequisite decision fuzz coverage for the 
 - \`.github/workflows/dragonborn-graph-fuzz-source-contract.yml\`
 - This change record.
 
-No ClassCatalog, Progress, AscendancyCommands, client, packet, registry, world or runtime integration.
+The graph is not integrated into ClassCatalog, Progress, AscendancyCommands, client, packet, registry, world or runtime; it remains inert.
 
 ## Save and network compatibility
 
