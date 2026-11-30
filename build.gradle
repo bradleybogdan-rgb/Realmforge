@@ -930,3 +930,21 @@ tasks.register('auditV254QuickWheelContract', JavaExec) {
     mainClass = 'com.bannerclaim.V254WheelContractAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditV254QuickWheelContract') }
+
+tasks.register('compileV251WheelLayoutAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/V251WheelLayout.java',
+        'src/audit/java/com/bannerclaim/V251WheelLayoutAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('v251-wheel-layout-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditV251WheelLayout', JavaExec) {
+    group = 'verification'
+    description = 'Checks the recovered v25.4 main and submenu sector layout.'
+    dependsOn tasks.named('compileV251WheelLayoutAudit')
+    classpath = files(layout.buildDirectory.dir('v251-wheel-layout-audit-classes'))
+    mainClass = 'com.bannerclaim.V251WheelLayoutAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditV251WheelLayout') }
