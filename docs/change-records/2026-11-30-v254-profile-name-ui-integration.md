@@ -34,9 +34,21 @@ Only local realmforge_target_profiles.properties name handling is affected. Exis
 
 ## Tests and results
 
-- The existing exact helper/audit is wired into Gradle check and the hosted workflow; main run #46349969603 completed the isolated profile-name audit successfully (300,112 assertions) before its unrelated compileJava failure.
-- This increment adds an exact-source contract that compiles the actual charTyped, keyPressed and renamed blocks against a small stub screen, then tests supplementary-character append/backspace, control rejection, Enter commit and Escape discard.
-- Full NeoForge/Screen API compile, rendering, actual Properties round-trip and in-world UI remain unverified. The current full source-build baseline is blocked by unrelated Holding/V94 recovery dependency gaps; compare diagnostics before merge.
+Hosted PR validation run #46358980707:
+
+- Reversible-source-record gate passed.
+- TargetProfileNameInput foundation source contract: 20 checks passed.
+- New UI integration source contract: 24 checks passed; the extracted actual renamed/charTyped/keyPressed blocks compiled under Java 21 and its harness passed 22 assertions.
+- TargetProfileNameInput isolated audit: 300,112 assertions passed.
+- Holding footprint contract: 20 predicates; 8,802 footprint checks passed for 264 catalogue configurations.
+- V80a terrain math source contract: 9 assertions; audit passed 2,173,290 assertions.
+- V19 source contract: 21 predicates; ground-audio contract 13/13; isolated audit 300,109 assertions.
+- V18 fallback source contract 13/13; simulation passed 921,084 assertions.
+- Pinned dependency fetch passed.
+
+Full Gradle build failed at compileJava with 33 diagnostics. Normalized compiler diagnostics were compared against current-main baseline run #46349969603: all 33 match exactly; no PR-only diagnostics. The existing missing Holding/V94 symbols prevent the full JAR build. No source-built JAR was produced.
+
+Full NeoForge Screen API compile/rendering, actual Properties round-trip and in-world UI remain unverified.
 
 ## Rollback / removal
 
