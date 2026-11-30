@@ -62,11 +62,16 @@ public final class UnifiedWheelServer {
                RegimentCommandBridge.command(var0, new RegimentCommandPayload(var1.company(), "hold", var1.destination()));
                REGIMENTS.remove(var1.company());
                return true;
+            } else if (var8.equals("follow")) {
+               RegimentCommandBridge.command(var0,new RegimentCommandPayload(var1.company(),"follow_owner",var1.destination()));
+               REGIMENTS.remove(var1.company());
+               return true;
             } else {
                if (var8.equals("guard")) {
                   RegimentCommandBridge.command(var0, new RegimentCommandPayload(var1.company(), "behavior_defensive", var1.destination()));
                   RegimentCommandBridge.command(var0, new RegimentCommandPayload(var1.company(), "hold", var1.destination()));
                } else if (var8.equals("hunt")) {
+                  PatrolManager.cancelCommanderRoute(var0,var1.company());
                   RegimentCommandBridge.command(var0, new RegimentCommandPayload(var1.company(), "behavior_offensive", var1.destination()));
                }
 
@@ -241,16 +246,6 @@ public final class UnifiedWheelServer {
                ServerPlayer var16 = var0.getServer().getPlayerList().getPlayer(var15.owner());
                if (var16 == null || !PatrolManager.regimentOwnedBy(var16, var15.unit())) {
                   var14.remove();
-               } else if (var15.mode.equals("follow")) {
-                  for (Entry var19 : RegimentCommandBridge.roster(var16)) {
-                     if (var19.id().equals(var15.unit())) {
-                        double var20 = Math.pow(var19.x() - var16.getX(), 2.0) + Math.pow(var19.z() - var16.getZ(), 2.0);
-                        if (var20 > 256.0) {
-                           RegimentCommandBridge.command(var16, new RegimentCommandPayload(var15.unit(), "move", var16.blockPosition()));
-                        }
-                        break;
-                     }
-                  }
                } else if (var15.mode.equals("hunt") && ticks % 240 == 0) {
                   BlockPos var17 = var15.anchor().offset(RAND.nextInt(65) - 32, 0, RAND.nextInt(65) - 32);
                   RegimentCommandBridge.command(var16, new RegimentCommandPayload(var15.unit(), "attack_move", var17));

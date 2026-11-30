@@ -1,5 +1,7 @@
 package com.bannerclaim;
 
+import java.util.Random;
+
 /** Standalone Java 21 follow decision audit; no Minecraft classes or chunks. */
 public final class RegimentFollowRulesAudit {
     private RegimentFollowRulesAudit() {}
@@ -11,6 +13,42 @@ public final class RegimentFollowRulesAudit {
     private static RegimentFollowRules.Action next(boolean validOwner, boolean validGoal,
                                                    boolean moving, double gap, double drift) {
         return RegimentFollowRules.decide(validOwner, validGoal, moving, gap * gap, drift * drift);
+    }
+    private static RegimentFollowRules.Action oracle(boolean ownerPresent, boolean destinationValid,
+                                                     boolean marching, double separationSq,
+                                                     double targetDriftSq) {
+        if (!ownerPresent || !destinationValid || !Double.isFinite(separationSq)
+                || separationSq > 256.0 * 256.0) return RegimentFollowRules.Action.STOP;
+        if (separationSq <= 16.0 * 16.0) return RegimentFollowRules.Action.STOP;
+        if (!marching) return separationSq > 24.0 * 24.0
+                ? RegimentFollowRules.Action.START : RegimentFollowRules.Action.KEEP;
+        return !Double.isFinite(targetDriftSq) || targetDriftSq < 0.0
+                || targetDriftSq >= 12.0 * 12.0
+                ? RegimentFollowRules.Action.RETARGET : RegimentFollowRules.Action.KEEP;
+    }
+    private static double sample(Random rng, double[] edges, double min, double max) {
+        if (rng.nextInt(4) == 0) return edges[rng.nextInt(edges.length)];
+        return min + (max - min) * rng.nextDouble();
+    }
+    private static void fuzzDecisions() {
+        Random rng = new Random(0x52464f4c4c4f5731L); // stable "RFOLLOW1" seed
+        double[] separationEdges = {-1.0, 0.0, 255.0, 256.0, 257.0, 575.0, 576.0,
+                577.0, 65535.0, 65536.0, 65537.0, Double.NaN,
+                Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        double[] driftEdges = {-1.0, 0.0, 143.0, 144.0, 145.0, Double.NaN,
+                Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (int i = 0; i < 50_000; i++) {
+            boolean ownerPresent = rng.nextBoolean();
+            boolean destinationValid = rng.nextBoolean();
+            boolean marching = rng.nextBoolean();
+            double separationSq = sample(rng, separationEdges, -1000.0, 70000.0);
+            double targetDriftSq = sample(rng, driftEdges, -100.0, 10000.0);
+            var expected = oracle(ownerPresent, destinationValid, marching,
+                    separationSq, targetDriftSq);
+            var actual = RegimentFollowRules.decide(ownerPresent, destinationValid, marching,
+                    separationSq, targetDriftSq);
+            check(actual == expected, "deterministic policy fuzz case " + i);
+        }
     }
     public static void main(String[] args) {
         var KEEP = RegimentFollowRules.Action.KEEP;
@@ -56,6 +94,7 @@ public final class RegimentFollowRulesAudit {
         for (var a : RegimentFollowRules.Action.values()) {
             check(a.name().length() >= 4, "stable enum action " + a);
         }
-        System.out.println("Regiment Follow rules audit passed: " + checks + " assertions");
+        fuzzDecisions();
+        System.out.println("Regiment Follow rules audit passed: " + checks + " assertions (50,000 deterministic fuzz cases)");
     }
 }

@@ -32,7 +32,7 @@ public final class RegimentCommandBridge {
             ||action.equals("patrol_close");
         if(!movement && !Set.of("hold","line","column","square",
             "wedge","split","box","circle","shield_wall","pike_hedge","loose_order","schiltron","volley_line","reserve","frontline","attack","peace","reform","regroup",
-            "behavior_hold","behavior_defensive","behavior_offensive").contains(action))return;
+            "behavior_hold","behavior_defensive","behavior_offensive","follow_owner").contains(action))return;
         if(!PatrolManager.regimentOwnedBy(player,order.company()))return;
         List<Mob> members=PatrolManager.regimentMembers(player.server,order.company());
         if(members.isEmpty())return;
@@ -55,6 +55,12 @@ public final class RegimentCommandBridge {
         }
         if(BannerAI.routed(key)){
             player.displayClientMessage(Component.literal("Regiment routed — awaiting rally"),true);
+            return;
+        }
+        if(action.equals("follow_owner")){
+            if(PatrolManager.commanderFollowOwner(player,order.company()))
+                player.displayClientMessage(Component.literal(
+                    "Regiment following you — pauses if you leave its dimension or move too far away"),true);
             return;
         }
         if(Set.of("shield_wall","pike_hedge","schiltron","volley_line").contains(action)
