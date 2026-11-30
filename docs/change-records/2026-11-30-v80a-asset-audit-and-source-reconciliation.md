@@ -28,7 +28,17 @@ Hosted source-build run [46337426334](https://github.com/bradleybogdan-rgb/Realm
 
 ## V94 source search
 
-The materialized v25.4 test JAR `realmforge-1.6.2-dragonborn.18-command-wheel-targets-v25.4-TEST-VERIFYFIX(1).jar` (134,386,322 bytes; SHA-256 `82c719b062ee08ec0dbe270a0993195ecba3dd0df65c8e8037acd616ebe554f8`) contains neither V94 bridge class nor `HoldingCatalogue` / `LedgerV94Ext`. The three ZIP snapshots `Realmforge-compile-fix.zip`, `Realmforge-main-compile-fix.zip`, `Realmforge-main (5).zip`, plus `Realmforge-v25.4-source-recovery-kit.zip`, were also scanned; no V94 wrapper source or matching classes were found. GitHub repository code search returned zero for both exact V94 class names. This is a recovery gap, not proof the sources never existed.
+The materialized v25.4 test JAR `realmforge-1.6.2-dragonborn.18-command-wheel-targets-v25.4-TEST-VERIFYFIX(1).jar` (134,386,322 bytes; SHA-256 `82c719b062ee08ec0dbe270a0993195ecba3dd0df65c8e8037acd616ebe554f8`) contains neither V94 bridge class nor `HoldingCatalogue` / `LedgerV94Ext`. Repository code search returned zero for both exact V94 class names.
+
+Archive scope is limited: the entry-name scan of `Realmforge-compile-fix.zip`, `Realmforge-main-compile-fix.zip` and `Realmforge-v25.4-source-recovery-kit.zip` found no matching class/source filenames; source text in `Realmforge-main (5).zip` was searched for the V94 names and also returned no matches. These scans do not prove that the source never existed or that every archive's contents were exhaustively decompiled.
+
+Materialized ZIP snapshot hashes:
+- `Realmforge-compile-fix.zip`: `f8380e971b1a6981da17e3a20b59ae2e9f325ef07d0327a7339fd6e808191370`
+- `Realmforge-main-compile-fix.zip`: `075a51fd4f60dacb38932b3ee065ea3e27552e54005fd525dd42447e1a72e247`
+- `Realmforge-main (5).zip`: `94329eea0342fdfa7be8939a3ac60f7d9e2e7e5675434d8d126920d618f7466`
+- `Realmforge-v25.4-source-recovery-kit.zip`: `c90c84e83501e91c79eb4489bb469b6aea657a314f5b1dfa1fa2b0b3453b43c5`
+
+This remains a recovery gap, not proof that the sources never existed.
 
 ## Dragonborn branch reconciliation
 
