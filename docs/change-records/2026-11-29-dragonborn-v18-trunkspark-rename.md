@@ -26,9 +26,11 @@ Client-side particle class name only. No save/NBT/SavedData, network protocol, r
 ## Tests and results
 
 - PASS: exact four-line source diff verified against the recovered PR #143 current-main branch candidate.
-- PASS: hosted V18 fallback source contract on run [46326211463](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46326211463).
-- FAIL (harness only): the first isolated simulation run used a stub still named `TrunkSpark`, so the renamed emitter could not compile against that stub. This PR updates all simulation stub and test references to `TrunkSparkV18`; a fresh hosted simulation is pending.
-- NOT VERIFIED: full NeoForge compile or in-world lightning/particle rendering. Full compilation may still be blocked by the missing V94 Ledger/Holding source dependencies; no JAR is claimed.
+- PASS: hosted V18 fallback source contract on run [46326343486](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46326343486).
+- PASS: hosted V18 simulation on run [46326343486](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46326343486): **921,084 assertions**, six path cases and 2,000 deterministic random endpoints. The initial stub-name mismatch was corrected in the test harness.
+- PASS: pinned dependency fetch on the same run.
+- FAIL: full `clean build` is still blocked by missing source dependencies: `HoldingCatalogue`, `HoldingFootprintPolicy`, the `legacyFootprint`/`bufferedFootprint` Territory fields, `NpcHoldTower.canReplace/revisionFor`, `FeudalIndependenceV94`, `PlayerWarFatigueV94`, `ArchitectureLab`, `HoldingTerrain`, and `ArchitectureLabPlan`. These are not changed by this PR and remain recovery blockers; no JAR was produced.
+- NOT VERIFIED: full NeoForge compile or in-world lightning/particle rendering.
 
 ## Artifact provenance
 
