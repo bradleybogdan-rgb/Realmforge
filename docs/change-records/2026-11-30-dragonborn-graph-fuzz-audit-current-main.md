@@ -21,7 +21,7 @@ The graph and original foundation audit were already integrated into main via co
 - **PASS locally:** Deterministic graph fuzz audit — **110,022 assertions**.
 - **PASS locally:** Source-contract self-test and exact-source/wiring predicates (hosted run pending).
 
-**Test-only. No save** / NBT / SavedData / protocol / packet / registry / world migration / gameplay change. The graph is not integrated into ClassCatalog, Progress, AscendancyCommands, selection, purchases, Codex rendering or runtime.
+**test-only. No save** / NBT / SavedData / protocol / packet / registry / world migration / gameplay change. The graph is not integrated into ClassCatalog, Progress, AscendancyCommands, selection, purchases, Codex rendering or runtime.
 
 ## Rollback and limitations
 
