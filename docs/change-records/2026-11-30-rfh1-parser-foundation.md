@@ -28,14 +28,16 @@ No NBT, SavedData, registry, packet, protocol, entity, progression, or migration
 ## Tests and results
 
 - Local OpenJDK 21.0.12.1 audit copy: **368,937 assertions passed**, including 20,000 deterministic valid-pack cases, index mapping, SHA readback, file-path reader, symlink refusal and malformed/bounds rejection.
-- **Local source-copy caveat:** the tested local helper was one byte longer (terminal newline) than the current branch blob, and the local audit copy included an unused helper method. The dedicated hosted workflow and source-contract script now pin the exact current branch blobs; the exact branch-source result is still pending.
-- Hosted exact-source workflow and full source-build baseline comparison remain pending. No source-built JAR or in-world test is claimed.
+- Local audit copy includes an unused helper method that is absent from the exact PR audit blob; it does not participate in test execution. The exact branch audit is separately pinned.
+- Hosted run [46454119824](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46454119824) passed the 13-assertion exact-source contract, but the isolated compile/audit step failed with cascading syntax errors: one closing parenthesis was missing in the parser's try-with-resources line.
+- Corrected the parser syntax. The current helper blob now matches the locally tested source; the hosted exact-source audit must rerun before merge.
+- Hosted full source-build baseline comparison remains pending. No source-built JAR or in-world test is claimed.
 
 ## Artifact provenance
 
-- RFH1 parser archive reference SHA-256: \`5860ca7590c93a5e9f3f117b60d43cdedf2bbb7ce604c839330add0801af639e\` (verified against the local source copy, not asserted byte-identical to the current PR blob).
-- Current branch parser Git blob: \`f0f3d0dd1aaec229296abb836eaaaf10719a5d3b\`.
-- Current branch audit Git blob: \`bebdb2936e42d90dab7de3b0775b46d4acc2d36b\`.
+- RFH1 parser archive reference SHA-256: \`5860ca7590c93a5e9f3f117b60d43cdedf2bbb7ce604c839330add0801af639e\`, matching the corrected parser file.
+- Current corrected parser Git blob: \`2192298aed805a8994f5653ba5bd8c5a4aa419af\`.
+- Current audit Git blob: \`bebdb2936e42d90dab7de3b0775b46d4acc2d36b\`.
 - Historical V80a source and full fixtures are preserved in recovery records. This is not a transplant of PR #143's runtime construction/terrain stack.
 
 ## Rollback / removal
