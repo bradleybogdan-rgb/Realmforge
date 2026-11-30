@@ -18,6 +18,7 @@ Recover the bounded five-command v25.4 quick wheel for selected player regiments
 - `src/main/java/com/bannerclaim/V254QuickWheelScreen.java`
 - `src/main/java/com/bannerclaim/V254WheelContract.java`
 - `src/audit/java/com/bannerclaim/V254WheelContractAudit.java`
+- `src/audit/java/com/bannerclaim/V251WheelLayoutAudit.java`
 - `src/main/java/com/bannerclaim/RegimentWheelScreen.java`
 - `build.gradle`
 - `.github/workflows/source-build-and-traceability.yml`
@@ -31,7 +32,7 @@ No packet, protocol, NBT, SavedData, registry, entity, progression, or world-sav
 
 ## Tests and results
 
-- **Pending PR verification:** isolated Java 21 contract audit, exact-source contract script, and Java 21 screen simulation against minimal Minecraft API stubs.
+- **Pending PR verification:** isolated Java 21 layout and quick-wheel contract audits, exact-source contract script, and Java 21 screen simulation against minimal Minecraft API stubs.
 - Full NeoForge compilation and in-world UI, multiplayer, selection and shader checks remain unverified because current main still has the independent Holding/V94 compilation blockers.
 - No source-built JAR is claimed.
 
@@ -43,4 +44,4 @@ The existing v25.4 layout/text/marker helpers and patrol-origin ring integration
 
 ## Rollback / removal
 
-Revert the merge commit, or remove the quick-wheel entry and screen/contract files, isolated audit/task, workflow steps, simulation/source-contract scripts, and this change record. No save migration is required.
+Revert the merge commit, or remove the quick-wheel entry and screen/contract files, isolated layout and quick-wheel audits/tasks, workflow steps, simulation/source-contract scripts, and this change record. No save migration is required.
