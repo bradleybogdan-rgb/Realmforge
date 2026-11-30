@@ -38,22 +38,22 @@ import java.util.*; import net.minecraft.client.Minecraft; import net.minecraft.
 public final class ScreenHarness {
  private static int checks;
  private static void check(boolean ok,String name){checks++;if(!ok)throw new AssertionError(name);}
- static final class TestScreen extends V254QuickWheelScreen { public void build(){clearWidgets();init();} public List<Button> buttons(){return children;} }
- public static void main(String[] args){
+ private static void build(V254QuickWheelScreen s)throws Exception{ s.clearWidgets();var m=V254QuickWheelScreen.class.getDeclaredMethod("init");m.setAccessible(true);m.invoke(s); }
+ public static void main(String[] args)throws Exception{
   RegimentLabClient.selected=0;RegimentLabClient.orders.clear();V254TargetsClient.cycles=0;
-  TestScreen empty=new TestScreen();empty.build();check(empty.buttons().size()==5,"five buttons with no selection");check(empty.buttons().stream().noneMatch(b->b.active),"all disabled without selection");
-  RegimentLabClient.selected=2;TestScreen screen=new TestScreen();screen.build();check(screen.buttons().size()==5,"five buttons with selection");
-  List<String> labels=screen.buttons().stream().map(b->b.label.getString()).toList();
+  V254QuickWheelScreen empty=new V254QuickWheelScreen();build(empty);check(empty.children.size()==5,"five buttons with no selection");check(empty.children.stream().noneMatch(b->b.active),"all disabled without selection");
+  RegimentLabClient.selected=2;V254QuickWheelScreen screen=new V254QuickWheelScreen();build(screen);check(screen.children.size()==5,"five buttons with selection");
+  List<String> labels=screen.children.stream().map(b->b.label.getString()).toList();
   check(labels.equals(List.of("Guard","Stay","Follow (pending)","Hunt","Targets")),"button labels");
-  check(screen.buttons().stream().filter(b->b.active).count()==4,"four valid buttons enabled");
-  check(!screen.buttons().get(2).active,"follow button disabled");
-  check(screen.buttons().get(0).active&&screen.buttons().get(1).active&&screen.buttons().get(3).active&&screen.buttons().get(4).active,"valid button states");
+  check(screen.children.stream().filter(b->b.active).count()==4,"four valid buttons enabled");
+  check(!screen.children.get(2).active,"follow button disabled");
+  check(screen.children.get(0).active&&screen.children.get(1).active&&screen.children.get(3).active&&screen.children.get(4).active,"valid button states");
   screen.render(new GuiGraphics(),0,0,0);check(!screen.isPauseScreen(),"does not pause");
-  screen.buttons().get(0).press();check(RegimentLabClient.orders.equals(List.of("hold","behavior_defensive")),"guard sends exact orders");check(Minecraft.getInstance().screen==null,"guard closes quick screen");
-  RegimentLabClient.orders.clear();screen=new TestScreen();screen.build();screen.buttons().get(1).press();check(RegimentLabClient.orders.equals(List.of("hold","behavior_hold")),"stay sends exact orders");
-  RegimentLabClient.orders.clear();screen=new TestScreen();screen.build();screen.buttons().get(3).press();check(RegimentLabClient.orders.equals(List.of("behavior_offensive","attack")),"hunt sends exact orders");
-  RegimentLabClient.orders.clear();screen=new TestScreen();screen.build();Minecraft.getInstance().setScreen(screen);screen.buttons().get(4).press();check(V254TargetsClient.cycles==1,"targets cycles local policy");check(Minecraft.getInstance().screen==screen,"targets leaves screen open");check(RegimentLabClient.orders.isEmpty(),"targets sends no server orders");
-  screen=new TestScreen();screen.build();Minecraft.getInstance().setScreen(screen);screen.buttons().get(2).press();check(!screen.buttons().get(2).active,"follow stays disabled");check(RegimentLabClient.orders.isEmpty(),"follow sends no command");check(V254TargetsClient.cycles==1,"follow does not cycle targets");
+  screen.children.get(0).press();check(RegimentLabClient.orders.equals(List.of("hold","behavior_defensive")),"guard sends exact orders");check(Minecraft.getInstance().screen==null,"guard closes quick screen");
+  RegimentLabClient.orders.clear();screen=new V254QuickWheelScreen();build(screen);screen.children.get(1).press();check(RegimentLabClient.orders.equals(List.of("hold","behavior_hold")),"stay sends exact orders");
+  RegimentLabClient.orders.clear();screen=new V254QuickWheelScreen();build(screen);screen.children.get(3).press();check(RegimentLabClient.orders.equals(List.of("behavior_offensive","attack")),"hunt sends exact orders");
+  RegimentLabClient.orders.clear();screen=new V254QuickWheelScreen();build(screen);Minecraft.getInstance().setScreen(screen);screen.children.get(4).press();check(V254TargetsClient.cycles==1,"targets cycles local policy");check(Minecraft.getInstance().screen==screen,"targets leaves screen open");check(RegimentLabClient.orders.isEmpty(),"targets sends no server orders");
+  screen=new V254QuickWheelScreen();build(screen);Minecraft.getInstance().setScreen(screen);screen.children.get(2).press();check(!screen.children.get(2).active,"follow stays disabled");check(RegimentLabClient.orders.isEmpty(),"follow sends no command");check(V254TargetsClient.cycles==1,"follow does not cycle targets");
   screen.onClose();check(Minecraft.getInstance().screen instanceof RegimentWheelScreen,"ESC returns to Commander");
   System.out.println("V254 quick-wheel screen simulation passed: "+checks+" assertions");
  }
