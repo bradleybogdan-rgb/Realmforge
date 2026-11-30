@@ -856,3 +856,31 @@ tasks.register('auditDragonStormGroundAudioRulesAudit', JavaExec) {
     mainClass = 'com.bannerclaim.ascendancy.dragonborn.DragonStormGroundAudioRulesAudit'
 }
 tasks.named('check') { dependsOn tasks.named('auditDragonStormGroundAudioRulesAudit') }
+
+
+// Inert Dragonborn graph foundation: exact-source and deterministic prerequisite audits.
+tasks.register('compileDragonbornGraphRecoveryAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/ascendancy/progression/DragonbornGraph.java',
+        'src/audit/java/com/bannerclaim/DragonbornFoundationAudit.java',
+        'src/audit/java/com/bannerclaim/DragonbornGraphFuzzAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonborn-graph-recovery-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonbornGraphRecovery', JavaExec) {
+    group = 'verification'
+    description = 'Checks the inert Dragonborn graph metadata and foundation prerequisites.'
+    dependsOn tasks.named('compileDragonbornGraphRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonborn-graph-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornFoundationAudit'
+}
+tasks.register('auditDragonbornGraphFuzzRecovery', JavaExec) {
+    group = 'verification'
+    description = 'Runs deterministic graph prerequisite decision regression checks.'
+    dependsOn tasks.named('compileDragonbornGraphRecoveryAudit')
+    classpath = files(layout.buildDirectory.dir('dragonborn-graph-recovery-audit-classes'))
+    mainClass = 'com.bannerclaim.DragonbornGraphFuzzAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonbornGraphRecovery'), tasks.named('auditDragonbornGraphFuzzRecovery') }
