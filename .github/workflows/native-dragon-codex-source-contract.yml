@@ -1,0 +1,41 @@
+name: Native Dragonborn Codex source contract
+on:
+  pull_request:
+    paths:
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexNetwork.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexScreen.java
+      - src/main/java/com/bannerclaim/ascendancy/network/ProgressSync.java
+      - src/main/java/com/bannerclaim/ascendancy/command/AscendancyCommands.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java
+      - tools/audit_native_dragon_codex.py
+      - tools/audit_codex_utf16_bounds.py
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexRequestCooldownRules.java
+      - src/audit/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexRequestCooldownAudit.java
+      - tools/audit_codex_request_cooldown.py
+      - .github/workflows/native-dragon-codex-source-contract.yml
+  push:
+    branches: [main]
+    paths:
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexNetwork.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexScreen.java
+      - src/main/java/com/bannerclaim/ascendancy/network/ProgressSync.java
+      - src/main/java/com/bannerclaim/ascendancy/command/AscendancyCommands.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/Dragonborn.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexRequestCooldownRules.java
+      - src/audit/java/com/bannerclaim/ascendancy/dragonborn/DragonCodexRequestCooldownAudit.java
+      - tools/audit_codex_request_cooldown.py
+      - tools/audit_native_dragon_codex.py
+      - .github/workflows/native-dragon-codex-source-contract.yml
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: python3 tools/audit_codex_utf16_bounds.py
+      - run: python3 tools/audit_native_dragon_codex.py --self-test
+      - run: python3 tools/audit_native_dragon_codex.py
+      - run: python3 tools/audit_codex_request_cooldown.py
