@@ -836,3 +836,23 @@ tasks.register('auditHoldingFootprintPolicy', JavaExec) {
     args 'docs/architecture-lab-v80a-catalogue.csv'
 }
 tasks.named('check') { dependsOn tasks.named('auditHoldingFootprintPolicy') }
+
+
+// Isolated pure-Java audit for the V19 storm-ground sound debounce.
+tasks.register('compileDragonStormGroundAudioRulesAudit', JavaCompile) {
+    source = files(
+        'src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonStormGroundAudioRules.java',
+        'src/audit/java/com/bannerclaim/ascendancy/dragonborn/DragonStormGroundAudioRulesAudit.java')
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('dragonstorm-ground-audio-rules-audit-classes')
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('auditDragonStormGroundAudioRulesAudit', JavaExec) {
+    group = 'verification'
+    description = 'Checks the V19 per-area storm-ground sound debounce and chunk-key rules.'
+    dependsOn tasks.named('compileDragonStormGroundAudioRulesAudit')
+    classpath = files(layout.buildDirectory.dir('dragonstorm-ground-audio-rules-audit-classes'))
+    mainClass = 'com.bannerclaim.ascendancy.dragonborn.DragonStormGroundAudioRulesAudit'
+}
+tasks.named('check') { dependsOn tasks.named('auditDragonStormGroundAudioRulesAudit') }
