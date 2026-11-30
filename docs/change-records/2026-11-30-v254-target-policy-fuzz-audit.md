@@ -1,8 +1,9 @@
 # 2026-11-30 — v25.4 target-policy fuzz audit
 
-**Status:** Test-only current-main recovery proposal; hosted audit pending.
+**Status:** Merged test-only recovery on main; hosted isolated audit passed.
 **Date (UTC):** 2026-11-30
 **Baseline main:** `fb22951501187a198c3ee3b557d434a12e495959`.
+**Merge commit:** `3a1b9432efe9b0ef549f61b6a7024e106b9d7dda`.
 **Recovery branch:** `recovery/v254-target-policy-helper-main-20261130`.
 **Resulting artifact:** None.
 
@@ -31,7 +32,9 @@ Test-only. No runtime, save, NBT, packet, protocol, registry, entity, gameplay o
 - **PASS (local OpenJDK 21.0.12.1):** exact helper, fixed audit and fuzz audit compiled with `javac --release 21`.
 - **PASS:** fixed audit — **49 assertions**.
 - **PASS:** seeded fuzz audit — **200,000 assertions / 100,000 cases**, seed `0x254C0FFEE1L`.
-- Hosted workflow pending. The complete NeoForge build is still baseline-blocked by unrelated Holding/V94 compile errors; this test does not claim a source-built JAR.
+- **PASS hosted PR workflow:** run [46425249464](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46425249464).
+- **PASS hosted main workflow:** run [46450340643](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46450340643).
+- **Full NeoForge compile remains baseline-blocked:** main source build [46450340498](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46450340498) failed at `compileJava`. Its 44 normalized compiler diagnostics exactly match baseline [46408838881](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46408838881); there are zero new diagnostics from this test-only change. No source-built JAR is claimed.
 
 ## Artifact provenance
 
