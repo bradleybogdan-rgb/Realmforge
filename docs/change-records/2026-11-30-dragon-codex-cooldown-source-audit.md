@@ -29,9 +29,10 @@ Test foundation only. No packet registration, protocol bump, client screen, prog
 
 - Exact Git blob identities reproduced for the source helper and audit from PR #144: `fd596a0d3b53b90cd82978e0b1cab5d6a3de5021` and `6a202e7380f59dd3c27bfda7aff44a8cd4b6c2e8`.
 - Local OpenJDK 21.0.12.1 exact-source compile and execution: **400,013 assertions passed**, seed `0x434f444558434f4f`.
-- Hosted isolated exact-source workflow [46466866657](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46466866657): **passed**.
-- Source-build workflow [46466866453](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46466866453) stopped at the required change-record gate because this record lacked the repository's exact section headings. No Gradle compilation occurred in that attempt; the record was corrected and a new run is expected.
-- No NeoForge build, runtime, protocol, multiplayer or in-world validation is claimed.
+- Hosted isolated exact-source workflow [46467126459](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46467126459): **passed**.
+- Full source-build workflow [46467126689](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46467126689): all preceding source-contract and isolated audits passed; `:compileJava` failed with **31 errors / 21 warnings**.
+- Normalized compiler error and warning sets matched the baseline source-build run [46454381076](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46454381076) exactly: **zero PR-only diagnostics**. These remaining errors are the existing Holding/Ledger/V94 gaps. The added production helper compiled in the isolated Java 21 audit and produced no new diagnostics.
+- No source-built JAR, protocol, multiplayer or in-world validation is claimed.
 
 ## Artifact provenance
 
