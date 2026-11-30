@@ -32,6 +32,12 @@ jobs:
         run: python3 tools/audit_holding_footprint_policy_source_contract.py
       - name: Run isolated V80a holding footprint policy audit
         run: ./gradlew --no-configuration-cache --no-daemon auditHoldingFootprintPolicy
+      - name: Audit V19 ground-audio source hash contract
+        run: python3 tools/audit_v19_ground_audio_source_contract.py
+      - name: Audit V19 storm-ground audio source contract
+        run: python3 tools/audit_dragonstorm_ground_audio_v19.py
+      - name: Run isolated V19 storm-ground audio audit
+        run: ./gradlew --no-configuration-cache --no-daemon auditDragonStormGroundAudioRulesAudit
       - name: Audit V18 immediate sea-lightning fallback source contract
         run: python3 tools/audit_v18_lightning_fallback.py
       - name: Compile and simulate V18 immediate trunk source
