@@ -28,7 +28,7 @@ final class ArchitectureLabPlan {
         byte[] packed=sourceStream.readNBytes(MAX_FILE+1);
         if(packed.length>MAX_FILE)throw new IOException("Oversized fixture");
         String packSha=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(packed));
-        try(DataInputStream in=new DataInputStream(new BufferedInputStream(new GZIPInputStream(new ByteArrayInputStream(packed)))){
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(new GZIPInputStream(new ByteArrayInputStream(packed))))){
             if(in.readInt()!=0x52464831||in.readInt()!=1)throw new IOException("Unsupported fixture format");
             int w=in.readInt(),h=in.readInt(),d=in.readInt(),ax=in.readInt(),ay=in.readInt(),az=in.readInt();
             long vol=(long)w*h*d;
