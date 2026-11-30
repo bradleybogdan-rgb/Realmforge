@@ -5,41 +5,48 @@
 **Branch:** `recovery/v80a-terrain-runtime-current-main-69c2-2026-11-30-r2`.
 **Supersedes:** PR #161's port based on `5fda31eea6b53c1da9310bed69205410a4283d87`; that older branch's full compile was blocked by three V94 bridge callsites on its stale base.
 
-## Intent / scope
+## Intent / requested behavior
 
-Port the recovered V80a terrain planner and explicitly opt-in ArchitectureLab source to the current main tree. Include the additive Territory footprint defaults, read-only replacement guard, and catalogue/legacy revision selector that the recovered holding source references. This increment is deliberately draft: source contracts and compile audits are not proof of world-save safety or in-world terrain restoration.
+Port the recoverable V80a terrain planner and explicitly opt-in ArchitectureLab source to the current main tree. Include the additive Territory footprint defaults, read-only replacement guard, and catalogue/legacy revision selector that the recovered holding source references. This increment is deliberately draft: source contracts and compile audits are not proof of world-save safety or in-world terrain restoration.
 
-Main commit `69c2a029` replaced the older LedgerWebBridge path that produced the three missing V94 symbols on PR #161's base. The port is therefore revalidated on this newer main, not presumed compatible from the earlier run.
+Main commit `69c2a029` replaced the older LedgerWebBridge path that produced the three missing V94 symbols on PR #161's base. The port is revalidated on this newer main, not presumed compatible from the earlier run.
 
-## Recovered files
+## Before and after
 
-- `HoldingTerrain.java`: bounded terrain planning, loaded-chunk and safe-cell checks, preflight, reverse rollback, journal and conditional restoration.
-- `ArchitectureLab.java` and `architecture_lab.json`: permission-4/JVM-opt-in disposable dimension experiment; no player/NPC construction callsite.
-- `ClaimEvents.java`: bounded claim guard for the disposable lab.
-- `NpcHoldTower.java`: read-only `canReplace` guard and `revisionFor` API.
-- `NpcKingdomManager.java`: additive per-Territory `legacyFootprint` / `bufferedFootprint` save/load fields.
-- `ArchitectureLabCompileStubs.java`: audit-only compile stubs, not production classes.
-- Source-contract audits, isolated compile tasks, Gradle/workflow wiring and this record.
+- Before: current-main Ledger/Holding source references the recovered terrain/lab APIs and footprint behavior, but the planner, ArchitectureLab experiment and additive footprint/replacement APIs were absent.
+- After (draft branch): recovered `HoldingTerrain`, ArchitectureLab source, bounded claim guard, and save-compatible footprint fields are ported, with source contracts and isolated Java 21/NeoForge compile tasks. No JAR is produced by this draft.
 
-## Safety / save / network compatibility
+## Files and systems touched
 
-No packets, protocol, registry or entity changes. Two additive Territory booleans are serialized: missing `legacyFootprint` defaults to legacy mode and missing `bufferedFootprint` defaults false. The replacement guard is read-only. `revisionFor` is reconstructed from archived JAR behavior (catalogue fixtures map to revision 12, legacy to 11), not verbatim recovered Java source.
+- `src/main/java/com/bannerclaim/HoldingTerrain.java` — recovered transactional terrain plan/apply/journal/restore source.
+- `src/main/java/com/bannerclaim/ArchitectureLab.java` and its empty test dimension resource.
+- `src/main/java/com/bannerclaim/ClaimEvents.java` — dimension claim guard.
+- `src/main/java/com/bannerclaim/NpcHoldTower.java` — read-only replacement guard and revision selector.
+- `src/main/java/com/bannerclaim/NpcKingdomManager.java` — saved footprint flags with old-save defaults.
+- `src/audit/java/com/bannerclaim/ArchitectureLabCompileStubs.java` — compile-only stubs, not part of main.
+- Three source-contract audits plus two isolated Java 21 compile tasks; workflow wiring and this record.
+
+## Save and network compatibility
+
+No packets, protocol, registry or entity changes. Two additive Territory booleans are serialized: absent `legacyFootprint` defaults to legacy mode and absent `bufferedFootprint` defaults false. The replacement guard is read-only. `revisionFor` is reconstructed from archived JAR behavior (catalogue fixtures map to revision 12, legacy to 11), not verbatim recovered Java source.
 
 The terrain planner and journal/restore source are recovered but not wired into player or NPC construction in current main. No live block writes, save round-trip, block-entity restoration or multiplayer test is claimed.
 
 ArchitectureLab requires the explicit JVM property and permission 4, refuses dimensions with claims and never force-loads chunks. Its experimental placement is bounded, but interruption can leave partial blocks in the disposable dimension; it has no automatic rollback and must not be promoted as a playable feature.
 
-## Validation
+## Tests and results
 
-**Pending hosted revalidation on this branch.** Prior PR #161 base evidence is not carried forward as a result for current main: its source contracts and isolated compiles passed, but its full compile failed on three stale LedgerWebBridge V94 references. This branch will record the new run IDs and diagnostics after execution.
+- **Current port:** pending hosted revalidation. The first source-build run [#46503803614](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46503803614) failed at the reversible-record gate before compilation because the headings were not exact; this record was corrected. No compile result is inferred from that gate failure.
+- Current RFH1 bounded parser run [#46503803404](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46503803404) passed. DragonBreathRules fuzz [#46503803306](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46503803306) and Dragonborn graph fuzz [#46503803328](https://github.com/bradleybogdan-rgb/Realmforge/actions/runs/46503803328) were in progress at this record update.
+- Prior PR #161 base evidence only: HoldingTerrain source contract (20 checks), ArchitectureLab contract (26 assertions), holding footprint/tower contract (26 checks and 4 NBT cases) and both isolated Java 21/NeoForge compile tasks passed in run #46489648119. That old-base full compile failed on three V94 bridge errors; those results are not a current-main compile verdict.
+- No current-main source-built JAR, live placement, save round-trip, block-entity restoration or multiplayer test is claimed.
 
-## Provenance
+## Artifact provenance
 
-- HoldingTerrain exact-source SHA-256: `f949593041fa74fb1f0a2a8adc15fabc0a8b466e1afe353c1627d8bc78325177`.
-- V80a full-source archive SHA-256: `6d182653d9faa75bd5d91cf1398efe027e4ed4b11546c93b3b9d0c313f60d0d5`.
-- ArchitectureLab experiment source is preserved in PR #90's history.
-- The 264 RFH1 fixture archive is not transferred to main; 240 packs remain absent and catalogue readiness remains closed.
+- `HoldingTerrain.java`: exact archived source SHA-256 `f949593041fa74fb1f0a2a8adc15fabc0a8b466e1afe353c1627d8bc78325177`, from the V80a full-source archive SHA-256 `6d182653d9faa75bd5d91cf1398efe027e4ed4b11546c93b3b9d0c313f60d0d5`.
+- ArchitectureLab source: recovered from the preserved PR #90 experiment; this current-main port is source-contract and isolated-compile checked only.
+- The 264 fixture archive is not transferred here. Main's 24 current pack blobs do not match the materialized archive SHA readback; 240 packs remain absent. Catalogue readiness remains gated.
 
-## Rollback
+## Rollback / removal
 
-Revert this PR's merge commit if later promoted. Remove the recovered terrain/lab source, dimension resource, claim guard, Territory fields/defaults, replacement APIs, audit-only stubs, source-contract tools, Gradle/workflow wiring and record. No packet or registry migration is introduced. The additive NBT fields and live restoration behavior have not been round-trip tested; do not merge until that validation and in-world checks are completed.
+Revert this draft branch/PR. Remove the recovered terrain/lab source, dimension resource, claim guard, Territory flags and replacement APIs, compile-only stubs, source-contract tools, Gradle task/workflow wiring, and this record. No save migration or cleanup is required until the source is validated and integrated. The additive NBT fields and live restoration behavior have not been round-trip tested.
