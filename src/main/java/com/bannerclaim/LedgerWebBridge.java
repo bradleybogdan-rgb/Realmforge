@@ -225,10 +225,10 @@ public final class LedgerWebBridge {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
             exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
-            exchange.getResponseHeaders().set("X-Frame-Options", "DENY");
+            exchange.getResponseHeaders().set("X-Frame-Options", "SAMEORIGIN");
             exchange.getResponseHeaders().set("Content-Security-Policy",
-                    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-                    + "font-src 'self'; connect-src 'self'; frame-src http://127.0.0.1:*; "
+                    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                    + "font-src 'self'; connect-src 'self'; frame-src 'self' http://127.0.0.1:*; frame-ancestors 'self' http://127.0.0.1:*; "
                     + "base-uri 'none'; form-action 'none'; object-src 'none'");
             String expected;
             synchronized (lock) { expected = origin; }
@@ -237,10 +237,24 @@ public final class LedgerWebBridge {
                 respond(exchange, 403, "application/json", "{\"error\":\"Invalid host\"}");
                 return;
             }
+            if ("GET".equals(method) && "/favicon.ico".equals(path)) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            if ("GET".equals(method) && path.matches("^/assets/[a-zA-Z0-9._-]+\\.(js|css|svg|png|jpg|woff2)$")) {
+                String mime = path.endsWith(".js") ? "text/javascript"
+                        : path.endsWith(".css") ? "text/css"
+                        : path.endsWith(".svg") ? "image/svg+xml"
+                        : path.endsWith(".jpg") ? "image/jpeg"
+                        : path.endsWith(".woff2") ? "font/woff2" : "image/png";
+                respondStatic(exchange, "/assets/bannerclaim/web-ledger" + path, mime, path.endsWith(".js") || path.endsWith(".css"));
+                return;
+            }
             if ("GET".equals(method) && Set.of(
-                    "/", "/index.html", "/ledger.js", "/ledger.css", "/heraldry-studio.js",
+                    "/", "/index.html", "/legacy.html", "/ledger.js", "/ledger.css", "/heraldry-studio.js",
                     "/heraldry-studio.css", "/bloodweb-v2.js", "/bloodweb-v2.css", "/atlas-flow-data.js",
                     "/atlas-effects.js", "/faith.js", "/faith.css", "/callings.js", "/callings.css",
+                    "/character-web.js", "/character-web-data.js", "/character-web.css",
                     "/ledger-experience.js", "/ledger-experience.css", "/moon-ledger.js", "/moon-ledger.css",
                     "/lich-ledger.js", "/lich-ledger.css", "/dragon-codex.js", "/dragon-codex.css").contains(path)) {
                 Session current;
@@ -264,9 +278,11 @@ public final class LedgerWebBridge {
                     || Set.of("/calling-art/moonrange.png", "/calling-art/moon-rites.png", "/calling-art/moon-constellations-outline.png",
                             "/calling-art/ossuary.png", "/calling-art/ossuary-plinths.png", "/calling-art/ossuary-objects.png",
                             "/calling-art/dragon-codex.png", "/calling-art/dragon-plates.png").contains(path)
-                    || path.matches("^/(calling-art|ledger-art)/[a-z]+\\.jpg$"))) {
-                respondStatic(exchange, "/assets/bannerclaim/web-ledger" + path,
-                        path.endsWith(".jpg") ? "image/jpeg" : "image/png", false);
+                    || path.matches("^/(calling-art|ledger-art)/[a-z]+\\.jpg$")
+                    || path.matches("^/ledger-art/[a-z0-9-]+\\.webp$"))) {
+                String imgMime = path.endsWith(".webp") ? "image/webp"
+                        : path.endsWith(".jpg") ? "image/jpeg" : "image/png";
+                respondStatic(exchange, "/assets/bannerclaim/web-ledger" + path, imgMime, false);
                 return;
             }
             // Only allow known built-in art categories and simple file names.
@@ -286,24 +302,25 @@ public final class LedgerWebBridge {
                     return;
                 }
                 String requestedMethod = exchange.getRequestHeaders().getFirst("Access-Control-Request-Method");
-                if (!"GET".equals(requestedMethod) && !"POST".equals(requestedMethod)) {
+                if (!"GET".equals(requestedMethod) && !"POST".equals(requestedMethod) && !"DELETE".equals(requestedMethod)) {
                     respond(exchange, 405, "application/json", "{\"error\":\"Method not allowed\"}");
                     return;
                 }
-                exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST");
-                exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "X-BC-Token, Content-Type");
+                exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, DELETE");
+                exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "X-BC-Token, X-Ledger-Token, Content-Type");
                 exchange.getResponseHeaders().set("Access-Control-Max-Age", "300");
                 if ("true".equalsIgnoreCase(exchange.getRequestHeaders().getFirst("Access-Control-Request-Private-Network")))
                     exchange.getResponseHeaders().set("Access-Control-Allow-Private-Network", "true");
                 exchange.sendResponseHeaders(204, -1);
                 return;
             }
-            if (!"GET".equals(method) && !"POST".equals(method)) {
+            if (!"GET".equals(method) && !"POST".equals(method) && !"DELETE".equals(method)) {
                 respond(exchange, 405, "application/json", "{\"error\":\"Method not allowed\"}");
                 return;
             }
             Session authenticated;
             String auth = exchange.getRequestHeaders().getFirst("X-BC-Token");
+            if (auth == null || auth.isBlank()) auth = exchange.getRequestHeaders().getFirst("X-Ledger-Token");
             String requestOrigin = exchange.getRequestHeaders().getFirst("Origin");
             synchronized (lock) { authenticated = session; }
             if (authenticated == null || auth == null || !MessageDigest.isEqual(
@@ -320,6 +337,9 @@ public final class LedgerWebBridge {
                 authenticated.ready().set(true);
                 BannerClaim.LOGGER.info("WebGUI 2 Ledger rendered and acknowledged browser readiness");
                 respond(exchange, 200, "application/json", "{\"ready\":true}");
+                return;
+            }
+            if (routeV2Api(exchange, authenticated, method, path)) {
                 return;
             }
             if (path.equals("/api/state") && method.equals("GET")) {
@@ -497,13 +517,14 @@ public final class LedgerWebBridge {
     private String state(Session expected) {
         ServerPlayer player = requirePlayer(expected);
         JsonObject state = new JsonObject();
-        state.add("ledger", GSON.toJsonTree(ClaimEvents.ledgerSnapshotForWeb(player.serverLevel(), player)));
+        com.google.gson.JsonElement ledgerTree = GSON.toJsonTree(ClaimEvents.ledgerSnapshotForWeb(player.serverLevel(), player));
+        state.add("ledger", ledgerTree);
+        state.add("holdingBlockades", HoldingInfraV94.blockadeMap(player, ledgerTree));
         DiplomacySnapshotPayload diplomacy=DiplomacyManager.snapshotForWeb(player);
         state.add("diplomacy", GSON.toJsonTree(diplomacy));
-        state.addProperty("playerCulture", LedgerV94Ext.playerCulture(player));
-        state.addProperty("playerRgbColor", LedgerV94Ext.playerRgbColor(player));
-        state.add("foreignRelations", LedgerV94Ext.foreignRelationsCached(player.server, diplomacy));
-        state.add("feudal", FeudalIndependenceV94.buildFeudalSnapshot(player));
+        state.addProperty("playerCulture", DiplomacyManager.cultureForTeam(player.server, diplomacy.myTeam()));
+        state.addProperty("playerRgbColor", DiplomacyManager.rgbHexForTeam(player.server, diplomacy.myTeam()));
+        state.add("foreignRelations", foreignRelations(player.server, diplomacy));
         state.add("heraldryStudio",GSON.toJsonTree(HeraldryStudioRecipe.fromHeraldry(diplomacy.heraldry())));
         state.add("ascendancy",ascendancyState(player));
         String bookmark=player.getPersistentData().getString("RealmforgeLedgerBookmark");
@@ -517,7 +538,12 @@ public final class LedgerWebBridge {
         state.add("dragonForms",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.FORMS));
         state.add("dragonRefinements",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.REFINEMENT_NAMES));
         state.add("dragonNotes",GSON.toJsonTree(com.bannerclaim.ascendancy.dragonborn.DragonCodex.FIELD_NOTES));
-        state.add("companies", PatrolManager.webCompanies(player));
+        com.google.gson.JsonArray companies = PatrolManager.webCompanies(player);
+        com.google.gson.JsonObject militaryV94 = MilitaryV94.militarySnapshot(player, companies);
+        state.add("companies", companies);
+        state.add("militaryV94", militaryV94);
+        state.add("economyV94", EconomyV94.economySnapshot(player, ledgerTree, companies, diplomacy));
+        state.add("diplomacyV94", DiplomacyV94.diplomacyExtMap(player, diplomacy));
         state.add("construction", PlayerHoldingConstruction.forWeb(player));
         state.addProperty("foundingCost", PlayerHoldingConstruction.foundingCost(player));
         state.addProperty("playerEmeralds", ClaimEvents.countEmeralds(player));
@@ -539,7 +565,7 @@ public final class LedgerWebBridge {
         state.addProperty("canEditFactions", player.hasPermissions(2));
         state.addProperty("creative", player.isCreative());
         state.addProperty("paused", false);
-        return PlayerWarFatigueV94.injectLedgerWeariness(expected, GSON.toJson(state));
+        return GSON.toJson(state);
     }
 
     private static JsonArray foreignRelations(MinecraftServer server, DiplomacySnapshotPayload diplomacy) {
@@ -763,7 +789,7 @@ public final class LedgerWebBridge {
                 HeraldryStudioRecipe.Recipe recipe=HeraldryStudioWebJson.fromWebJson(data.getAsJsonObject("recipe"));
                 heraldryEncoded=HeraldryStudioRecipe.encode(recipe);
             }
-            String message=LedgerV94Ext.establishKingdom(player,name,colorHex,culture,primary,secondary,heraldryEncoded);
+            String message=DiplomacyManager.establishKingdom(player,name,rgb,culture,primary,secondary,heraldryEncoded);
             JsonObject reply=new JsonObject();reply.addProperty("message",message);
             return GSON.toJson(reply);
         }
@@ -799,6 +825,8 @@ public final class LedgerWebBridge {
             JsonObject reply=new JsonObject();reply.addProperty("message",result);return GSON.toJson(reply);
         }
         if(operation.equals("garrison_upgrade")||operation.equals("garrison_recruit")||operation.equals("garrison_configure")) {
+            if(operation.equals("garrison_upgrade")||operation.equals("garrison_recruit"))
+                MilitaryHoldingSecurity.requireSecure(player.server,player.getUUID(),dimension,x,z);
             String result;
             if(operation.equals("garrison_upgrade")) result=PlayerHoldingConstruction.upgrade(player,dimension,x,z);
             else if(operation.equals("garrison_recruit")) result=PlayerHoldingConstruction.recruit(player,dimension,x,z,number(data,"tier"),number(data,"count"));
@@ -806,19 +834,44 @@ public final class LedgerWebBridge {
             JsonObject reply=new JsonObject();reply.addProperty("message",result);return GSON.toJson(reply);
         }
         if(operation.equals("great_work")){
+            MilitaryHoldingSecurity.requireSecure(player.server,player.getUUID(),dimension,x,z);
             String result=ClaimEvents.constructGreatWork(player,dimension,x,y,z,string(data,"work",48));
             JsonObject reply=new JsonObject();reply.addProperty("message",result);return GSON.toJson(reply);
         }
         if(operation.equals("infrastructure")){
-            String result=ClaimEvents.changeInfrastructure(player,dimension,x,y,z,
+            String result=HoldingInfraV94.handleInfrastructure(player,dimension,x,y,z,
                 string(data,"category",24),string(data,"operation",16),optional(data,"charter",32));
             JsonObject reply=new JsonObject();reply.addProperty("message",result);return GSON.toJson(reply);
         }
-        if(operation.equals("feudal")) {
-            String message=FeudalIndependenceV94.handlePlayerAction(player,string(data,"operation",24),optional(data,"target",128),number(data,"amount"));
-            JsonObject reply=new JsonObject();reply.addProperty("message",message);return GSON.toJson(reply);
+        if(operation.equals("diplomacy_v94")) {
+            String result = DiplomacyV94.handleDecree(player, data);
+            JsonObject reply = new JsonObject();
+            reply.addProperty("message", result);
+            return GSON.toJson(reply);
+        }
+        if(operation.equals("economy")) {
+            String result = EconomyV94.handleEconomyAction(player, data);
+            JsonObject reply = new JsonObject();
+            reply.addProperty("message", result);
+            return GSON.toJson(reply);
+        }
+        if(operation.equals("battalion")) {
+            String op = string(data, "op", 24);
+            int slot = number(data, "slot");
+            java.util.List<String> regs = new java.util.ArrayList<>();
+            if (data.has("regiments") && data.get("regiments").isJsonArray()) {
+                for (var el : data.getAsJsonArray("regiments")) {
+                    if (el.isJsonPrimitive()) regs.add(el.getAsString());
+                }
+            }
+            String spec = optional(data, "specialization", 32);
+            String result = MilitaryV94.handleBattalionAction(player, op, slot, regs, spec);
+            JsonObject reply = new JsonObject();
+            reply.addProperty("message", result);
+            return GSON.toJson(reply);
         }
         if(operation.equals("muster")) {
+            MilitaryHoldingSecurity.requireSecure(player.server,player.getUUID(),dimension,x,z);
             String doctrine=string(data,"doctrine",32);
             String company=optional(data,"name",32);
             String message=PatrolManager.musterDoctrine(player,doctrine,company,dimension,x,y,z);
@@ -834,8 +887,11 @@ public final class LedgerWebBridge {
                     new LedgerCollectPayload(dimension, x, y, z));
             case "travel" -> ClaimEvents.travelFromLedger(player,
                     new LedgerTravelPayload(dimension, x, y, z));
-            case "upgrade" -> ClaimEvents.purchaseGarrison(player,
-                    new HoldingUpgradePayload(dimension, x, y, z, string(data, "upgrade", 32)));
+            case "upgrade" -> {
+                MilitaryHoldingSecurity.requireSecure(player.server, player.getUUID(), dimension, x, z);
+                ClaimEvents.purchaseGarrison(player,
+                        new HoldingUpgradePayload(dimension, x, y, z, string(data, "upgrade", 32)));
+            }
             case "garrison" -> ClaimEvents.openGarrisonMenu(player,
                     new GarrisonMenuPayload(dimension, x, y, z));
             case "intrigue" -> ClaimEvents.performIntrigue(player,
@@ -847,12 +903,8 @@ public final class LedgerWebBridge {
                 if(!DiplomacyManager.saveHeraldryStudio(player,HeraldryStudioRecipe.encode(recipe)))
                     throw new IllegalArgumentException("Only the kingdom leader can save a valid heraldry design");
             }
-            case "diplomacy" -> {
-                String dipOp = string(data, "operation", 32);
-                String dipVal = optional(data, "value", 128);
-                if ("color".equals(dipOp)) LedgerV94Ext.setPlayerRgbColor(player, dipVal);
-                else DiplomacyManager.act(player, new DiplomacyActionPayload(dipOp, dipVal));
-            }
+            case "diplomacy" -> DiplomacyManager.act(player,
+                    new DiplomacyActionPayload(string(data, "operation", 32), optional(data, "value", 128)));
             case "patrol" -> PatrolManager.action(player,
                     new PatrolPacket(string(data, "operation", 24), optional(data, "name", 32), dimension, x, y, z));
             case "chronicle" -> WorldChronicle.openJournal(player);
@@ -915,6 +967,265 @@ public final class LedgerWebBridge {
             if (cause instanceof IllegalArgumentException invalid) throw invalid;
             throw new IllegalStateException("Server action failed", cause);
         }
+    }
+    private boolean routeV2Api(HttpExchange exchange, Session authenticated, String method, String path) throws Exception {
+        if (path.equals("/api/ledger/snapshot") && method.equals("GET")) {
+            respond(exchange, 200, "application/json", onServerThread(() -> {
+                ServerPlayer player = requirePlayer(authenticated);
+                return GSON.toJson(LedgerV2Data.buildSnapshot(player));
+            }));
+            return true;
+        }
+        if (path.equals("/api/catalog/gear") && method.equals("GET")) {
+            respond(exchange, 200, "application/json", GSON.toJson(LedgerV2RealmService.gearCatalogJson()));
+            return true;
+        }
+        if (path.equals("/api/realm/heraldry") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2RealmService.saveHeraldry(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.startsWith("/api/holds/")) {
+            String rest = path.substring("/api/holds/".length());
+            String[] parts = rest.split("/");
+            if (parts.length >= 2) {
+                String holdId = urlDecode(parts[0]);
+                if (parts.length == 2 && parts[1].equals("blueprint") && method.equals("POST")) {
+                    JsonObject body = readJson(exchange);
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.saveHoldBlueprint(requirePlayer(authenticated), holdId, body))));
+                    return true;
+                }
+                if (parts.length == 3 && parts[1].equals("infra") && parts[2].equals("build") && method.equals("POST")) {
+                    JsonObject body = readJson(exchange);
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.buildInfra(requirePlayer(authenticated), holdId, body))));
+                    return true;
+                }
+                if (parts.length == 4 && parts[1].equals("infra") && parts[3].equals("charter") && method.equals("POST")) {
+                    String infraId = urlDecode(parts[2]);
+                    JsonObject body = readJson(exchange);
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.chooseCharter(requirePlayer(authenticated), holdId, infraId, body))));
+                    return true;
+                }
+                if (parts.length == 4 && parts[1].equals("infra") && parts[3].equals("upgrade") && method.equals("POST")) {
+                    String infraId = urlDecode(parts[2]);
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.upgradeInfra(requirePlayer(authenticated), holdId, infraId))));
+                    return true;
+                }
+                if (parts.length == 3 && parts[1].equals("infra") && method.equals("DELETE")) {
+                    String infraId = urlDecode(parts[2]);
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.deconstructInfra(requirePlayer(authenticated), holdId, infraId))));
+                    return true;
+                }
+                if (parts.length == 3 && parts[1].equals("garrison") && parts[2].equals("template") && method.equals("POST")) {
+                    JsonObject body = readJson(exchange);
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.setGarrisonTemplate(requirePlayer(authenticated), holdId, body))));
+                    return true;
+                }
+                if (parts.length == 3 && parts[1].equals("garrison") && parts[2].equals("reinforce") && method.equals("POST")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.reinforceGarrison(requirePlayer(authenticated), holdId))));
+                    return true;
+                }
+                if (parts.length == 3 && parts[1].equals("garrison") && parts[2].equals("muster-regiment") && method.equals("POST")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2RealmService.musterFromGarrison(requirePlayer(authenticated), holdId))));
+                    return true;
+                }
+            }
+        }
+        if (path.equals("/api/templates/regiment") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2RealmService.saveRegimentTemplate(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.startsWith("/api/templates/regiment/") && method.equals("DELETE")) {
+            String id = urlDecode(path.substring("/api/templates/regiment/".length()));
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2RealmService.deleteRegimentTemplate(requirePlayer(authenticated), id))));
+            return true;
+        }
+        if (path.equals("/api/templates/garrison") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2RealmService.saveGarrisonTemplate(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.startsWith("/api/templates/garrison/") && method.equals("DELETE")) {
+            String id = urlDecode(path.substring("/api/templates/garrison/".length()));
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2RealmService.deleteGarrisonTemplate(requirePlayer(authenticated), id))));
+            return true;
+        }
+        if (path.equals("/api/military/directive") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2MilitaryService.setDirective(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.equals("/api/military/muster") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2MilitaryService.musterRegiment(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.startsWith("/api/military/regiments/") && path.endsWith("/replenish") && method.equals("POST")) {
+            String id = urlDecode(path.substring("/api/military/regiments/".length(), path.length() - "/replenish".length()));
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2MilitaryService.replenishRegiment(requirePlayer(authenticated), id))));
+            return true;
+        }
+        if (path.equals("/api/military/battalions") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2MilitaryService.createBattalion(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.startsWith("/api/military/battalions/")) {
+            String rest = path.substring("/api/military/battalions/".length());
+            String[] parts = rest.split("/");
+            if (parts.length == 2 && method.equals("POST")) {
+                String id = urlDecode(parts[0]);
+                JsonObject body = readJson(exchange);
+                if (parts[1].equals("spec")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2MilitaryService.setBattalionSpec(requirePlayer(authenticated), id, body))));
+                    return true;
+                }
+                if (parts[1].equals("members")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2MilitaryService.updateBattalionMembers(requirePlayer(authenticated), id, body))));
+                    return true;
+                }
+                if (parts[1].equals("formation")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2MilitaryService.saveBattalionFormation(requirePlayer(authenticated), id, body))));
+                    return true;
+                }
+                if (parts[1].equals("order")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2MilitaryService.issueBattalionOrder(requirePlayer(authenticated), id, body))));
+                    return true;
+                }
+            }
+        }
+        if (path.equals("/api/economy/convoys/dispatch") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2EconomyDiplomacyService.dispatchConvoy(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.startsWith("/api/economy/convoys/")) {
+            String rest = path.substring("/api/economy/convoys/".length());
+            String[] parts = rest.split("/");
+            if (parts.length == 2 && method.equals("POST")) {
+                String id = urlDecode(parts[0]);
+                JsonObject body = readJson(exchange);
+                if (parts[1].equals("escorts")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2EconomyDiplomacyService.updateConvoyEscorts(requirePlayer(authenticated), id, body))));
+                    return true;
+                }
+                if (parts[1].equals("waypoints")) {
+                    respond(exchange, 200, "application/json", onServerThread(() ->
+                            GSON.toJson(LedgerV2EconomyDiplomacyService.updateConvoyWaypoints(requirePlayer(authenticated), id, body))));
+                    return true;
+                }
+            }
+        }
+        if (path.equals("/api/economy/market/buy") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2EconomyDiplomacyService.buyMarketCommodity(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.startsWith("/api/diplomacy/") && path.endsWith("/decree") && method.equals("POST")) {
+            String realmId = urlDecode(path.substring("/api/diplomacy/".length(), path.length() - "/decree".length()));
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2EconomyDiplomacyService.executeDecree(requirePlayer(authenticated), realmId, body))));
+            return true;
+        }
+        if (path.equals("/api/personal/faith/pledge") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2JourneyService.pledgeFaith(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.equals("/api/personal/ascendancy/rune") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2JourneyService.toggleAscendancyRune(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.equals("/api/personal/ascendancy/calling") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2JourneyService.bindCalling(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if (path.equals("/api/personal/title") && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() ->
+                    GSON.toJson(LedgerV2JourneyService.equipTitle(requirePlayer(authenticated), body))));
+            return true;
+        }
+        if ((path.equals("/api/xaero/open") || path.equals("/api/xaero/focus")) && method.equals("POST")) {
+            JsonObject body = readJson(exchange);
+            respond(exchange, 200, "application/json", onServerThread(() -> {
+                ServerPlayer player = requirePlayer(authenticated);
+                String dim = body.has("dimension") && !body.get("dimension").isJsonNull() && !body.get("dimension").getAsString().isBlank()
+                        ? body.get("dimension").getAsString()
+                        : player.serverLevel().dimension().location().toString();
+                String payload;
+                if (body.has("x") && body.has("z") && !body.get("x").isJsonNull() && !body.get("z").isJsonNull()) {
+                    int x = body.get("x").getAsInt();
+                    int z = body.get("z").getAsInt();
+                    String label = body.has("label") && !body.get("label").isJsonNull() && !body.get("label").getAsString().isBlank()
+                            ? body.get("label").getAsString().replace(":", " ")
+                            : "Location";
+                    payload = "@xaero:locate:" + x + ":" + z + ":" + label;
+                } else {
+                    payload = "@xaero:open:0:0:World Map";
+                }
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                        new HoldSelectionPayload(payload, dim));
+                JsonObject reply = new JsonObject();
+                reply.addProperty("ok", true);
+                reply.addProperty("message", "Opening Xaero's World Map…");
+                return GSON.toJson(reply);
+            }));
+            return true;
+        }
+        if (path.equals("/api/cycle/advance") && method.equals("POST")) {
+            respond(exchange, 200, "application/json", onServerThread(() -> {
+                ServerPlayer player = requirePlayer(authenticated);
+                LedgerV2JourneyService.advanceCycle(player.server);
+                JsonObject res = new JsonObject();
+                res.addProperty("ok", true);
+                res.addProperty("message", "Cycle advanced.");
+                res.add("snapshot", LedgerV2Data.buildSnapshot(player));
+                return GSON.toJson(res);
+            }));
+            return true;
+        }
+        return false;
+    }
+    private static JsonObject readJson(HttpExchange exchange) throws IOException {
+        String raw = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8).trim();
+        if (raw.isEmpty()) return new JsonObject();
+        com.google.gson.JsonElement el = com.google.gson.JsonParser.parseString(raw);
+        return el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
+    }
+    private static String urlDecode(String value) {
+        return java.net.URLDecoder.decode(value, StandardCharsets.UTF_8);
     }
     private static String error(String message) {
         JsonObject response = new JsonObject();
