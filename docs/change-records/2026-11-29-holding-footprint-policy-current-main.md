@@ -1,6 +1,6 @@
 # 2026-11-29 — HoldingFootprintPolicy source recovery onto current main
 
-**Status:** Bounded source recovery; exact archive source and isolated Java 21 audit passed. Full NeoForge compilation remains blocked by unrelated missing dependencies. This PR does not claim a playable build.
+**Status:** Bounded source recovery; exact archive sources and isolated Java 21 audit passed. Full NeoForge compilation remains blocked by unrelated missing dependencies. This PR does not claim a playable build.
 **Base main:** \`289d35a072f4ff13b9db64cada33a20e9e72d454\`.
 
 ## Intent / requested behavior
@@ -9,7 +9,7 @@ Restore the exact pure-Java \`HoldingFootprintPolicy\` API already referenced by
 
 ## Before and after
 
-Before: current-main callsites reference \`HoldingFootprintPolicy\`, but the helper source is absent. After: the exact archived helper, isolated audit, and dimension index are source-backed on this branch. No other save-sensitive Holding/Ledger/V94 integration is transplanted.
+Before: current-main callsites reference \`HoldingFootprintPolicy\`, but the helper source is absent. After: the exact archived helper, isolated audit, and 264-configuration dimensions index are source-backed on this branch. No other save-sensitive Holding/Ledger/V94 integration is transplanted.
 
 ## Files and systems touched
 
@@ -27,9 +27,17 @@ The policy is pure static calculation code and introduces no NBT/SavedData keys,
 
 ## Tests and results
 
-OpenJDK 21.0.12.1 (\`javac --release 21\`) compiled the exact archived policy and audit; execution passed **8,802 assertions** across 264 catalogue configurations, including buffered/legacy tiers, fortification gates, price/growth/rounding, footprint margins, and offsets.
+**Local:** OpenJDK 21.0.12.1 (\`javac --release 21\`) compiled the exact archived policy and audit; execution passed **8,802 assertions** across 264 catalogue configurations, including buffered/legacy tiers, fortification gates, price/growth/rounding, footprint margins, and offsets. The pinned source-contract script passed **20 predicates** locally.
 
-The pinned source-contract script was locally syntax-checked and executed: **20 predicates passed**, including exact Git blob/SHA-256 checks and 264-row tier/ID/dimension validation. Hosted validation remains pending.
+**Hosted PR run #46331444547:**
+- Reversible source record gate — passed.
+- Target-profile source contract — 19 checks passed; target-profile audit — **300,112 assertions passed**.
+- Holding-footprint source contract — **20 predicates passed**.
+- Holding-footprint isolated Gradle audit — **8,802 assertions passed** across 264 catalogue configurations.
+- V18 lightning fallback contract — 13 checks passed.
+- V18 fallback simulation — **921,084 assertions passed**.
+- Pinned dependency fetch — passed.
+- Full \`clean build\` — failed on unrelated missing Holding/Ledger/V94 source dependencies. Diagnostics include \`HoldingCatalogue\`, \`legacyFootprint\`, \`bufferedFootprint\`, \`NpcHoldTower.canReplace\`, \`NpcHoldTower.revisionFor\`, \`FeudalIndependenceV94\`, \`PlayerWarFatigueV94\`, \`ArchitectureLab\`, \`HoldingTerrain\`, and \`ArchitectureLabPlan\`. The recovered policy/helper/audit are not among the compile-error symbols.
 
 This is an isolated pure-Java audit, not a full NeoForge compilation, source-built JAR, save round-trip, or in-world placement/restoration test.
 
