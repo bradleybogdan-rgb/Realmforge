@@ -47,8 +47,9 @@ public record ProgressSync(String primary, String archetype, int points, int blo
         });
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar=event.registrar("11");
+        var registrar=event.registrar("12");
         com.bannerclaim.ascendancy.dragonborn.DragonPackets.register(registrar);
+        com.bannerclaim.ascendancy.dragonborn.DragonCodexNetwork.register(registrar);
         registrar.playToClient(com.bannerclaim.ascendancy.lich.LichHudPayload.TYPE,com.bannerclaim.ascendancy.lich.LichHudPayload.CODEC,
             (payload,context)->context.enqueueWork(() -> com.bannerclaim.ascendancy.lich.LichClient.receive(payload)));
         registrar.playToClient(com.bannerclaim.ascendancy.lycanthrope.LycanthropeVisual.TYPE,com.bannerclaim.ascendancy.lycanthrope.LycanthropeVisual.STREAM_CODEC,
