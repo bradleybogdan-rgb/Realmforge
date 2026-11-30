@@ -246,6 +246,7 @@ public final class Dragonborn {
             if (isDesk(p.serverLevel(), pos)) {
                 if (!pos.equals(s.desk) || !dimension(p).equals(s.dimension)) message = manage(p, "anchor", "", 0);
                 else if (ClaimEvents.openDragonCodex(p)) return true;
+                else if (DragonCodexNetwork.send(p)) return true;
                 else message = "Codex: /ascendancy tree. Use /ascendancy dragon to work at the desk.";
             } else {
                 if (s.desk == null || atDesk(p, s) || s.completed(s.chapter)) return false;
