@@ -26,7 +26,7 @@ The graph is not integrated into ClassCatalog, Progress, AscendancyCommands, cli
 
 ## Save and network compatibility
 
-test-only. **No save** / NBT / SavedData / protocol / packet / registry / world migration / gameplay change. The graph is not integrated into class selection, purchase, Codex rendering, player runtime or entity behavior. Existing save data is untouched.
+test-only. **No save** / NBT / SavedData changes. **No protocol** / packet / registry / world migration / gameplay changes. The graph is not integrated into class selection, purchase, Codex rendering, player runtime or entity behavior. Existing save data is untouched.
 
 ## Tests and results
 
