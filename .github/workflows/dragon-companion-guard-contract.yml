@@ -1,0 +1,44 @@
+name: Dragon companion Guard source contract
+permissions:
+  contents: read
+on:
+  pull_request:
+    paths:
+      - src/main/java/com/bannerclaim/UnifiedWheelServer.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPackets.java
+      - src/main/java/com/bannerclaim/UnifiedWheelActions.java
+      - tools/audit_dragon_companion_guard.py
+      - tools/audit_dragon_companion_guard_dispatch_compile.py
+      - tools/audit_dragon_companion_guard_order_compile.py
+      - .github/workflows/dragon-companion-guard-contract.yml
+      - docs/change-records/2026-11-29-dragon-companion-guard-current-main.md
+  push:
+    branches: [main]
+    paths:
+      - src/main/java/com/bannerclaim/UnifiedWheelServer.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonGameplayV21.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonWarOrders.java
+      - src/main/java/com/bannerclaim/ascendancy/dragonborn/DragonPackets.java
+      - src/main/java/com/bannerclaim/UnifiedWheelActions.java
+      - tools/audit_dragon_companion_guard.py
+      - tools/audit_dragon_companion_guard_dispatch_compile.py
+      - tools/audit_dragon_companion_guard_order_compile.py
+      - .github/workflows/dragon-companion-guard-contract.yml
+      - docs/change-records/2026-11-29-dragon-companion-guard-current-main.md
+jobs:
+  guard-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python3 tools/audit_dragon_companion_guard.py --self-test
+      - run: python3 tools/audit_dragon_companion_guard.py
+      - run: python3 tools/audit_dragon_companion_guard_dispatch_compile.py
+      - run: python3 tools/audit_dragon_companion_guard_order_compile.py
